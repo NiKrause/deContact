@@ -28,6 +28,10 @@ export default defineConfig({
 	use: {
 		baseURL: process.env.PAGE_URL,
 		locale: 'en-US',
+		// a page that never loads (a network change while loading leaves it blank) fails
+		// within minutes instead of holding the VM until the test's own timeout
+		actionTimeout: 60000,
+		navigationTimeout: 120000,
 		trace: 'retain-on-failure'
 	},
 	projects: [
