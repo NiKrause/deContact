@@ -7,8 +7,14 @@
  *   libp2p's per-address default.
  * - A relayed circuit is a limited connection; OrbitDB's head exchange doesn't run on it.
  *   While a peer is only reachable through the relay we keep trying to reach it over WebRTC.
- * - We reserve a slot on a connected relay explicitly: identify may report the relay's hop
- *   protocol only after the /p2p-circuit listener has already looked for relays.
+ * - We reserve a slot on connected relays explicitly: identify may report the relay's hop
+ *   protocol only after the /p2p-circuit listener has already looked for relays. On up to
+ *   MAX_RELAY_RESERVATIONS of them: a relay connects only peers that hold a reservation on
+ *   itself (circuit relay v2 has one hop), so a contact who reaches only one of our relays
+ *   still reaches us, and one relay going away leaves us reachable through the other.
+ * - All of it is best effort and quiet: a relay that refuses, does not answer or goes away is
+ *   asked again later (RESERVE_BACKOFF_MS, doubling), and a relay we know but lost is dialled
+ *   again while we hold fewer reservations than we want. Nothing throws, nothing is shown.
  */
 const CIRCUIT_RELAY_HOP_PROTOCOL = '/libp2p/circuit/relay/0.2.0/hop'
 const RETRY_INTERVAL_MS = 2_000
@@ -17,6 +23,15 @@ const WEBRTC_UPGRADE_COOLDOWN_MS = 30_000
 const DIAL_TIMEOUT_MS = 10_000
 const FORGET_AFTER_MS = 60_000
 const HOP_WAIT_MS = 5_000
+/** the relays we keep a reservation on; one is enough to be reachable */
+export const MAX_RELAY_RESERVATIONS = 2
+/** how long one reservation may take before the relay counts as not answering */
+const RESERVE_TIMEOUT_MS = 30_000
+/** after a relay refused or did not answer: wait this long before asking it again, doubling */
+const RESERVE_BACKOFF_MS = 10_000
+const RESERVE_BACKOFF_MAX_MS = 5 * 60_000
+/** a peer without the hop protocol is no relay: looked at again after this long */
+const NOT_A_RELAY_RECHECK_MS = 60_000
 
 const isWebRTCAddr = (ma) => ma.toString().includes('/webrtc')
 const isCircuitAddr = (ma) => ma.toString().includes('/p2p-circuit')
@@ -49,6 +64,47 @@ function withPeerId(ma, peerId) {
 }
 
 /**
+ * The relays this node holds a reservation on: the relay of each of its /p2p-circuit
+ * addresses (`/…/p2p/<relay>/p2p-circuit…`).
+ *
+ * @param {Iterable<{ toString(): string }>} multiaddrs our own addresses (libp2p.getMultiaddrs())
+ * @returns {Set<string>} the relays' peer ids
+ */
+export function reservedRelays(multiaddrs) {
+    const relays = new Set()
+    for (const ma of multiaddrs) {
+        const address = ma.toString()
+        const at = address.indexOf('/p2p-circuit')
+        if (at === -1) continue
+        const relay = address.slice(0, at).split('/p2p/').at(-1)
+        if (relay) relays.add(relay)
+    }
+    return relays
+}
+
+/**
+ * Which of the connected peers to ask for a reservation now: as many as are missing to
+ * `max`, counting those already asked, and none that is waiting out a failure.
+ *
+ * @param {{ reserved: Set<string>, connected: string[], pending: Set<string>, retryAt: Map<string, number>, now: number, max?: number }} state
+ *   reserved: relays we hold a reservation on; connected: peers we hold a direct connection
+ *   to, in the order to ask them; pending: relays asked and not answered yet; retryAt: when
+ *   a relay may be asked again
+ * @returns {string[]}
+ */
+export function relaysToReserve({ reserved, connected, pending, retryAt, now, max = MAX_RELAY_RESERVATIONS }) {
+    const free = max - reserved.size - [...pending].filter((relay) => !reserved.has(relay)).length
+    if (free <= 0) return []
+    const ready = (relay) => !reserved.has(relay) && !pending.has(relay) && !((retryAt.get(relay) ?? 0) > now)
+    return [...new Set(connected)].filter(ready).slice(0, free)
+}
+
+/** how long to wait before asking a relay again after its `failures`-th failure in a row */
+export function reserveBackoffMs(failures) {
+    return Math.min(RESERVE_BACKOFF_MS * 2 ** Math.max(0, failures - 1), RESERVE_BACKOFF_MAX_MS)
+}
+
+/**
  * Whether the peer store tags a peer as a relay another discovery dials.
  *
  * @param {{ get(peerId: any): Promise<{ tags?: Map<string, unknown> }> }} peerStore
@@ -71,7 +127,7 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
     const ownId = libp2p.peerId.toString()
     /** @type {Map<string, { peer: any, multiaddrs: any[], dialing: boolean, lastAttempt: number, lastSeen: number }>} */
     const discovered = new Map()
-    /** @type {Map<string, Promise<boolean>>} */
+    /** relays asked for a reservation and not answered yet @type {Map<string, Promise<void>>} */
     const reservations = new Map()
 
     async function dialDiscovered(info) {
@@ -132,14 +188,23 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
             }
             void dialDiscovered(info)
         }
+        // a reservation that expired or went with its relay is replaced here
+        reserveOnRelays()
     }, RETRY_INTERVAL_MS)
 
     const hasCircuitAddressVia = (relayId) =>
         libp2p.getMultiaddrs().some((ma) => ma.toString().includes(`/p2p/${relayId}/p2p-circuit`))
 
+    /** relay -> when it may be asked again; relay -> its failures in a row */
+    const retryAt = new Map()
+    const failures = new Map()
+    /** relay -> when we may dial it again, while we lack reservations */
+    const redialAt = new Map()
+
+    /** @returns {Promise<'reserved' | 'no-hop' | 'refused'>} */
     async function reserve(connection) {
         const relayId = connection.remotePeer.toString()
-        if (hasCircuitAddressVia(relayId)) return true
+        if (hasCircuitAddressVia(relayId)) return 'reserved'
         const deadline = Date.now() + HOP_WAIT_MS
         let hop = false
         while (!hop && Date.now() < deadline) {
@@ -147,30 +212,96 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
             hop = peer?.protocols?.includes(CIRCUIT_RELAY_HOP_PROTOCOL) ?? false
             if (!hop) await new Promise((resolve) => setTimeout(resolve, 250))
         }
-        if (!hop || hasCircuitAddressVia(relayId)) return hop
+        if (!hop) return 'no-hop'
+        if (hasCircuitAddressVia(relayId)) return 'reserved'
+        let timer
         try {
-            await libp2p.components.transportManager.listen([connection.remoteAddr.encapsulate('/p2p-circuit')])
+            // a relay that never answers must not hold the next one up (a reservation that
+            // comes later still counts: its address appears, and we see it)
+            await Promise.race([
+                libp2p.components.transportManager.listen([connection.remoteAddr.encapsulate('/p2p-circuit')]),
+                new Promise((resolve, reject) => {
+                    timer = setTimeout(() => reject(new Error(`no answer within ${RESERVE_TIMEOUT_MS / 1000} s`)), RESERVE_TIMEOUT_MS)
+                })
+            ])
             console.log(`reserved a slot on relay ${relayId}`)
-            return true
+            return 'reserved'
         } catch (e) {
             console.log(`relay ${relayId} refused a reservation:`, e?.message)
-            return false
+            return 'refused'
+        } finally {
+            clearTimeout(timer)
+        }
+    }
+
+    function afterAttempt(relayId, outcome) {
+        reservations.delete(relayId)
+        if (outcome === 'reserved') {
+            failures.delete(relayId)
+            retryAt.delete(relayId)
+            return
+        }
+        if (outcome === 'no-hop') {
+            retryAt.set(relayId, Date.now() + NOT_A_RELAY_RECHECK_MS)
+            return
+        }
+        const count = (failures.get(relayId) ?? 0) + 1
+        failures.set(relayId, count)
+        retryAt.set(relayId, Date.now() + reserveBackoffMs(count))
+    }
+
+    /**
+     * Fewer reservations than we want and no connected relay left to ask: dial a relay we
+     * know (bootstrap or Aleph) that we lost, quietly, once per backoff.
+     */
+    async function redialKnownRelays(reserved) {
+        if (relayTags.length === 0) return
+        const now = Date.now()
+        // no more dials than reservations are missing: Aleph may list relays long gone
+        let dials = MAX_RELAY_RESERVATIONS - reserved.size
+        for (const peer of await libp2p.peerStore.all().catch(() => [])) {
+            if (dials <= 0) break
+            const relayId = peer.id.toString()
+            if (reserved.has(relayId) || reservations.has(relayId)) continue
+            if (!relayTags.some((tag) => peer.tags?.has(tag))) continue
+            if (libp2p.getConnections(peer.id).length > 0 || (redialAt.get(relayId) ?? 0) > now) continue
+            const count = (failures.get(relayId) ?? 0) + 1
+            redialAt.set(relayId, now + reserveBackoffMs(count))
+            dials -= 1
+            libp2p.dial(peer.id, { signal: AbortSignal.timeout(DIAL_TIMEOUT_MS) })
+                .then(() => console.log(`dialled relay ${relayId} again`))
+                .catch((e) => {
+                    failures.set(relayId, count)
+                    console.log(`relay ${relayId} is not reachable:`, e?.message)
+                })
         }
     }
 
     const reserveOnRelays = () => {
-        if (libp2p.getMultiaddrs().some(isCircuitAddr)) return
-        for (const connection of libp2p.getConnections()) {
-            const relayId = connection.remotePeer.toString()
-            if (isLimited(connection) || isCircuitAddr(connection.remoteAddr) || reservations.has(relayId)) continue
-            const attempt = reserve(connection).finally(() => reservations.delete(relayId))
+        const reserved = reservedRelays(libp2p.getMultiaddrs())
+        if (reserved.size >= MAX_RELAY_RESERVATIONS) return
+        const direct = libp2p.getConnections().filter((c) => !isLimited(c) && !isCircuitAddr(c.remoteAddr))
+        const chosen = relaysToReserve({
+            reserved,
+            connected: direct.map((c) => c.remotePeer.toString()),
+            pending: new Set(reservations.keys()),
+            retryAt,
+            now: Date.now()
+        })
+        for (const relayId of chosen) {
+            const connection = direct.find((c) => c.remotePeer.toString() === relayId)
+            const attempt = reserve(connection)
+                .catch(() => 'refused')
+                .then((outcome) => afterAttempt(relayId, outcome))
             reservations.set(relayId, attempt)
         }
+        if (chosen.length === 0 && reservations.size === 0) void redialKnownRelays(reserved)
     }
 
     libp2p.addEventListener('peer:discovery', onDiscovery)
     libp2p.addEventListener('connection:open', reserveOnRelays)
     libp2p.addEventListener('peer:identify', reserveOnRelays)
+    libp2p.addEventListener('connection:close', reserveOnRelays)
     reserveOnRelays()
 
     return () => {
@@ -178,5 +309,6 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
         libp2p.removeEventListener('peer:discovery', onDiscovery)
         libp2p.removeEventListener('connection:open', reserveOnRelays)
         libp2p.removeEventListener('peer:identify', reserveOnRelays)
+        libp2p.removeEventListener('connection:close', reserveOnRelays)
     }
 }

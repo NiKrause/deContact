@@ -102,11 +102,13 @@ export async function createAddressBook(page, label = 'E2E') {
  *
  * @param {import('@playwright/test').Browser} browser
  * @param {{ first: string, last: string, city?: string }} person
- * @param {{ webRTC?: boolean }} options
+ * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] } }} options
+ *   relays: the relays this browser dials and the ones its network cannot reach, in a build
+ *   for the tests (p2p-operations.js testRelays, tests/TwoRelays.spec.js)
  */
-export async function newPerson(browser, person, { webRTC = true } = {}) {
+export async function newPerson(browser, person, { webRTC = true, relays } = {}) {
 	const context = await browser.newContext();
-	if (!webRTC) await context.addInitScript(() => localStorage.setItem('useWebRTC', 'false'));
+	await browserSettings(context, { webRTC, relays });
 	const page = await context.newPage();
 	const lines = [];
 	page.on('console', (message) => lines.push(message.text()));
@@ -124,6 +126,12 @@ export async function newPerson(browser, person, { webRTC = true } = {}) {
 		saw: (text) => lines.some((line) => line.includes(text)),
 		close: () => context.close()
 	};
+}
+
+/** what a browser is set to before the app loads: WebRTC off, the relays it may use */
+export async function browserSettings(context, { webRTC = true, relays } = {}) {
+	if (!webRTC) await context.addInitScript(() => localStorage.setItem('useWebRTC', 'false'));
+	if (relays) await context.addInitScript((relays) => localStorage.setItem('decontact.e2e.relays', JSON.stringify(relays)), relays);
 }
 
 /** our own card in the form: My card shows it as others see it, Edit opens the form (#110) */

@@ -10,6 +10,7 @@
  * rules and without sealing (tests/WriteAccess.spec.js). Every call says what happened
  * instead of throwing, so the test can tell a refused write from a broken page.
  */
+import { multiaddr } from '@multiformats/multiaddr'
 
 /**
  * @param {any} orbitdb the page's OrbitDB
@@ -19,6 +20,7 @@
  *   app sends requests (tests/ContactRequestSecurity.spec.js)
  */
 export function installE2EHook(orbitdb, requests) {
+    const libp2p = orbitdb.ipfs.libp2p
     const open = (address) => orbitdb.open(address, { type: 'documents', sync: true })
     const attempt = async (write) => {
         try {
@@ -47,6 +49,11 @@ export function installE2EHook(orbitdb, requests) {
             const entries = await (await open(address)).log.values()
             return entries.map((entry) => entry.hash)
         },
+        /**
+         * dials a peer by its address, e.g. a relay this browser was not told of
+         * (tests/TwoRelays.spec.js): `{ ok: true, hash: <the address dialled> }` or `{ ok: false, error }`
+         */
+        dial: (address) => attempt(async () => String((await libp2p.dial(multiaddr(address))).remoteAddr)),
         ...requests
     }
 }

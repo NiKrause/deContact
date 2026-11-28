@@ -13,6 +13,7 @@ import { dcutr } from '@libp2p/dcutr'
 import { FaultTolerance } from '@libp2p/interface'
 import { alephBootstrapDiscovery } from '@le-space/aleph-bootstrap'
 import { isInsecureWebSocketDial } from './lib/network/dial-policy.js'
+import { MAX_RELAY_RESERVATIONS } from './lib/network/peer-connectivity.js'
 import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announcements.js'
 
 const list = (value) => (value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
@@ -63,16 +64,21 @@ const iceServers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:global.stun.t
 /**
  * libp2p configuration for the browser.
  *
- * @param {{ webRTC?: boolean, relays?: string[], alephRelays?: boolean }} options webRTC false: reach
+ * @param {{ webRTC?: boolean, relays?: string[], alephRelays?: boolean, denyPeers?: string[] }} options webRTC false: reach
  * other browsers only through the relay; relays: the relays to dial first (default: VITE_SEED_NODES);
- * alephRelays: also dial Le Space's relays found on Aleph (default: VITE_ALEPH_RELAY_DISCOVERY)
+ * alephRelays: also dial Le Space's relays found on Aleph (default: VITE_ALEPH_RELAY_DISCOVERY);
+ * denyPeers: peer ids never dialled, nor dialled through (a network that cannot reach a relay)
  */
-export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seedNodes, alephRelays = alephRelayDiscovery } = {}) {
+export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seedNodes, alephRelays = alephRelayDiscovery, denyPeers = [] } = {}) {
+    const denied = (ma) => denyPeers.some((peer) => ma.toString().includes(`/p2p/${peer}`))
     return {
         addresses: {
             // a browser can't listen on /ws or /wss; it is reachable through a relay
-            // reservation (/p2p-circuit) and, if enabled, WebRTC on top of it
-            listen: webRTCEnabled ? ['/p2p-circuit', '/webrtc'] : ['/p2p-circuit']
+            // reservation (/p2p-circuit) and, if enabled, WebRTC on top of it. One
+            // /p2p-circuit per reservation wanted: libp2p looks for that many relays, and
+            // only once it has them does it drop the queued reservation requests, ours too
+            // (reservation-store.js #checkReservationCount, peer-connectivity.js)
+            listen: [...Array(MAX_RELAY_RESERVATIONS).fill('/p2p-circuit'), ...(webRTCEnabled ? ['/webrtc'] : [])]
         },
         transports: [
             webSockets(),
@@ -87,7 +93,8 @@ export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seed
             faultTolerance: FaultTolerance.NO_FATAL
         },
         connectionGater: {
-            denyDialMultiaddr: (ma) => isInsecureWebSocketDial(ma)
+            denyDialMultiaddr: (ma) => isInsecureWebSocketDial(ma) || denied(ma),
+            denyDialPeer: (peerId) => denyPeers.includes(peerId.toString())
         },
         peerDiscovery: [
             // @libp2p/bootstrap refuses an empty list

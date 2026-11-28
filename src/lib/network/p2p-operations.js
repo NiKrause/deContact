@@ -144,7 +144,7 @@ export async function startNetwork() {
     _helia = await withBitswap(
         withLibp2pLight(
             createHeliaLight({ blockstore, datastore, codecs: [dagCbor] }),
-            createLibp2pConfig({ webRTC: webRTCEnabled })
+            createLibp2pConfig({ webRTC: webRTCEnabled, ...testRelays() })
         ),
         { runOnLimitedConnections: true }
     ).start();
@@ -316,6 +316,25 @@ async function handleMessage(text, from) {
     return true
 }
 
+/**
+ * The end-to-end tests choose the relays of each browser (tests/TwoRelays.spec.js): in
+ * localStorage `decontact.e2e.relays`, `{ use: [<relay multiaddr>], deny: [<relay peer id>] }`,
+ * the relays to dial and the ones its network cannot reach. Only in a build for the tests: a
+ * production build has neither the branch nor the key (scripts/test-hooks.js).
+ */
+function testRelays() {
+    if (import.meta.env.VITE_E2E !== 'true') return {}
+    try {
+        const { use, deny } = JSON.parse(localStorage.getItem('decontact.e2e.relays') ?? '{}')
+        return {
+            ...(Array.isArray(use) ? { relays: use } : {}),
+            ...(Array.isArray(deny) ? { denyPeers: deny } : {})
+        }
+    } catch {
+        return {}
+    }
+}
+
 /** whether another sender's request may wait, from the peer `from` */
 function roomFor(from) {
     if (pendingRequests.size >= MAX_PENDING) return false
@@ -351,6 +370,7 @@ async function deliver(did, peer, msg) {
     for (const target of targets) {
         result = await deliverContactRequest(_libp2p, target, msg, { relayPeers })
         if (result.delivered) {
+            console.log(`reached the device of ${did} by ${result.via}`)
             peerOf.set(did, target)
             return result
         }

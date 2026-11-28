@@ -12,14 +12,19 @@
  *   of her own.
  * - Bob needs Alice's libp2p peer: her invitation link and her QR code name it
  *   (contact-address.js). Alice learns Bob's from the stream his request came on.
- * - A peer whose addresses are not known yet (pubsub peer discovery announces them every
- *   few seconds) is dialled through each relay we hold a connection to:
- *   `<relay>/p2p-circuit/p2p/<peer>`, where browsers keep their reservations.
+ * - Bob tries every way to Alice's peer in turn (deliveryTargets), each for at most
+ *   DELIVERY_TIMEOUT_MS: a connection already open; the circuits she announces, through the
+ *   relays she holds a reservation on (pubsub peer discovery, every few seconds), also a relay
+ *   Bob is not connected to; a circuit through each relay he is connected to; at last her peer
+ *   id, for libp2p to find a way. A relay connects only peers with a reservation on itself, so
+ *   a circuit through the wrong relay ends in NO_RESERVATION, and the next way is tried. Every
+ *   way's error is reported, not only the last one.
  */
 import { lpStream } from '@libp2p/utils'
 import { peerIdFromString } from '@libp2p/peer-id'
 import { multiaddr } from '@multiformats/multiaddr'
 import { MAX_SEALED_LENGTH } from './contact-messages.js'
+import { isBrowserDialable } from './peer-connectivity.js'
 
 export const CONTACT_PROTOCOL = '/decontact/request/1.0.0'
 /**
@@ -90,6 +95,55 @@ export function circuitAddresses(connections, relayPeers, peer) {
     return addresses
 }
 
+/** the relay of a circuit address: `/…/p2p/<relay>/p2p-circuit…` */
+const relayOf = (ma) => {
+    const address = ma.toString()
+    const at = address.indexOf('/p2p-circuit')
+    return at === -1 ? undefined : address.slice(0, at).split('/p2p/').at(-1)
+}
+
+const short = (id) => (id ?? '').slice(-6)
+
+/**
+ * The ways to Alice's peer, best first, each named for the log: a connection already open,
+ * the circuits she announces (through her relays), the circuits through our relays, her
+ * peer id. A relay comes once: her announced circuit through it is the one kept.
+ *
+ * @param {{ peer: any, connected: boolean, announced: any[], viaOurRelays: any[] }} ways
+ *   peer: her peer id; connected: we hold a connection to her; announced: her circuit
+ *   addresses from the peer store, ending in /p2p/<her peer>; viaOurRelays: circuitAddresses()
+ * @returns {{ label: string, target: any }[]}
+ */
+export function deliveryTargets({ peer, connected, announced, viaOurRelays }) {
+    const targets = []
+    if (connected) targets.push({ label: 'open connection', target: peer })
+    const relays = new Set()
+    for (const ma of announced) {
+        const relay = relayOf(ma)
+        if (!relay || relays.has(relay)) continue
+        relays.add(relay)
+        targets.push({ label: `her relay ${short(relay)}`, target: ma })
+    }
+    for (const ma of viaOurRelays) {
+        const relay = relayOf(ma)
+        if (!relay || relays.has(relay)) continue
+        relays.add(relay)
+        targets.push({ label: `our relay ${short(relay)}`, target: ma })
+    }
+    if (!connected) targets.push({ label: 'peer id', target: peer })
+    return targets
+}
+
+/** her circuit addresses the peer store knows, which a browser can dial, ending in her peer id */
+async function announcedCircuits(libp2p, peerId) {
+    const peer = await libp2p.peerStore.get(peerId).catch(() => null)
+    const own = `/p2p/${peerId.toString()}`
+    return (peer?.addresses ?? [])
+        .map(({ multiaddr }) => multiaddr)
+        .filter((ma) => ma.toString().includes('/p2p-circuit') && !ma.toString().includes('/webrtc') && isBrowserDialable(ma))
+        .map((ma) => (ma.toString().endsWith(own) ? ma : ma.encapsulate(own)))
+}
+
 /**
  * Bob delivers a request to Alice's peer: one stream, the request, her receipt.
  *
@@ -98,14 +152,21 @@ export function circuitAddresses(connections, relayPeers, peer) {
  * @param {string} text the sealed request (contact-messages.js sealMessage)
  * @param {{ relayPeers?: Set<string> }} options relayPeers: the relays to dial her through
  *   when libp2p knows no address of hers yet
- * @returns {Promise<{ delivered: boolean, received?: boolean, error?: string }>}
- *   delivered: her app answered the protocol; received: it could open the request
+ * @returns {Promise<{ delivered: boolean, received?: boolean, via?: string, error?: string }>}
+ *   delivered: her app answered the protocol; received: it could open the request; via: the
+ *   way it went (deliveryTargets); error: every way's error, `<way>: <error>; …`
  */
 export async function deliverContactRequest(libp2p, peer, text, { relayPeers = new Set() } = {}) {
     if (!isPeerId(peer)) return { delivered: false, error: 'no peer to deliver to' }
-    const targets = [peerIdFromString(peer), ...circuitAddresses(libp2p.getConnections(), relayPeers, peer)]
-    let lastError
-    for (const target of targets) {
+    const peerId = peerIdFromString(peer)
+    const targets = deliveryTargets({
+        peer: peerId,
+        connected: libp2p.getConnections(peerId).length > 0,
+        announced: await announcedCircuits(libp2p, peerId),
+        viaOurRelays: circuitAddresses(libp2p.getConnections(), relayPeers, peer)
+    })
+    const errors = []
+    for (const { label, target } of targets) {
         const signal = AbortSignal.timeout(DELIVERY_TIMEOUT_MS)
         try {
             const stream = await libp2p.dialProtocol(target, CONTACT_PROTOCOL, { signal, runOnLimitedConnection: true })
@@ -113,10 +174,10 @@ export async function deliverContactRequest(libp2p, peer, text, { relayPeers = n
             await lp.write(encode(text), { signal })
             const receipt = JSON.parse(decode(await lp.read({ signal })))
             await stream.close({ signal }).catch(() => {})
-            return { delivered: true, received: receipt?.received === true }
+            return { delivered: true, received: receipt?.received === true, via: label }
         } catch (error) {
-            lastError = error
+            errors.push(`${label}: ${error?.message ?? String(error)}`)
         }
     }
-    return { delivered: false, error: lastError?.message ?? String(lastError) }
+    return { delivered: false, error: errors.join('; ') || 'no way to their device' }
 }
