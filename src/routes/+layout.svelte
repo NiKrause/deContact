@@ -33,6 +33,7 @@
     import { somethingToLose, wantsSignIn } from "#lib/identity/temporary.js"
     import Home from './+page.svelte'
     import OnBoarding from "#lib/components/OnBoarding.svelte";
+    import UpdateBanner from "#lib/components/UpdateBanner.svelte";
     import { language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
     import { followTheme } from "#lib/theme.js";
 
@@ -157,6 +158,8 @@
         <AppInfo />
     </div>
 {/if}
+<!-- a newer build is out: said at the bottom, reloaded only when the person asks (#121) -->
+<UpdateBanner />
 <passkey-step-dialog bind:this={ stepDialog } lang={ $language }></passkey-step-dialog>
 <style>
     /* the element the app is rendered into (src/app.html): in the layout as if it were not

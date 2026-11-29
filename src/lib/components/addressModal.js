@@ -1,5 +1,9 @@
 import { mount, unmount } from 'svelte';
+import { writable } from 'svelte/store';
 import Modal from './AddressModal.svelte';
+
+/** how many request dialogs are open: a new version waits until they are answered (#121) */
+export const requestDialogsOpen = writable(0);
 
 /**
  * Creates a Confirmation Dialog and waits for the user to click a button
@@ -12,6 +16,7 @@ export async function confirm(options) {
   return new Promise((resolve) => {
     // the first answer counts: closing after a button click answers again
     let answered = false
+    requestDialogsOpen.update((open) => open + 1)
     const modal = mount(Modal, {
       target: document.body,
       props: {
@@ -21,6 +26,7 @@ export async function confirm(options) {
           answered = true
           resolve(result);
           unmount(modal);
+          requestDialogsOpen.update((open) => Math.max(0, open - 1))
           giveFocusBack(before);
         }
       }

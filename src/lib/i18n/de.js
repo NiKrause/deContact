@@ -25,6 +25,7 @@ export default {
 	// was die App über ihren Build sagt (AppInfo.svelte)
 	about: {
 		version: 'Version {version}',
+		versionNext: 'Version {version} → {next}',
 		published: 'veröffentlicht {date}',
 		commit: 'Commit {commit}',
 		source: 'Quellcode auf GitHub'
@@ -583,5 +584,14 @@ export default {
 		button: 'deContact installieren',
 		why: 'Dann erreichen dich die Änderungen deiner Kontakte, auch wenn dieser Tab geschlossen ist.',
 		ios: 'Tippe in Safari auf „Teilen“ (das Quadrat mit dem Pfeil) und dann auf „Zum Home-Bildschirm“.'
+	},
+	// eine neue Version ist da, während die App läuft (#121, UpdateBanner.svelte)
+	update: {
+		ready: 'Eine neue Version von deContact ist da.',
+		reload: 'Neu laden',
+		secureFirst: 'Sichere zuerst dein Adressbuch, dann lade neu: Bis dahin lebt es nur in diesem Tab.',
+		secure: 'Mit Passkey sichern',
+		busy: 'Passkey wird erstellt…',
+		notNow: 'Nicht jetzt'
 	}
 };

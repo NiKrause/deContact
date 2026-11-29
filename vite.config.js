@@ -6,6 +6,7 @@ import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { deployVersion } from './scripts/app-version.js';
 import { cspDirectives } from './src/lib/csp.js';
+import { POLL_INTERVAL_MS } from './src/lib/pwa/update.js';
 import { carbonWithoutFonts } from './scripts/carbon-fonts.js';
 // the address search engines and link previews are given (src/hooks.server.js, lib/seo.js):
 // GitHub Pages, unless a build names another
@@ -54,6 +55,12 @@ export default defineConfig(({ command }) => ({
 			}),
 			serviceWorker: {
 				register: true
+			},
+			// a running app learns of a newer build (#121, lib/pwa/update.js): the build is named
+			// after its version and commit, so a rebuild of the same commit is no new version
+			version: {
+				name: [process.env.VITE_APP_VERSION, process.env.VITE_COMMIT?.slice(0, 12)].filter(Boolean).join('+') || Date.now().toString(),
+				pollInterval: POLL_INTERVAL_MS
 			},
 			// GitHub Pages serves the app below /deContact (BASE_PATH=/deContact in CI)
 			paths: {

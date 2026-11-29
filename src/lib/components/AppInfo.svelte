@@ -3,9 +3,10 @@
      * @component Which build runs: its version, when it was published (built, for GitHub
      * Pages), its commit and the source. Under every screen, the first one included, so a
      * phone at a stand shows which version it has. The values come from the build
-     * (vite.config.js).
+     * (vite.config.js). While a newer build is out and the banner says so, old → new (#121).
      */
     import { _, formatDateTime } from '#lib/i18n/index.js'
+    import { nextVersion } from '#lib/pwa/update.js'
 
     const REPOSITORY = 'https://github.com/NiKrause/deContact'
     const version = import.meta.env.VITE_APP_VERSION
@@ -14,7 +15,11 @@
 </script>
 
 <footer class="app-info" data-testid="app-info">
-    <span>{$_('about.version', { version })}</span>
+    {#if $nextVersion && $nextVersion !== version}
+        <span data-testid="app-version">{$_('about.versionNext', { version, next: $nextVersion })}</span>
+    {:else}
+        <span data-testid="app-version">{$_('about.version', { version })}</span>
+    {/if}
     {#if builtAt}<span>· {$_('about.published', { date: formatDateTime(builtAt) })}</span>{/if}
     {#if commit}
         <span>· <a href="{REPOSITORY}/commit/{commit}" target="_blank" rel="noopener noreferrer" data-testid="app-commit">{$_('about.commit', { commit: commit.slice(0, 7) })}</a></span>
