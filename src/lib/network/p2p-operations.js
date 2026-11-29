@@ -49,6 +49,7 @@ import {
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
 import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
+import { createArrivals } from "./arrivals.js";
 import { liftRevocation, removedUs, revoke, withoutRevoked } from "./revocations.js";
 import { answeredBefore } from "./answered.js";
 import { answerContactRequests, deliverContactRequest } from "./contact-protocol.js";
@@ -97,6 +98,19 @@ const linkOutcomes = createLinkOutcomes();
  * @returns {() => void} stops listening
  */
 export const onLinkOutcome = (listener) => linkOutcomes.subscribe(listener);
+
+/** the contacts whose card arrived in our book since we last looked (arrivals.js, #99) */
+const arrivals = createArrivals();
+
+/**
+ * A contact's card arrived in our book, whatever brought it: their answer to our request,
+ * their card from a relay, an exchange of another device of ours. Not for the card a code we
+ * showed waits for: onLinkOutcome's 'complete' says that. The notices listen.
+ *
+ * @param {(event: import('./arrivals.js').ArrivalEvent) => void} listener
+ * @returns {() => void} stops listening
+ */
+export const onContactArrived = (listener) => arrivals.subscribe(listener);
 
 /**
  * The inviter whose link is open in the onboarding view (#86): their requests wait for our
@@ -236,6 +250,8 @@ export async function startAddressBook(signer, keys) {
     }))
 
     logSyncErrors(_dbMyAddressBook)
+    // another book (another identity): its first look tells nobody anything (arrivals.js)
+    arrivals.forget()
     await sealWhatWasPlain(_dbMyAddressBook)
     dbMyAddressBook.set(_dbMyAddressBook)
     window.mydb = _dbMyAddressBook
@@ -661,11 +677,43 @@ async function rememberTheirBook(owner, sharedAddress) {
     await _dbMyAddressBook.put(subscriber)
 }
 
+/** the reload of the list under way, if one is, and whether a newer one asked meanwhile */
+let reloading = null
+let reloadAgain = false
+
+/**
+ * Our book, read again into the list and what follows from it (#99). One reload at a time:
+ * every 'update' and 'join' asks for one, and several at once used to run side by side, so
+ * a read that began before a card arrived could finish after one that has it and show the
+ * list without it. A reload asked for while one runs makes that one read the book once more
+ * when it is done, and resolves with that read: what was in the book when it was asked for
+ * is in the list by then.
+ *
+ * @returns {Promise<Array<any>>} the documents of our book that count
+ */
+function getAddressRecords() {
+    if (reloading) {
+        reloadAgain = true
+        return reloading
+    }
+    reloading = (async () => {
+        let records
+        do {
+            reloadAgain = false
+            records = await readAddressRecords()
+        } while (reloadAgain)
+        return records
+    })().finally(() => {
+        reloading = null
+    })
+    return reloading
+}
+
 /**
  * Transforms entries in the dbMyAddressBook orbitdb into an arraylist consumable e.g. by a datatable component
- * @returns {Promise<void>}
+ * @returns {Promise<Array<any>>}
  */
-async function getAddressRecords() {
+async function readAddressRecords() {
     try {
         const addressRecords = (await countingRecords()).filter((record) => {
             if (!record.value?.unreadable) return true
@@ -942,6 +990,13 @@ function showGiven() {
     const completed = linkOutcomes.bookChanged(_myAddressBook ?? [])
     for (const { did } of completed) console.log(`the card of ${did} arrived: the exchange is complete`)
     exchangesGiven.set(linkOutcomes.waiting())
+    // any other contact whose card is new in our book (#99); a code we showed says its own
+    const told = new Set(completed.map(({ did }) => did))
+    const arrived = arrivals.look(_myAddressBook ?? [], {
+        me: _orbitdb?.identity?.id,
+        toldElsewhere: (did) => told.has(did) || linkOutcomes.expects(did)
+    })
+    for (const { did } of arrived) console.log(`the card of ${did} arrived in our book`)
 }
 
 /** what we have of each link we opened, and what we still need (exchanges.js) */
