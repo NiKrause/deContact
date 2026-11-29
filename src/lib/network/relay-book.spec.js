@@ -131,10 +131,11 @@ describe('forgetPeersOfEarlierStarts', () => {
 		const peerStore = await startOn(datastore);
 		await peerStore.merge(await peer(), { multiaddrs: [multiaddr('/dns4/relay.example.com/tcp/443/wss')] });
 		await peerStore.merge(await peer(), { multiaddrs: [multiaddr('/dns4/other.example.com/tcp/443/wss')] });
-		const { Key } = await import('interface-datastore');
-		await datastore.put(new Key('/pkcs8/self'), new Uint8Array([1]));
+		// another key of libp2p's datastore (MemoryDatastore reads a key by its toString)
+		const other = { toString: () => '/pkcs8/self' };
+		await datastore.put(/** @type {any} */ (other), new Uint8Array([1]));
 		expect(await forgetPeersOfEarlierStarts(datastore)).toBe(2);
 		expect(await peerStore.all()).toEqual([]);
-		expect(await datastore.has(new Key('/pkcs8/self'))).toBe(true);
+		expect(await datastore.has(/** @type {any} */ (other))).toBe(true);
 	});
 });
