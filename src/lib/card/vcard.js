@@ -122,7 +122,7 @@ export function vCardFileName(card, fallback = 'contact') {
 
 /**
  * The way back into deContact for a vCard: the app's address with the person's contact
- * address, which Exchange puts into its *Paste a contact address* field (#146). Only with a
+ * address, which Exchange puts into its *Paste a copied code* field (#146). Only with a
  * device to ask: a DID alone reaches nobody (contact-address.js).
  *
  * @param {string} app the app's address (appUrlIn)

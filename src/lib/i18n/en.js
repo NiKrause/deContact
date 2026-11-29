@@ -246,8 +246,11 @@ export default {
 		fillCardNow: 'Fill it in now',
 		showCode: 'Show my code',
 		scan: 'Scan a code',
-		paste: 'Paste a contact address instead',
-		pasteLabel: 'Contact address',
+		// the text of a QR code, copied with a tap on it and sent by its owner (contact-address.js)
+		paste: 'Paste a copied code instead',
+		pasteLabel: 'Copied code',
+		pastePlaceholder: 'Starts with did:key: or https://',
+		pasteHelp: 'You get this text when somebody taps the QR code under “Show my code” and sends it to you.',
 		ask: 'Ask'
 	},
 	home: {
@@ -270,8 +273,8 @@ export default {
 	scanner: {
 		label: "Scan a contact's QR code",
 		close: 'Close',
-		unsupported: 'This browser cannot open a camera. Paste the contact address into the field instead.',
-		insecure: 'A camera is only allowed on a secure page (https). Paste the contact address into the field instead.',
+		unsupported: 'This browser cannot open a camera. Paste a copied code instead.',
+		insecure: 'A camera is only allowed on a secure page (https). Paste a copied code instead.',
 		denied: 'The camera was refused. Allow it in the address bar and press Scan again.',
 		noDevice: 'No camera answered. If another app is using it, close that first.',
 		starting: 'Starting the camera…',
@@ -279,8 +282,7 @@ export default {
 		stillLooking: 'Still looking… {attempts} attempts. Move a little closer and avoid reflections.',
 		notContact: 'That is no deContact contact or invitation.',
 		animated: 'Animated code: {received} of {total} parts. Keep holding steady.',
-		animatedUnknown: 'Animated code. Keep holding steady.',
-		hint: 'Scan with the camera, or paste a contact address and press Scan'
+		animatedUnknown: 'Animated code. Keep holding steady.'
 	},
 	toast: {
 		success: 'Done',
@@ -402,7 +404,7 @@ export default {
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
-		copyAddress: 'Tap the code to copy the contact address',
+		copyAddress: 'Tap the code to copy it as text, e.g. for a messenger',
 		mode: 'Your contact details',
 		shareNow: 'Share right away',
 		letThemAsk: 'Let them ask first',
@@ -599,7 +601,7 @@ export default {
 		contactDeleted: 'Deleted {name}.',
 		contactDeletedNameless: 'Deleted.',
 		invitationCopied: 'Invitation link copied.',
-		addressCopied: 'Contact address copied.',
+		addressCopied: 'Code copied. The other person pastes it on Exchange.',
 		cardAddressCopied: 'Address copied.',
 		cardTooLong: 'Not saved: a field is too long. It is marked in the form.',
 		noteSaved: 'Note saved.',
@@ -607,8 +609,8 @@ export default {
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
 		requestNotDelivered: 'Not reached yet. The app keeps trying while it is open.',
-		noDevice: 'This address names no device. Scan the QR code of the person you want to ask.',
-		noContactAddress: 'This is no contact address. Scan the QR code of the person you want to ask.',
+		noDevice: 'This code names no device. Scan the QR code of the person you want to ask.',
+		noContactAddress: 'This is no deContact code. Scan the QR code of the person you want to ask.',
 		cardWritten: 'Your business card is on its way to {name}.',
 		cardWrittenNameless: 'Your business card is on its way.',
 		requestDeclined: 'Declined. They do not get your business card.',
