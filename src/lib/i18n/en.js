@@ -102,6 +102,30 @@ export default {
 		copied: 'Peer id copied',
 		copyFailed: 'Could not copy'
 	},
+	// what the search for relays did: the header's toggletip and Settings → Network
+	// (lib/network/relay-search.js, RelaySearch.svelte); error messages come as the browser or
+	// libp2p gives them
+	relaySearch: {
+		title: 'Finding relays',
+		remembered: { one: 'Remembered from before: {count} relay', other: 'Remembered from before: {count} relays' },
+		alephNotAsked: 'Aleph not asked yet',
+		alephAsking: 'Asking Aleph… since {time}',
+		alephFailed: 'Aleph not reachable ({time}): {error}',
+		alephStatus: 'Aleph answered with error {status} ({time})',
+		alephAnswered: 'Aleph answered ({time}). Registrations: {posts}; current: {current}; for deContact: {ours}; passed the check: {trusted}',
+		alephFound: { one: 'Taken: {count} relay', other: 'Taken: {count} relays' },
+		checkFailed: 'Checking the signatures failed: {error}',
+		clock: "The newest registration is {hours} h old by this device's clock; only those of the last 24 h count. Is the clock right?",
+		relay: '{state} ({time})',
+		state: {
+			unreachable: 'not reachable',
+			connected: 'connected',
+			reserved: 'slot reserved',
+			refused: 'reservation refused',
+			'no-hop': 'connected, but no relay service',
+			closed: 'disconnected'
+		}
+	},
 	// the four places (#110), at the bottom on a phone, a rail on a desktop
 	nav: {
 		label: 'Main',

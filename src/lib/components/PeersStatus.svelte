@@ -2,7 +2,8 @@
     /**
      * @component The network state in the header: the antenna, coloured by how many peers are
      * connected, and their number. A toggletip names the peers and how each is reached
-     * (PeerList.svelte): a click, a tap, Enter or Space opens and closes it, and so does a
+     * (PeerList.svelte), then what the search for relays did and where it stopped
+     * (RelaySearch.svelte): a click, a tap, Enter or Space opens and closes it, and so does a
      * mouse resting on it; a click keeps it open after the mouse leaves. Escape, a click
      * elsewhere or Tab out of it close it.
      *
@@ -15,6 +16,7 @@
     import { _ } from '#lib/i18n/index.js'
     import { connectedPeers } from '../../stores.js'
     import PeerList from './PeerList.svelte'
+    import RelaySearch from './RelaySearch.svelte'
 
     /** how long the mouse may be away before a toggletip it opened closes */
     const HOVER_CLOSE_MS = 300
@@ -132,6 +134,7 @@
             onfocusout={onFocusout}>
             <p class="title">{$_('peers.title')}</p>
             <PeerList />
+            <RelaySearch />
         </div>
     </Popover>
 </span>
@@ -178,6 +181,9 @@
         box-sizing: border-box;
         padding: 1rem;
         width: min(20rem, calc(100vw - 2rem));
+        /* with the relay search below the peers it may be longer than a phone's screen */
+        max-height: calc(100dvh - 6rem);
+        overflow-y: auto;
         text-align: left;
     }
     .title {

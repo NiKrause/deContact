@@ -1,12 +1,14 @@
 <script>
     /**
      * @component Settings → Network: the peers, and how each is connected, as the header's
-     * toggletip lists them (PeerList.svelte), with the antenna in its colour.
+     * toggletip lists them (PeerList.svelte), with the antenna in its colour, and what the
+     * search for relays did (RelaySearch.svelte).
      */
     import ConnectionSignalOff from "carbon-icons-svelte/lib/ConnectionSignalOff.svelte";
     import ConnectionSignal from "carbon-icons-svelte/lib/ConnectionSignal.svelte";
     import { connectedPeers } from "../../stores.js";
     import PeerList from "./PeerList.svelte";
+    import RelaySearch from "./RelaySearch.svelte";
 </script>
 
 <div class="statistics" data-testid="network-peers">
@@ -17,7 +19,10 @@
             <ConnectionSignal class={$connectedPeers === 1 ? 'statusYellow' : 'statusGreen'} />
         {/if}
     </span>
-    <PeerList />
+    <div class="lists">
+        <PeerList />
+        <RelaySearch />
+    </div>
 </div>
 
 <style>
@@ -31,7 +36,11 @@
         display: flex;
         padding-top: 0.0625rem;
     }
-    .statistics :global(.peer-list) {
+    .lists {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
         flex: 1;
+        min-width: 0;
     }
 </style>

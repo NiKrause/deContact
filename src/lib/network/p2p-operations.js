@@ -8,6 +8,7 @@ import { LevelDatastore } from "datastore-level";
 import { get } from 'svelte/store';
 import { createLibp2pConfig, RELAY_TAGS } from "../../config.js";
 import { startPeerConnectivity } from "./peer-connectivity.js";
+import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
 import { watchPeers } from "./peer-watch.js";
 
 import {
@@ -201,7 +202,9 @@ export async function startNetwork() {
         }
     })
 
-    startPeerConnectivity(_libp2p, { webRTC: webRTCEnabled, relayTags: RELAY_TAGS })
+    // what the search for relays did, for the header's toggletip (relay-search.js)
+    watchRelaySearch(_libp2p, { relayTags: RELAY_TAGS })
+    startPeerConnectivity(_libp2p, { webRTC: webRTCEnabled, relayTags: RELAY_TAGS, onRelay: noteRelaySearch })
     _libp2p.services.alephRelays?.addEventListener('peer', (event) =>
         console.log(`relay from Aleph: ${event.detail.id} (${event.detail.multiaddrs.length} addresses)`))
 }
@@ -334,17 +337,20 @@ async function handleMessage(text, from) {
 
 /**
  * The end-to-end tests choose the relays of each browser (tests/TwoRelays.spec.js): in
- * localStorage `decontact.e2e.relays`, `{ use: [<relay multiaddr>], deny: [<relay peer id>] }`,
- * the relays to dial and the ones its network cannot reach. Only in a build for the tests: a
+ * localStorage `decontact.e2e.relays`, `{ use: [<relay multiaddr>], deny: [<relay peer id>], aleph: true }`,
+ * the relays to dial, the ones its network cannot reach, and whether to look on Aleph too (the
+ * test answers in Aleph's place). Only in a build for the tests: a
  * production build has neither the branch nor the key (scripts/test-hooks.js).
  */
 function testRelays() {
     if (import.meta.env.VITE_E2E !== 'true') return {}
     try {
-        const { use, deny } = JSON.parse(localStorage.getItem('decontact.e2e.relays') ?? '{}')
+        const { use, deny, aleph } = JSON.parse(localStorage.getItem('decontact.e2e.relays') ?? '{}')
         return {
             ...(Array.isArray(use) ? { relays: use } : {}),
-            ...(Array.isArray(deny) ? { denyPeers: deny } : {})
+            ...(Array.isArray(deny) ? { denyPeers: deny } : {}),
+            // Aleph's relays, whose answer the test gives (tests/RelaySearch.spec.js)
+            ...(aleph === true ? { alephRelays: true } : {})
         }
     } catch {
         return {}

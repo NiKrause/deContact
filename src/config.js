@@ -15,6 +15,7 @@ import { alephBootstrapDiscovery } from '@le-space/aleph-bootstrap'
 import { isInsecureWebSocketDial } from './lib/network/dial-policy.js'
 import { MAX_RELAY_RESERVATIONS } from './lib/network/peer-connectivity.js'
 import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announcements.js'
+import { observeAleph } from './lib/network/relay-search.js'
 
 const list = (value) => (value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
 const development = import.meta.env.MODE === 'development'
@@ -119,9 +120,16 @@ export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seed
             // (kept in localStorage as the signed registrations, verified again on load); Aleph
             // is asked behind them when that list is empty or six hours old, or when none of
             // them answers within 10 s. A service, not a peerDiscovery entry, so the app can
-            // listen to what it finds.
+            // listen to what it finds. Its fetch and its cache tell the header's toggletip what
+            // Aleph answered and what was remembered (relay-search.js).
             ...(alephRelays
-                ? { alephRelays: alephBootstrapDiscovery({ profile: ALEPH_RELAY_PROFILE, registrationId: ALEPH_RELAY_REGISTRATION }) }
+                ? {
+                      alephRelays: alephBootstrapDiscovery({
+                          profile: ALEPH_RELAY_PROFILE,
+                          registrationId: ALEPH_RELAY_REGISTRATION,
+                          ...observeAleph({ profile: ALEPH_RELAY_PROFILE, registrationId: ALEPH_RELAY_REGISTRATION })
+                      })
+                  }
                 : {})
         }
     }

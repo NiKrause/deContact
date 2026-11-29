@@ -1,3 +1,5 @@
+import { messageOf } from './relay-search.js'
+
 /**
  * How a deContact browser finds the other browsers, adapted from simple-todo:
  *
@@ -14,7 +16,9 @@
  *   still reaches us, and one relay going away leaves us reachable through the other.
  * - All of it is best effort and quiet: a relay that refuses, does not answer or goes away is
  *   asked again later (RESERVE_BACKOFF_MS, doubling), and a relay we know but lost is dialled
- *   again while we hold fewer reservations than we want. Nothing throws, nothing is shown.
+ *   again while we hold fewer reservations than we want. Nothing throws; what became of each
+ *   relay, and why a dial or a reservation failed, goes to `onRelay` (relay-search.js), which
+ *   the header's toggletip shows.
  */
 const CIRCUIT_RELAY_HOP_PROTOCOL = '/libp2p/circuit/relay/0.2.0/hop'
 const RETRY_INTERVAL_MS = 2_000
@@ -119,11 +123,17 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
 
 /**
  * @param {import('libp2p').Libp2p} libp2p
- * @param {{ webRTC?: boolean, relayTags?: string[] }} options relayTags: peer store tags of relays
- *   that bootstrap or Aleph discovery dial themselves; such peers are not dialled here
+ * @param {{
+ *   webRTC?: boolean,
+ *   relayTags?: string[],
+ *   onRelay?: (event: { kind: 'relay', peer: string, state: 'unreachable' | 'refused' | 'no-hop', at: number, error?: string }) => void
+ * }} options relayTags: peer store tags of relays that bootstrap or Aleph discovery dial
+ *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why
  * @returns {() => void} stop
  */
-export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } = {}) {
+export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {} } = {}) {
+    const note = (peer, state, error) =>
+        onRelay({ kind: 'relay', peer, state, at: Date.now(), ...(error ? { error: messageOf(error) } : {}) })
     const ownId = libp2p.peerId.toString()
     /** @type {Map<string, { peer: any, multiaddrs: any[], dialing: boolean, lastAttempt: number, lastSeen: number }>} */
     const discovered = new Map()
@@ -228,6 +238,7 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
             return 'reserved'
         } catch (e) {
             console.log(`relay ${relayId} refused a reservation:`, e?.message)
+            note(relayId, 'refused', e)
             return 'refused'
         } finally {
             clearTimeout(timer)
@@ -236,6 +247,8 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
 
     function afterAttempt(relayId, outcome) {
         reservations.delete(relayId)
+        // a slot that came is seen in our addresses (relay-search.js watchRelaySearch)
+        if (outcome === 'no-hop') note(relayId, 'no-hop')
         if (outcome === 'reserved') {
             failures.delete(relayId)
             retryAt.delete(relayId)
@@ -273,6 +286,7 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [] } 
                 .catch((e) => {
                     failures.set(relayId, count)
                     console.log(`relay ${relayId} is not reachable:`, e?.message)
+                    note(relayId, 'unreachable', e)
                 })
         }
     }
