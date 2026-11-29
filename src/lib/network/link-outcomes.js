@@ -27,7 +27,7 @@ export function nameOf(card) {
 }
 
 /** a card of `did`, not our placeholder for it nor an answer of "request canceled" */
-function isCardOf(card, did) {
+export function isCardOf(card, did) {
     if (card?.owner !== did) return false
     if (card.firstName === 'invited' && card.lastName === did) return false
     return card.firstName !== 'request canceled'
@@ -137,6 +137,18 @@ export function createLinkOutcomes() {
          */
         asked(did, token) {
             return emit({ kind: 'asked', did, token })
+        },
+        /**
+         * Whether a code we showed still waits for the card of `did`: its 'complete' will say
+         * that it arrived (arrivals.js leaves it to that).
+         *
+         * @param {string} did
+         */
+        expects(did, now = Date.now()) {
+            for (const entry of links.values()) {
+                if (entry.did === did && entry.twoWay && !entry.complete && current(entry, now)) return true
+            }
+            return false
         },
         /**
          * The two-way exchanges given and not complete yet, newest first: Exchange says whose

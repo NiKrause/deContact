@@ -139,6 +139,21 @@ describe('a two-way exchange', () => {
 		expect(outcomes.bookChanged([bobsCard()], now + 1000)).toEqual([]);
 	});
 
+	it('is expected until it arrives: no other notice says the same (arrivals.js)', () => {
+		const { outcomes } = track();
+		outcomes.accepted(token, bob, { twoWay: true, expiresAt: now + 1000 });
+		expect(outcomes.expects(bob, now)).toBe(true);
+		expect(outcomes.expects(dave, now)).toBe(false);
+		outcomes.given(token);
+		outcomes.bookChanged([bobsCard()], now);
+		expect(outcomes.expects(bob, now)).toBe(false);
+		// a one-way code waits for no card, nor does one that expired
+		outcomes.accepted(later, dave, { expiresAt: now + 1000 });
+		expect(outcomes.expects(dave, now)).toBe(false);
+		outcomes.accepted('1.third', dave, { twoWay: true, expiresAt: now + 1000 });
+		expect(outcomes.expects(dave, now + 1000)).toBe(false);
+	});
+
 	it('lists the newest first', () => {
 		const { outcomes } = track();
 		for (const [each, did] of [

@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addVirtualAuthenticator, contactAddressOf, createAddressBook, askByAddress } from './helpers/passkeys.js';
+import { addVirtualAuthenticator, contactAddressOf, createAddressBook, askByAddress, listedContacts } from './helpers/passkeys.js';
 
 // The other specs only click through the dialogs. This one checks that each address
 // really ends up in the other address book, and logs which way it travelled:
@@ -7,6 +7,8 @@ import { addVirtualAuthenticator, contactAddressOf, createAddressBook, askByAddr
 //   replica of both books either way.
 // - WebRTC off: the browsers only meet through the relay; the address has to come from
 //   the relay's replica or over the relayed circuit.
+// Each learns it at once, without a reload (#99): a notice names the other, and the list
+// under Contacts shows them.
 // Afterwards Alice's card in Bob's book names her device (devices.js), so her DID alone,
 // without the device of a QR code, reaches her.
 
@@ -21,6 +23,8 @@ for (const webRTC of [true, false]) {
 		const alice = await startPerson(browser, people.alice, { webRTC });
 		const bob = await startPerson(browser, people.bob, { webRTC });
 		try {
+			// a reload would lose this: what follows happens in the page as it is
+			for (const person of [alice, bob]) await person.page.evaluate(() => (window.__sameDocument = true));
 			await askByAddress(bob.page, await contactAddressOf(alice.page));
 
 			// Alice is asked and answers; Bob is asked back and answers
@@ -41,6 +45,16 @@ for (const webRTC of [true, false]) {
 				console.log(`[${label}] Bob's dials: ${JSON.stringify([...new Set(bob.dials)].slice(0, 8), null, 1)}`);
 				if (!webRTC) expect(path.connections.filter((c) => c.startsWith('webrtc'))).toEqual([]);
 			}
+
+			await test.step('each is told, and sees the other in the list, without a reload (#99)', async () => {
+				for (const [person, other] of [[alice, people.bob], [bob, people.alice]]) {
+					const name = `${other.first} ${other.last}`;
+					await expect(person.page.getByTestId('exchange-notice-complete').filter({ hasText: name }))
+						.toContainText(`${name}'s business card is in your contacts`, { timeout: 30000 });
+					await expect.poll(async () => (await listedContacts(person.page)).join(' | '), { timeout: 30000 }).toContain(name);
+					expect(await person.page.evaluate(() => window.__sameDocument)).toBe(true);
+				}
+			});
 
 			// her card names her device; his request by her DID alone goes there
 			const alicesPeer = await alice.page.evaluate(() => window.helia.libp2p.peerId.toString());

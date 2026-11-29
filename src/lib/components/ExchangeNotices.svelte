@@ -7,12 +7,14 @@
      * - for a two-way code, a second one, "Bob Stromwerk's business card is in your contacts",
      *   once theirs arrived, with a link to it. It stays until it is closed or followed: a
      *   notice with something to do has no timer (WCAG 2.2.1).
+     * - the same notice for any other contact whose card arrived (arrivals.js, #99): their
+     *   answer to our request, their card from a relay.
      * A phone with a vibration motor gives a short buzz. A screen reader hears them through
      * the live region they are in. No more than MAX at a time, the newest on top.
      */
     import { onMount } from "svelte";
     import { ToastNotification } from "carbon-components-svelte";
-    import { onLinkOutcome } from "#lib/network/p2p-operations.js";
+    import { onContactArrived, onLinkOutcome } from "#lib/network/p2p-operations.js";
     import { selectedRowIds } from "../../stores.js";
     import { _ } from "#lib/i18n/index.js";
 
@@ -21,15 +23,27 @@
     /** what each event feels like in the hand: one buzz when the code worked, two when theirs arrived */
     const VIBRATION = { given: 200, complete: [100, 80, 100] };
 
-    /** @type {Array<{ key: number, kind: 'given' | 'complete', token: string, name?: string, id?: string }>} */
+    /** @type {Array<{ key: number, kind: 'given' | 'complete', token?: string, name?: string, id?: string }>} */
     let notices = $state([]);
     let next = 0;
 
-    onMount(() => onLinkOutcome((event) => {
-        if (event.kind !== "given" && event.kind !== "complete") return;
-        notices = [{ key: ++next, kind: event.kind, token: event.token, name: event.name, id: event.id }, ...notices].slice(0, MAX);
-        vibrate(VIBRATION[event.kind]);
-    }));
+    /** @param {'given' | 'complete'} kind */
+    function show(kind, { token, name, id }) {
+        notices = [{ key: ++next, kind, token, name, id }, ...notices].slice(0, MAX);
+        vibrate(VIBRATION[kind]);
+    }
+
+    onMount(() => {
+        const stopOutcomes = onLinkOutcome((event) => {
+            if (event.kind === "given" || event.kind === "complete") show(event.kind, event);
+        });
+        // a card that came some other way says the same as one a code of ours brought back
+        const stopArrivals = onContactArrived((event) => show("complete", event));
+        return () => {
+            stopOutcomes();
+            stopArrivals();
+        };
+    });
 
     /** where the device can (a phone's browser, mostly) and is allowed to */
     function vibrate(pattern) {
