@@ -155,12 +155,15 @@ export async function addCard(page, { first, last, city = 'Example City' }) {
 
 /**
  * Asks somebody for their card by their contact address, as a person does without a camera:
- * Exchange → "Paste a contact address instead" → Ask (#110).
+ * Exchange → "Paste a copied code instead" → Ask (#110). The field says what goes in.
  */
 export async function askByAddress(page, address) {
 	await page.getByRole('link', { name: 'Exchange' }).click();
 	const field = page.getByTestId('scan-field');
-	if (!(await field.isVisible())) await page.getByRole('button', { name: 'Paste a contact address instead' }).click();
+	if (!(await field.isVisible())) await page.getByRole('button', { name: 'Paste a copied code instead' }).click();
+	await expect(page.getByRole('textbox', { name: 'Copied code' })).toHaveAccessibleDescription(
+		'You get this text when somebody taps the QR code under “Show my code” and sends it to you.'
+	);
 	await field.fill(address);
 	await page.getByRole('button', { name: 'Ask', exact: true }).click();
 }

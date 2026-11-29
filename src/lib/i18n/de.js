@@ -206,8 +206,11 @@ export default {
 		fillCardNow: 'Jetzt ausfüllen',
 		showCode: 'Meinen Code zeigen',
 		scan: 'Code scannen',
-		paste: 'Stattdessen eine Kontaktadresse einfügen',
-		pasteLabel: 'Kontaktadresse',
+		// der Text eines QR-Codes, den jemand mit einem Tipp darauf kopiert und geschickt hat (contact-address.js)
+		paste: 'Stattdessen einen kopierten Code einfügen',
+		pasteLabel: 'Kopierter Code',
+		pastePlaceholder: 'Beginnt mit did:key: oder https://',
+		pasteHelp: 'Den Text bekommst du, wenn jemand bei „Meinen Code zeigen“ auf den QR-Code tippt und ihn dir schickt.',
 		ask: 'Anfragen'
 	},
 	home: {
@@ -230,8 +233,8 @@ export default {
 	scanner: {
 		label: 'QR-Code eines Kontakts scannen',
 		close: 'Schließen',
-		unsupported: 'Dieser Browser kann keine Kamera öffnen. Füge die Kontaktadresse stattdessen ins Feld ein.',
-		insecure: 'Eine Kamera ist nur auf einer sicheren Seite (https) erlaubt. Füge die Kontaktadresse stattdessen ins Feld ein.',
+		unsupported: 'Dieser Browser kann keine Kamera öffnen. Füge stattdessen einen kopierten Code ein.',
+		insecure: 'Eine Kamera ist nur auf einer sicheren Seite (https) erlaubt. Füge stattdessen einen kopierten Code ein.',
 		denied: 'Die Kamera wurde abgelehnt. Erlaube sie in der Adressleiste und drücke noch einmal auf Scannen.',
 		noDevice: 'Keine Kamera hat geantwortet. Falls eine andere App sie benutzt, schließe diese zuerst.',
 		starting: 'Kamera wird gestartet …',
@@ -239,8 +242,7 @@ export default {
 		stillLooking: 'Suche weiter … {attempts} Versuche. Geh etwas näher heran und vermeide Spiegelungen.',
 		notContact: 'Das ist kein deContact-Kontakt und keine Einladung.',
 		animated: 'Bewegter Code: Teil {received} von {total}. Weiter ruhig halten.',
-		animatedUnknown: 'Bewegter Code. Weiter ruhig halten.',
-		hint: 'Mit der Kamera scannen, oder eine Kontaktadresse einfügen und auf Scannen drücken'
+		animatedUnknown: 'Bewegter Code. Weiter ruhig halten.'
 	},
 	toast: {
 		success: 'Erledigt',
@@ -356,7 +358,7 @@ export default {
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
-		copyAddress: 'Tippe auf den Code, um die Kontaktadresse zu kopieren',
+		copyAddress: 'Tippe auf den Code, um ihn als Text zu kopieren, zum Beispiel für einen Messenger',
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
 		letThemAsk: 'Erst anfragen lassen',
@@ -548,7 +550,7 @@ export default {
 		contactDeleted: '{name} gelöscht.',
 		contactDeletedNameless: 'Gelöscht.',
 		invitationCopied: 'Einladungslink kopiert.',
-		addressCopied: 'Kontaktadresse kopiert.',
+		addressCopied: 'Code kopiert. Die andere Person fügt ihn bei Austausch ein.',
 		cardAddressCopied: 'Adresse kopiert.',
 		cardTooLong: 'Nicht gespeichert: Ein Feld ist zu lang. Es ist im Formular markiert.',
 		noteSaved: 'Notiz gespeichert.',
@@ -556,8 +558,8 @@ export default {
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
 		requestNotDelivered: 'Noch nicht erreicht. Die App versucht es weiter, solange sie offen ist.',
-		noDevice: 'Diese Adresse nennt kein Gerät. Scanne den QR-Code der Person, die du fragen willst.',
-		noContactAddress: 'Das ist keine Kontaktadresse. Scanne den QR-Code der Person, die du fragen willst.',
+		noDevice: 'Dieser Code nennt kein Gerät. Scanne den QR-Code der Person, die du fragen willst.',
+		noContactAddress: 'Das ist kein deContact-Code. Scanne den QR-Code der Person, die du fragen willst.',
 		cardWritten: 'Deine Visitenkarte ist unterwegs zu {name}.',
 		cardWrittenNameless: 'Deine Visitenkarte ist unterwegs.',
 		requestDeclined: 'Abgelehnt. Die Person bekommt deine Visitenkarte nicht.',

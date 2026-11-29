@@ -192,7 +192,7 @@ test('the QR dialog says what the code does, and shows the contact address for a
 			await expect(page.getByRole('radio', { name: 'Let them ask first' })).toBeChecked();
 			await expect(summary).toHaveText(QR_SUMMARY.ask);
 			await expect(page.getByRole('checkbox', { name: 'Also ask for their contact details' })).toHaveCount(0);
-			await expect(page.getByText('Tap the code to copy the contact address', { exact: true })).toBeVisible();
+			await expect(page.getByText('Tap the code to copy it as text, e.g. for a messenger', { exact: true })).toBeVisible();
 			await expect(qrCode).toHaveAttribute('alt', new RegExp(`^${alice.did}\\?peer=`));
 			expect(await qrCode.getAttribute('alt')).not.toContain('onBoardingToken');
 		});

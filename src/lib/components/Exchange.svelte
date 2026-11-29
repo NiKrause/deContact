@@ -2,9 +2,9 @@
     /**
      * @component The start screen (#110): what deContact is used for at a stand. One status
      * line, the exchanges still waiting, and two big buttons at the bottom, under the thumb:
-     * "Show my code" and "Scan a code", each one tap from opening the app. A contact address
-     * can still be pasted ("Paste a contact address instead"): the camera's dialog belongs to
-     * <qr-scanner> and has no room for it.
+     * "Show my code" and "Scan a code", each one tap from opening the app. The text of a code
+     * can still be pasted ("Paste a copied code instead"), as somebody sends it who tapped their
+     * own code to copy it: the camera's dialog belongs to <qr-scanner> and has no room for it.
      */
     import { Button, TextInput } from "carbon-components-svelte";
     import QrCode from "carbon-icons-svelte/lib/QrCode.svelte";
@@ -124,9 +124,13 @@
     <div class="spacer"></div>
 
     {#if pasting}
+        <!-- what goes in, said under the row: as Carbon's helper text it would push Ask down -->
         <form class="paste" onsubmit={(event) => { event.preventDefault(); ask(); }}>
-            <TextInput data-testid="scan-field" labelText={$_("exchange.pasteLabel")} placeholder={$_("scanner.hint")} bind:value={pasted} />
-            <Button type="submit" kind="secondary" disabled={!pasted.trim()}>{$_("exchange.ask")}</Button>
+            <div class="paste-row">
+                <TextInput data-testid="scan-field" labelText={$_("exchange.pasteLabel")} placeholder={$_("exchange.pastePlaceholder")} aria-describedby="paste-help" bind:value={pasted} />
+                <Button type="submit" kind="secondary" disabled={!pasted.trim()}>{$_("exchange.ask")}</Button>
+            </div>
+            <p class="bx--form__helper-text" id="paste-help">{$_("exchange.pasteHelp")}</p>
         </form>
     {/if}
 
@@ -197,7 +201,7 @@
     .spacer {
         flex: 1 1 auto;
     }
-    .paste {
+    .paste-row {
         display: flex;
         align-items: flex-end;
         gap: 0.5rem;
