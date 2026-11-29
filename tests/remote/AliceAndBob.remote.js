@@ -9,8 +9,8 @@ import { fillOnboardingCard, invitationLink, openLink, times } from '../helpers/
 // 1. Bob opens Alice's invitation link: both cards arrive; Alice moves and Bob gets her new
 //    address; then Bob's app is closed while she moves again, and her browser is gone
 //    before his comes back: the new address can only come from a relay.
-// 2. The inviter is offline (tests/OfflineInvitation.spec.js): not built yet, so marked
-//    test.fail(); what fails today is checked softly.
+// 2. The inviter is offline (tests/OfflineInvitation.spec.js): not built yet, so test.fixme,
+//    skipped (#163); what failed on 2026-11-29 (Bob on a VM) is checked softly.
 // The relays' HTTP API is not asked: the deployed app has no test hook, and a relay found
 // through Aleph is not ours to ask. Where the suite waits for an entry on its relay, these
 // tests give the relays time instead (RELAY_TIME_MS).
@@ -77,9 +77,8 @@ test('Alice here, Bob on another network: the link, both cards, and her moves, a
 	}
 });
 
-test('the inviter is offline: Bob gets her card and shares his, and back online she has it', async ({ browser, bobBrowser }) => {
-	// not built yet: what fails is checked softly, as in tests/OfflineInvitation.spec.js
-	test.fail();
+// not built yet (#163): skipped, so the VM is not paid for a known result
+test.fixme('the inviter is offline: Bob gets her card and shares his, and back online she has it', async ({ browser, bobBrowser }) => {
 	test.setTimeout(900000);
 	const alice = await newPerson(browser, people.alice);
 	let bob;

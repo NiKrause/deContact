@@ -13,12 +13,13 @@ import { fillOnboardingCard, invitationLink, names, openLink } from './helpers/o
 // 4. Alice's app is back: Bob's card is in her book, nobody was asked, and her card for
 //    him is on the relay, where his app finds it when it is back.
 //
-// NOT BUILT YET, so the test is marked test.fail(). Today Alice's own device checks the
+// NOT BUILT YET, so the test is test.fixme, skipped: the concept and its open questions are
+// #163, and nothing is decided. Today Alice's own device checks the
 // link's one-time token (in its localStorage) and answers Bob over /decontact/request/1.0.0
 // (contact-protocol.js): only her device can read her card, which is sealed to her, and
 // sign an invitation for Bob's DID. The relay keeps both books, but nothing in them Bob or
-// Alice could use. What fails today is checked softly (expect.soft), so that the test runs
-// to its end:
+// Alice could use. What failed in the runs of 2026-11-28 is checked softly (expect.soft), so
+// that the test runs to its end:
 // - steps 1 and 3: a book reaches the relay only in part while its owner is alone: the
 //   relay held the first entry of Alice's book, not a later one (two runs on 2026-11-28), which reach
 //   it once another peer has the book open (orbitdb-relay#10, passive writer-to-relay
@@ -27,8 +28,8 @@ import { fillOnboardingCard, invitationLink, names, openLink } from './helpers/o
 //   "The business card of the person who invited you is on its way…";
 // - step 4: Bob's card is not in her book, and her card for him is not on the relay: his
 //   request never reached her device.
-// Everything else works today and is checked as usual. When the feature is there: remove
-// test.fail(), and in step 3 replace the fixed wait by a check that the relay holds what
+// Everything else works today and is checked as usual. When the feature is there: make it a
+// plain test again, and in step 3 replace the fixed wait by a check that the relay holds what
 // Bob's app leaves for Alice.
 
 const relayHttp = `http://127.0.0.1:${process.env.E2E_RELAY_HTTP_PORT || '29300'}`;
@@ -38,9 +39,7 @@ const people = {
 };
 const fullName = (person) => `${person.first} ${person.last}`;
 
-test('the inviter is offline: Bob gets her card and shares his, and back online she has it', async ({ browser }) => {
-	// not built yet: see above
-	test.fail();
+test.fixme('the inviter is offline: Bob gets her card and shares his, and back online she has it', async ({ browser }) => {
 	test.setTimeout(480000);
 	const alice = await newPerson(browser, people.alice);
 	let bob;
