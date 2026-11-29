@@ -2,11 +2,13 @@ import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, newPerson, strayPasskey } from './helpers/passkeys.js';
 import { invitationLink, openLink } from './helpers/onboarding.js';
 import { checkEveryWidth } from './helpers/axe.js';
+import { SETTINGS_SECTIONS, openSettings } from './helpers/settings.js';
 
 // What a screen reader, a keyboard or weak eyes meet on each screen: axe-core with the rules
 // of WCAG 2.1 A and AA, in English and German, at the width of each device of #110, light and
 // dark. Each screen is checked as it is shown; one finding fails the test, and all of them
-// are listed. The screens are the four places of #110 (Exchange, Contacts, My card, Settings).
+// are listed. The screens are the four places of #110 (Exchange, Contacts, My card, Settings),
+// and each section of Settings.
 // Not covered: the camera (<qr-scanner>), which needs a camera, and the passkey step dialog
 // (<passkey-step-dialog>), which shows only during a passkey prompt.
 
@@ -82,6 +84,11 @@ test("the app's screens, the QR code and the invitation form", async ({ browser 
 					await page.getByRole('link', { name }).click();
 					await expect(page.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
 					await checkEveryWidth(page, `${name} (${language})`);
+				}
+				// each section of Settings: on a phone a page of its own, beside the list from the open Fold on
+				for (const section of SETTINGS_SECTIONS) {
+					await openSettings(page, section);
+					await checkEveryWidth(page, `Settings, ${section} (${language})`);
 				}
 				await page.getByRole('link', { name: tabs[language][0] }).click();
 				await page.getByRole('button', { name: language === 'de' ? 'Meinen Code zeigen' : 'Show my code' }).click();

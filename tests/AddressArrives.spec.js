@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, contactAddressOf, createAddressBook, askByAddress, listedContacts } from './helpers/passkeys.js';
+import { openSettings } from './helpers/settings.js';
 
 // The other specs only click through the dialogs. This one checks that each address
 // really ends up in the other address book, and logs which way it travelled:
@@ -84,7 +85,7 @@ async function startPerson(browser, person, { webRTC }) {
 	await addVirtualAuthenticator(page);
 	await page.goto(process.env.PAGE_URL);
 	await createAddressBook(page, person.first);
-	await page.getByRole('link', { name: 'Settings' }).click();
+	await openSettings(page, 'developer');
 	const didField = page.getByLabel('DID', { exact: true });
 	await expect(didField).not.toHaveValue('');
 	const did = await didField.inputValue();

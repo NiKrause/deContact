@@ -1,7 +1,8 @@
 <script>
     /**
      * The app's four places (#110), each at its own address: Exchange (#/), Contacts
-     * (#/contacts), My card (#/card) and Settings (#/settings), reached through MainNav.
+     * (#/contacts), My card (#/card) and Settings (#/settings, a section at
+     * #/settings/<section>), reached through MainNav.
      */
     import { Button, ToastNotification } from "carbon-components-svelte";
     import ArrowLeft from "carbon-icons-svelte/lib/ArrowLeft.svelte";
@@ -56,7 +57,7 @@
 
 <div class="shell">
     <MainNav {place} />
-    <main class="content place" class:wide={place === "contacts"} data-testid="place-{place}">
+    <main class="content place" class:wide={place === "contacts" || place === "settings"} data-testid="place-{place}">
         {#if place === "exchange"}
             <Exchange />
         {:else if place === "contacts"}
@@ -84,7 +85,8 @@
             <div class="place-head"><h2>{$_("nav.card")}</h2></div>
             <MyCard />
         {:else}
-            <div class="place-head"><h2>{$_("nav.settings")}</h2></div>
+            <!-- a list of sections, each at its own address (#/settings/circles): on a phone the
+                 list or a section, from the open Fold on side by side, as Contacts (#110) -->
             <Settings />
         {/if}
         {#if $showNotification}

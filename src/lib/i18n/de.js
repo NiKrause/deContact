@@ -149,7 +149,6 @@ export default {
 		}
 	},
 	circles: {
-		title: 'Kreise',
 		hint: 'Jeder Kontakt kann in einem Kreis sein und bekommt nur die Felder deiner Visitenkarte, die sein Kreis zeigt. Dein Name steht immer darauf.',
 		newCircle: 'Kreis {n}',
 		nameOf: 'Name von Kreis {n}',
@@ -476,7 +475,6 @@ export default {
 		noVault: 'Diese Datei enthält keinen deContact-Tresor.'
 	},
 	passkeys: {
-		title: 'Passkeys und Wiederherstellungswörter',
 		hint: 'Alle öffnen denselben Tresor und damit dieselbe Identität und dasselbe Adressbuch.',
 		recoveryWords: 'Wiederherstellungswörter',
 		openedNow: '{label} (in dieser Sitzung geöffnet)',
@@ -554,11 +552,38 @@ export default {
 		peerIdHelp: 'Jedes Gerät hat eine eigene Peer-ID, unabhängig von deiner Identität',
 		peers: 'Verbundene Peers',
 		peersHelp: 'So viele Peers sind gerade mit unserem Peer-to-Peer-Netzwerk verbunden',
-		network: 'Netzwerk',
 		webrtc: 'WebRTC (gilt nach dem Neuladen)',
 		dropFollowers: 'Gefolgte und Follower-DBs löschen',
 		dropAddressBook: 'Adress-DB löschen',
-		developer: 'Entwicklung',
+		sections: {
+			appearance: 'Darstellung',
+			security: 'Passkeys und Wiederherstellung',
+			circles: 'Kreise',
+			network: 'Netzwerk',
+			developer: 'Entwicklung'
+		},
+		sectionsLabel: 'Bereiche der Einstellungen',
+		back: 'Alle Einstellungen',
+		state: {
+			appearance: '{language} · {theme} · {accent}',
+			theme: {
+				system: 'hell oder dunkel wie das Gerät',
+				light: 'Hell',
+				dark: 'Dunkel'
+			},
+			security: '{passkeys} · {words}',
+			passkeys: { one: '{count} Passkey', other: '{count} Passkeys' },
+			words: 'Wiederherstellungswörter eingerichtet',
+			noWords: 'keine Wiederherstellungswörter',
+			notSecured: 'Noch nicht gesichert: nur in diesem Tab',
+			circles: '{circles} · neue Codes: {newCodes}',
+			circleCount: { one: '{count} Kreis', other: '{count} Kreise' },
+			wholeCard: 'deine ganze Visitenkarte',
+			network: '{peers} · {webrtc}',
+			webrtcOn: 'WebRTC an',
+			webrtcOff: 'WebRTC aus',
+			developer: 'DID, Peer-ID, Datenbanken löschen'
+		},
 		drop: 'Löschen',
 		dropFollowersTitle: 'Die Kopien fremder Adressbücher löschen?',
 		dropFollowersText: 'Dieses Gerät vergisst seine Kopien der Adressbücher deiner Kontakte. Deine eigene Visitenkarte und deine Passkeys bleiben.',

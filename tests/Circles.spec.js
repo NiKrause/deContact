@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { openSettings } from './helpers/settings.js';
 
 // Circles (#100): a contact gets what their circle shows.
 // 1. Alice's card has a home address, a private and a work email.
@@ -95,7 +96,7 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 			await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect(page.getByTestId('my-card-details')).toContainText('alice@example.com');
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'circles');
 			const settings = page.getByTestId('circle-settings');
 			await expect(settings.getByRole('columnheader')).toHaveText(['Field', 'Family', 'Friends', 'Acquaintances', 'Business']);
 			// a new address book: a new code gives the whole card
@@ -128,7 +129,7 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 
 		await test.step('Alice lets Business see her home address: Carol gets it', async () => {
 			const { page } = alice;
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'circles');
 			const settings = page.getByTestId('circle-settings');
 			await settings.getByRole('checkbox', { name: 'Business sees Address · Home' }).check();
 			await settings.getByRole('button', { name: 'Save circles' }).click();

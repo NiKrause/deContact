@@ -18,6 +18,7 @@ import { madeUpPortrait, usePhoto } from './helpers/portrait.js';
 import { qrVideo } from './helpers/qr-video.js';
 import { SCREENSHOTS, SCREENSHOT_SIZES, screenshotFile } from '../src/lib/web-manifest.js';
 import { DEVICES, LOOKS, size } from './helpers/devices.js';
+import { openSettings } from './helpers/settings.js';
 
 // A tour of every screen, saved as a screenshot at each reference width of #110
 // (helpers/devices.js), light and dark, so a change to the UI can be compared before and
@@ -166,7 +167,13 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 			await shoot(page, '06-exchange', 'Exchange, the start screen');
 			await columnBesideRail(page, 'Exchange');
 			await openTab(page, 'Settings');
-			await shoot(page, '07-settings', 'Settings');
+			await shoot(page, '07-settings', 'Settings: the list, beside it Appearance from the open Fold on');
+			// each other section (#110): on a phone a page of its own, beside the list from the open Fold on
+			for (const section of ['security', 'circles', 'network', 'developer']) {
+				await openSettings(page, section);
+				await shoot(page, `07-settings-${section}`, `Settings, ${section}`);
+			}
+			await openTab(page, 'Settings');
 			await columnBesideRail(page, 'Settings');
 			// the longer German labels (Meine Visitenkarte) fit the rail and the navigation below
 			await page.getByTestId('language-de').click();

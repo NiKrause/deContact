@@ -4,6 +4,7 @@ import path from 'node:path';
 import { newPerson } from './helpers/passkeys.js';
 import { checkEveryWidth } from './helpers/axe.js';
 import { shortId } from '../src/lib/network/peer-list.js';
+import { openSettings } from './helpers/settings.js';
 
 // What the search for relays did, under the connected peers in the header's toggletip and in
 // Settings → Network (lib/network/relay-search.js, RelaySearch.svelte). The suite's build does
@@ -117,7 +118,7 @@ test('Aleph answers with a registration from yesterday: none current, and is the
 		await page.screenshot({ path: test.info().outputPath('relay-search-clock.png') });
 		await page.keyboard.press('Escape');
 
-		await page.getByRole('link', { name: 'Settings' }).click();
+		await openSettings(page, 'network');
 		const network = page.getByTestId('network-peers');
 		await expect(network.getByTestId('relay-search-aleph')).toContainText('Registrations: 1; current: 0');
 		await expect(network.getByTestId('relay-search-clock')).toBeVisible();

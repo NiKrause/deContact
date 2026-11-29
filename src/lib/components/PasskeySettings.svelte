@@ -81,8 +81,8 @@
     }
 </script>
 
-<section class="passkeys" data-testid="passkey-settings">
-    <h4>{$_('passkeys.title')}</h4>
+<!-- under the heading of Settings → Passkeys and recovery (Settings.svelte) -->
+<div class="passkeys" data-testid="passkey-settings">
     <p class="hint">{$_('passkeys.hint')}</p>
 
     <ul class="slots">
@@ -127,14 +127,13 @@
     {/if}
 
     {#if problem}<p class="problem" role="alert">{problem()}</p>{/if}
-</section>
+</div>
 
 <style>
     .passkeys {
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
-        margin-bottom: 40px;
     }
     .slots li {
         display: flex;

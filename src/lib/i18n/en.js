@@ -156,7 +156,6 @@ export default {
 	},
 	// circles (#100): which fields of our card a group of contacts sees
 	circles: {
-		title: 'Circles',
 		hint: 'Each contact can be in a circle, and gets only the fields of your business card that their circle shows. Your name is always on it.',
 		newCircle: 'Circle {n}',
 		nameOf: 'Name of circle {n}',
@@ -501,7 +500,6 @@ export default {
 		noVault: 'This file holds no deContact vault.'
 	},
 	passkeys: {
-		title: 'Passkeys and recovery words',
 		hint: 'Each of them opens the same vault, and with it the same identity and address book.',
 		recoveryWords: 'Recovery words',
 		openedNow: '{label} (opened this session)',
@@ -579,12 +577,42 @@ export default {
 		peerIdHelp: 'Every device has a unique peer id independent from your identity',
 		peers: 'Connected Peers',
 		peersHelp: 'This is the amount of peers which are connected in our peer-to-peer network',
-		network: 'Network',
 		webrtc: 'WebRTC (applies after reload)',
 		dropFollowers: 'Drop Followed & Follower DBs',
 		dropAddressBook: 'Drop AddressDB',
-		// collapsed at the bottom: what only a developer needs (#110)
-		developer: 'Developer',
+		// the sections of Settings, each a page of its own (#110)
+		sections: {
+			appearance: 'Appearance',
+			security: 'Passkeys and recovery',
+			circles: 'Circles',
+			network: 'Network',
+			// what only a developer needs
+			developer: 'Developer'
+		},
+		sectionsLabel: 'Sections of Settings',
+		// back to the list, where it is not beside the section
+		back: 'All settings',
+		// the line under each section in the list: where it stands
+		state: {
+			appearance: '{language} · {theme} · {accent}',
+			theme: {
+				system: 'light or dark as the device',
+				light: 'Light',
+				dark: 'Dark'
+			},
+			security: '{passkeys} · {words}',
+			passkeys: { one: '{count} passkey', other: '{count} passkeys' },
+			words: 'recovery words set up',
+			noWords: 'no recovery words',
+			notSecured: 'Not secured yet: this tab only',
+			circles: '{circles} · new codes: {newCodes}',
+			circleCount: { one: '{count} circle', other: '{count} circles' },
+			wholeCard: 'your whole card',
+			network: '{peers} · {webrtc}',
+			webrtcOn: 'WebRTC on',
+			webrtcOff: 'WebRTC off',
+			developer: 'DID, peer id, dropping the databases'
+		},
 		drop: 'Drop',
 		dropFollowersTitle: 'Drop the copies of other address books?',
 		dropFollowersText: "This device forgets its copies of your contacts' address books. Your own business card and your passkeys stay.",

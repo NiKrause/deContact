@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, contactAddressOf, createAddressBook, askByAddress, editMyCard } from './helpers/passkeys.js';
+import { openSettings } from './helpers/settings.js';
 /** the console of both pages */
 const lines = [];
 
@@ -138,7 +139,7 @@ async function initializeNewPage(browser, user) {
 		await addVirtualAuthenticator(page);
 		await page.goto(page_url);
 		await createAddressBook(page, user.identity);
-		await page.getByRole('link', { name: 'Settings' }).click();
+		await openSettings(page, 'developer');
 		// the DID appears once OrbitDB has started
 		await expect(page.getByLabel('DID', { exact: true })).not.toHaveValue('', { timeout: 30000 });
 		user.did = await page.getByLabel('DID', { exact: true }).inputValue();

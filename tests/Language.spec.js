@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, contactAddressOf, didOf, newPerson, names, recordCeremonies, takeCeremonies, askByAddress } from './helpers/passkeys.js';
+import { openSettings } from './helpers/settings.js';
 
 // The app in English and German (#89). The suite runs its browsers in en-US
 // (playwright.config.js); here the language comes from the browser, from the switch in
@@ -73,7 +74,10 @@ test('German after switching in Settings: kept after a reload, and in the reques
 		await test.step('Alice switches to German', async () => {
 			expect(await htmlLang(alice.page)).toBe('en');
 			await switchToGermanInSettings(alice.page);
-			await expect(alice.page.getByText('Passkeys und Wiederherstellungswörter')).toBeVisible();
+			// the list of Settings, and a section, in German
+			await expect(alice.page.getByTestId('settings-row-security')).toContainText('Passkeys und Wiederherstellung');
+			await openSettings(alice.page, 'developer');
+			await expect(alice.page.getByRole('heading', { name: 'Entwicklung', level: 3 })).toBeVisible();
 			await expect(alice.page.getByLabel('DID', { exact: true })).toHaveValue(alice.did);
 		});
 
