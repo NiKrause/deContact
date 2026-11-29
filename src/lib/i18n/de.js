@@ -98,6 +98,30 @@ export default {
 		copied: 'Peer-ID kopiert',
 		copyFailed: 'Kopieren fehlgeschlagen'
 	},
+	// was die Suche nach Relays getan hat: im Tooltip der Antenne und unter Einstellungen → Netzwerk
+	// (lib/network/relay-search.js, RelaySearch.svelte); Fehlermeldungen kommen so, wie Browser
+	// oder libp2p sie geben
+	relaySearch: {
+		title: 'Relay-Suche',
+		remembered: { one: 'Von früher gemerkt: {count} Relay', other: 'Von früher gemerkt: {count} Relays' },
+		alephNotAsked: 'Aleph noch nicht gefragt',
+		alephAsking: 'Aleph wird gefragt … seit {time}',
+		alephFailed: 'Aleph nicht erreichbar ({time}): {error}',
+		alephStatus: 'Aleph antwortete mit Fehler {status} ({time})',
+		alephAnswered: 'Aleph antwortete ({time}). Registrierungen: {posts}; aktuell: {current}; für deContact: {ours}; geprüft: {trusted}',
+		alephFound: { one: 'Übernommen: {count} Relay', other: 'Übernommen: {count} Relays' },
+		checkFailed: 'Prüfen der Signaturen fehlgeschlagen: {error}',
+		clock: 'Die neueste Registrierung ist nach der Uhr dieses Geräts {hours} Std. alt; es zählen nur die der letzten 24 Std. Stimmt die Uhr?',
+		relay: '{state} ({time})',
+		state: {
+			unreachable: 'nicht erreichbar',
+			connected: 'verbunden',
+			reserved: 'Platz reserviert',
+			refused: 'Reservierung abgelehnt',
+			'no-hop': 'verbunden, aber ohne Relay-Dienst',
+			closed: 'getrennt'
+		}
+	},
 	nav: {
 		label: 'Hauptnavigation',
 		exchange: 'Austausch',

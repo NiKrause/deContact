@@ -102,13 +102,20 @@ export async function createAddressBook(page, label = 'E2E') {
  *
  * @param {import('@playwright/test').Browser} browser
  * @param {{ first: string, last: string, city?: string }} person
- * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] } }} options
- *   relays: the relays this browser dials and the ones its network cannot reach, in a build
- *   for the tests (p2p-operations.js testRelays, tests/TwoRelays.spec.js)
+ * @param {{
+ *   webRTC?: boolean,
+ *   relays?: { use?: string[], deny?: string[], aleph?: boolean },
+ *   setup?: (context: import('@playwright/test').BrowserContext) => Promise<void>
+ * }} options
+ *   relays: the relays this browser dials and the ones its network cannot reach, and whether it
+ *   looks on Aleph too, in a build for the tests (p2p-operations.js testRelays,
+ *   tests/TwoRelays.spec.js, tests/RelaySearch.spec.js); setup: runs before the app loads, e.g.
+ *   to answer in Aleph's place
  */
-export async function newPerson(browser, person, { webRTC = true, relays } = {}) {
+export async function newPerson(browser, person, { webRTC = true, relays, setup } = {}) {
 	const context = await browser.newContext();
 	await browserSettings(context, { webRTC, relays });
+	if (setup) await setup(context);
 	const page = await context.newPage();
 	const lines = [];
 	page.on('console', (message) => lines.push(message.text()));

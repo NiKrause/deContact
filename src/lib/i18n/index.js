@@ -211,6 +211,16 @@ export function formatDate(value, languages) {
 }
 
 /**
+ * A time of day in the language on screen.
+ *
+ * @param {Date | string | number} value
+ * @param {readonly string[]} [languages]
+ */
+export function formatTime(value, languages) {
+	return new Intl.DateTimeFormat(intlLocale(languages), { timeStyle: 'medium' }).format(asDate(value));
+}
+
+/**
  * A date with its time in the language on screen.
  *
  * @param {Date | string | number} value
