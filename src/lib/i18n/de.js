@@ -168,6 +168,10 @@ export default {
 		later: 'Später',
 		asOthersSeeIt: 'So sehen deine Kontakte deine Visitenkarte.',
 		edit: 'Bearbeiten',
+		addPhoto: 'Foto hinzufügen',
+		photoMenu: 'Dein Foto: ändern oder entfernen',
+		changePhoto: 'Foto ändern',
+		removePhoto: 'Foto entfernen',
 		entryLabel: '{kind} · {label}',
 		kinds: {
 			phone: 'Telefon',
@@ -593,5 +597,14 @@ export default {
 		secure: 'Mit Passkey sichern',
 		busy: 'Passkey wird erstellt…',
 		notNow: 'Nicht jetzt'
+	},
+	photoCrop: {
+		title: 'Ausschnitt wählen',
+		hint: 'Zum Verschieben das Foto ziehen. Zum Zoomen mit zwei Fingern ziehen, scrollen oder den Regler nutzen; mit der Tastatur verschieben die Pfeiltasten, + und − zoomen.',
+		section: 'Ausschnitt des Fotos',
+		zoom: 'Zoom',
+		opening: 'Foto wird geöffnet…',
+		use: 'Foto übernehmen',
+		using: 'Foto wird erstellt…'
 	}
 };

@@ -59,6 +59,17 @@ export function bands(width) {
 	return canvas;
 }
 
+/** two halves side by side: red on the left, blue on the right */
+export function halves(width, height) {
+	const canvas = canvasOf(width, height);
+	const context = canvas.getContext('2d');
+	context.fillStyle = '#f00';
+	context.fillRect(0, 0, width / 2, height);
+	context.fillStyle = '#00f';
+	context.fillRect(width / 2, 0, width / 2, height);
+	return canvas;
+}
+
 /** the size of an image and the colour of some of its pixels */
 export async function look(blob, points = []) {
 	const image = await createImageBitmap(blob);

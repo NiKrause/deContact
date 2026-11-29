@@ -1,3 +1,5 @@
+import { expect } from '@playwright/test';
+
 /**
  * A made-up portrait as a JPEG, drawn on a canvas of `page`: a gradient, a head and
  * shoulders. Nobody's photo: the tests and the screenshots of the README use it (#87, #110).
@@ -37,4 +39,18 @@ export async function madeUpPortrait(page, colours = {}) {
 		{ sky, skin, hair, shirt }
 	);
 	return Uint8Array.from(bytes);
+}
+
+/**
+ * The crop dialog after a photo was chosen (PhotoCrop.svelte): Use photo, with its section
+ * as it is.
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export async function usePhoto(page) {
+	const dialog = page.getByTestId('photo-crop');
+	const use = dialog.getByRole('button', { name: 'Use photo' });
+	await expect(use).toBeEnabled();
+	await use.click();
+	await expect(dialog).toHaveCount(0);
 }

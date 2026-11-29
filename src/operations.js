@@ -54,6 +54,22 @@ export function editMyCard() {
     editingCard.set(true)
 }
 
+/**
+ * The photo on My card, tapped: our card with this photo, or with none, saved at once as
+ * *Update* saves it (updateContact), without the form.
+ *
+ * @param {string | undefined} photo a data URL from photo.js, or undefined to remove it
+ */
+export async function saveMyPhoto(photo) {
+    const mine = ownCardOf(_myAddressBook, _orbitdb?.identity?.id)
+    if (!mine) return
+    const card = editable(mine)
+    if (photo) card.photo = photo
+    else delete card.photo
+    selectedAddr.set(card)
+    await updateContact()
+}
+
 /** Cancel while editing our card: back to it as saved, the changes dropped */
 export function cancelCardEdit() {
     editingCard.set(false)
