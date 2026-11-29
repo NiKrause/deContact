@@ -170,6 +170,12 @@ export default {
 		defaultCircle: 'Ein neuer Code ist für',
 		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Im Code-Dialog kannst du einen anderen wählen.',
 		save: 'Kreise speichern',
+		unsaved: { one: '{count} Änderung, noch nicht gespeichert', other: '{count} Änderungen, noch nicht gespeichert' },
+		always: 'immer',
+		sees: '{name} sieht',
+		rename: '{name} umbenennen',
+		renameDone: 'Fertig',
+		removeShort: 'Entfernen',
 		codeFor: 'Dieser Code ist für',
 		codeForHelp: 'Die Person bekommt, was dieser Kreis zeigt. Was jeder Kreis sieht, steht in den Einstellungen.',
 		defaults: {
@@ -552,7 +558,12 @@ export default {
 		peerIdHelp: 'Jedes Gerät hat eine eigene Peer-ID, unabhängig von deiner Identität',
 		peers: 'Verbundene Peers',
 		peersHelp: 'So viele Peers sind gerade mit unserem Peer-to-Peer-Netzwerk verbunden',
-		webrtc: 'WebRTC (gilt nach dem Neuladen)',
+		webrtc: 'WebRTC',
+		webrtcHelp: 'Direkte Verbindungen zu anderen Browsern. Aus: nur über den Relay.',
+		// the network reads WebRTC only when it starts (NetworkSettings.svelte)
+		webrtcAfterReload: 'Gilt nach dem Neuladen.',
+		reloadNow: 'Jetzt neu laden',
+		webrtcSecureFirst: 'Gilt nach dem Neuladen. Sichere zuerst dein Adressbuch: Bis dahin lebt es nur in diesem Tab, und Neuladen würde es verlieren.',
 		dropFollowers: 'Gefolgte und Follower-DBs löschen',
 		dropAddressBook: 'Adress-DB löschen',
 		sections: {

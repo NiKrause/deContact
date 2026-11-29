@@ -40,6 +40,8 @@ for (const webRTC of [true, false]) {
 			await expect(relay).toHaveCount(1, { timeout: 60000 });
 			await expect(relay).toContainText('Relay');
 			await expect(relay).toContainText('WebSocket, direct');
+			// a relay's DNS name would show on a line of its own; an IP address does not
+			await expect(relay.getByTestId('peer-host')).toHaveCount(0);
 
 			const other = tip.getByTestId('peer').filter({ hasText: shortId(bobsId) });
 			await expect(other).toHaveAttribute('data-kind', 'browser', { timeout: 90000 });
@@ -127,6 +129,13 @@ for (const webRTC of [true, false]) {
 				String(!webRTC)
 			);
 			await expect(network.getByTestId('peer-summary')).toHaveText(await summary.textContent());
+			// WebRTC is read when the network starts: switched, it offers the reload (#110)
+			const reload = page.getByTestId('webrtc-reload');
+			await page.locator('label[for="webrtc-toggle"]').click();
+			await expect(reload).toContainText('Applies after a reload.');
+			await expect(reload.getByRole('button', { name: 'Reload now' })).toBeVisible();
+			await page.locator('label[for="webrtc-toggle"]').click();
+			await expect(reload.getByRole('button', { name: 'Reload now' })).toHaveCount(0);
 		} finally {
 			// how Alice reached Bob, and how her browser tried: for a failed run
 			const label = webRTC ? 'webrtc' : 'relay-only';

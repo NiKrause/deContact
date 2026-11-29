@@ -118,6 +118,22 @@
         /* the passkeys' and the developer's long values wrap or scroll inside, not the page */
         min-width: 0;
     }
+    /* the actions of a group in a section (#110): one under the other and one width, the whole
+       width up to 20rem; a ghost button among them, or alone, flush with the text above it */
+    .section :global(.settings-actions) {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+    .section :global(.settings-actions > .bx--btn) {
+        width: 100%;
+        max-width: 20rem;
+        margin: 0;
+    }
+    .section :global(.bx--btn--ghost.flush) {
+        padding-left: 0;
+    }
     /* Carbon's reset shows every <section> as a block, the hidden ones too */
     .section[hidden] {
         display: none;

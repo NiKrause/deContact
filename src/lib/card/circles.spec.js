@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CIRCLE_FIELDS, DEFAULT_CIRCLES, MAX_CIRCLES, NAME_ONLY, cardForCircle, circleName, circlesOf, fieldName, fieldsOf, hasCircle, membersOf, movedMembers, newCircle, showsLess } from './circles.js';
+import { CIRCLE_FIELDS, DEFAULT_CIRCLES, MAX_CIRCLES, NAME_ONLY, cardForCircle, changesOf, circleName, circlesOf, fieldName, fieldsOf, hasCircle, membersOf, movedMembers, newCircle, showsLess } from './circles.js';
 import { FROM_FIELDS } from '../network/contact-messages.js';
 import { entriesOf, withEntries } from './entries.js';
 
@@ -201,3 +201,38 @@ describe('in doubt, less (#100)', () => {
 		expect(movedMembers(abouts, { business: 'circle-5', 'circle-5': 'business' })).toHaveLength(2);
 	});
 });
+
+describe('changes not saved yet (#110)', () => {
+	const saved = circlesOf(DEFAULT_CIRCLES);
+	const edit = (change) => {
+		const draft = structuredClone(saved);
+		change(draft);
+		return circlesOf(draft);
+	};
+
+	it('nothing changed: none', () => {
+		expect(changesOf(saved, circlesOf(structuredClone(saved)))).toBe(0);
+	});
+
+	it('counts each field shown or no longer shown, each name, and the circle for a new code', () => {
+		const business = (draft) => draft.circles.find((circle) => circle.id === 'business');
+		expect(changesOf(saved, edit((draft) => business(draft).fields.push('addresses.home')))).toBe(1);
+		expect(
+			changesOf(
+				saved,
+				edit((draft) => {
+					business(draft).fields = business(draft).fields.filter((field) => field !== 'photo');
+					business(draft).fields.push('addresses.home');
+					business(draft).name = 'Stromwerk';
+					draft.defaultCircle = 'business';
+				})
+			)
+		).toBe(4);
+	});
+
+	it('counts a circle added or removed once, whatever it shows', () => {
+		expect(changesOf(saved, edit((draft) => draft.circles.push(newCircle(draft.circles, 'Circle 5'))))).toBe(1);
+		expect(changesOf(saved, edit((draft) => draft.circles.splice(3, 1)))).toBe(1);
+	});
+});
+

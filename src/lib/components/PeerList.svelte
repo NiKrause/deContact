@@ -4,11 +4,12 @@
      * (PeersStatus.svelte) and in Settings → Network: a sum line, then each peer as relay or
      * browser, its short id with a button that copies the whole one, and its transport,
      * direct or relayed (lib/network/peer-list.js). Never another browser's address; a
-     * relay's DNS name may show.
+     * relay's DNS name may show, on a line of its own, shortened in the middle like the peer id
+     * (the whole name in its title).
      */
     import { CopyButton } from 'carbon-components-svelte'
     import { _ } from '#lib/i18n/index.js'
-    import { connectionText, summaryOf, summaryText } from '#lib/network/peer-list.js'
+    import { connectionText, shortHost, summaryOf, summaryText } from '#lib/network/peer-list.js'
     import { peerList } from '../../stores.js'
 
     const summary = $derived(summaryText(summaryOf($peerList), $_))
@@ -42,9 +43,8 @@
                             feedback={$_('peers.copied')}
                             errorFeedback={$_('peers.copyFailed')} />
                     </div>
-                    <div class="how">
-                        {connectionText(peer.best, $_)}{#if peer.host}<span class="host"> · {peer.host}</span>{/if}
-                    </div>
+                    <div class="how">{connectionText(peer.best, $_)}</div>
+                    {#if peer.host}<div class="host" title={peer.host} data-testid="peer-host">{shortHost(peer.host)}</div>{/if}
                     {#if peer.connections.length > 1}
                         <div class="also">
                             {$_('peers.also', { ways: alsoOpen(peer.connections) })}
@@ -104,5 +104,14 @@
     .also,
     .host {
         color: var(--cds-text-secondary, #525252);
+    }
+    /* a relay's DNS name (a libp2p.direct one is long): one line, cut at its end should even
+       its short form not fit */
+    .host {
+        font-size: 0.75rem;
+        line-height: 1.34;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 </style>

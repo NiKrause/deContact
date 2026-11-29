@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { newPerson } from './helpers/passkeys.js';
+import { didOf, newPerson } from './helpers/passkeys.js';
 import { DEVICES, size } from './helpers/devices.js';
 import { openSettings } from './helpers/settings.js';
 
@@ -11,6 +11,8 @@ import { openSettings } from './helpers/settings.js';
 // 2. From the open Fold on, the list stays beside the section shown, Appearance first, and
 //    marks it. A change in a section shows in the list at once, and circles not saved yet are
 //    still there after a look at another section.
+// 3. WebRTC switched: Reload now reloads at the same address, and the network then runs as
+//    the switch says.
 
 const phone = DEVICES[0];
 const desktop = DEVICES.at(-1);
@@ -109,6 +111,22 @@ test('Settings: a list of sections, each at its own address', async ({ browser }
 			await page.getByTestId('settings-row-circles').click();
 			await expect(circles.getByRole('checkbox', { name: 'Business sees Address · Home' })).toBeChecked();
 			await expect(circles.getByRole('button', { name: 'Save circles' })).toBeVisible();
+		});
+
+		await test.step('WebRTC switched: Reload now applies it, at the same address', async () => {
+			await openSettings(page, 'network');
+			const reload = page.getByTestId('webrtc-reload');
+			await expect(reload.getByRole('button', { name: 'Reload now' })).toHaveCount(0);
+			await page.locator('label[for="webrtc-toggle"]').click();
+			await expect(reload).toContainText('Applies after a reload.');
+			await reload.getByRole('button', { name: 'Reload now' }).click();
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await didOf(page);
+			expect(await hashOf(page)).toBe('#/settings/network');
+			await expect(page.getByTestId('settings-state-network')).toHaveText(/ · WebRTC off$/);
+			// the network runs as the switch says: nothing to reload
+			await expect(page.locator('#webrtc-toggle')).not.toBeChecked();
+			await expect(reload.getByRole('button', { name: 'Reload now' })).toHaveCount(0);
 		});
 	} finally {
 		await alice.close();

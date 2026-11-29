@@ -8,13 +8,19 @@ import { SETTINGS_SECTIONS, openSettings } from './helpers/settings.js';
 // of WCAG 2.1 A and AA, in English and German, at the width of each device of #110, light and
 // dark. Each screen is checked as it is shown; one finding fails the test, and all of them
 // are listed. The screens are the four places of #110 (Exchange, Contacts, My card, Settings),
-// and each section of Settings.
+// each section of Settings, and in them the name of a new passkey, circles not saved yet and
+// WebRTC switched.
 // Not covered: the camera (<qr-scanner>), which needs a camera, and the passkey step dialog
 // (<passkey-step-dialog>), which shows only during a passkey prompt.
 
 const tabs = {
 	en: ['Exchange', 'Contacts', 'My business card', 'Settings'],
 	de: ['Austausch', 'Kontakte', 'Meine Visitenkarte', 'Einstellungen']
+};
+/** what opens the smaller states of Settings' sections (#110), in each language */
+const states = {
+	en: { add: 'Add a passkey', cancel: 'Cancel', shows: 'Business sees Address · Home', reload: 'Reload now' },
+	de: { add: 'Passkey hinzufügen', cancel: 'Abbrechen', shows: 'Geschäftlich sieht Adresse · Zuhause', reload: 'Jetzt neu laden' }
 };
 
 test('the first screen: the passkey screen, with what deContact is', async ({ browser }) => {
@@ -90,6 +96,27 @@ test("the app's screens, the QR code and the invitation form", async ({ browser 
 					await openSettings(page, section);
 					await checkEveryWidth(page, `Settings, ${section} (${language})`);
 				}
+				// and what shows only after a step: the name of a new passkey, circles not saved yet
+				// (one circle at a time on a phone, the bar above the navigation), WebRTC switched
+				const state = states[language];
+				await openSettings(page, 'security');
+				const passkeys = page.getByTestId('passkey-settings');
+				await passkeys.getByRole('button', { name: state.add }).click();
+				await checkEveryWidth(page, `Settings, adding a passkey (${language})`);
+				await passkeys.getByRole('button', { name: state.cancel }).click();
+				await openSettings(page, 'circles');
+				const circles = page.getByTestId('circle-settings');
+				await circles.getByRole('checkbox', { name: state.shows }).check();
+				await expect(circles.getByTestId('circles-save-bar')).toBeVisible();
+				await checkEveryWidth(page, `Settings, circles not saved yet (${language})`);
+				await circles.getByRole('checkbox', { name: state.shows }).uncheck();
+				await expect(circles.getByTestId('circles-save-bar')).toHaveCount(0);
+				await openSettings(page, 'network');
+				await page.locator('label[for="webrtc-toggle"]').click();
+				await expect(page.getByRole('button', { name: state.reload })).toBeVisible();
+				await checkEveryWidth(page, `Settings, WebRTC switched (${language})`);
+				await page.locator('label[for="webrtc-toggle"]').click();
+				await expect(page.getByRole('button', { name: state.reload })).toHaveCount(0);
 				await page.getByRole('link', { name: tabs[language][0] }).click();
 				await page.getByRole('button', { name: language === 'de' ? 'Meinen Code zeigen' : 'Show my code' }).click();
 				await expect(page.locator('img.qrcode')).toBeVisible();

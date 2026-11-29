@@ -80,6 +80,19 @@ export function shortId(id) {
 }
 
 /**
+ * A relay's DNS name short enough for one line: each label longer than a peer id's short form
+ * shortened in the middle like it, `203-0-113-7.k51qzi5uqu5d…0a9t.libp2p.direct` →
+ * `203-0-113-7.k51qzi5…0a9t.libp2p.direct`. A short name stays as it is.
+ * @param {string} host
+ */
+export function shortHost(host) {
+	return String(host ?? '')
+		.split('.')
+		.map((label) => shortId(label))
+		.join('.');
+}
+
+/**
  * The transport of an address without /p2p-circuit, from its parts.
  * @param {{ name: string }[]} parts
  * @returns {string} one of TRANSPORTS

@@ -2,6 +2,7 @@ import { test, expect } from './helpers/policy.js';
 import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
+import { DEVICES, size } from './helpers/devices.js';
 
 // Circles (#100): a contact gets what their circle shows.
 // 1. Alice's card has a home address, a private and a work email.
@@ -14,6 +15,8 @@ import { openSettings } from './helpers/settings.js';
 // A second test: a new code gives the whole card, until Alice makes Business the default in
 // Settings (the QR dialog says so); Carol, who opens a code then, gets Business's fields;
 // Alice lets Business see her home address in Settings, and Carol gets it.
+// A third test: on a phone Settings shows one circle at a time, with a bar that keeps
+// "Save circles" in view above the navigation (#110).
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -99,12 +102,17 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 			await openSettings(page, 'circles');
 			const settings = page.getByTestId('circle-settings');
 			await expect(settings.getByRole('columnheader')).toHaveText(['Field', 'Family', 'Friends', 'Acquaintances', 'Business']);
+			// the name is always on the card: its row says so, with no checkbox to take it off
+			const nameRow = settings.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Name', exact: true }) });
+			await expect(nameRow.getByRole('cell')).toHaveText(['always', 'always', 'always', 'always']);
+			await expect(nameRow.getByRole('checkbox')).toHaveCount(0);
 			// a new address book: a new code gives the whole card
 			await expect(settings.getByLabel('A new code is for')).toHaveValue('');
 			await expect(settings.getByRole('checkbox', { name: 'Business sees Address · Home' })).not.toBeChecked();
 			await expect(settings.getByRole('checkbox', { name: 'Business sees Email · Work' })).toBeChecked();
 			await expect(settings.getByRole('button', { name: 'Save circles' })).toHaveCount(0);
 			await settings.getByLabel('A new code is for').selectOption('business');
+			await expect(settings.getByTestId('circles-save-bar')).toContainText('1 change, not saved yet');
 			await settings.getByRole('button', { name: 'Save circles' }).click();
 			await expect(settings.getByRole('button', { name: 'Save circles' })).toHaveCount(0);
 		});
@@ -132,6 +140,7 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 			await openSettings(page, 'circles');
 			const settings = page.getByTestId('circle-settings');
 			await settings.getByRole('checkbox', { name: 'Business sees Address · Home' }).check();
+			await expect(settings.getByTestId('circles-save-bar')).toContainText('1 change, not saved yet');
 			await settings.getByRole('button', { name: 'Save circles' }).click();
 			await expect(page.getByText('Circles saved.')).toBeVisible();
 			await expect(settings.getByRole('button', { name: 'Save circles' })).toHaveCount(0);
@@ -154,6 +163,8 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 			await removing.getByRole('button', { name: 'Remove the circle', exact: true }).click();
 			await expect(settings.getByRole('columnheader')).toHaveText(['Field', 'Family', 'Friends', 'Acquaintances']);
 			await expect(settings.getByLabel('A new code is for')).toHaveValue('acquaintances');
+			// the circle gone, and new codes for another one
+			await expect(settings.getByTestId('circles-save-bar')).toContainText('2 changes, not saved yet');
 			await settings.getByRole('button', { name: 'Save circles' }).click();
 			await expect(page.getByText('Circles saved.')).toBeVisible();
 			// Acquaintances sees no address: the city goes, the email stays
@@ -166,6 +177,86 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 		});
 	} finally {
 		await Promise.all([alice.close(), carol?.close()]);
+	}
+});
+
+test('Settings on a phone: one circle at a time, and Save circles above the navigation', async ({ browser }) => {
+	test.setTimeout(240000);
+	const alice = await newPerson(browser, people.alice);
+	try {
+		const { page } = alice;
+		const phone = DEVICES[0];
+		await page.setViewportSize(size(phone));
+		const settings = page.getByTestId('circle-settings');
+		const bar = settings.getByTestId('circles-save-bar');
+
+		await test.step('the circles to choose from, then what the one chosen sees; no matrix', async () => {
+			await openSettings(page, 'circles');
+			await expect(settings).toHaveAttribute('data-layout', 'one-circle');
+			await expect(settings.getByRole('region', { name: 'What each circle sees' })).toHaveCount(0);
+			const choice = settings.getByRole('group', { name: 'Circle' });
+			await expect(choice.getByRole('button')).toHaveText(['Family', 'Friends', 'Acquaintances', 'Business']);
+			await expect(choice.getByRole('button', { name: 'Family' })).toHaveAttribute('aria-pressed', 'true');
+			await expect(settings.getByRole('heading', { name: 'Family sees' })).toBeVisible();
+			// the name: always, no checkbox
+			await expect(settings.getByTestId('circle-shown').getByRole('listitem').first()).toHaveText(/^Name\s*always$/);
+			await expect(settings.getByRole('checkbox', { name: 'Family sees Name' })).toHaveCount(0);
+			await choice.getByRole('button', { name: 'Business' }).click();
+			await expect(choice.getByRole('button', { name: 'Business' })).toHaveAttribute('aria-pressed', 'true');
+			await expect(settings.getByRole('heading', { name: 'Business sees' })).toBeVisible();
+			await expect(settings.getByRole('checkbox', { name: 'Business sees Email · Work' })).toBeChecked();
+			await expect(bar).toHaveCount(0);
+		});
+
+		await test.step('a change: the bar with Save circles stays in view, above the navigation', async () => {
+			await settings.getByRole('checkbox', { name: 'Business sees Address · Home' }).check();
+			await expect(bar).toContainText('1 change, not saved yet');
+			await page.evaluate(() => window.scrollTo(0, 0));
+			await expect(bar.getByRole('button', { name: 'Save circles' })).toBeInViewport();
+			const barBox = await bar.boundingBox();
+			const navBox = await page.getByTestId('main-nav').boundingBox();
+			expect(barBox.y + barBox.height, 'the bar ends above the navigation').toBeLessThanOrEqual(navBox.y);
+			expect(barBox.width, 'the bar spans the screen').toBe(phone.width);
+		});
+
+		await test.step('renaming, adding and removing a circle', async () => {
+			await settings.getByRole('button', { name: 'Rename Business' }).click();
+			const name = settings.getByLabel('Name of circle 4');
+			await expect(name).toBeFocused();
+			await name.fill('Stromwerk');
+			await expect(settings.getByRole('heading', { name: 'Stromwerk sees' })).toBeVisible();
+			await name.press('Enter');
+			await expect(name).toHaveCount(0);
+			await expect(settings.getByRole('button', { name: 'Rename Stromwerk' })).toBeFocused();
+			await expect(bar).toContainText('2 changes, not saved yet');
+			// Escape keeps the name it had
+			await settings.getByRole('button', { name: 'Rename Stromwerk' }).click();
+			await name.fill('Wolkenfabrik');
+			await name.press('Escape');
+			await expect(settings.getByRole('button', { name: 'Rename Stromwerk' })).toBeFocused();
+
+			await settings.getByRole('button', { name: 'Add circle' }).click();
+			await expect(settings.getByRole('group', { name: 'Circle' }).getByRole('button', { name: 'Circle 5' })).toHaveAttribute('aria-pressed', 'true');
+			await expect(settings.getByRole('heading', { name: 'Circle 5 sees' })).toBeVisible();
+			await expect(bar).toContainText('3 changes, not saved yet');
+			// nobody is in it, nor are new codes for it: it goes at once
+			await settings.getByRole('button', { name: 'Remove the circle Circle 5' }).click();
+			await expect(settings.getByRole('group', { name: 'Circle' }).getByRole('button')).toHaveText(['Family', 'Friends', 'Acquaintances', 'Stromwerk']);
+			await expect(bar).toContainText('2 changes, not saved yet');
+		});
+
+		await test.step('saved: the bar goes; from the open Fold on the same circles as a matrix', async () => {
+			await bar.getByRole('button', { name: 'Save circles' }).click();
+			await expect(page.getByText('Circles saved.')).toBeVisible();
+			await expect(bar).toHaveCount(0);
+			await page.setViewportSize(size(DEVICES[2]));
+			await expect(settings).toHaveAttribute('data-layout', 'matrix');
+			await expect(settings.getByRole('columnheader')).toHaveText(['Field', 'Family', 'Friends', 'Acquaintances', 'Stromwerk']);
+			await expect(settings.getByRole('checkbox', { name: 'Stromwerk sees Address · Home' })).toBeChecked();
+			await expect(settings.getByLabel('Name of circle 4')).toHaveValue('Stromwerk');
+		});
+	} finally {
+		await alice.close();
 	}
 });
 

@@ -5,6 +5,7 @@ import {
 	connectionText,
 	partsOf,
 	peerListOf,
+	shortHost,
 	shortId,
 	summaryOf,
 	summaryText
@@ -55,6 +56,12 @@ describe('multiaddr parts and short ids', () => {
 	it('shortens a peer id to its first seven and last four characters', () => {
 		expect(shortId(ALICE)).toBe('12D3Koo…Al1c');
 		expect(shortId('12D3KooShort')).toBe('12D3KooShort');
+	});
+
+	it("shortens a relay's long DNS name in the middle of its long label, like a peer id", () => {
+		expect(shortHost('203-0-113-7.k51qzi5uqu5dexampleexampleexampleexample0a9t.libp2p.direct')).toBe('203-0-113-7.k51qzi5…0a9t.libp2p.direct');
+		expect(shortHost('relay.example.org')).toBe('relay.example.org');
+		expect(shortHost(undefined)).toBe('');
 	});
 });
 

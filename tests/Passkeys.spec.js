@@ -158,6 +158,21 @@ test('a passkey opens the address book, again after a reload, and nothing secret
 			await expect(page.getByLabel('DID', { exact: true })).toHaveValue(did);
 			await openSettings(page, 'security');
 			await expect(page.getByTestId('vault-slot')).toHaveText([/Alice laptop \(opened this session\)/]);
+			// the name of another passkey is asked only once one is being added (#110)
+			const settings = page.getByTestId('passkey-settings');
+			const nameField = settings.getByLabel('Name of the new passkey (optional)');
+			await expect(nameField).toHaveCount(0);
+			await settings.getByRole('button', { name: 'Add a passkey' }).click();
+			await expect(nameField).toBeFocused();
+			await expect(settings.getByRole('button', { name: 'Continue' })).toBeVisible();
+			await settings.getByRole('button', { name: 'Cancel' }).click();
+			await expect(nameField).toHaveCount(0);
+			await expect(settings.getByRole('button', { name: 'Add a passkey' })).toBeFocused();
+			// Escape puts it away too, and no prompt came
+			await settings.getByRole('button', { name: 'Add a passkey' }).click();
+			await nameField.press('Escape');
+			await expect(nameField).toHaveCount(0);
+			expect(await takeCeremonies(page)).toEqual([]);
 			await addCard(page, alice);
 		});
 
