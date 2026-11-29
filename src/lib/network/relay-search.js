@@ -186,10 +186,12 @@ export async function funnelOf(body, { profile, registrationId, now = Date.now()
  *   fetch?: typeof fetch,
  *   cache?: ReturnType<typeof createAlephRelayCache>,
  *   now?: () => number,
- *   record?: (event: SearchEvent) => void
- * }} options
+ *   record?: (event: SearchEvent) => void,
+ *   onRecords?: (records: any[]) => void
+ * }} options onRecords: the registrations the package remembered or took from Aleph, as it
+ *   loads or saves them (relay-book.js keeps their addresses)
  */
-export function observeAleph({ profile, registrationId, fetch: fetchImpl, cache, now = Date.now, record = noteRelaySearch } = {}) {
+export function observeAleph({ profile, registrationId, fetch: fetchImpl, cache, now = Date.now, record = noteRelaySearch, onRecords = () => {} } = {}) {
 	const inner = cache ?? createAlephRelayCache({ key: relayCacheKey({ profile, registrationId }) });
 	const doFetch = fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
 
@@ -225,6 +227,7 @@ export function observeAleph({ profile, registrationId, fetch: fetchImpl, cache,
 		async load() {
 			const records = await inner.load();
 			record({ kind: 'remembered', count: records.length });
+			onRecords(records);
 			return records;
 		},
 		savedAt: () => inner.savedAt(),
@@ -232,6 +235,7 @@ export function observeAleph({ profile, registrationId, fetch: fetchImpl, cache,
 		async save(records) {
 			await inner.save(records);
 			record({ kind: 'aleph-found', count: records.length });
+			onRecords(records);
 		},
 		recordFailure: (/** @type {string} */ peerId) => inner.recordFailure(peerId),
 		recordSuccess: (/** @type {string} */ peerId) => inner.recordSuccess(peerId),
