@@ -1,19 +1,58 @@
 <script>
     /**
      * @component Settings → Network (#110): the peers and how each is connected (Statistics), and
-     * WebRTC, which the network reads when it starts.
+     * WebRTC, which the network reads only when it starts. Once the switch says otherwise than
+     * the network runs, *Reload now* applies it; while the address book lives in this tab only
+     * (#97) a reload would lose it, so securing it comes first, as for an update (#121).
      */
-    import { Toggle } from "carbon-components-svelte";
+    import { Button, Toggle } from "carbon-components-svelte";
     import Statistics from "./Statistics.svelte";
     import { _ } from "#lib/i18n/index.js";
-    import { useWebRTC } from "../../stores.js";
+    import { session } from "#lib/identity/session.js";
+    import { useWebRTC, webRTCRunning } from "../../stores.js";
 
     // read when the network starts (p2p-operations.js)
     $effect(() => window.localStorage.setItem("useWebRTC", $useWebRTC.toString()));
+
+    /** switched since the network started: it applies after a reload */
+    const reloadNeeded = $derived($webRTCRunning !== undefined && $webRTCRunning !== $useWebRTC);
 </script>
 
 <div class="network">
     <Statistics />
-    <!-- off: other browsers are reached only through the relay -->
-    <Toggle id="webrtc-toggle" labelText={$_("settings.webrtc")} labelA={$_("common.off")} labelB={$_("common.on")} bind:toggled={$useWebRTC} />
+    <div class="webrtc">
+        <!-- off: other browsers are reached only through the relay -->
+        <Toggle id="webrtc-toggle" labelText={$_("settings.webrtc")} labelA={$_("common.off")} labelB={$_("common.on")} bind:toggled={$useWebRTC} />
+        <p class="hint">{$_("settings.webrtcHelp")}</p>
+        <!-- in the page before it says anything, so that a screen reader reads what it says then -->
+        <div class="reload" role="status" data-testid="webrtc-reload">
+            {#if reloadNeeded && $session?.temporary}
+                <p>{$_("settings.webrtcSecureFirst")}</p>
+                <div class="settings-actions">
+                    <Button kind="tertiary" size="small" href="#/settings/security">{$_("update.secure")}</Button>
+                </div>
+            {:else if reloadNeeded}
+                <p>{$_("settings.webrtcAfterReload")}</p>
+                <div class="settings-actions">
+                    <Button kind="tertiary" size="small" on:click={() => location.reload()}>{$_("settings.reloadNow")}</Button>
+                </div>
+            {/if}
+        </div>
+    </div>
 </div>
+
+<style>
+    .webrtc,
+    .reload {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .hint,
+    .reload p {
+        font-size: 0.875rem;
+    }
+    .hint {
+        color: var(--cds-text-secondary, #c6c6c6);
+    }
+</style>

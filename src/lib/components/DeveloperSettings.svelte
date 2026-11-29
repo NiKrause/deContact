@@ -52,7 +52,7 @@
     <TextInput labelText={$_("settings.did")} helperText={$_("settings.didHelp")} size="sm" readonly value={$orbitdb?.identity?.id} />
     <TextInput labelText={$_("settings.peerId")} helperText={$_("settings.peerIdHelp")} size="sm" readonly value={$libp2p?.peerId?.toString()} />
     <TextInput labelText={$_("settings.peers")} helperText={$_("settings.peersHelp")} size="sm" readonly value={$connectedPeers} />
-    <div class="drops">
+    <div class="settings-actions">
         <Button data-cy="DropFollowerDBs" kind="danger-tertiary" size="sm" on:click={() => (confirmFollowers = true)}>{$_("settings.dropFollowers")}</Button>
         <Button data-cy="DropAddressDB" kind="danger-tertiary" size="sm" on:click={() => (confirmBook = true)}>{$_("settings.dropAddressBook")}</Button>
     </div>
@@ -80,13 +80,5 @@
         display: flex;
         flex-direction: column;
         gap: 1.5rem;
-    }
-    .drops {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-    }
-    .drops :global(.bx--btn) {
-        margin: 0;
     }
 </style>

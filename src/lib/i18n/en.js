@@ -178,6 +178,15 @@ export default {
 		defaultCircle: 'A new code is for',
 		defaultCircleHelp: 'Who opens your code joins this circle. The code dialog lets you choose another.',
 		save: 'Save circles',
+		// how many changes "Save circles" would save, in the bar that stays in view meanwhile
+		unsaved: { one: '{count} change, not saved yet', other: '{count} changes, not saved yet' },
+		// the name is always on the card: its row in place of a checkbox
+		always: 'always',
+		// a phone: one circle at a time (#110)
+		sees: '{name} sees',
+		rename: 'Rename {name}',
+		renameDone: 'Done',
+		removeShort: 'Remove',
 		// the QR dialog
 		codeFor: 'This code is for',
 		codeForHelp: 'They get what this circle shows. Settings says what each circle sees.',
@@ -577,7 +586,12 @@ export default {
 		peerIdHelp: 'Every device has a unique peer id independent from your identity',
 		peers: 'Connected Peers',
 		peersHelp: 'This is the amount of peers which are connected in our peer-to-peer network',
-		webrtc: 'WebRTC (applies after reload)',
+		webrtc: 'WebRTC',
+		webrtcHelp: 'Direct connections to other browsers. Off: only through the relay.',
+		// the network reads WebRTC only when it starts (NetworkSettings.svelte)
+		webrtcAfterReload: 'Applies after a reload.',
+		reloadNow: 'Reload now',
+		webrtcSecureFirst: 'Applies after a reload. Secure your address book first: until then it lives in this tab only, and a reload would lose it.',
 		dropFollowers: 'Drop Followed & Follower DBs',
 		dropAddressBook: 'Drop AddressDB',
 		// the sections of Settings, each a page of its own (#110)

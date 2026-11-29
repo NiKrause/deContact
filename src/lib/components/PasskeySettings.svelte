@@ -1,9 +1,9 @@
 <script>
     /**
      * @component The passkeys and recovery words of the vault (#60): add and remove
-     * passkeys, set up the recovery words, and hand the vault record to another device
-     * (link, QR code, file). Every slot opens the same root, so every passkey writes as
-     * the same DID.
+     * passkeys (a new one's name is asked once *Add a passkey* is chosen, #110), set up the
+     * recovery words, and hand the vault record to another device (link, QR code, file). Every
+     * slot opens the same root, so every passkey writes as the same DID.
      */
     import QrCodeImage from './QrCodeImage.svelte'
     import {
@@ -20,11 +20,18 @@
     import { appUrl } from '#lib/app-url.js'
     import { downloadVaultRecord } from '#lib/identity/vault-file.js'
     import RecoveryWordsDraft from './RecoveryWordsDraft.svelte'
+    import { tick } from 'svelte'
 
     let busy = $state(false)
     /** what went wrong, read in the language on screen @type {(() => string) | undefined} */
     let problem = $state()
+    /** the name of a new passkey: asked only after "Add a passkey" */
+    let adding = $state(false)
     let label = $state('')
+    /** @type {HTMLInputElement | undefined} */
+    let nameField = $state()
+    /** @type {HTMLButtonElement | undefined} */
+    let addButton = $state()
     /** the slot whose removal waits for a second click */
     let removing = $state()
     /** new words on screen, not kept yet */
@@ -48,12 +55,31 @@
         }
     }
 
-    const add = () =>
-        run(async () => {
+    /** the name field, with the focus in it */
+    async function startAdding() {
+        adding = true
+        problem = undefined
+        await tick()
+        nameField?.focus()
+    }
+    /** back to the button, with the focus on it */
+    async function stopAdding() {
+        adding = false
+        label = ''
+        await tick()
+        addButton?.focus()
+    }
+
+    async function add() {
+        let added = false
+        await run(async () => {
             await addNewPasskey({ label: label.trim() || 'deContact' })
-            label = ''
+            added = true
             notify(t('notify.passkeyAdded'))
         })
+        // once the buttons are enabled again, so that the focus can go back to it
+        if (added) await stopAdding()
+    }
 
     const remove = (kid) =>
         run(async () => {
@@ -102,23 +128,36 @@
         {/each}
     </ul>
 
-    <div class="row">
-        <label class="bx--label" for="new-passkey-label">{$_('passkeys.name')}</label>
-        <input id="new-passkey-label" class="bx--text-input" placeholder={$_('passkeys.namePlaceholder')} bind:value={label} />
-        <button class="bx--btn bx--btn--primary bx--btn--sm" disabled={busy} onclick={add}>{$_('passkeys.add')}</button>
-    </div>
+    <!-- the name only once a passkey is being added: Continue starts the passkey's prompts -->
+    {#if adding}
+        <form class="new-passkey" data-testid="new-passkey" onsubmit={(event) => (event.preventDefault(), add())}>
+            <label class="bx--label" for="new-passkey-label">{$_('passkeys.name')}</label>
+            <input id="new-passkey-label" class="bx--text-input" placeholder={$_('passkeys.namePlaceholder')} bind:value={label} bind:this={nameField}
+                   onkeydown={(event) => event.key === 'Escape' && !busy && stopAdding()} />
+            <div class="buttons">
+                <button type="submit" class="bx--btn bx--btn--primary bx--btn--sm" disabled={busy}>{$_('common.continue')}</button>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" disabled={busy} onclick={stopAdding}>{$_('common.cancel')}</button>
+            </div>
+        </form>
+    {:else}
+        <div class="settings-actions">
+            <button class="bx--btn bx--btn--primary bx--btn--sm" disabled={busy} onclick={startAdding} bind:this={addButton}>{$_('passkeys.add')}</button>
+        </div>
+    {/if}
 
     {#if draft}
         <RecoveryWordsDraft words={draft} {busy} replacing={hasWords} onkeep={keepWords} oncancel={() => (draft = undefined)} />
     {:else}
-        <button class="bx--btn bx--btn--tertiary bx--btn--sm" disabled={busy} onclick={startWords}>
-            {hasWords ? $_('passkeys.replaceWords') : $_('passkeys.setUpWords')}
-        </button>
+        <div class="settings-actions">
+            <button class="bx--btn bx--btn--tertiary bx--btn--sm" disabled={busy} onclick={startWords}>
+                {hasWords ? $_('passkeys.replaceWords') : $_('passkeys.setUpWords')}
+            </button>
+        </div>
     {/if}
 
-    <div class="row">
+    <div class="settings-actions">
         <button class="bx--btn bx--btn--tertiary bx--btn--sm" disabled={busy} onclick={showLink}>{$_('passkeys.linkDevice')}</button>
-        <button class="bx--btn bx--btn--ghost bx--btn--sm" disabled={busy} onclick={downloadVaultRecord}>{$_('passkeys.download')}</button>
+        <button class="bx--btn bx--btn--ghost bx--btn--sm flush" disabled={busy} onclick={downloadVaultRecord}>{$_('passkeys.download')}</button>
     </div>
     {#if link}
         <p class="hint">{$_('passkeys.linkHint')}</p>
@@ -144,11 +183,27 @@
     .hint {
         opacity: 0.75;
     }
-    .row {
+    /* the name of a new passkey, set apart from the list above it */
+    .new-passkey {
         display: flex;
         flex-direction: column;
+        gap: 0.75rem;
+        max-width: 28rem;
+        padding: 1rem;
+        background: var(--cds-layer-01, #262626);
+    }
+    .new-passkey .buttons {
+        display: flex;
+        flex-wrap: wrap;
         gap: 0.5rem;
-        max-width: 40rem;
+    }
+    .new-passkey input,
+    .new-passkey .bx--btn {
+        margin: 0;
+    }
+    /* a field on a layer: Carbon's colour for that, else it would not stand out */
+    .new-passkey input {
+        background: var(--cds-field-02, #393939);
     }
     .problem {
         color: var(--cds-text-error, #ff8389);

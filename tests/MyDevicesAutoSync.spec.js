@@ -68,10 +68,13 @@ test('a second device with a passkey of its own writes as the same DID', async (
 
 		await test.step('device B: a passkey of its own', async () => {
 			await openSettings(page, 'security');
-			await page.getByLabel('Name of the new passkey (optional)').fill('Device B');
 			await page.getByRole('button', { name: 'Add a passkey' }).click();
+			await page.getByLabel('Name of the new passkey (optional)').fill('Device B');
+			await page.getByTestId('passkey-settings').getByRole('button', { name: 'Continue' }).click();
 			await continuePasskeyStep(page);
 			await expect(page.getByTestId('vault-slot')).toHaveCount(3);
+			// added: the name field is put away again
+			await expect(page.getByTestId('new-passkey')).toHaveCount(0);
 			expect(await takeCeremonies(page)).toEqual([
 				['create', true, 0],
 				['get', true, 1]

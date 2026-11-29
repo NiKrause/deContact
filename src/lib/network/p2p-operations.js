@@ -25,6 +25,7 @@ import {
     peerList,
     followList, dbMessages, syncedDevices,
     useWebRTC,
+    webRTCRunning,
     exchangesWaiting,
     exchangesGiven
 } from "../../stores.js";
@@ -164,6 +165,7 @@ export async function startNetwork() {
         { runOnLimitedConnections: true }
     ).start();
     _libp2p = _helia.libp2p
+    webRTCRunning.set(webRTCEnabled)
     libp2p.set(_libp2p)
     helia.set(_helia)
     window.helia = _helia

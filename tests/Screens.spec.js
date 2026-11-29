@@ -173,6 +173,24 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 				await openSettings(page, section);
 				await shoot(page, `07-settings-${section}`, `Settings, ${section}`);
 			}
+			// what shows only after a step: the name of a new passkey, circles not saved yet (one
+			// circle at a time on a phone, the bar above the navigation), WebRTC switched
+			await openSettings(page, 'security');
+			const passkeys = page.getByTestId('passkey-settings');
+			await passkeys.getByRole('button', { name: 'Add a passkey' }).click();
+			await shoot(page, '07-settings-security-add', 'Settings, adding a passkey: its name');
+			await passkeys.getByRole('button', { name: 'Cancel' }).click();
+			await openSettings(page, 'circles');
+			const circles = page.getByTestId('circle-settings');
+			await circles.getByRole('checkbox', { name: 'Business sees Address · Home' }).check();
+			await shoot(page, '07-settings-circles-unsaved', 'Settings, circles: a change not saved yet');
+			await circles.getByRole('checkbox', { name: 'Business sees Address · Home' }).uncheck();
+			await expect(circles.getByTestId('circles-save-bar')).toHaveCount(0);
+			await openSettings(page, 'network');
+			await page.locator('label[for="webrtc-toggle"]').click();
+			await expect(page.getByRole('button', { name: 'Reload now' })).toBeVisible();
+			await shoot(page, '07-settings-network-reload', 'Settings, network: WebRTC switched, Reload now');
+			await page.locator('label[for="webrtc-toggle"]').click();
 			await openTab(page, 'Settings');
 			await columnBesideRail(page, 'Settings');
 			// the longer German labels (Meine Visitenkarte) fit the rail and the navigation below

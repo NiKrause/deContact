@@ -70,6 +70,13 @@ export const notificationMessage = writable()
 export const notificationKind = writable('success')
 
 export const useWebRTC = writable(window.localStorage.getItem('useWebRTC') !== null ? window.localStorage.getItem('useWebRTC') === 'true' : true);
+/**
+ * Whether the running network was started with WebRTC (p2p-operations.js), which it reads only
+ * when it starts: Settings → Network offers a reload while useWebRTC says otherwise.
+ * Undefined until the network starts.
+ * @type {Writable<boolean | undefined>}
+ */
+export const webRTCRunning = writable(undefined);
 
 export const followList = writable([] )
 /**

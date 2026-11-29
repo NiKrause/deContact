@@ -204,3 +204,29 @@ export function newCircle(circles, name) {
     while (circles.some((circle) => circle.id === `circle-${n}`)) n++
     return { id: `circle-${n}`, name, fields: ['photo'] }
 }
+
+/**
+ * How many changes `draft` makes to `saved`, as Settings counts them while they are not saved
+ * yet ("2 changes, not saved yet"): each circle added or removed, each name changed, each field
+ * a circle shows or stops showing, and the circle a new code is for. Both as circlesOf gives them.
+ *
+ * @param {ReturnType<typeof circlesOf>} saved
+ * @param {ReturnType<typeof circlesOf>} draft
+ */
+export function changesOf(saved, draft) {
+    const before = new Map(saved.circles.map((circle) => [circle.id, circle]))
+    const after = new Map(draft.circles.map((circle) => [circle.id, circle]))
+    let count = [...before.keys()].filter((id) => !after.has(id)).length
+    for (const [id, circle] of after) {
+        const old = before.get(id)
+        if (!old) {
+            count++
+            continue
+        }
+        if ((old.name ?? '') !== (circle.name ?? '')) count++
+        count += circle.fields.filter((field) => !old.fields.includes(field)).length
+        count += old.fields.filter((field) => !circle.fields.includes(field)).length
+    }
+    if (saved.defaultCircle !== draft.defaultCircle) count++
+    return count
+}
