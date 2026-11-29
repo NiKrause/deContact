@@ -20,6 +20,11 @@ export const FORBIDDEN = [
 		// the hook's module, as a chunk of its own or by the name of its function
 		name: 'the test hook module (e2e-hook)',
 		pattern: /e2e-hook|installE2EHook/g
+	},
+	{
+		// the tests' choice of relays per browser (p2p-operations.js testRelays)
+		name: 'the test relay choice (decontact.e2e.relays)',
+		pattern: /decontact\.e2e\./g
 	}
 ];
 

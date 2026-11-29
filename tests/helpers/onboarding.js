@@ -7,6 +7,7 @@ import { openCard } from '../../src/lib/encryption/cards.js';
 import { encryptionKeysFromSeed } from '../../src/lib/encryption/sealing.js';
 import {
 	addVirtualAuthenticator,
+	browserSettings,
 	continuePasskeyStep,
 	createAddressBook,
 	didOf,
@@ -67,9 +68,14 @@ export async function invitationLink(page, { twoWay = true, circle } = {}) {
 	return link;
 }
 
-/** a browser of its own with a virtual authenticator, its console collected */
-export async function newBrowser(browser) {
+/**
+ * a browser of its own with a virtual authenticator, its console collected
+ *
+ * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] } }} [settings] as newPerson's
+ */
+export async function newBrowser(browser, settings) {
 	const context = await browser.newContext();
+	await browserSettings(context, settings);
 	const page = await context.newPage();
 	const lines = [];
 	page.on('console', (message) => lines.push(message.text()));
@@ -86,10 +92,10 @@ export async function newBrowser(browser) {
 /**
  * Somebody new opens an invitation link (#97): the form at once, without a passkey. They
  * start on it, and their temporary identity starts; the passkey comes after the exchange
- * (`secure`).
+ * (`secure`). `settings`: as newPerson's.
  */
-export async function openLink(browser, link) {
-	const person = await newBrowser(browser);
+export async function openLink(browser, link, settings) {
+	const person = await newBrowser(browser, settings);
 	const { page } = person;
 	await page.goto(link);
 	await expect(page.getByTestId('onboarding')).toBeVisible();
