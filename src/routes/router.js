@@ -19,6 +19,14 @@ function getDID () {
     }
 }
 
+/** the part of a place's address after its name: #/settings/circles → "circles" (#110) */
+function getSubpage () {
+    if(browser){
+        const path = location.hash.replace(/^#/, '').split('?')[0]
+        return path.split('/')[2] ?? ''
+    }
+}
+
 function getQuery(){
     if(browser) {
         const hashWithQueryParam = location.hash.replace(/^#/, '')
@@ -46,6 +54,16 @@ export const query = new readable(getQuery(), set => {
     setQuery()
     window.addEventListener('hashchange', setQuery)
     return () => window.removeEventListener('hashchange', setQuery)
+})
+
+export const subpage = new readable(getSubpage(), set => {
+    function setSubpage () {
+        set(getSubpage())
+    }
+
+    setSubpage()
+    window.addEventListener('hashchange', setSubpage)
+    return () => window.removeEventListener('hashchange', setSubpage)
 })
 
 export const did = new readable(getDID(), set => {

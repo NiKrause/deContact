@@ -3,6 +3,7 @@ import { newPerson } from './helpers/passkeys.js';
 import { DEVICES, size } from './helpers/devices.js';
 import { checkEveryWidth } from './helpers/axe.js';
 import { shortId } from '../src/lib/network/peer-list.js';
+import { openSettings } from './helpers/settings.js';
 
 // The header's network state opens a toggletip that names the connected peers and how each
 // is reached (lib/network/peer-list.js, PeersStatus.svelte). Two browsers and the suite's
@@ -118,7 +119,7 @@ for (const webRTC of [true, false]) {
 			await page.setViewportSize(size(DEVICES.at(-1)));
 
 			// Settings → Network lists the same peers
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'network');
 			const network = page.getByTestId('network-peers');
 			await expect(network.locator('[data-kind="relay"]')).toHaveCount(1);
 			await expect(network.getByTestId('peer').filter({ hasText: shortId(bobsId) })).toHaveAttribute(

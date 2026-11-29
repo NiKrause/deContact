@@ -4,11 +4,12 @@ import { DEVICES, size } from './helpers/devices.js';
 
 // Where things are at each device of #110 (helpers/devices.js):
 // - a phone (the closed Fold, the A57): the navigation at the bottom, the places the
-//   screen's width with a 16 px gutter, Contacts one pane at a time;
+//   screen's width with a 16 px gutter, Contacts and Settings one pane at a time;
 // - the open Fold (wide like a tablet, held like a phone): the navigation at the bottom,
-//   under the thumbs; Exchange, My card and Settings a column in the middle; Contacts the
-//   list and the contact's page side by side; Exchange's two buttons at the bottom;
-// - a desktop: the rail on the left, a column beside it, Contacts in two panes.
+//   under the thumbs; Exchange and My card a column in the middle; Contacts the list and the
+//   contact's page side by side, Settings its list and a section; Exchange's two buttons at
+//   the bottom;
+// - a desktop: the rail on the left, a column beside it, Contacts and Settings in two panes.
 
 /** one of the four places, once the navigation marks it and its layout is there */
 async function openPlace(page, name) {
@@ -20,7 +21,7 @@ async function openPlace(page, name) {
 const kind = (device) =>
 	device.width >= 1056 ? 'desktop' : device.width >= 840 ? 'fold' : 'phone';
 
-test('the places at every device width: navigation, column, and Contacts in panes', async ({
+test('the places at every device width: navigation, column, and Contacts and Settings in panes', async ({
 	browser
 }) => {
 	test.setTimeout(240000);
@@ -67,8 +68,29 @@ test('the places at every device width: navigation, column, and Contacts in pane
 				expect(left.x + left.width, `${what}: side by side`).toBeLessThanOrEqual(right.x);
 			}
 
+			// Settings: its list, or the list and a section side by side from the open Fold on
+			await openPlace(page, 'Settings');
+			const settingsList = page.getByTestId('settings-list-pane');
+			const section = page.getByTestId('settings-section');
+			await expect(settingsList, `${what}: the list of Settings`).toBeVisible();
+			if (kind(device) === 'phone') {
+				await expect(section, `${what}: the list alone`).toBeHidden();
+				const place = await page.locator('main.place').boundingBox();
+				expect(Math.round(place.x), `${what}, Settings: 16 px from the edge`).toBe(16);
+			} else {
+				await expect(section, `${what}: a section beside the list`).toHaveAttribute('data-section', 'appearance');
+				const left = await settingsList.boundingBox();
+				const right = await section.boundingBox();
+				expect(left.x + left.width, `${what}: side by side`).toBeLessThanOrEqual(right.x);
+			}
+			const settingsInfo = await page.getByTestId('app-info').boundingBox();
+			const settingsPlace = await page.locator('main.place').boundingBox();
+			expect(Math.round(settingsInfo.x), `${what}, Settings: the version line flush with the place`).toBe(
+				Math.round(settingsPlace.x)
+			);
+
 			// the other places: a column, in the middle of the open Fold
-			for (const name of ['Exchange', 'My business card', 'Settings']) {
+			for (const name of ['Exchange', 'My business card']) {
 				await openPlace(page, name);
 				const place = await page.locator('main.place').boundingBox();
 				if (kind(device) === 'phone') {

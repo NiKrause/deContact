@@ -27,6 +27,7 @@ import {
 	startOnTheForm,
 	warnsBeforeLeaving
 } from './helpers/onboarding.js';
+import { openSettings } from './helpers/settings.js';
 
 // The identity comes from a vault the passkey opens (#60): one Ed25519 did:key from the
 // vault's root, which is the first passkey's PRF output - or, for an identity that began
@@ -153,8 +154,9 @@ test('a passkey opens the address book, again after a reload, and nothing secret
 				['create', true, 0],
 				['get', true, 1]
 			]);
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'developer');
 			await expect(page.getByLabel('DID', { exact: true })).toHaveValue(did);
+			await openSettings(page, 'security');
 			await expect(page.getByTestId('vault-slot')).toHaveText([/Alice laptop \(opened this session\)/]);
 			await addCard(page, alice);
 		});
@@ -360,8 +362,9 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 			await offer.getByRole('button', { name: 'Not now' }).click();
 			await expect(offer).toHaveCount(0);
 			expect(await warnsBeforeLeaving(page)).toBe(true);
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'developer');
 			await expect(page.getByLabel('DID', { exact: true })).toHaveValue(bob.did);
+			await openSettings(page, 'security');
 			await expect(page.getByTestId('secure-settings')).toBeVisible();
 			await expect(page.getByTestId('vault-slot')).toHaveCount(0);
 			expect(await takeCeremonies(page)).toEqual([]);

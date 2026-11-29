@@ -8,6 +8,7 @@ import {
 	recordCeremonies,
 	takeCeremonies
 } from './helpers/passkeys.js';
+import { openSettings } from './helpers/settings.js';
 
 // Two devices of one person (#60). Device A makes the address book with its passkey and
 // sets up the recovery words. Device B, whose passkey does not sync, opens A's device
@@ -24,7 +25,7 @@ test('a second device with a passkey of its own writes as the same DID', async (
 		let words;
 		let link;
 		await test.step('device A: recovery words and a device link', async () => {
-			await a.page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(a.page, 'security');
 			await a.page.getByRole('button', { name: 'Set up recovery words' }).click();
 			words = await a.page.getByTestId('recovery-words').locator('ol li').allTextContents();
 			expect(words).toHaveLength(24);
@@ -66,7 +67,7 @@ test('a second device with a passkey of its own writes as the same DID', async (
 		});
 
 		await test.step('device B: a passkey of its own', async () => {
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'security');
 			await page.getByLabel('Name of the new passkey (optional)').fill('Device B');
 			await page.getByRole('button', { name: 'Add a passkey' }).click();
 			await continuePasskeyStep(page);

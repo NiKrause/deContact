@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { newPerson } from './helpers/passkeys.js';
 import { checkEveryWidth } from './helpers/axe.js';
+import { openSettings } from './helpers/settings.js';
 
 // Light and dark (#110): the app follows the system's setting (prefers-color-scheme), from
 // the first paint on and whenever it changes; Settings can name a look instead, which stays
@@ -201,7 +202,7 @@ test('Settings: the accent colour, Blue by default, Teal or Purple, in light and
 	});
 	const { page } = alice;
 	try {
-		await page.getByRole('link', { name: 'Settings' }).click();
+		await openSettings(page, 'appearance');
 		const group = page.getByRole('group', { name: 'Accent color' });
 		await expect(group.getByRole('button')).toHaveText(['Blue', 'Teal', 'Purple']);
 		await expect(group.getByRole('button', { name: 'Blue' })).toHaveAttribute(
@@ -230,7 +231,7 @@ test('Settings: the accent colour, Blue by default, Teal or Purple, in light and
 			await checkEveryWidth(page, `Settings, ${accent}`);
 			await page.getByRole('link', { name: 'Exchange' }).click();
 			await checkEveryWidth(page, `Exchange, ${accent}`);
-			await page.getByRole('link', { name: 'Settings' }).click();
+			await openSettings(page, 'appearance');
 		}
 
 		// kept: purple from the first paint on, the passkey screen included

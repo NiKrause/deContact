@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { addCard, editMyCard, listedContacts, names, newPerson } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink, times } from './helpers/onboarding.js';
+import { openSettings } from './helpers/settings.js';
 
 // Our own card is the one card marked as ours (src/lib/card/own.js). A contact added by hand
 // has our DID as its owner too, since it is ours to change, but it is nobody's card to send.
@@ -83,8 +84,7 @@ test('"Drop Followed & Follower DBs" keeps our own book with a contact added by 
 		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByTestId('contact-row').filter({ hasText: people.carol.last })).toBeVisible();
 
-		await page.getByRole('link', { name: 'Settings' }).click();
-		await page.getByRole('button', { name: 'Developer' }).click();
+		await openSettings(page, 'developer');
 		await page.getByRole('button', { name: 'Drop Followed & Follower DBs' }).click();
 		await page.getByRole('alertdialog').getByRole('button', { name: 'Drop', exact: true }).click();
 		await expect(page.getByRole('alertdialog')).toBeHidden();

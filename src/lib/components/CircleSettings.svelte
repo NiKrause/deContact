@@ -75,8 +75,8 @@
     }
 </script>
 
-<section class="circles" data-testid="circle-settings">
-    <h3 class="section-title">{$_("circles.title")}</h3>
+<!-- under the heading of Settings → Circles (Settings.svelte) -->
+<div class="circles" data-testid="circle-settings">
     <p class="hint">{$_("circles.hint")}</p>
 
     <ul class="names">
@@ -147,7 +147,7 @@
     {#if changed}
         <div><Button disabled={saving} on:click={save}>{$_("circles.save")}</Button></div>
     {/if}
-</section>
+</div>
 
 <style>
     .circles {
@@ -155,9 +155,6 @@
         flex-direction: column;
         gap: 1rem;
         min-width: 0;
-    }
-    .section-title {
-        font-size: 1.25rem;
     }
     .hint {
         color: var(--cds-text-secondary, #c6c6c6);

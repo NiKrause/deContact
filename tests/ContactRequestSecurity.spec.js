@@ -5,6 +5,7 @@ import { base64url } from 'multiformats/bases/base64';
 import { encryptionKeyOfDid, seal } from '../src/lib/encryption/sealing.js';
 import { addVirtualAuthenticator, createAddressBook, prfOutputs, recordCeremonies } from './helpers/passkeys.js';
 import { openLink, openLinkWithPasskey } from './helpers/onboarding.js';
+import { openSettings } from './helpers/settings.js';
 
 // part of the data format (src/lib/identity/vault.js, src/lib/network/contact-messages.js)
 const IDENTITY_INFO = 'decontact/identity/v1';
@@ -110,7 +111,7 @@ async function register(browser, person) {
 	const { page } = user;
 	await page.goto(process.env.PAGE_URL);
 	await createAddressBook(page, person.first);
-	await page.getByRole('link', { name: 'Settings' }).click();
+	await openSettings(page, 'developer');
 	const didField = page.getByLabel('DID', { exact: true });
 	await expect(didField).not.toHaveValue('');
 	user.did = await didField.inputValue();
