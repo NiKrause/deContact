@@ -14,7 +14,7 @@ import {
 	strayPasskey
 } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
-import { madeUpPortrait } from './helpers/portrait.js';
+import { madeUpPortrait, usePhoto } from './helpers/portrait.js';
 import { qrVideo } from './helpers/qr-video.js';
 import { SCREENSHOTS, SCREENSHOT_SIZES, screenshotFile } from '../src/lib/web-manifest.js';
 import { DEVICES, LOOKS, size } from './helpers/devices.js';
@@ -352,6 +352,7 @@ async function choosePortrait(page, colours) {
 	const chooser = page.waitForEvent('filechooser');
 	await page.getByRole('button', { name: 'Choose photo' }).click();
 	await (await chooser).setFiles({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(await madeUpPortrait(page, colours)) });
+	await usePhoto(page);
 	await expect(page.getByTestId('form-photo')).toBeVisible();
 	await page.getByRole('button', { name: 'Update' }).click();
 	await expect(page.getByTestId('my-card-photo')).toBeVisible();

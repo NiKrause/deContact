@@ -181,6 +181,11 @@ export default {
 		later: 'Later',
 		asOthersSeeIt: 'This is how your contacts see your business card.',
 		edit: 'Edit',
+		// the photo or the initials on My card, a button (MyCard.svelte)
+		addPhoto: 'Add a photo',
+		photoMenu: 'Your photo: change or remove it',
+		changePhoto: 'Change photo',
+		removePhoto: 'Remove photo',
 		// the entries of a card (#109, CardEntries.svelte): "Phone · Mobile"
 		entryLabel: '{kind} · {label}',
 		kinds: {
@@ -620,5 +625,15 @@ export default {
 		secure: 'Secure with a passkey',
 		busy: 'Creating the passkey…',
 		notNow: 'Not now'
+	},
+	// the section of a new photo (PhotoCrop.svelte)
+	photoCrop: {
+		title: 'Choose the section',
+		hint: 'Drag the photo to move it. Pinch, scroll or use the slider to zoom; with the keyboard, the arrow keys move it and + and − zoom.',
+		section: 'Section of the photo',
+		zoom: 'Zoom',
+		opening: 'Opening the photo…',
+		use: 'Use photo',
+		using: 'Making the photo…'
 	}
 };

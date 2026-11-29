@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { metadataOf } from '../../../tests/helpers/exif.js';
-import { MAX_PHOTO_BYTES, MAX_THUMBNAIL_BYTES, PHOTO_SIDE, THUMBNAIL_SIDE } from './photo.js';
+import { CROP_IMAGE_SIDE, MAX_PHOTO_BYTES, MAX_THUMBNAIL_BYTES, PHOTO_SIDE, THUMBNAIL_SIDE } from './photo.js';
 
 const ORIGIN = 'http://photo.test';
 /** what the page may load: path -> file of this repository */
@@ -84,6 +84,35 @@ test('a portrait is cropped to its centre square', async ({ page }) => {
 	expect([width, height]).toEqual([PHOTO_SIDE, PHOTO_SIDE]);
 	// only the blue middle, nothing of the red above or the green below
 	for (const [red, green, blue] of colours) {
+		expect(blue).toBeGreaterThan(200);
+		expect(red + green).toBeLessThan(80);
+	}
+});
+
+test('the crop dialog gets the image at most 1600 pixels long, and the photo is the square it chose', async ({ page }) => {
+	const result = await page.evaluate(async () => {
+		const { imageToCrop, photoOfSquare, sectionOf } = await import('/photo.js');
+		const { blobOf, blobOfDataUrl, halves, look } = await import('/images.js');
+		// 4000 × 2000: red on the left, blue on the right
+		const image = await imageToCrop(new File([await blobOf(halves(4000, 2000), 'image/png')], 'wide.png', { type: 'image/png' }));
+		// shown 400 × 200, zoomed in twice and moved as far left as it goes: its right edge
+		const section = sectionOf({ offset: { x: -999, y: 0 }, zoom: 2, shown: { width: 400, height: 200 }, natural: image });
+		const photo = await photoOfSquare(image.canvas, section);
+		return {
+			size: [image.width, image.height, image.canvas.width, image.canvas.height],
+			url: image.url.slice(0, 23),
+			section,
+			prefix: photo.slice(0, 23),
+			...(await look(await blobOfDataUrl(photo), [[8, 8], [128, 128], [247, 247]]))
+		};
+	});
+	expect(result.size).toEqual([CROP_IMAGE_SIDE, 800, CROP_IMAGE_SIDE, 800]);
+	expect(result.url).toBe('data:image/jpeg;base64,');
+	expect(result.section).toEqual({ x: 1200, y: 200, side: 400 });
+	expect(result.prefix).toBe('data:image/webp;base64,');
+	expect([result.width, result.height]).toEqual([PHOTO_SIDE, PHOTO_SIDE]);
+	// only the blue of the right half
+	for (const [red, green, blue] of result.colours) {
 		expect(blue).toBeGreaterThan(200);
 		expect(red + green).toBeLessThan(80);
 	}

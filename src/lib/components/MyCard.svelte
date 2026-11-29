@@ -4,17 +4,24 @@
      * Before the first save the form shows at once, under three lines on why: what the card is,
      * who can read it, and that changes reach everybody by themselves. "Later" leaves it for
      * now; Exchange then says to fill it in.
+     *
+     * The photo, or the initials, is a button with a camera on it: a tap chooses a photo (the
+     * phone offers the camera and the gallery), the crop dialog (PhotoCrop.svelte) chooses its
+     * section, and "Use photo" saves the card at once, without the form. With a photo the tap
+     * opens a menu first: Change photo, Remove photo.
      */
-    import { Button } from "carbon-components-svelte";
+    import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
+    import Camera from "carbon-icons-svelte/lib/Camera.svelte";
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactForm from "./ContactForm.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
+    import PhotoCrop from "./PhotoCrop.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { ownCardOf } from "#lib/card/own.js";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
-    import { cancelCardEdit, editMyCard } from "../../operations.js";
+    import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
     import { _ } from "#lib/i18n/index.js";
 
     const me = $derived($orbitdb?.identity?.id);
@@ -26,6 +33,32 @@
     const entries = $derived(entriesOf(card));
     /** under the name: the organisation and the city of the first address */
     const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+
+    /** @type {HTMLInputElement | undefined} */
+    let photoInput = $state();
+    /** the picked or taken image, while the crop dialog is open @type {File | undefined} */
+    let cropping = $state();
+    /** what went wrong with the photo: a key of the catalogue @type {string | undefined} */
+    let photoProblem = $state();
+
+    const choosePhoto = () => photoInput?.click();
+    function chosen(event) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = ""; // the same file can be chosen again
+        if (!file) return;
+        photoProblem = undefined;
+        cropping = file;
+    }
+    async function usePhoto(photo) {
+        cropping = undefined;
+        await saveMyPhoto(photo);
+    }
+    function photoFailed(error) {
+        console.log("could not use the photo:", error?.message);
+        cropping = undefined;
+        photoProblem = "form.photoProblem";
+    }
 </script>
 
 {#if !card}
@@ -44,21 +77,40 @@
     <article class="my-card" data-testid="my-card">
         <p class="hint">{$_("card.asOthersSeeIt")}</p>
         <header class="who">
+            <!-- no capture attribute: on a phone the system then offers the camera and the gallery -->
+            <input bind:this={photoInput} type="file" accept="image/*" hidden onchange={chosen} />
             {#if isPhoto(card.photo)}
-                <ContactPhoto photo={card.photo} size={96} testid="my-card-photo" />
+                <OverflowMenu class="photo-button" aria-label={$_("card.photoMenu")} data-testid="my-card-photo-button">
+                    <span slot="menu" class="avatar">
+                        <ContactPhoto photo={card.photo} size={96} testid="my-card-photo" />
+                        <span class="badge" aria-hidden="true"><Camera size={16} /></span>
+                    </span>
+                    <OverflowMenuItem text={$_("card.changePhoto")} on:click={choosePhoto} />
+                    <OverflowMenuItem danger text={$_("card.removePhoto")} on:click={() => saveMyPhoto(undefined)} />
+                </OverflowMenu>
             {:else}
-                <span class="initials" aria-hidden="true">{initials}</span>
+                <!-- the button lies over the initials, without text of its own: its name is what it does -->
+                <span class="avatar">
+                    <span class="initials" aria-hidden="true">{initials}</span>
+                    <button type="button" class="photo-button over" aria-label={$_("card.addPhoto")} onclick={choosePhoto} data-testid="my-card-photo-button">
+                        <span class="badge" aria-hidden="true"><Camera size={16} /></span>
+                    </button>
+                </span>
             {/if}
             <div>
                 <h3 class="name" data-testid="my-card-name">{name || entries.emails[0]?.value || ""}</h3>
                 {#if sub}<p class="sub">{sub}</p>{/if}
             </div>
         </header>
+        {#if photoProblem}<p class="problem" role="alert">{$_(photoProblem)}</p>{/if}
         <CardEntries {card} testid="my-card-details" />
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
         </div>
     </article>
+    {#if cropping}
+        <PhotoCrop file={cropping} onapply={usePhoto} oncancel={() => (cropping = undefined)} onproblem={photoFailed} />
+    {/if}
 {/if}
 
 <style>
@@ -103,6 +155,60 @@
         color: var(--cds-text-primary, #f4f4f4);
         font-size: 2rem;
         font-weight: 600;
+    }
+    /* the photo or the initials as a button, round, with a camera at its lower right */
+    .avatar {
+        position: relative;
+        display: inline-flex;
+        flex: none;
+        border-radius: 50%;
+    }
+    button.over {
+        position: absolute;
+        inset: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+    }
+    button.over:focus {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 2px;
+    }
+    .who :global(.photo-button.bx--overflow-menu) {
+        width: auto;
+        height: auto;
+        padding: 0;
+        border-radius: 50%;
+        background: none;
+        box-shadow: none;
+    }
+    .who :global(.photo-button:focus),
+    .who :global(.photo-button:focus-visible) {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 2px;
+    }
+    .badge {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 50%;
+        border: 2px solid var(--cds-ui-background, #ffffff);
+        background: var(--cds-interactive-01, #0f62fe);
+        color: var(--cds-text-on-color, #ffffff);
+    }
+    .badge :global(svg) {
+        fill: currentColor;
+    }
+    .problem {
+        color: var(--cds-text-error, #da1e28);
     }
     .name {
         font-size: 1.75rem;

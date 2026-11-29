@@ -18,8 +18,8 @@
     import Add from "carbon-icons-svelte/lib/Add.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
+    import PhotoCrop from "./PhotoCrop.svelte";
     import { ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, newEntry, profileLink } from "#lib/card/entries.js";
-    import { photoFromFile } from "#lib/photo/photo.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** our own card, or a new one: it may get a photo (#87), and the browser may fill in our own data */
@@ -42,24 +42,27 @@
     let photoInput = $state();
     /** what went wrong with the photo: a key of the catalogue @type {string | undefined} */
     let photoProblem = $state();
-    let readingPhoto = $state(false);
+    /** the picked or taken image, while the crop dialog is open @type {File | undefined} */
+    let cropping = $state();
 
-    /** the picked or taken image, made small and without its metadata (photo.js); saved with the card */
-    async function choosePhoto(event) {
+    /** the picked or taken image goes to the crop dialog (PhotoCrop.svelte) */
+    function choosePhoto(event) {
         const input = event.currentTarget;
         const file = input.files?.[0];
         input.value = ""; // the same file can be chosen again
         if (!file) return;
         photoProblem = undefined;
-        readingPhoto = true;
-        try {
-            $selectedAddr = { ...$selectedAddr, photo: await photoFromFile(file) };
-        } catch (error) {
-            console.log("could not use the photo:", error?.message);
-            photoProblem = "form.photoProblem";
-        } finally {
-            readingPhoto = false;
-        }
+        cropping = file;
+    }
+    /** its section, made small and without its metadata (photo.js); saved with the card */
+    function usePhoto(photo) {
+        cropping = undefined;
+        $selectedAddr = { ...$selectedAddr, photo };
+    }
+    function photoFailed(error) {
+        console.log("could not use the photo:", error?.message);
+        cropping = undefined;
+        photoProblem = "form.photoProblem";
     }
 
     function removePhoto() {
@@ -108,7 +111,7 @@
         {#if ours}
             <!-- no capture attribute: on a phone the system then offers the camera and the gallery -->
             <input bind:this={photoInput} type="file" accept="image/*" hidden onchange={choosePhoto} />
-            <Button kind="tertiary" size="sm" disabled={readingPhoto} on:click={() => photoInput?.click()}>{$_("form.choosePhoto")}</Button>
+            <Button kind="tertiary" size="sm" disabled={Boolean(cropping)} on:click={() => photoInput?.click()}>{$_("form.choosePhoto")}</Button>
             {#if $selectedAddr.photo}
                 <Button kind="ghost" size="sm" on:click={removePhoto}>{$_("form.removePhoto")}</Button>
             {/if}
@@ -210,6 +213,9 @@
         {/if}
     </div>
 </form>
+{#if cropping}
+    <PhotoCrop file={cropping} onapply={usePhoto} oncancel={() => (cropping = undefined)} onproblem={photoFailed} />
+{/if}
 <ConfirmModal
         bind:open={confirmDelete}
         title={deleteTitle($_)}

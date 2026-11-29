@@ -4,7 +4,7 @@ import { rootPayload } from '@le-space/orbitdb-identity-provider-webauthn-did/va
 import { encryptionKeysOf, signerOf } from '../identity/vault.js'
 import { openCard, sealCard } from '../encryption/cards.js'
 import { MADE_UP_PLACE, metadataOf, withExif } from '../../../tests/helpers/exif.js'
-import { MAX_PHOTO_BYTES, MAX_SHOWN_PHOTO_BYTES, fitPhoto, isPhoto, squareCrop } from './photo.js'
+import { MAX_PHOTO_BYTES, MAX_SHOWN_PHOTO_BYTES, clampOffset, fitPhoto, isPhoto, sectionOf, squareCrop } from './photo.js'
 
 // The parts of the photo (#87) that need no canvas. Encoding a real image, its size and
 // that its metadata is gone: photo.browser.spec.js, in Chromium.
@@ -34,6 +34,41 @@ describe('the square of a photo', () => {
     it('needs an image', () => {
         expect(() => squareCrop(0, 10)).toThrow()
         expect(() => squareCrop(Number.NaN, 10)).toThrow()
+    })
+})
+
+describe("the crop dialog's section", () => {
+    // an image of 1600 × 1200 pixels, shown 400 × 300 on the screen at zoom 1
+    const natural = { width: 1600, height: 1200 }
+    const shown = { width: 400, height: 300 }
+    const middle = { x: 0, y: 0 }
+
+    it('is the centre square at zoom 1, the image in the middle', () => {
+        expect(sectionOf({ offset: middle, zoom: 1, shown, natural })).toEqual(squareCrop(1600, 1200))
+        // an image smaller than the dialog shows at its own size
+        expect(sectionOf({ offset: middle, zoom: 1, shown: { width: 300, height: 200 }, natural: { width: 300, height: 200 } })).toEqual({ x: 50, y: 0, side: 200 })
+    })
+
+    it('zoomed in twice: half the side, around the same centre', () => {
+        expect(sectionOf({ offset: middle, zoom: 2, shown, natural })).toEqual({ x: 500, y: 300, side: 600 })
+    })
+
+    it('the image moved right shows its left edge, moved left its right edge, and never more', () => {
+        expect(sectionOf({ offset: { x: 999, y: 0 }, zoom: 2, shown, natural })).toEqual({ x: 0, y: 300, side: 600 })
+        expect(sectionOf({ offset: { x: -999, y: 0 }, zoom: 2, shown, natural })).toEqual({ x: 1000, y: 300, side: 600 })
+        expect(sectionOf({ offset: { x: 0, y: 999 }, zoom: 2, shown, natural })).toEqual({ x: 500, y: 0, side: 600 })
+        // at zoom 1 the short side fills the section: the image moves only along the long one
+        expect(sectionOf({ offset: { x: 999, y: 999 }, zoom: 1, shown, natural })).toEqual({ x: 0, y: 0, side: 1200 })
+    })
+
+    it('keeps the round section on the image, as a drag does', () => {
+        expect(clampOffset({ x: 20, y: -10 }, shown, 2)).toEqual({ x: 20, y: -10 })
+        expect(clampOffset({ x: 999, y: -999 }, shown, 2)).toEqual({ x: 250, y: -150 })
+        expect(clampOffset({ x: -999, y: 999 }, shown, 1)).toEqual({ x: -50, y: 0 })
+    })
+
+    it('needs the image on the screen', () => {
+        expect(() => sectionOf({ offset: middle, zoom: 1, shown: { width: 0, height: 0 }, natural })).toThrow()
     })
 })
 

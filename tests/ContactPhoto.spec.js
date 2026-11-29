@@ -3,7 +3,7 @@ import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { allContacts, contactAddressOf, everythingStoredAsText, newPerson, askByAddress, editMyCard } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { bytesOfDataUrl, metadataOf, withExif } from './helpers/exif.js';
-import { madeUpPortrait } from './helpers/portrait.js';
+import { madeUpPortrait, usePhoto } from './helpers/portrait.js';
 
 // A contact photo in the sealed part of the card (#87).
 // 1. Alice chooses a photo under My Address: a made-up portrait, as a JPEG whose EXIF names a
@@ -35,6 +35,7 @@ test("Bob sees Alice's photo after the onboarding; a third peer sees no image by
 			const chooser = alice.page.waitForEvent('filechooser');
 			await alice.page.getByRole('button', { name: 'Choose photo' }).click();
 			await (await chooser).setFiles({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(original) });
+			await usePhoto(alice.page);
 			await expect(alice.page.getByTestId('form-photo')).toBeVisible();
 			await expect(alice.page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
 			await alice.page.getByRole('button', { name: 'Update' }).click();
@@ -136,6 +137,7 @@ test("the request dialog shows a small copy of the asker's photo", async ({ brow
 			const chooser = carol.page.waitForEvent('filechooser');
 			await carol.page.getByRole('button', { name: 'Choose photo' }).click();
 			await (await chooser).setFiles({ name: 'portrait.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(await madeUpPortrait(carol.page)) });
+			await usePhoto(carol.page);
 			await expect(carol.page.getByTestId('form-photo')).toBeVisible();
 			await carol.page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(() => ownPhoto(carol.page), { timeout: 30000 }).toMatch(/^data:image\/webp;base64,/);
