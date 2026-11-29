@@ -6,7 +6,8 @@ import { IPFSBlockStorage, useAccessController } from '@orbitdb/core';
 import { LevelBlockstore } from "blockstore-level"
 import { LevelDatastore } from "datastore-level";
 import { get } from 'svelte/store';
-import { createLibp2pConfig, RELAY_TAGS } from "../../config.js";
+import { createLibp2pConfig, RELAY_TAGS, seedNodes } from "../../config.js";
+import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from "./relay-book.js";
 import { startPeerConnectivity } from "./peer-connectivity.js";
 import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
 import { watchPeers } from "./peer-watch.js";
@@ -157,10 +158,15 @@ export async function startNetwork() {
     // Relays: the configured ones (VITE_SEED_NODES) and Le Space's on Aleph, which libp2p
     // dials by itself once started; the app does not wait for Aleph to answer.
     const webRTCEnabled = get(useWebRTC)
+    const relaySettings = testRelays()
+    // libp2p's peer records of earlier starts only hid the relays' addresses after an hour
+    // (relay-book.js); the relays come again from Aleph and the configured list
+    await forgetPeersOfEarlierStarts(datastore).catch((e) => console.log('could not forget the peers of earlier starts:', e?.message))
+    for (const [id, addresses] of relaysOf(relaySettings.relays ?? seedNodes)) tellRelay(id, addresses)
     _helia = await withBitswap(
         withLibp2pLight(
             createHeliaLight({ blockstore, datastore, codecs: [dagCbor] }),
-            createLibp2pConfig({ webRTC: webRTCEnabled, ...testRelays() })
+            createLibp2pConfig({ webRTC: webRTCEnabled, ...relaySettings })
         ),
         { runOnLimitedConnections: true }
     ).start();
@@ -206,9 +212,15 @@ export async function startNetwork() {
 
     // what the search for relays did, for the header's toggletip (relay-search.js)
     watchRelaySearch(_libp2p, { relayTags: RELAY_TAGS })
-    startPeerConnectivity(_libp2p, { webRTC: webRTCEnabled, relayTags: RELAY_TAGS, onRelay: noteRelaySearch })
-    _libp2p.services.alephRelays?.addEventListener('peer', (event) =>
-        console.log(`relay from Aleph: ${event.detail.id} (${event.detail.multiaddrs.length} addresses)`))
+    // a relay we lost is dialled by the addresses we were told, and its record kept dialable
+    const relayBook = createRelayBook(_libp2p)
+    startPeerConnectivity(_libp2p, { webRTC: webRTCEnabled, relayTags: RELAY_TAGS, onRelay: noteRelaySearch, relayBook })
+    _libp2p.services.alephRelays?.addEventListener('peer', (event) => {
+        const id = event.detail.id.toString()
+        console.log(`relay from Aleph: ${id} (${event.detail.multiaddrs.length} addresses)`)
+        tellRelay(id, event.detail.multiaddrs)
+        relayBook.keepDialable(id).catch((e) => console.log(`could not renew relay ${id}:`, e?.message))
+    })
 }
 
 /**

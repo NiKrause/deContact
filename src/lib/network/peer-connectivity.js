@@ -126,12 +126,15 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
  * @param {{
  *   webRTC?: boolean,
  *   relayTags?: string[],
- *   onRelay?: (event: { kind: 'relay', peer: string, state: 'unreachable' | 'refused' | 'no-hop', at: number, error?: string }) => void
+ *   onRelay?: (event: { kind: 'relay', peer: string, state: 'unreachable' | 'refused' | 'no-hop', at: number, error?: string }) => void,
+ *   relayBook?: { keepDialable(id: string): Promise<boolean> }
  * }} options relayTags: peer store tags of relays that bootstrap or Aleph discovery dial
- *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why
+ *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why.
+ *   relayBook: the relays whose addresses we were told (relay-book.js); before a lost one is
+ *   dialled again, its record in the peer store is made new if it has lost them
  * @returns {() => void} stop
  */
-export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {} } = {}) {
+export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {}, relayBook } = {}) {
     const note = (peer, state, error) =>
         onRelay({ kind: 'relay', peer, state, at: Date.now(), ...(error ? { error: messageOf(error) } : {}) })
     const ownId = libp2p.peerId.toString()
@@ -270,18 +273,28 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
     async function redialKnownRelays(reserved) {
         if (relayTags.length === 0) return
         const now = Date.now()
+        // the relays the peer store tags (a record that lost its addresses keeps its tags)
+        /** @type {Map<string, any>} */
+        const relays = new Map()
+        for (const peer of await libp2p.peerStore.all().catch(() => [])) {
+            if (relayTags.some((tag) => peer.tags?.has(tag))) relays.set(peer.id.toString(), peer.id)
+        }
         // no more dials than reservations are missing: Aleph may list relays long gone
         let dials = MAX_RELAY_RESERVATIONS - reserved.size
-        for (const peer of await libp2p.peerStore.all().catch(() => [])) {
+        for (const [relayId, peerId] of relays) {
             if (dials <= 0) break
-            const relayId = peer.id.toString()
             if (reserved.has(relayId) || reservations.has(relayId)) continue
-            if (!relayTags.some((tag) => peer.tags?.has(tag))) continue
-            if (libp2p.getConnections(peer.id).length > 0 || (redialAt.get(relayId) ?? 0) > now) continue
+            if (libp2p.getConnections().some((c) => c.remotePeer.toString() === relayId) || (redialAt.get(relayId) ?? 0) > now) continue
             const count = (failures.get(relayId) ?? 0) + 1
             redialAt.set(relayId, now + reserveBackoffMs(count))
             dials -= 1
-            libp2p.dial(peer.id, { signal: AbortSignal.timeout(DIAL_TIMEOUT_MS) })
+            // its record made new first when the peer store no longer gives all the addresses we
+            // were told (relay-book.js), then dialled by its peer id, as bootstrap and Aleph
+            // discovery dial it: with a dial by address beside theirs, the relay did not take a
+            // new address book (tests/Passkeys.spec.js)
+            Promise.resolve(relayBook?.keepDialable(relayId))
+                .catch(() => false)
+                .then(() => libp2p.dial(peerId, { signal: AbortSignal.timeout(DIAL_TIMEOUT_MS) }))
                 .then(() => console.log(`dialled relay ${relayId} again`))
                 .catch((e) => {
                     failures.set(relayId, count)

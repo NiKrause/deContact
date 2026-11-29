@@ -16,6 +16,7 @@ import { isInsecureWebSocketDial } from './lib/network/dial-policy.js'
 import { MAX_RELAY_RESERVATIONS } from './lib/network/peer-connectivity.js'
 import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announcements.js'
 import { observeAleph } from './lib/network/relay-search.js'
+import { tellRelays } from './lib/network/relay-book.js'
 
 const list = (value) => (value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
 const development = import.meta.env.MODE === 'development'
@@ -127,7 +128,8 @@ export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seed
                       alephRelays: alephBootstrapDiscovery({
                           profile: ALEPH_RELAY_PROFILE,
                           registrationId: ALEPH_RELAY_REGISTRATION,
-                          ...observeAleph({ profile: ALEPH_RELAY_PROFILE, registrationId: ALEPH_RELAY_REGISTRATION })
+                          // and the relays' addresses, which peer-connectivity.js dials a lost relay by (relay-book.js)
+                          ...observeAleph({ profile: ALEPH_RELAY_PROFILE, registrationId: ALEPH_RELAY_REGISTRATION, onRecords: tellRelays })
                       })
                   }
                 : {})
