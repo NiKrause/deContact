@@ -6,16 +6,18 @@
      * collapsed "Technical details". "Remove contact" asks first, then removes them: our card
      * leaves their book and they get no more updates (operations.js deleteContact).
      */
-    import { Accordion, AccordionItem, Button, ConfirmModal } from "carbon-components-svelte";
+    import { Accordion, AccordionItem, Button, ConfirmModal, InlineNotification } from "carbon-components-svelte";
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactCircle from "./ContactCircle.svelte";
     import ContactNotes from "./ContactNotes.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
+    import MergeDialog from "./MergeDialog.svelte";
+    import { duplicatesOf } from "#lib/card/duplicates.js";
     import VCardButton from "./VCardButton.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { isPhoto } from "#lib/photo/photo.js";
-    import { myAddressBook, selectedAddr, selectedRowIds } from "../../stores.js";
+    import { myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
     import { deleteContact } from "../../operations.js";
     import { _ } from "#lib/i18n/index.js";
 
@@ -31,6 +33,9 @@
     const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
 
     let confirmRemove = $state(false);
+    /** the same person under another DID, likely (duplicates.js): an email in common or the same name */
+    const duplicates = $derived(placeholder ? [] : duplicatesOf($myAddressBook, card.owner, $orbitdb?.identity?.id));
+    let merging = $state(false);
 </script>
 
 <article class="contact-page" data-testid="contact-page">
@@ -45,6 +50,15 @@
             {#if sub}<p class="sub" data-testid="contact-sub">{sub}</p>{/if}
         </div>
     </header>
+
+    {#if duplicates.length > 0}
+        <div class="duplicate" data-testid="contact-duplicate">
+            <InlineNotification lowContrast hideCloseButton kind="info"
+                subtitle={name ? $_("contacts.duplicate", { name }) : $_("contacts.duplicateNameless")} />
+            <Button kind="tertiary" size="field" on:click={() => (merging = true)}>{$_("contacts.merge")}</Button>
+        </div>
+        {#if merging}<MergeDialog bind:open={merging} cards={[card, ...duplicates]} />{/if}
+    {/if}
 
     <CardEntries {card} reach testid="contact-details" />
 
@@ -129,6 +143,16 @@
         margin: 0;
         min-width: 0;
         overflow-wrap: anywhere;
+    }
+    .duplicate {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+    }
+    .duplicate :global(.bx--inline-notification) {
+        margin: 0;
+        max-width: none;
     }
     .actions :global(.bx--btn) {
         margin: 0;

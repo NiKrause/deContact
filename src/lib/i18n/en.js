@@ -322,6 +322,9 @@ export default {
 			book: 'Address book'
 		},
 		clearSearch: 'Clear search input',
+		duplicate: '{name} is in your contacts twice.',
+		duplicateNameless: 'This contact is here twice.',
+		merge: 'Merge …',
 		invited: 'invited',
 		canceled: 'request canceled',
 		itemRange: {
@@ -434,7 +437,14 @@ export default {
 		decline: 'Decline',
 		details: 'Details',
 		asked: 'Asked on {value}',
-		sealed: 'The request is signed by their address book, and only you can read it.'
+		sealed: 'The request is signed by their address book, and only you can read it.',
+		usedBefore: 'Your invitation link was used already',
+		usedBy: 'by {name}: likely the same person in another browser or tab.',
+		usedByNameless: 'in another browser or tab, which sent you no business card.',
+		merge: 'Merge with {name}',
+		mergeNameless: 'Remove the other browser',
+		mergeHelp: 'Your notes and circle move to this request, and the earlier entry is removed. If they use both, the earlier one gets no more updates from you.',
+		circle: 'Circle'
 	},
 	onboarding: {
 		shared: 'Contact data have been shared with you',
@@ -640,6 +650,8 @@ export default {
 		contactUpdated: 'Saved.',
 		contactRemoved: 'Removed {name}: they no longer get your updates.',
 		contactRemovedNameless: 'Removed: they no longer get your updates.',
+		merged: 'Merged {name}.',
+		mergedNameless: 'Merged.',
 		contactDeleted: 'Deleted {name}.',
 		contactDeletedNameless: 'Deleted.',
 		invitationCopied: 'Invitation link copied.',
@@ -672,6 +684,17 @@ export default {
 		}
 	},
 	// a card as a vCard for the phone's own address book (VCardButton.svelte, lib/card/vcard.js, #146)
+	merge: {
+		title: 'Merge',
+		lead: 'One person under two identities. Which entry stays?',
+		seen: 'last seen {value}',
+		neverSeen: 'not seen yet',
+		carried: 'What only the other entry says goes into your note:',
+		nothingCarried: 'The other entry says nothing this one does not.',
+		noteHeader: 'From the earlier card:',
+		warning: 'The other entry is removed: its identity gets no more updates from you, and your business card leaves its address book.',
+		confirm: 'Merge'
+	},
 	vcard: {
 		save: 'Save to my contacts (vCard)',
 		export: 'Export as vCard',

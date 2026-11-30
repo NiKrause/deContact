@@ -300,6 +300,10 @@ export default {
 			book: 'Adressbuch'
 		},
 		clearSearch: 'Suche leeren',
+		// dieselbe Person unter zwei DIDs (duplicates.js)
+		duplicate: '{name} gibt es zweimal in deinen Kontakten.',
+		duplicateNameless: 'Diesen Kontakt gibt es zweimal.',
+		merge: 'Zusammenführen …',
 		invited: 'eingeladen',
 		canceled: 'Anfrage abgelehnt',
 		itemRange: {
@@ -408,7 +412,15 @@ export default {
 		decline: 'Ablehnen',
 		details: 'Details',
 		asked: 'Angefragt am {value}',
-		sealed: 'Die Anfrage ist von ihrem Adressbuch signiert, und nur du kannst sie lesen.'
+		sealed: 'Die Anfrage ist von ihrem Adressbuch signiert, und nur du kannst sie lesen.',
+		// dein Einladungslink kam von einer zweiten DID zurück: wohl dieselbe Person in einem anderen Browser (duplicates.js)
+		usedBefore: 'Dein Einladungslink wurde schon benutzt',
+		usedBy: 'von {name}: wahrscheinlich dieselbe Person in einem anderen Browser oder Tab.',
+		usedByNameless: 'in einem anderen Browser oder Tab, der dir keine Visitenkarte geschickt hat.',
+		merge: 'Mit {name} zusammenführen',
+		mergeNameless: 'Den anderen Browser entfernen',
+		mergeHelp: 'Deine Notizen und dein Kreis gehen auf diese Anfrage über, der frühere Eintrag wird entfernt. Benutzt die Person beide, bekommt der frühere keine Änderungen mehr von dir.',
+		circle: 'Kreis'
 	},
 	onboarding: {
 		shared: 'Kontaktdaten wurden mit dir geteilt',
@@ -607,6 +619,8 @@ export default {
 		contactUpdated: 'Gespeichert.',
 		contactRemoved: '{name} entfernt: Die Person bekommt keine Änderungen mehr von dir.',
 		contactRemovedNameless: 'Entfernt: Die Person bekommt keine Änderungen mehr von dir.',
+		merged: '{name}: zusammengeführt.',
+		mergedNameless: 'Zusammengeführt.',
 		contactDeleted: '{name} gelöscht.',
 		contactDeletedNameless: 'Gelöscht.',
 		invitationCopied: 'Einladungslink kopiert.',
@@ -638,6 +652,18 @@ export default {
 		}
 	},
 	// eine Visitenkarte als vCard für das Adressbuch des Handys (VCardButton.svelte, lib/card/vcard.js, #146)
+	// dieselbe Person unter zwei DIDs zusammenführen (MergeDialog.svelte, duplicates.js)
+	merge: {
+		title: 'Zusammenführen',
+		lead: 'Dieselbe Person unter zwei Identitäten. Welchen Eintrag behalten?',
+		seen: 'zuletzt gesehen {value}',
+		neverSeen: 'noch nicht gesehen',
+		carried: 'Was nur auf dem anderen Eintrag steht, kommt in deine Notiz:',
+		nothingCarried: 'Der andere Eintrag sagt nichts, was dieser nicht auch sagt.',
+		noteHeader: 'Von der früheren Karte:',
+		warning: 'Der andere Eintrag wird entfernt: Seine Identität bekommt keine Änderungen mehr von dir, und deine Visitenkarte verschwindet aus ihrem Adressbuch.',
+		confirm: 'Zusammenführen'
+	},
 	vcard: {
 		save: 'In meine Kontakte übernehmen (vCard)',
 		export: 'Als vCard exportieren',
