@@ -137,7 +137,7 @@ export async function catchUp(db, { libp2p, relays, exchange = exchangeHeads, de
             }
             return String(peer)
         } catch (error) {
-            console.log(`could not take the heads of ${db.address} from relay ${peer}: ${error?.name ?? error}`)
+            console.log(`could not take the heads of ${db.address} from relay ${peer}: ${error?.name ?? error}: ${error?.message ?? ''}`)
         }
     }
     return undefined
