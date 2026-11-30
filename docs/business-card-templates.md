@@ -18,6 +18,7 @@ Status: plan, decided with Nico on 2026-11-30. Nothing here is built yet. Open q
 - [The new domain](#the-new-domain)
 - [Phases and the 0.6 release](#phases-and-the-06-release)
 - [Tests](#tests)
+- [Coordination with #183 and #184](#coordination-with-183-and-184)
 - [Open questions](#open-questions)
 
 ## Goal
@@ -386,6 +387,38 @@ setting for the domain are set by Nico.
   gets the new screens.
 - Safari (iPhone) and Firefox on real devices before the release: orientation, full screen,
   fonts inside SVG images.
+
+## Coordination with #183 and #184
+
+Agreed with the work on the invitation form (#183) and on installing on an iPhone (#184),
+2026-11-30:
+
+1. **Handle hints.** #183 exports `handleHintKey(network)` from `entries.js` and adds
+   Telegram, WhatsApp and Signal to `NETWORKS`. Whoever merges `main` second keeps
+   `ContactForm.svelte` as this branch has it and lets `EntriesEditor.svelte` use
+   `handleHintKey` instead of its own list.
+2. **Typed is typed.** Adding a profile row on the invitation form counts as typing
+   (`touched = true` in `addProfile`): the inviter's card does not open over it. Whoever
+   merges second adds it.
+3. **No install in the card viewer.** Installing is the last step of the offer to secure
+   the address book (#184); the viewer's sheet offers sharing, the vCard, the languages,
+   _Your card for …_ and closing, nothing else.
+4. Templates read `NETWORKS`: `dc-social-telegram`, `-whatsapp` and `-signal` work once
+   #183 is in.
+5. `data-testid="inviter-card"` stays; `tests/helpers/policy.js` closes the card viewer for
+   every spec that does not keep it open.
+6. In the code, `profiles` are a person's other business cards, while in `entries.js` a
+   profile is a social profile. **Open for Nico:** rename the business cards in the code
+   (`profiles.js`, `about.profile`, `setProfile`, `ContactProfile.svelte`, the token field)
+   before the pull request, while nothing is released.
+
+This branch touches next: `csp.js`, `csp.spec.js`, `tests/Csp.spec.js`, the CSP section of
+`how-it-works.md`, `package.json` and the lockfile (HarfBuzz), `src/lib/card-template/`, a new
+`src/lib/fonts/`, `p2p-operations.js` (Helia codecs, fetching fonts), `DesignPicker.svelte`
+and `ContactForm.svelte` (phases 5 and 6); `passkeys.js`, `vite.config.js` and `app-url.js`
+for the new domain (phase 7) only after a word with #184. It stays out of
+`SecureOffer.svelte`, `InstallApp.svelte`, `PasskeyGate.svelte`, `session.js` and the
+invitation form's fields, and merges `main` again before its pull request.
 
 ## Open questions
 
