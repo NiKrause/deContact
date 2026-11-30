@@ -36,6 +36,8 @@ export const peerList = writable([])
 export const myAddressBook = writable()
 /** what we keep about our contacts for ourselves (#109, lib/card/about.js): their DID → our document */
 export const aboutContact = writable(new Map())
+/** whether a relay holds our address book and vault record: what an app installed on an iPhone starts from (#181) */
+export const onRelay = writable(false)
 /** who has our card without being in our contacts (lib/card/recipients.js): `{ did, name }` each */
 export const cardRecipients = writable([])
 /** our circles (#100, lib/card/circles.js): the defaults until our book has its own */

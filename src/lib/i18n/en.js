@@ -519,8 +519,11 @@ export default {
 		unsupported: 'This browser cannot use passkeys.',
 		askNewTitle: 'This passkey opens no address book we could find',
 		askNewText:
-			'If you created your deContact address book with this passkey, continue: the same identity and address book come back from the network. Otherwise cancel, and open a device link, import a vault file or use your recovery words.',
+			'If you created your deContact address book with this passkey on this screen, continue: the same identity and address book come back from the network. If you secured an address book with it after an invitation link, do not continue, as that starts a new, empty address book: its vault record may not have reached the network yet, so look again in a moment. Otherwise cancel, and open a device link, import a vault file or use your recovery words.',
 		continueWithPasskey: 'Continue with this passkey',
+		lookAgain: 'Look again',
+		installedHint:
+			'deContact starts empty here: the app on the Home Screen keeps nothing of Safari’s. Sign in with the passkey you secured your address book with, the one you made last, and your address book comes back from the network.',
 		onboardingHint: 'Create a passkey to open your own address book, then the contact data arrive.',
 		handedOver:
 			'A vault from another device is at hand: open it with one of its passkeys or with the recovery words.',
@@ -578,6 +581,7 @@ export default {
 		settingsTitle: 'Not secured yet',
 		settingsText: 'This address book lives in this tab only. Secure it with a passkey to open it again later.',
 		securedTitle: 'Secured with your passkey',
+		installTitle: 'One more step: install deContact',
 		safeguards:
 			'Two more ways back in, if you like: recovery words, should the passkey be lost, and the vault file, should the network not have your vault record.',
 		words: 'Write down recovery words',
@@ -735,6 +739,10 @@ export default {
 	install: {
 		button: 'Install deContact',
 		why: 'Then your contacts\' updates reach you, also after this tab is closed.',
+		secureFirst: 'Secure your address book with a passkey first. On an iPhone the installed app starts empty and opens with that passkey.',
+		wait: 'Your address book is on its way to a relay. The installed app gets it from there, so installing is offered once it has arrived.',
+		iosAfter: 'The app on the Home Screen starts empty. Open it with the passkey “{passkey}”: your address book comes back from the network.',
+		iosAfterNameless: 'The app on the Home Screen starts empty. Open it with the passkey you secured your address book with: it comes back from the network.',
 		ios: 'In Safari, tap Share (the square with the arrow), then "Add to Home Screen".'
 	},
 	// a new version is out while the app runs (#121, UpdateBanner.svelte)

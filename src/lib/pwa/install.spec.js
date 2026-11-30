@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import { install, installPrompt, isIos, keepInstallPrompt } from './install.js';
+import { install, installOffer, installPrompt, isIos, keepInstallPrompt } from './install.js';
 
 describe('installing deContact (#146)', () => {
 	it("keeps Chrome's prompt instead of its banner, and uses it once", async () => {
@@ -25,5 +25,20 @@ describe('installing deContact (#146)', () => {
 		expect(isIos({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', platform: 'MacIntel', maxTouchPoints: 5 })).toBe(true);
 		expect(isIos({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false);
 		expect(isIos({ userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-A576B)', platform: 'Linux armv8l', maxTouchPoints: 5 })).toBe(false);
+	});
+
+	it('on an iPhone: secure first, then wait for a relay, then the guide (#181)', () => {
+		const ios = true;
+		expect(installOffer({ ios, temporary: true, onRelay: false })).toBe('secure-first');
+		expect(installOffer({ ios, temporary: true, onRelay: true })).toBe('secure-first');
+		expect(installOffer({ ios, temporary: false, onRelay: false })).toBe('wait');
+		expect(installOffer({ ios, temporary: false, onRelay: true })).toBe('guide');
+		expect(installOffer({ ios, installed: true, onRelay: true })).toBe('none');
+	});
+
+	it("elsewhere: Chrome's dialog when it offered one, whatever the identity; else nothing", () => {
+		expect(installOffer({ prompt: {}, temporary: true, onRelay: false })).toBe('install');
+		expect(installOffer({ prompt: {}, installed: true })).toBe('none');
+		expect(installOffer({ temporary: false, onRelay: true })).toBe('none');
 	});
 });

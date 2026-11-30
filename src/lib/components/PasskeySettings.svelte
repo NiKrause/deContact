@@ -20,6 +20,7 @@
     import { appUrl } from '#lib/app-url.js'
     import { downloadVaultRecord } from '#lib/identity/vault-file.js'
     import RecoveryWordsDraft from './RecoveryWordsDraft.svelte'
+    import { newPasskeyLabel } from './passkey-name.js'
     import { tick } from 'svelte'
 
     let busy = $state(false)
@@ -73,7 +74,7 @@
     async function add() {
         let added = false
         await run(async () => {
-            await addNewPasskey({ label: label.trim() || 'deContact' })
+            await addNewPasskey({ label: newPasskeyLabel(label) })
             added = true
             notify(t('notify.passkeyAdded'))
         })
