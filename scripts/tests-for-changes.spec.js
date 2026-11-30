@@ -141,6 +141,12 @@ describe('the tests a change needs', () => {
 		expect(selection.total).toBe(specs.length);
 	});
 
+	it('a spec with a name the shell would read otherwise is no spec: it runs everything', () => {
+		const specs = [...Object.keys(SPEC_AREAS), 'Two words.spec.js'];
+		expect(testsFor(['tests/Two words.spec.js'], { specs })).toMatchObject({ everything: true });
+		expect(testsFor(['tests/A;b.spec.js'], { specs })).toMatchObject({ everything: true });
+	});
+
 	it('a spec that is gone runs nothing; a spec of another suite is no spec of this one', () => {
 		expect(testsFor(['tests/Gone.spec.js'])).toMatchObject({
 			everything: false,
@@ -187,6 +193,17 @@ describe('the tests a change needs', () => {
 		expect(text).toContain('| `README.md` | `*.md` | nothing (no test reads it) |');
 		expect(text).toContain('| `tests/UpdateBanner.spec.js` | shell ← `src/lib/pwa/update.js` |');
 		expect(text).toContain('| `tests/Notes.spec.js` | changed itself |');
+	});
+
+	it('the report gives the first few reasons for a spec many files pull in, and counts the rest', () => {
+		const files = ['about', 'duplicates', 'recipients', 'save-vcard', 'vcard', 'own'].map(
+			(name) => `src/lib/card/${name}.js`
+		);
+		const text = report(testsFor(files));
+		expect(text).toContain(
+			'| `tests/Notes.spec.js` | card ← `src/lib/card/about.js`<br>card ← `src/lib/card/duplicates.js`<br>' +
+				'card ← `src/lib/card/recipients.js`<br>card ← `src/lib/card/save-vcard.js`<br>and 2 more |'
+		);
 	});
 });
 

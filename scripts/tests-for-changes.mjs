@@ -14,8 +14,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { EVERYTHING, NOTHING, SOURCE_AREAS, SPEC_AREAS, UNIT } from '../tests/areas.js';
 
-/** `tests/Notes.spec.js` → `Notes.spec.js`; anything else in or below tests/ is no spec of the suite */
-const SPEC_FILE = /^tests\/([^/]+\.spec\.js)$/;
+/**
+ * `tests/Notes.spec.js` → `Notes.spec.js`; anything else in or below tests/ is no spec of the
+ * suite. Letters, digits, dots and dashes only: the names go to the shell and to $GITHUB_OUTPUT.
+ */
+const SPEC_FILE = /^tests\/([\w.-]+\.spec\.js)$/;
 
 // A path of tests/areas.js as a pattern: a star is anything but a slash, two stars are
 // anything, and two stars with a slash any directories or none (the unit specs below src,
@@ -144,6 +147,9 @@ export function testsFor(files, { specs = Object.keys(SPEC_AREAS), everything } 
 	};
 }
 
+/** how many reasons the report gives for one spec */
+const SHOWN = 4;
+
 /**
  * The selection as Markdown, for the job summary and the terminal.
  *
@@ -184,7 +190,10 @@ export function report(selection) {
 	if (selection.specs.length > 0) {
 		lines.push('', '| Spec | Pulled in by |', '|---|---|');
 		for (const spec of selection.specs) {
-			lines.push(`| \`${spec}\` | ${selection.pulledIn[spec].join('<br>')} |`);
+			// the first few reasons: a spec of two areas is pulled in by every file of both
+			const by = selection.pulledIn[spec];
+			const more = by.length > SHOWN ? `<br>and ${by.length - SHOWN} more` : '';
+			lines.push(`| \`${spec}\` | ${by.slice(0, SHOWN).join('<br>')}${more} |`);
 		}
 	}
 	return lines.join('\n') + '\n';
