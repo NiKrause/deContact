@@ -1,0 +1,353 @@
+# Self-updating business cards: plan for 0.6
+
+[README](../README.md) · [How it works](how-it-works.md) · **Business card templates (plan)**
+
+Status: plan, decided with Nico on 2026-11-30. Nothing here is built yet. Open questions are marked **Open**.
+
+- [Goal](#goal)
+- [Decisions](#decisions)
+- [Data model](#data-model)
+- [Template format](#template-format)
+- [Rendering](#rendering)
+- [Fonts](#fonts)
+- [Transport](#transport)
+- [Screens](#screens)
+- [Making a template](#making-a-template)
+- [Every script of the world](#every-script-of-the-world)
+- [Security and the Content-Security-Policy](#security-and-the-content-security-policy)
+- [The new domain](#the-new-domain)
+- [Phases and the 0.6 release](#phases-and-the-06-release)
+- [Tests](#tests)
+- [Open questions](#open-questions)
+
+## Goal
+
+Everybody keeps a business card design in the app: a template whose placeholders are filled
+with the fields of their deContact card. Whoever scans the code gets the data _and_ the
+design, and sees the card at once, full screen. Because the design and the data stay apart,
+the card a contact holds redraws itself whenever its owner changes an address, a title or a
+phone number: a self-updating business card.
+
+1. Alice shows her code: her rendered card fills the screen behind the QR code.
+2. Bob scans it: Alice's card arrives with its template, and he sees it full screen.
+3. A touch shows the sheet to save and share, softly animated.
+4. Alice works for several companies and projects: each is a profile with its own card,
+   template, title, addresses and photo; she chooses which one a code gives.
+
+## Decisions
+
+| #   | Decision                                                                                                                                                              |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A tap on the QR code still copies it, as today.                                                                                                                       |
+| 2   | The card gets a **title** (job title), per profile; vCard `TITLE`.                                                                                                    |
+| 3   | A profile may have **its own photo** (e.g. a company portrait); without one it shows the person's photo.                                                              |
+| 4   | **Bilingual cards**: name, title, organisation and addresses may be kept in more languages, optionally; there is always a default.                                    |
+| 5   | Le Space's relays **pin the font catalogue** and keep users' **sealed own fonts**, with a quota per DID.                                                              |
+| 6   | Fonts come from the relays over bitswap, and over the relays' HTTP `/ipfs/` endpoint when bitswap does not deliver; always checked against the CID.                   |
+| 7   | `'wasm-unsafe-eval'` may enter the policy, for HarfBuzz's subsetter, and only together with it.                                                                       |
+| 8   | Orientation: a card is shown in its template's format (wider than high: landscape; higher than wide: portrait). Only a template with two variants follows the device. |
+| 9   | Template format: SVG, fields bound by element id (`dc-…`), placeholder names after vCard.                                                                             |
+| 10  | The template travels inside the sealed card; no new document, no change to the access controller.                                                                     |
+| 11  | Fonts are subset by the sender to exactly the characters the card shows.                                                                                              |
+
+## Data model
+
+The card stays one document per contact (the access controller lets a contact write only
+`contactKey(their DID)`, `packages/orbitdb-access-controller-decontact/index.js`). Profiles,
+languages and templates therefore live inside it:
+
+```js
+card = {
+	firstName,
+	lastName,
+	photo, // the person: every profile shows them
+	phones,
+	emails,
+	addresses,
+	social, // personal entries, as today (#109)
+	lang: 'de', // the language of the default values
+	alt: { en: { firstName, lastName } }, // optional: the same fields in other languages
+	profiles: [
+		{
+			id,
+			name: 'Le Space', // the name only the owner sees
+			organization,
+			title, // title is new (decision 2)
+			photo, // optional (decision 3)
+			phones,
+			emails,
+			addresses,
+			social, // the profile's own entries
+			alt: { ar: { organization, title, addresses } }, // optional (decision 4)
+			template // see Template format
+		}
+	]
+};
+```
+
+- **Default and languages.** Every field has its default value; `alt.<lang>` holds the same
+  field in another language, as vCard does with `ALTID` and `LANGUAGE`. A placeholder without
+  a language takes the default; one with a language (`dc-fn@ar`) takes that language and,
+  where it is missing, the default.
+- **Which card a contact gets.** Our document about a contact (`about.js`) holds the profiles
+  they get (`profiles: ['le-space']`) next to their circle. The copy written into their book
+  holds those profiles only, each filtered by the circle as today. _Only personal_ is a
+  choice too: no profile.
+- **Circles** (`circles.js`) keep deciding how much of the personal entries a contact sees;
+  `template` and the profiles become fields a circle may leave out.
+- **Migration.** A card without `profiles` reads as one default profile made of its
+  `organization` and its entries labelled _work_. The flat fields that older app versions
+  read and write stay filled from the default profile, as `entries.js` does for #109.
+- **vCard.** One vCard per profile, with that profile's `ORG`, `TITLE`, entries and photo,
+  and the other languages as `ALTID` values.
+- **Limits.** The existing ones (`MAX_LENGTH`, `MAX_ENTRIES`), plus: at most 5 profiles, at
+  most 3 languages besides the default, `title` at most 100 characters.
+
+## Template format
+
+A template is SVG, the format every design tool exports (Figma, Framer, Inkscape,
+Illustrator, Affinity, Canva). A field is bound by an element's id, which design tools take
+from the layer's name: a designer names a layer `dc-fn` and exports. The file stays a
+normal, viewable design with sample text in it.
+
+```xml
+<text id="dc-fn">Max Mustermann</text>
+<text id="dc-title">Managing director</text>
+<text id="dc-tel-work">+49 30 123456</text>
+<text id="dc-adr-work">Musterstr. 1, 10115 Berlin</text>
+<text id="dc-fn@ar">ماكس موسترمان</text>
+<image id="dc-photo" …/>
+<g id="dc-if-org">…</g>      <!-- shown only when the card has an organisation -->
+```
+
+| Id                                        | Field                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `dc-fn`, `dc-n-given`, `dc-n-family`      | the name, whole (in the order of its language) or in parts                                             |
+| `dc-org`, `dc-title`                      | organisation, title                                                                                    |
+| `dc-tel-<label>`, `dc-email-<label>`      | the first phone or email with that label (`work`, `mobile`, …); without a label the first one          |
+| `dc-adr-<label>`, `dc-adr-<label>-<part>` | an address, formatted after its country, or one part (`street`, `postalCode`, `city`, `countryRegion`) |
+| `dc-social-<network>`                     | a profile (`linkedin`, `github`, `website`, …)                                                         |
+| `dc-photo`                                | the profile's or the person's photo                                                                    |
+| `dc-if-<field>`                           | a group shown only when the field has a value                                                          |
+| `…@<lang>`                                | the same, in that language                                                                             |
+
+The template as stored:
+
+```js
+template = {
+	v: 1,
+	variants: ['<svg …>', '<svg …>'], // one or two; with two, one landscape and one portrait
+	fonts: [{ family, cid, subset }], // see Fonts
+	size: { w: 85, h: 55, unit: 'mm' } // optional, for print
+};
+```
+
+The orientation of a variant is that of its `viewBox`. A square variant fits either way.
+
+## Rendering
+
+Templates are rendered on the reader's device, from the card as the reader's book holds it:
+Bob renders Alice's card from the copy she wrote for him, already filtered by his circle. A
+placeholder for a field his copy does not have stays empty: a template cannot show more
+than the circle allows.
+
+1. **Parse and clean.** A pure-JS XML parser (no `DOMParser`: it is a Trusted Types sink)
+   reads the SVG; an allowlist keeps shapes, text, gradients, clip paths, `image` with a
+   WebP, PNG or JPEG `data:` URL, and `style` with `@font-face` from `data:` only. Out go
+   `script`, `foreignObject`, `on*` attributes, every external URL, `use` pointing outside
+   the file, animation elements. A template that is too large or too deep is refused.
+2. **Fill.** Each `dc-` element gets its value; an element without a value is removed, a
+   `dc-if-` group without its field too.
+3. **Fit.** The text is measured (`FontFace` from the subset bytes, `OffscreenCanvas`
+   `measureText`) and its font size reduced until it fits the box the template gave it.
+4. **Show.** The result is a `data:image/svg+xml` URL in an `<img>`: the policy allows
+   `img-src data:` already, and an SVG shown as an image runs no script and loads nothing.
+   _Share_ draws it on a canvas and exports a PNG.
+
+The renderer is one module, `src/lib/card-template/`, with no Svelte in it.
+
+## Fonts
+
+**Subset by the sender.** Only the owner's own values are ever filled into her template,
+so her app subsets each font to exactly the characters her card shows (all profiles and
+languages a contact gets, and the fixed text of the template). The subset travels in the
+card; the reader never needs anything else.
+
+Measured in Chromium (2026-11-30), one line of name, street and city per script, subset to
+its characters, as WOFF2:
+
+| Script             | Characters | Subset                       |
+| ------------------ | ---------- | ---------------------------- |
+| Devanagari (Hindi) | 19         | 15 KB                        |
+| Arabic             | 16         | 10 KB                        |
+| Hebrew             | 17         | 4.7 KB                       |
+| Thai               | 23         | 5.7 KB                       |
+| Georgian           | 19         | 5.2 KB                       |
+| Armenian           | 15         | 4.6 KB                       |
+| Cyrillic           | 21         | 5.2 KB                       |
+| Greek              | 20         | 5.4 KB                       |
+| Chinese            | 18         | 3.3 KB (from a 16.8 MB font) |
+
+Rendered as an `<img>` under the app's policy, every subset drew pixel for pixel what the
+full font drew: conjuncts (क्ष, श्री), Arabic joining, Thai stacked marks and right-to-left
+text survive. Safari and Firefox are still to be checked.
+
+- **Subsetter.** HarfBuzz's `hb-subset` (WebAssembly), because it keeps the OpenType layout
+  tables (GSUB, GPOS) complex scripts need; pure-JS subsetters drop them. It runs in a Web
+  Worker, is loaded only by the template editor, never at start and not in the PWA's
+  precache, from the app's own host, at a pinned version.
+- **The catalogue.** The free Noto family (OFL) covers practically every script. The app
+  carries only a list _script → family → CID_ (a few KB). A full font is fetched only by
+  someone who composes a card in that script: from the local blockstore, then over bitswap
+  from the relays, which pin the catalogue, then over a relay's `/ipfs/<cid>` HTTP endpoint;
+  always checked against the CID. Fonts are UnixFS files in blocks of 256 KiB (bitswap
+  refuses messages above 4 MiB); Helia gets the `raw` and `dag-pb` codecs for them.
+- **Fallback per script.** A template designed with a Latin font gets, for a field in
+  another script, the subset of the matching Noto font after its own.
+- **Own fonts.** An uploaded font (WOFF2, WOFF, TTF, OTF) is kept whole on the owner's
+  devices only: sealed to her (`encryption/sealing.js`) and stored as blocks, its CID and key
+  in her own book, so her other devices fetch it over bitswap; the relays keep those blocks
+  within a quota per DID. A font is never put into the blockstore unsealed: bitswap gives a
+  block to anyone who asks for its CID, which would hand out a licensed font. Uploading asks
+  _I may embed this font_ unless the font's own licence field names the OFL.
+- **Limits.** At most two design fonts per template, plus the script fallbacks; all subsets
+  together at most 64 KB.
+
+## Transport
+
+The template is a field of the card, inside its sealed part. Nothing new is in the clear,
+the access controller and the relays stay as they are, the card reaches a contact who is
+offline through the relay, and whoever opens an invitation link gets the template with the
+card. A card with a photo, a profile photo and a template stays below about 200 KB sealed,
+far from the 4 MiB libp2p accepts. Each change of the card writes the template again into
+every book it goes to, like the photo today; the limits keep that small.
+
+## Screens
+
+**Alice: Show my code.** The dialog becomes a full-screen view: her rendered card behind
+the code, slightly dimmed (the card of the profile the code gives). The options (_share
+now_ or _let them ask_, the circle, the profile) move into a sheet that folds away, so the
+card stays visible. A tap on the code copies it, as today.
+
+**Bob: the card, full screen** (`#/card/<did>`), right after the invitation and from a
+contact's page.
+
+- **Orientation** (decision 8): one variant is shown in its own format, whatever way the
+  phone is held. Where the browser can (Android, Chrome in full screen),
+  `screen.orientation.lock()` holds it; elsewhere (iPhone) the whole view, the sheet
+  included, is turned 90° in CSS, so the card fills the screen and Bob turns his phone. With
+  two variants the view follows the device and crossfades.
+- **Several profiles**: Bob swipes from one card to the next.
+- **A touch** brings the sheet up from below (opacity and transform, about 250 ms, the card
+  behind it blurred; with _reduce motion_ only a fade): _Save_, _Send mine back_ (the
+  existing two-way exchange), _Save as vCard_ (`card/save-vcard.js`), _Share_ (Web Share
+  with the vCard and a PNG of the card), _Close_.
+- **A contact's page** shows the rendered card at its top: that is where Bob sees it update.
+
+**Alice: My card → Design.** Per profile: a template from the app's own (three to five), an
+imported SVG, or one made from a photo (later, see below). A live preview with her own
+data in both orientations and every language warns when a text does not fit.
+
+## Making a template
+
+1. **The app's own templates**: three to five, landscape and portrait.
+2. **SVG import.** Layers named `dc-…` are bound as they are. Every other text is compared
+   with the owner's own values (name, email, phone numbers normalised, city); a match
+   becomes its placeholder. The rest she binds by tapping a text and choosing its field.
+3. **From a photo or PDF, with AI (after 0.6).** A vision model (e.g. Claude) gets the image
+   and the owner's fields and returns the text boxes and their fields; the app keeps the
+   original as the background, covers the boxes with their background colour and sets live
+   text on them. Opt-in only, the image goes nowhere else, and the API key must not ship in
+   the app (the owner's own key, or a small optional service).
+
+## Every script of the world
+
+- **Right to left** (Arabic, Hebrew, Urdu, Persian): the direction of a field follows its
+  first strong character; templates align by `start` and `end`; a mirrored variant for
+  right-to-left is optional.
+- **Line breaks**: Thai, Lao, Khmer and Myanmar have no spaces; words come from
+  `Intl.Segmenter`. Chinese and Japanese may break between any two characters.
+- **Tall scripts** (Thai, Devanagari, Arabic): line height and fitting follow the font's
+  metrics, so nothing is clipped.
+- **Name order**: family name first, without a space, in Chinese, Japanese, Korean and
+  Hungarian; `dc-fn` follows the language of the value. Today the name is put together as
+  first name, space, last name (`components/MyCard.svelte`).
+- **Address formats** after the country (Google's libaddressinput data): where the postal
+  code goes, and Japan's order from large to small.
+- **Cutting to length**: `text()` in `card/entries.js` cuts with `slice()`, in UTF-16
+  units; that can split a surrogate pair (rare CJK characters, emoji) or a Devanagari
+  cluster. Values are normalised to NFC and cut at grapheme boundaries
+  (`Intl.Segmenter`). This affects every card today and is fixed first.
+- **Vertical text** (Japanese meishi): later, with `writing-mode`, once Safari is checked.
+
+## Security and the Content-Security-Policy
+
+- `script-src` gets `'wasm-unsafe-eval'` in the same change that brings HarfBuzz (decision 7):
+  `csp.js`, the test in `csp.spec.js` that forbids it today, a check in `tests/Csp.spec.js`
+  that WebAssembly compiles while `eval` and `new Function` are still refused, and the
+  section in `how-it-works.md`.
+- `connect-src` gets `https:` for the relays' `/ipfs/` endpoint (their hosts are found at
+  run time, as with `wss:`).
+- Templates are untrusted input from any app: the allowlist above, size and depth limits,
+  and a test suite of hostile SVGs (scripts, external references, entity expansion, huge
+  paths, fonts that are not fonts).
+
+## The new domain
+
+0.6 comes out under a new domain. An origin owns more than its name:
+
+- **Passkeys.** The relying party is `location.hostname` (`identity/passkeys.js`), today
+  `nikrause.github.io`. A passkey made there does not answer on the new domain, and the
+  vault is opened by its PRF output.
+- **Local data.** IndexedDB (OrbitDB, Helia's blockstore), `localStorage`, the service
+  worker and the installed PWA belong to the old origin; the new one starts empty.
+- **Links.** Invitation links, codes already shown and link previews name the old address.
+
+Two ways to carry users over (**Open**: which one):
+
+1. **Keep the relying party.** The relying party becomes a setting, stays
+   `nikrause.github.io`, and that site serves `/.well-known/webauthn` naming the new origin
+   (WebAuthn _related origin requests_: Chrome and Edge 128+, Safari 18+, not Firefox as far
+   as known). Existing passkeys open the vault on the new domain; the book comes back from
+   the relays. Needs the `nikrause.github.io` user site.
+2. **New relying party, device link.** The new domain is its own relying party; the old app
+   offers _Move to the new address_, which links the new origin as another device (the
+   existing device link) or takes the recovery words. Each user adds a passkey there once.
+
+Either way the old address stays up with a notice and keeps answering its invitation
+links; `VITE_SITE_URL` makes new links and previews name the new domain. DNS and the Pages
+setting for the domain are set by Nico.
+
+## Phases and the 0.6 release
+
+| Phase | Content                                                                                                                 | In 0.6       |
+| ----- | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 0     | Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                         | yes          |
+| 1     | Data model: `title`, profiles with their own photo, languages; migration and vCard                                      | yes          |
+| 2     | Renderer (`card-template/`), the app's own templates, the card on My card                                               | yes          |
+| 3     | Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
+| 4     | Show my code with the card behind it, profile choice                                                                    | yes          |
+| 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                   | yes          |
+| 6     | SVG import with binding by value and by tap                                                                             | yes          |
+| 7     | The new domain and the move of users                                                                                    | yes          |
+| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                          | needed for 5 |
+| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                            | after 0.6    |
+
+## Tests
+
+- Unit (Vitest): the cleaner against hostile SVGs, filling, empty fields, languages and
+  their default, name order, address formats, cutting at graphemes, profile and circle
+  filtering, migration of a card without profiles, the subset's characters.
+- Browser (Playwright, as `tests/`): Alice shares a code from a profile, Bob sees the card
+  full screen in both phone orientations, the sheet, an update of Alice's address redrawn
+  on Bob's side; a matrix of samples in every script compared as pictures; the screen tour
+  gets the new screens.
+- Safari (iPhone) and Firefox on real devices before the release: orientation, full screen,
+  fonts inside SVG images.
+
+## Open questions
+
+- **Open**: how users move to the new domain (above), and which domain.
+- **Open**: does orbitdb-relay serve `/ipfs/<cid>` over HTTPS for blocks it holds, and how
+  large may the quota per DID be?
+- **Open**: may a contact get several profiles at once, or one at a time?
