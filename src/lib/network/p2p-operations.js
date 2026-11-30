@@ -53,7 +53,9 @@ import {
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
 import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
-import { liftRevocation, removedUs, revoke, withoutRevoked } from "./revocations.js";
+import { liftRevocation, removedUs, revoke, revokedDids, withoutRevoked } from "./revocations.js";
+import { copiesToForget, deleteCopy, localBooks } from "./removed-books.js";
+import { catchUp, relayHolding } from "./relay-heads.js";
 import { answeredBefore } from "./answered.js";
 import { answerContactRequests, deliverContactRequest } from "./contact-protocol.js";
 import { devicesOf, withDevice } from "./devices.js";
@@ -286,6 +288,9 @@ export async function startAddressBook(signer, keys) {
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
+        // the copies of books whose owner we removed, left by an earlier start (removed-books.js)
+        .then(() => forgetCopiesOfRemoved())
+        .catch((error) => console.log('could not look for copies of removed contacts\' books:', error?.message))
 
     void retryExchanges() // the links we opened before a reload
     startInvitationCheckWorker()
@@ -556,6 +561,24 @@ const once = (fn) => {
     return () => (promise ??= fn())
 }
 
+/** the opens under way, by address */
+const opening = new Map()
+
+/**
+ * Somebody's book, open: one instance per address. OrbitDB's open returns a book that is
+ * open, but two opens at once each make an instance of their own, whose syncs and heads
+ * then work against each other: what one wrote, the other's heads left out. That happened
+ * once our copy of a removed contact's book was deleted (removed-books.js) and they were
+ * invited again: answering the request and following their book opened it at once.
+ */
+function openBook(address) {
+    const pending = opening.get(address)
+    if (pending) return pending
+    const promise = _orbitdb.open(address, { type: 'documents', sync: true }).finally(() => opening.delete(address))
+    opening.set(address, promise)
+    return promise
+}
+
 /** the blocks a request's book is checked by (book-owner.js), from peers or the relay */
 let _requestBlocks
 function requestBlocks() {
@@ -568,7 +591,7 @@ function requestBlocks() {
  * (book-owner.js); its controller says the same, or it is closed again.
  */
 async function openRequesterBook(address, sender) {
-    const opened = await _orbitdb.open(address, { type: 'documents', sync: true })
+    const opened = await openBook(address)
     logSyncErrors(opened)
     if (opened.access?.type !== AddressBookAccessController.type || opened.access?.owner !== sender) {
         await opened.close().catch(() => {})
@@ -807,7 +830,7 @@ async function initReplicationBackup(ourDID) {
         const dbAddress = _followList[s].value.sharedAddress
         try {
             // we keep a backup of their book and write our card into it: sealed to its owner
-            const followed = bookOf(await _orbitdb.open(dbAddress, { type: 'documents', sync: true }))
+            const followed = bookOf(await openBook(dbAddress))
             if (followed.bookOwner !== _followList[s].value.owner) {
                 console.log(`not following ${dbAddress}: it is not the address book of ${_followList[s].value.owner}`)
                 continue
@@ -1243,6 +1266,9 @@ export async function writeMyAddressIntoRequesterDB(requesterDB, invitation, { w
             console.log(`no invitation into ${requesterDB.address} - nothing written`)
             return
         }
+        // what a relay holds of their book first: our card is to be newer than all of it
+        // (relay-heads.js catchUp); a copy opened anew holds nothing yet
+        await catchUp(requesterDB, { libp2p: _libp2p, relays: relayPeerIds }).catch((error) => console.log(`could not catch up with ${requesterDB.address}:`, error?.message))
         // write after the requester's placeholder, so our card replaces it
         if (waitForPlaceholder) {
             const placeholder = await waitForOurEntries(requesterDB)
@@ -1328,11 +1354,14 @@ export async function removeContact(did) {
     // their card, our placeholder, the record of their book, and our notes about them (#109)
     const records = (await _dbMyAddressBook.all()).filter((record) => record.value?.owner === did || (isAbout(record.value) && record.value.about === did))
     const addresses = new Set(records.map((record) => record.value.sharedAddress).filter((address) => typeof address === 'string'))
+    /** their books, whose copy goes once a relay holds our deletion (removed-books.js) */
+    const theirBooks = []
     for (const address of addresses) {
         try {
             const followed = _followList?.find((it) => it.value?.sharedAddress === address)?.db
-                ?? bookOf(await _orbitdb.open(address, { type: 'documents', sync: true }))
+                ?? bookOf(await openBook(address))
             if (followed.bookOwner !== did) continue // not their book: nothing of ours to take back
+            theirBooks.push(address)
             if (await followed.get(contactKey(me))) {
                 await followed.del(contactKey(me))
                 console.log(`removed our card from the address book of ${did}`)
@@ -1345,6 +1374,78 @@ export async function removeContact(did) {
     console.log(`removed ${did} from our address book`)
     await initReplicationBackup(me)
     await getAddressRecords()
+    // in the background: a relay may take a while to hold our deletion
+    void (async () => {
+        for (const address of theirBooks) await forgetCopy(address, did)
+    })()
+}
+
+/** the books whose copy is being forgotten: one try at a time each */
+const forgetting = new Set()
+
+/** the books we keep a copy of: our own, and every one a record of ours names */
+async function keptBooks() {
+    const kept = new Set([_dbMyAddressBook?.address])
+    for (const record of await countingRecords()) {
+        if (typeof record.value?.sharedAddress === 'string') kept.add(record.value.sharedAddress)
+    }
+    return kept
+}
+
+/**
+ * Our copy of the book of `owner`, a contact we removed: deleted once a relay holds all of
+ * it, our deletion of our card among it (removed-books.js). Otherwise it stays, closed, and
+ * the next start tries again.
+ */
+async function forgetCopy(address, owner) {
+    if (forgetting.has(address)) return
+    forgetting.add(address)
+    try {
+        const db = await openBook(address)
+        logSyncErrors(db)
+        const relay = await relayHolding(db, { libp2p: _libp2p, relays: relayPeerIds })
+        // invited again meanwhile: their book is followed again, and stays
+        if ((await keptBooks()).has(address)) {
+            console.log(`kept our copy of the address book of ${owner}: we follow it again`)
+            return
+        }
+        if (!relay) {
+            console.log(`kept our copy of the address book of ${owner} for now: no relay holds all of it yet`)
+            await db.close()
+            return
+        }
+        const blocks = await deleteCopy(db, { helia: _helia, store: blockstore })
+        console.log(`forgot our copy of the address book of ${owner}: relay ${relay} holds it; ${blocks} blocks deleted`)
+    } catch (error) {
+        console.log(`could not forget our copy of ${address}:`, error?.message)
+    } finally {
+        forgetting.delete(address)
+    }
+}
+
+/** how long the start waits for a relay before it looks for copies to forget */
+const RELAY_WAIT_MS = 120_000
+
+/**
+ * The copies this browser still holds of books whose owner we removed (a revocation in our
+ * book): the ones an earlier version left, and the ones no relay held in time. Each goes
+ * as a removal's does, once a relay holds all of it.
+ */
+async function forgetCopiesOfRemoved() {
+    if (typeof globalThis.indexedDB?.databases !== 'function') return
+    const removed = revokedDids(await _dbMyAddressBook.all())
+    if (removed.size === 0) return
+    const copies = await copiesToForget(localBooks(await globalThis.indexedDB.databases()), {
+        keep: await keptBooks(),
+        removed,
+        ownerOf: (address) => addressBookOwner(requestBlocks(), address)
+    })
+    if (copies.length === 0) return
+    console.log(`found ${copies.length} copies of books whose owner we removed`)
+    for (let waited = 0; (await relayPeerIds()).size === 0 && waited < RELAY_WAIT_MS; waited += 5_000) {
+        await new Promise((resolve) => setTimeout(resolve, 5_000))
+    }
+    for (const { address, owner } of copies) await forgetCopy(address, owner)
 }
 
 /**

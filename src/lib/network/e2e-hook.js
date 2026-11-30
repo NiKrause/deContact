@@ -11,6 +11,8 @@
  * instead of throwing, so the test can tell a refused write from a broken page.
  */
 import { multiaddr } from '@multiformats/multiaddr'
+import { CID } from 'multiformats/cid'
+import { base58btc } from 'multiformats/bases/base58'
 
 /**
  * @param {any} orbitdb the page's OrbitDB
@@ -54,6 +56,14 @@ export function installE2EHook(orbitdb, requests) {
          * (tests/TwoRelays.spec.js): `{ ok: true, hash: <the address dialled> }` or `{ ok: false, error }`
          */
         dial: (address) => attempt(async () => String((await libp2p.dial(multiaddr(address))).remoteAddr)),
+        /** which of these blocks (OrbitDB hashes) this browser's blockstore holds, without asking the network */
+        async heldBlocks(hashes) {
+            const held = []
+            for (const hash of hashes) {
+                if (await orbitdb.ipfs.blockstore.has(CID.parse(hash, base58btc))) held.push(hash)
+            }
+            return held
+        },
         ...requests
     }
 }

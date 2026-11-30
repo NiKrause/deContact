@@ -209,6 +209,30 @@ export function names(page) {
 }
 
 /**
+ * `from` scans `to`'s DID; `to` sends their card and asks back; `from` answers. Then
+ * each has the other's card.
+ */
+export async function exchangeCards(from, to) {
+	await askByAddress(from.page, await contactAddressOf(to.page));
+	await expect(to.page.getByTestId('request-from')).toBeVisible({ timeout: 90000 });
+	await to.page.getByRole('button', { name: 'Share and ask for theirs' }).click({ timeout: 90000 });
+	await from.page.getByRole('button', { name: 'Share mine' }).click({ timeout: 90000 });
+	const fromName = await firstAndLast(from.page);
+	const toName = await firstAndLast(to.page);
+	await expect.poll(() => names(from.page), { timeout: 90000, message: `${toName} in the book of ${fromName}` }).toContain(toName);
+	await expect.poll(() => names(to.page), { timeout: 90000, message: `${fromName} in the book of ${toName}` }).toContain(fromName);
+}
+
+/** the name on this browser's own card */
+export function firstAndLast(page) {
+	return page.evaluate(async () => {
+		const me = window.orbitdb.identity.id;
+		const own = (await window.mydb.all()).map((record) => record.value).find((card) => card.owner === me && card.own);
+		return `${own.firstName} ${own.lastName}`;
+	});
+}
+
+/**
  * Everything this origin kept - localStorage, sessionStorage, every IndexedDB database -
  * gone, as on a device that has never been here. The passkey stays in the authenticator.
  * Done from a static file of the same origin: the app holds its databases open.

@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
-import { contactAddressOf, names, newPerson, askByAddress, listedContacts, openContact, editMyCard } from './helpers/passkeys.js';
+import { names, newPerson, listedContacts, openContact, editMyCard, exchangeCards } from './helpers/passkeys.js';
 import { times } from './helpers/onboarding.js';
 
 // Who may write into an address book, through the app and the relay (#81), and what
@@ -197,21 +197,6 @@ test("a removed contact's card stays out until they are invited again", async ({
 	}
 });
 
-/**
- * `from` scans `to`'s DID; `to` sends their card and asks back; `from` answers. Then
- * each has the other's card.
- */
-async function exchangeCards(from, to) {
-	await askByAddress(from.page, await contactAddressOf(to.page));
-	await expect(to.page.getByTestId('request-from')).toBeVisible({ timeout: 90000 });
-	await to.page.getByRole('button', { name: 'Share and ask for theirs' }).click({ timeout: 90000 });
-	await from.page.getByRole('button', { name: 'Share mine' }).click({ timeout: 90000 });
-	const fromName = await firstAndLast(from.page);
-	const toName = await firstAndLast(to.page);
-	await expect.poll(() => names(from.page), { timeout: 90000, message: `${toName} in the book of ${fromName}` }).toContain(toName);
-	await expect.poll(() => names(to.page), { timeout: 90000, message: `${fromName} in the book of ${toName}` }).toContain(fromName);
-}
-
 const left = new WeakSet();
 /** closes a person's browser once */
 async function leave(person) {
@@ -228,15 +213,6 @@ function ownCardKey(page) {
 	return page.evaluate(async () => {
 		const me = window.orbitdb.identity.id;
 		return (await window.mydb.all()).find((record) => record.value.owner === me && record.value.own)?.key;
-	});
-}
-
-/** the name on this browser's own card */
-function firstAndLast(page) {
-	return page.evaluate(async () => {
-		const me = window.orbitdb.identity.id;
-		const own = (await window.mydb.all()).map((record) => record.value).find((card) => card.owner === me && card.own);
-		return `${own.firstName} ${own.lastName}`;
 	});
 }
 
