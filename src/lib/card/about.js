@@ -14,6 +14,7 @@
  * documents exist and how big they are, not whom they are about.
  */
 import { base64url } from 'multiformats/bases/base64'
+import { cut } from './text.js'
 
 const ABOUT = 'about:'
 /** the longest a note may be, in characters */
@@ -68,5 +69,5 @@ export const noteOf = (about) => (typeof about?.note === 'string' ? about.note :
  */
 export function withNote(about, did, note, { now = Date.now(), key = newAboutKey } = {}) {
     if (typeof did !== 'string' || did === '') throw new TypeError('A note is about a DID')
-    return { ...about, _id: about?._id ?? key(), about: did, note: String(note ?? '').trim().slice(0, MAX_NOTE_LENGTH), changedAt: now }
+    return { ...about, _id: about?._id ?? key(), about: did, note: cut(String(note ?? ''), MAX_NOTE_LENGTH), changedAt: now }
 }

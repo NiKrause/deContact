@@ -16,6 +16,7 @@
  * A card comes from its owner's app, which may be any app: what is read here is checked
  * (strings only, known labels, at most MAX_ENTRIES of each kind, MAX_LENGTH per field).
  */
+import { clean, cut, lengthOf } from './text.js'
 
 /** the most entries of one kind a card holds */
 export const MAX_ENTRIES = 5
@@ -28,7 +29,7 @@ export const NETWORKS = Object.freeze(['mastodon', 'bluesky', 'linkedin', 'githu
 /** the fields of one address, in the order they are written */
 export const ADDRESS_FIELDS = Object.freeze(['street', 'postalCode', 'city', 'countryRegion'])
 
-/** the longest each field may be, in characters */
+/** the longest each field may be, in characters as a reader counts them (text.js) */
 export const MAX_LENGTH = Object.freeze({
     firstName: 100,
     lastName: 100,
@@ -49,7 +50,7 @@ const FROM_CATEGORY = Object.freeze({
     other: { email: 'other', address: 'other' }
 })
 
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+const text = (value, max) => cut(value, max)
 const oneOf = (value, list) => (list.includes(value) ? value : 'other')
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -226,7 +227,7 @@ export function newEntry(kind, index) {
  */
 export const editable = (card) => ({ ...card, ...entriesOf(card) })
 
-const trimmed = (value) => (typeof value === 'string' ? value.trim() : '')
+const trimmed = clean
 const records = (value) => (Array.isArray(value) ? value.filter(isRecord) : [])
 
 /**
@@ -285,14 +286,14 @@ const LENGTH_OF = Object.freeze({
 export function problemsOf(card) {
     const problems = []
     for (const field of ['firstName', 'lastName', 'organization']) {
-        if (trimmed(card[field]).length > MAX_LENGTH[field]) problems.push(field)
+        if (lengthOf(card[field]) > MAX_LENGTH[field]) problems.push(field)
     }
     for (const [kind, fields] of Object.entries(LENGTH_OF)) {
         const entries = records(card[kind])
         if (entries.length > MAX_ENTRIES) problems.push(kind)
         entries.forEach((entry, i) => {
             for (const [field, length] of Object.entries(fields)) {
-                if (trimmed(entry[field]).length > MAX_LENGTH[length]) problems.push(`${kind}.${i}.${field}`)
+                if (lengthOf(entry[field]) > MAX_LENGTH[length]) problems.push(`${kind}.${i}.${field}`)
             }
         })
     }

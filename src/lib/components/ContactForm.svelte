@@ -20,6 +20,7 @@
     import ContactPhoto from "./ContactPhoto.svelte";
     import PhotoCrop from "./PhotoCrop.svelte";
     import { ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, newEntry, profileLink } from "#lib/card/entries.js";
+    import { lengthOf } from "#lib/card/text.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** our own card, or a new one: it may get a photo (#87), and the browser may fill in our own data */
@@ -94,7 +95,7 @@
         $selectedAddr = { ...$selectedAddr, [kind]: entriesOfKind($selectedAddr, kind).filter((_, i) => i !== index) };
     }
 
-    const tooLong = (value, max) => typeof value === "string" && value.trim().length > max;
+    const tooLong = (value, max) => lengthOf(value) > max;
     /** a label or a network in words */
     const labelText = (tr, label) => tr(`card.labels.${label}`);
     const networkText = (tr, network) => tr(`card.networks.${network}`);

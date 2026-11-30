@@ -42,6 +42,7 @@ import { base64url } from 'multiformats/bases/base64'
 import { publicKeyFromDid, verifyInvitation } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeyOfDid, isSeal, openSeal, seal } from '../encryption/sealing.js'
 import { isThumbnail } from '../photo/photo.js'
+import { cut } from '../card/text.js'
 
 export const REQUEST_ADDRESS = 'REQUEST_ADDRESS'
 
@@ -114,7 +115,7 @@ function fromOf(card) {
     if (!isObject(card)) return undefined
     const from = {}
     for (const field of FROM_FIELDS) {
-        if (typeof card[field] === 'string' && card[field] !== '') from[field] = card[field].slice(0, MAX_NAME_LENGTH)
+        if (typeof card[field] === 'string' && card[field] !== '') from[field] = cut(card[field], MAX_NAME_LENGTH, { units: MAX_NAME_LENGTH })
     }
     return Object.keys(from).length > 0 ? from : undefined
 }

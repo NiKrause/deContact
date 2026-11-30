@@ -16,6 +16,7 @@
  * - A contact's circle is in our document about them (about.js), never in their card.
  *   Without one they see the whole card, as before circles.
  */
+import { cut } from './text.js'
 import { ADDRESS_LABELS, EMAIL_LABELS, NETWORKS, PHONE_LABELS, entriesOf, withEntries } from './entries.js'
 
 export const CIRCLES_KEY = 'settings:circles'
@@ -81,7 +82,7 @@ export function circlesOf(doc) {
     for (const circle of Array.isArray(doc?.circles) ? doc.circles : []) {
         if (!isRecord(circle) || !ID.test(circle.id) || circles.some((it) => it.id === circle.id)) continue
         const fields = CIRCLE_FIELDS.filter((field) => Array.isArray(circle.fields) && circle.fields.includes(field))
-        const name = typeof circle.name === 'string' ? circle.name.trim().slice(0, MAX_CIRCLE_NAME) : ''
+        const name = cut(circle.name, MAX_CIRCLE_NAME)
         circles.push(name ? { id: circle.id, name, fields } : { id: circle.id, fields })
     }
     if (circles.length < MIN_CIRCLES || circles.length > MAX_CIRCLES) return structuredClone(DEFAULT_CIRCLES)

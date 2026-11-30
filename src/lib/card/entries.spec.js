@@ -314,3 +314,28 @@ describe('a card as it is saved (#109)', () => {
 		expect(problemsOf(withEntries({ firstName: 'A'.repeat(MAX_LENGTH.firstName) }))).toEqual([]);
 	});
 });
+
+describe('a card in any script (docs/business-card-templates.md, phase 0)', () => {
+	it('is read in NFC, and cut at a character boundary, never inside one', () => {
+		// a first name of rare CJK characters, two UTF-16 units each, one character over the limit
+		const card = entriesOf({ firstName: '𠮷'.repeat(MAX_LENGTH.firstName + 1), lastName: 'Müller' });
+		expect([...card.firstName]).toHaveLength(MAX_LENGTH.firstName);
+		expect(card.firstName.endsWith('\uD842')).toBe(false);
+		expect(card.lastName).toBe('Müller');
+		const city = entriesOf({ addresses: [{ label: 'home', city: 'क्षि'.repeat(MAX_LENGTH.city + 1) }] }).addresses[0].city;
+		expect(city).toBe('क्षि'.repeat(MAX_LENGTH.city));
+	});
+
+	it('counts the limits in characters as a reader sees them', () => {
+		const name = '王'.repeat(MAX_LENGTH.firstName);
+		const devanagari = 'क्षि'.repeat(MAX_LENGTH.city);
+		const emoji = '👨‍👩‍👧'.repeat(MAX_LENGTH.lastName);
+		expect(problemsOf(withEntries({ firstName: name, lastName: emoji, addresses: [{ label: 'home', city: devanagari }] }))).toEqual([]);
+		expect(problemsOf(withEntries({ firstName: `${name}王` }))).toEqual(['firstName']);
+	});
+
+	it('is saved in NFC: the same name typed on two devices is the same text', () => {
+		expect(withEntries({ firstName: 'Müller' }).firstName).toBe('Müller');
+		expect(withEntries({ phones: [{ label: 'work', value: ' ＋４９ ' }] }).phones[0].value).toBe('＋４９');
+	});
+});
