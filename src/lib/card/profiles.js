@@ -5,7 +5,7 @@
  *
  * - The card as Alice saves it is her default business card, as before: her name, photo,
  *   organisation, title and entries. `profiles` holds the others:
- *   `[{ id, name, organization, title, photo?, phones, emails, addresses, social, alt? }]`.
+ *   `[{ id, name, organization, title, photo?, template?, phones, emails, addresses, social, alt? }]`.
  *   `name` ("Le Space") is for Alice only, to choose a profile.
  * - A contact never sees `profiles`. The copy written into their book (cardForContact) is a
  *   plain card: the default one, or the one a profile makes of it (cardWithProfile). So a
@@ -24,6 +24,7 @@ import { altOf, withAlt } from './languages.js'
 import { clean, cut, lengthOf } from './text.js'
 import { cardForCircle } from './circles.js'
 import { isPhoto } from '../photo/photo.js'
+import { templateOf, withTemplate } from './template.js'
 
 /** the most profiles a card holds besides the default one */
 export const MAX_PROFILES = 5
@@ -60,6 +61,7 @@ export function profilesOf(card) {
             organization,
             title,
             ...(isPhoto(profile.photo) ? { photo: profile.photo } : {}),
+            ...(templateOf(profile.template) ? { template: templateOf(profile.template) } : {}),
             phones,
             emails,
             addresses,
@@ -103,6 +105,7 @@ function profileToSave(profile, lang) {
         organization: saved.organization,
         title: saved.title,
         ...(typeof profile.photo === 'string' && profile.photo ? { photo: profile.photo } : {}),
+        ...(templateOf(profile.template) ? { template: templateOf(profile.template) } : {}),
         phones: saved.phones,
         emails: saved.emails,
         addresses: saved.addresses,
@@ -119,7 +122,7 @@ function profileToSave(profile, lang) {
  */
 export function cardToStore(card) {
     // eslint-disable-next-line no-unused-vars
-    const { profiles: _profiles, ...rest } = withEntries(card)
+    const { profiles: _profiles, ...rest } = withTemplate(withEntries(card))
     const seen = new Set()
     const profiles = records(card.profiles)
         .filter((profile) => typeof profile.id === 'string' && ID.test(profile.id) && !seen.has(profile.id) && seen.add(profile.id))
@@ -179,6 +182,8 @@ export function cardWithProfile(card, profile) {
         organization: profile.organization,
         title: profile.title,
         ...(profile.photo ? { photo: profile.photo } : {}),
+        // its own design, else the default card's
+        ...(profile.template ? { template: profile.template } : {}),
         phones: [...profile.phones, ...phones.filter(personal)].slice(0, MAX_ENTRIES),
         emails: [...profile.emails, ...emails.filter(personal)].slice(0, MAX_ENTRIES),
         addresses: [...profile.addresses, ...addresses.filter(personal)].slice(0, MAX_ENTRIES),

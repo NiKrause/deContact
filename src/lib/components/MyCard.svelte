@@ -19,7 +19,8 @@
     import PhotoCrop from "./PhotoCrop.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { ownCardOf } from "#lib/card/own.js";
-    import { profilesOf } from "#lib/card/profiles.js";
+    import { cardWithProfile, profilesOf } from "#lib/card/profiles.js";
+    import BusinessCard from "./BusinessCard.svelte";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
     import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
@@ -79,6 +80,7 @@
 {:else}
     <article class="my-card" data-testid="my-card">
         <p class="hint">{$_("card.asOthersSeeIt")}</p>
+        <BusinessCard {card} testid="my-business-card" />
         <header class="who">
             <!-- no capture attribute: on a phone the system then offers the camera and the gallery -->
             <input bind:this={photoInput} type="file" accept="image/*" hidden onchange={chosen} />
@@ -109,6 +111,11 @@
         <CardEntries {card} testid="my-card-details" />
         {#if others.length}
             <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
+            <div class="other-cards">
+                {#each profilesOf(card) as profile (profile.id)}
+                    <BusinessCard card={cardWithProfile(card, profile)} size="small" testid="my-other-business-card" />
+                {/each}
+            </div>
         {/if}
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
@@ -139,6 +146,12 @@
         flex-direction: column;
         gap: 1.5rem;
         max-width: 40rem;
+    }
+    .other-cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: flex-start;
     }
     .hint,
     .sub {

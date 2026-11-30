@@ -226,7 +226,9 @@ export default {
 			other: 'Sonstiges'
 		},
 		copyAddress: 'Adresse kopieren',
-		otherCards: 'Weitere Visitenkarten: {names}'
+		otherCards: 'Weitere Visitenkarten: {names}',
+		businessCard: 'Visitenkarte',
+		businessCardOf: 'Visitenkarte von {name}'
 	},
 	exchange: {
 		ready: 'Bereit zum Austausch',
@@ -327,6 +329,18 @@ export default {
 		lastNamePlaceholder: 'Nachname eingeben …',
 		organization: 'Organisation (optional)',
 		title: 'Position (optional)',
+		design: {
+			legend: 'Design',
+			templates: {
+				classic: 'Klassisch',
+				bold: 'Kräftig',
+				minimal: 'Schlicht'
+			},
+			own: 'Dein eigenes Design',
+			landscape: 'Querformat',
+			portrait: 'Hochformat',
+			turns: 'Dreht sich mit dem Handy'
+		},
 		inLanguage: 'Auf {language}',
 		languages: {
 			legend: 'Deine Karte in weiteren Sprachen',

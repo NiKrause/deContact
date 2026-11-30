@@ -23,10 +23,11 @@
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
     import EntriesEditor from "./EntriesEditor.svelte";
+    import DesignPicker from "./DesignPicker.svelte";
     import PhotoCrop from "./PhotoCrop.svelte";
     import { MAX_LENGTH } from "#lib/card/entries.js";
     import { LANGUAGE_CHOICES, MAX_LANGUAGES, languageName, languagesIn } from "#lib/card/languages.js";
-    import { MAX_PROFILE_NAME, MAX_PROFILES, newProfile } from "#lib/card/profiles.js";
+    import { MAX_PROFILE_NAME, MAX_PROFILES, cardWithProfile, newProfile } from "#lib/card/profiles.js";
     import { lengthOf } from "#lib/card/text.js";
     import { _, language } from "#lib/i18n/index.js";
 
@@ -186,6 +187,12 @@
 
     <EntriesEditor bind:record={$selectedAddr} {fill} {languages} languageName={nameOf} />
 
+    {#if $selectedAddr.own}
+        <!-- the design of the business card (card/template.js), previewed with what the form holds -->
+        <DesignPicker card={$selectedAddr} template={$selectedAddr.template} name="design-card" testid="card-design"
+                      onchange={(template) => ($selectedAddr = { ...$selectedAddr, template })} />
+    {/if}
+
     {#if ours}
         <!-- a bilingual card (languages.js): the name, organisation and title in other languages -->
         <fieldset class="section" data-testid="card-languages">
@@ -265,6 +272,8 @@
                         </fieldset>
                     {/each}
                     <EntriesEditor bind:record={$selectedAddr.profiles[p]} prefix="profile-{p}-" {languages} languageName={nameOf} />
+                    <DesignPicker card={cardWithProfile($selectedAddr, profile)} template={profile.template ?? $selectedAddr.template} name="design-profile-{p}" testid="profile-{p}-design"
+                                  onchange={(template) => ($selectedAddr = { ...$selectedAddr, profiles: profiles.map((it, i) => (i === p ? { ...it, template } : it)) })} />
                 </fieldset>
             {/each}
             {#if profiles.length < MAX_PROFILES}

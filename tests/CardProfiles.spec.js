@@ -44,12 +44,26 @@ test('a job title, a second language and another business card', async ({ browse
 			await profile.getByRole('button', { name: 'Add phone' }).click();
 			await expect(profile.getByLabel('Phone 1', { exact: true })).toBeFocused();
 			await page.keyboard.type('+49 341 7777');
+			// the design: Bold for her card, previewed with what she typed
+			const design = page.getByTestId('card-design');
+			await expect(design.getByTestId('card-design-classic')).toHaveAttribute('src', /^data:image\/svg\+xml/);
+			await design.getByText('Bold', { exact: true }).click();
+			await expect(design.getByRole('radio', { name: /Bold/ })).toBeChecked();
 			await page.getByRole('button', { name: 'Update' }).click();
 
 			await expect(page.getByTestId('my-card')).toContainText(
 				'Managing director · Wolkenfabrik GmbH · Musterstadt'
 			);
 			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
+			// her business card, rendered: an image the browser could draw, with her name in it
+			const card = page.getByTestId('my-business-card');
+			await expect(card).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
+			await expect.poll(() => card.evaluate((image) => image.complete && image.naturalWidth)).toBeGreaterThan(0);
+			const svg = decodeURIComponent((await card.getAttribute('src')).replace('data:image/svg+xml;charset=utf-8,', ''));
+			expect(svg).toContain('Alice Wolkenfabrik');
+			expect(svg).toContain('Managing director');
+			expect(svg).toContain('#002d9c');
+			await expect(page.getByTestId('my-other-business-card')).toHaveCount(1);
 		});
 
 		await test.step('saved: the title, the Arabic name and the business card', async () => {
@@ -97,6 +111,7 @@ test('a job title, a second language and another business card', async ({ browse
 					.find((value) => value.owner === did);
 			}, alice.did);
 			expect(hers).toMatchObject({
+				template: { v: 1, builtin: 'bold' },
 				title: 'Managing director',
 				alt: { ar: { firstName: 'أليس' } }
 			});

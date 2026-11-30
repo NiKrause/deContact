@@ -246,7 +246,10 @@ export default {
 		},
 		copyAddress: 'Copy address',
 		// our other business cards on My card (profiles.js)
-		otherCards: 'Other business cards: {names}'
+		otherCards: 'Other business cards: {names}',
+		// the card as a picture (BusinessCard.svelte)
+		businessCard: 'Business card',
+		businessCardOf: 'Business card of {name}'
 	},
 	exchange: {
 		ready: 'Ready to exchange',
@@ -350,6 +353,19 @@ export default {
 		lastNamePlaceholder: 'Enter lastname...',
 		organization: 'Organization (optional)',
 		title: 'Job title (optional)',
+		// the design of a business card (DesignPicker.svelte)
+		design: {
+			legend: 'Design',
+			templates: {
+				classic: 'Classic',
+				bold: 'Bold',
+				minimal: 'Minimal'
+			},
+			own: 'Your own design',
+			landscape: 'Landscape',
+			portrait: 'Portrait',
+			turns: 'Turns with the phone'
+		},
 		// a field in one of the card's other languages (languages.js): "In Arabic"
 		inLanguage: 'In {language}',
 		// a bilingual card (docs/business-card-templates.md, decision 4)

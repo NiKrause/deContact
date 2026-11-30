@@ -1,0 +1,86 @@
+/**
+ * A card as a picture (docs/business-card-templates.md, Rendering): its template cleaned
+ * (clean.js), filled with the card (fill.js) and written as a `data:image/svg+xml` URL for an
+ * `<img>`. The page's policy allows `img-src data:`, and an SVG shown as an image runs no
+ * script and loads nothing.
+ *
+ * Orientation (decision 8): a variant is landscape when its viewBox is wider than high,
+ * portrait when higher than wide, either when square. A template with one variant is shown
+ * in its own format; one with two follows the device.
+ */
+import { TemplateError, serializeXml } from './xml.js'
+import { cleanSvg, viewBoxOf } from './clean.js'
+import { fillTemplate } from './fill.js'
+
+/** @typedef {'landscape' | 'portrait' | 'square'} Orientation */
+
+/** the orientation of a size */
+export function orientationOf({ width, height }) {
+    if (width > height) return 'landscape'
+    if (height > width) return 'portrait'
+    return 'square'
+}
+
+/** cleaned templates by their text: a card is rendered again on every change, its template rarely */
+const cleanedCache = new Map()
+const CACHE_SIZE = 16
+
+/** a template's text, cleaned, from the cache when it was cleaned before */
+function cleaned(text) {
+    let svg = cleanedCache.get(text)
+    if (!svg) {
+        svg = cleanSvg(text)
+        if (cleanedCache.size >= CACHE_SIZE) cleanedCache.delete(cleanedCache.keys().next().value)
+        cleanedCache.set(text, svg)
+    }
+    return svg
+}
+
+/**
+ * The variant of a template for an orientation: the one of that orientation, else the
+ * first. Throws a TemplateError when no variant can be cleaned.
+ *
+ * @param {string[]} variants the SVG texts, one or two
+ * @param {Orientation} [wanted] the device's; undefined: the first variant
+ */
+export function variantFor(variants, wanted) {
+    const parsed = variants.map((text) => {
+        const svg = cleaned(text)
+        return { svg, orientation: orientationOf(viewBoxOf(svg)) }
+    })
+    if (parsed.length === 0) throw new TemplateError('no variant')
+    return parsed.find((variant) => variant.orientation === wanted) ?? parsed[0]
+}
+
+/**
+ * The browser's measure of a text (fill.js Measure), on a canvas. undefined where there is
+ * no canvas (the tests): the template is filled without fitting.
+ */
+export function canvasMeasure() {
+    const canvas = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : globalThis.document?.createElement('canvas')
+    const context = canvas?.getContext('2d')
+    if (!context) return undefined
+    return (text, { family, size, weight, style }) => {
+        context.font = `${style} ${weight} ${size}px ${family}`
+        return context.measureText(text).width
+    }
+}
+
+/** an SVG text as a data URL for an `<img>` */
+export const svgUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
+
+/**
+ * A card, rendered with a template.
+ *
+ * @param {string[]} variants the template's SVG texts (templates.js variantsOf)
+ * @param {any} card the card as its reader has it
+ * @param {{ orientation?: Orientation, language?: string, measure?: import('./fill.js').Measure }} [options]
+ * @returns {{ url: string, svg: string, orientation: Orientation, width: number, height: number }}
+ */
+export function renderCard(variants, card, { orientation, language = '', measure } = {}) {
+    const variant = variantFor(variants, orientation)
+    const filled = fillTemplate(variant.svg, card, { language, measure })
+    const svg = serializeXml(filled)
+    const { width, height } = viewBoxOf(variant.svg)
+    return { url: svgUrl(svg), svg, orientation: variant.orientation, width, height }
+}

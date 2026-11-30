@@ -190,3 +190,25 @@ describe('our card as a contact gets it', () => {
 		expect(cardForContact(alice, { profile: 'le-space' })).toMatchObject({ sharedAddress: alice.sharedAddress, devices: alice.devices, owner: alice.owner });
 	});
 });
+
+describe('the design a card carries (card/template.js)', () => {
+	const designed = cardToStore({
+		...alice,
+		template: { v: 1, builtin: 'classic' },
+		profiles: [{ ...alice.profiles[0], template: { v: 1, builtin: 'bold' } }, { id: 'plain', name: 'Plain', organization: 'Plain Ltd' }]
+	});
+
+	it('is saved checked, on the card and on each business card', () => {
+		expect(designed.template).toEqual({ v: 1, builtin: 'classic' });
+		expect(profileOf(designed, 'le-space').template).toEqual({ v: 1, builtin: 'bold' });
+		expect(profileOf(designed, 'plain')).not.toHaveProperty('template');
+		expect(cardToStore({ ...alice, template: { v: 1, builtin: 'Not An Id' } })).not.toHaveProperty('template');
+	});
+
+	it('goes with the card to every contact, whatever their circle; a business card brings its own', () => {
+		expect(cardForContact(designed, { fields: fieldsOf(DEFAULT_CIRCLES, 'acquaintances') }).template).toEqual({ v: 1, builtin: 'classic' });
+		expect(cardForContact(designed, { profile: 'le-space' }).template).toEqual({ v: 1, builtin: 'bold' });
+		// a business card without a design of its own: the default card's
+		expect(cardForContact(designed, { profile: 'plain' }).template).toEqual({ v: 1, builtin: 'classic' });
+	});
+});

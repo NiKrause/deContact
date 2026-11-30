@@ -176,7 +176,25 @@ than the circle allows.
    `img-src data:` already, and an SVG shown as an image runs no script and loads nothing.
    _Share_ draws it on a canvas and exports a PNG.
 
-The renderer is one module, `src/lib/card-template/`, with no Svelte in it.
+The renderer is one module, `src/lib/card-template/`, with no Svelte in it. Built in phase
+2: `xml.js` (parser and serializer), `clean.js` (the allowlist), `fields.js` (what a
+placeholder shows), `fill.js`, `render.js`, `builtins.js` and `builtin/*.svg`.
+
+- **Boxes.** A text fits into `data-dc-width`, else into what lies between its anchor and
+  the template's edges; it gets smaller down to half its size, then is cut with "…".
+- **No gaps.** In a group `data-dc-stack`, the texts that are left take the group's lines in
+  their order: a card without a phone has no gap where the phone would be.
+- **Right to left.** A value in Arabic, Hebrew and the like is set with `direction="rtl"` at
+  the right edge of its box; a centred text stays centred.
+- **Name order.** `dc-fn` puts the family name first in Chinese, Japanese, Korean,
+  Hungarian and Vietnamese, without a space in CJK script.
+- **The design goes to every contact**, whatever their circle: a template holds no personal
+  data and is filled only with what the circle shows. A business card without a design of
+  its own uses the default card's.
+- **The app's own templates:** _Classic_ (landscape), _Bold_ (landscape and portrait: turns
+  with the phone) and _Minimal_ (portrait), in the system's fonts until phase 5. A card names
+  one by its id (`{ v: 1, builtin: 'bold' }`); an app that does not know the id shows
+  _Classic_.
 
 ## Fonts
 
@@ -336,7 +354,7 @@ setting for the domain are set by Nico.
 | ----- | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
 | 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                      | yes          |
 | 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                            | yes          |
-| 2     | Renderer (`card-template/`), the app's own templates, the card on My card                                               | yes          |
+| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                    | yes          |
 | 3     | Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
 | 4     | Show my code with the card behind it, profile choice                                                                    | yes          |
 | 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                   | yes          |
