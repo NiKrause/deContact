@@ -360,6 +360,21 @@ export default {
 				minimal: 'Schlicht'
 			},
 			own: 'Dein eigenes Design',
+			import: 'Eigenes Design importieren (SVG)',
+			addPortrait: 'Hochformat-Version hinzufügen',
+			addLandscape: 'Querformat-Version hinzufügen',
+			removeOwn: 'Eigenes Design entfernen',
+			problem: 'Diese Datei ist kein SVG-Design, das deContact zeigen kann.',
+			bound: '{count} Texte deines Designs zeigen jetzt deine Karte. Prüfe unten, was jeder Text zeigt.',
+			noneBound: 'Wähle unten, was jeder Text deines Designs zeigt.',
+			bindings: 'Was jeder Text deines Designs zeigt',
+			fixedText: 'Fester Text',
+			fields: {
+				fn: 'Name',
+				phone: 'Telefon (das erste)',
+				email: 'E-Mail (die erste)',
+				address: 'Adresse in einer Zeile'
+			},
 			landscape: 'Querformat',
 			portrait: 'Hochformat',
 			turns: 'Dreht sich mit dem Handy'

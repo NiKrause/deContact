@@ -384,6 +384,22 @@ export default {
 				minimal: 'Minimal'
 			},
 			own: 'Your own design',
+			// a design of one's own (card-template/import.js)
+			import: 'Import your own design (SVG)',
+			addPortrait: 'Add a portrait version',
+			addLandscape: 'Add a landscape version',
+			removeOwn: 'Remove your own design',
+			problem: 'This file is no SVG design deContact can show.',
+			bound: '{count} texts of your design show your card now. Check below what each text shows.',
+			noneBound: 'Choose below what each text of your design shows.',
+			bindings: 'What each text of your design shows',
+			fixedText: 'Fixed text',
+			fields: {
+				fn: 'Name',
+				phone: 'Phone (the first)',
+				email: 'Email (the first)',
+				address: 'Address in one line'
+			},
 			landscape: 'Landscape',
 			portrait: 'Portrait',
 			turns: 'Turns with the phone'

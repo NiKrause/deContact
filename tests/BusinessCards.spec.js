@@ -1,4 +1,4 @@
-import { test, expect } from './helpers/policy.js';
+import { test, expect, keepCardViewer } from './helpers/policy.js';
 import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
@@ -210,6 +210,89 @@ test('a font of her own, cut to the letters her card shows', async ({ browser })
 			const [font] = (await hersAtBob(bob, alice.did)).template.fonts;
 			expect(font).not.toHaveProperty('source');
 			expect(font.data).toMatch(/^data:font\/otf;base64,/);
+		});
+	} finally {
+		await Promise.all([alice.close(), bob?.close()]);
+	}
+});
+
+// A design of her own (docs/business-card-templates.md, phase 6): Alice imports the Le-Space
+// card (docs/templates/le-space-business-card.svg), whose texts are bound by their ids; her
+// card shows in it, in German and English, and Bob gets it so.
+test('a design of her own, imported as SVG, in two languages', async ({ browser }) => {
+	test.setTimeout(480000);
+	const alice = await newPerson(browser, people.alice);
+	let bob;
+	try {
+		await test.step('Alice imports the Le-Space design: its texts show her card', async () => {
+			const { page } = alice;
+			await editMyCard(page);
+			await page.getByLabel('Job title (optional)').fill('Geschäftsführerin');
+			const languages = page.getByTestId('card-languages');
+			await languages.getByLabel('Language of what you entered above').selectOption('de');
+			await languages.getByLabel('Another language').selectOption('en');
+			await page.getByTestId('add-language').click();
+			await page
+				.getByTestId('card-in-en')
+				.getByLabel('Job title (optional)')
+				.fill('Managing director');
+			await page
+				.getByTestId('card-design-import-file')
+				.setInputFiles({
+					name: 'broken.svg',
+					mimeType: 'image/svg+xml',
+					buffer: Buffer.from('<html>no</html>')
+				});
+			await expect(page.getByTestId('card-design-import-note')).toHaveText(
+				'This file is no SVG design deContact can show.'
+			);
+			await page
+				.getByTestId('card-design-import-file')
+				.setInputFiles('docs/templates/le-space-business-card.svg');
+			await expect(page.getByTestId('card-design-import-note')).toHaveText(
+				'6 texts of your design show your card now. Check below what each text shows.'
+			);
+			const bindings = page.getByTestId('card-design-bindings');
+			await expect(bindings.getByLabel('Nico Krause')).toHaveValue('fn');
+			await expect(bindings.getByLabel('tel', { exact: true })).toHaveValue('');
+			await expect(
+				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
+			).toBeChecked();
+			await page.getByRole('button', { name: 'Update' }).click();
+			const card = page.getByTestId('my-business-card');
+			await expect
+				.poll(async () => decodeURIComponent(await card.getAttribute('src')))
+				.toContain('#0B0E15');
+			const svg = decodeURIComponent(await card.getAttribute('src'));
+			expect(svg).toContain('>Alice Wolkenfabrik<');
+			expect(svg).toContain('>Geschäftsführerin<');
+			expect(svg).not.toContain('Nico Krause');
+		});
+
+		await test.step('Bob gets her card in that design, and reads it in English', async () => {
+			bob = await openLink(browser, await invitationLink(alice.page));
+			await fillOnboardingCard(bob.page, people.bob);
+			await bob.page
+				.getByRole('button', { name: `Save and share with ${people.alice.first}` })
+				.click({ timeout: 120000 });
+			await expect
+				.poll(async () => (await hersAtBob(bob, alice.did))?.template?.variants?.[0] ?? '', {
+					timeout: 120000
+				})
+				.toContain('#0B0E15');
+			await keepCardViewer(bob.page);
+			await openContact(bob.page, people.alice.last);
+			await bob.page.getByTestId('contact-business-card').click();
+			const viewer = bob.page.getByTestId('card-viewer');
+			const image = viewer.getByTestId('card-viewer-image');
+			await expect
+				.poll(async () => decodeURIComponent(await image.getAttribute('src')))
+				.toContain('>Geschäftsführerin<');
+			await viewer.getByTestId('card-viewer-card').click();
+			await viewer.getByRole('button', { name: 'English' }).click();
+			await expect
+				.poll(async () => decodeURIComponent(await image.getAttribute('src')))
+				.toContain('>Managing director<');
 		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);

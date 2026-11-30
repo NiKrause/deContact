@@ -9,7 +9,14 @@
      * owner's own on this device (fonts/store.js). A font is added as a TTF or OTF file once its
      * licence allows embedding it; chosen, it is cut at once to what the card shows
      * (fonts/embed.js), so that the previews show it, and cut again when the card is saved.
+     *
+     * And a design of one's own (card-template/import.js): an SVG file from a design tool,
+     * cleaned; its texts that say what the card says are bound at once, every text can be given
+     * a field below or stay fixed text. A second file of the other format makes it turn with
+     * the phone.
      */
+    import { BINDABLE_FIELDS, bindByValue, bindText, importDesign, textsOf } from "#lib/card-template/import.js";
+    import { EMAIL_LABELS, PHONE_LABELS, ADDRESS_LABELS } from "#lib/card/entries.js";
     import { onMount } from "svelte";
     import { Button, Checkbox, Modal, Select, SelectItem } from "carbon-components-svelte";
     import Add from "carbon-icons-svelte/lib/Add.svelte";
@@ -95,6 +102,69 @@
         await refreshFonts();
         await chooseFont({ currentTarget: { value: id } });
     }
+    /** what the import did or why it did not: a key of the catalogue and its values */
+    let designNote = $state();
+    /** @type {HTMLInputElement | undefined} */
+    let designInput = $state();
+    /** whether the next file is the other format of the design of one's own */
+    let addingFormat = false;
+
+    function pickDesign(otherFormat) {
+        addingFormat = otherFormat;
+        designInput?.click();
+    }
+    async function importFile(event) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = "";
+        designNote = undefined;
+        if (!file) return;
+        let design;
+        try {
+            design = importDesign(await file.text());
+        } catch (error) {
+            console.log("could not import the design:", error?.message);
+            designNote = { key: "form.design.problem" };
+            return;
+        }
+        const { svg } = bindByValue(design.svg, card);
+        // every text bound, by its id or by its value
+        const bound = textsOf(svg).filter((text) => text.field);
+        const kept = addingFormat && own ? own.variants.filter((variant) => formatOf([variant]) !== design.orientation) : [];
+        onchange({ v: 1, variants: [...kept, svg], ...fontsPart });
+        designNote = bound.length ? { key: "form.design.bound", values: { count: bound.length } } : { key: "form.design.noneBound" };
+    }
+    function bind(variant, index, field) {
+        const variants = own.variants.map((svg, i) => (i === variant ? bindText(svg, index, field) : svg));
+        onchange({ ...own, variants, ...fontsPart });
+    }
+    function removeOwn() {
+        designNote = undefined;
+        onchange({ v: 1, builtin: "classic", ...fontsPart });
+    }
+    /** a field in words, as the form names it elsewhere */
+    function fieldName(tr, field) {
+        const [kind, ...rest] = field.split("-");
+        const label = rest.join("-");
+        const entry = (kindKey, labelKey) => tr("card.entryLabel", { kind: tr(`card.kinds.${kindKey}`), label: tr(`card.labels.${labelKey}`) });
+        if (field === "fn") return tr("form.design.fields.fn");
+        if (field === "n-given") return tr("form.firstName");
+        if (field === "n-family") return tr("form.lastName");
+        if (field === "title") return tr("form.title");
+        if (field === "org") return tr("form.organization");
+        if (field === "tel") return tr("form.design.fields.phone");
+        if (field === "email") return tr("form.design.fields.email");
+        if (field === "adr") return tr("form.design.fields.address");
+        if (kind === "tel" && PHONE_LABELS.includes(label)) return entry("phone", label);
+        if (kind === "email" && EMAIL_LABELS.includes(label)) return entry("email", label);
+        if (kind === "adr" && ADDRESS_LABELS.includes(label)) return entry("address", label);
+        if (field === "adr-street") return tr("form.street");
+        if (field === "adr-postalcode") return tr("form.zipCode");
+        if (field === "adr-city") return tr("form.city");
+        if (field === "adr-country") return tr("form.country");
+        if (kind === "social") return tr(`card.networks.${label}`);
+        return field;
+    }
     const own = $derived.by(() => {
         const checked = templateOf(template);
         return checked && "variants" in checked ? checked : undefined;
@@ -127,6 +197,29 @@
             </label>
         {/if}
     </div>
+    <!-- a design of one's own (card-template/import.js) -->
+    <div class="own-design">
+        <input bind:this={designInput} type="file" accept=".svg,image/svg+xml" hidden onchange={importFile} data-testid="{testid}-import-file" />
+        <Button kind="tertiary" size="field" on:click={() => pickDesign(false)}>{$_("form.design.import")}</Button>
+        {#if own && own.variants.length === 1}
+            <Button kind="ghost" size="field" on:click={() => pickDesign(true)}>{$_(formatOf(own.variants) === "portrait" ? "form.design.addLandscape" : "form.design.addPortrait")}</Button>
+        {/if}
+        {#if own}<Button kind="ghost" size="field" on:click={removeOwn}>{$_("form.design.removeOwn")}</Button>{/if}
+    </div>
+    {#if designNote}<p class:problem={designNote.key === "form.design.problem"} role="status" data-testid="{testid}-import-note">{$_(designNote.key, designNote.values)}</p>{/if}
+    {#if own && chosen === "own"}
+        <fieldset class="bindings" data-testid="{testid}-bindings">
+            <legend class="bx--label">{$_("form.design.bindings")}</legend>
+            {#each own.variants as variant, v (v)}
+                {#each textsOf(variant) as text (text.index)}
+                    <Select size="sm" labelText={text.text || "…"} selected={text.field} on:change={(event) => bind(v, text.index, event.currentTarget.value)}>
+                        <SelectItem value="" text={$_("form.design.fixedText")} />
+                        {#each BINDABLE_FIELDS as field (field)}<SelectItem value={field} text={fieldName($_, field)} />{/each}
+                    </Select>
+                {/each}
+            {/each}
+        </fieldset>
+    {/if}
     <div class="font">
         <Select labelText={$_("form.font.label")} helperText={$_("form.font.help")} selected={fontChoice} disabled={cutting} on:change={chooseFont} data-testid="{testid}-font">
             <SelectItem value="" text={$_("form.font.system")} />
@@ -185,6 +278,24 @@
     .text {
         display: flex;
         flex-direction: column;
+    }
+    .own-design {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+    .own-design :global(.bx--btn) {
+        margin: 0;
+    }
+    .bindings {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: 0.75rem 1rem;
+        margin: 1rem 0 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
     }
     .font {
         display: grid;

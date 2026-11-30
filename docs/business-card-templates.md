@@ -319,9 +319,14 @@ data in both orientations and every language warns when a text does not fit.
 ## Making a template
 
 1. **The app's own templates**: three to five, landscape and portrait.
-2. **SVG import.** Layers named `dc-…` are bound as they are. Every other text is compared
-   with the owner's own values (name, email, phone numbers normalised, city); a match
-   becomes its placeholder. The rest she binds by tapping a text and choosing its field.
+2. **SVG import** (built in phase 6, `card-template/import.js`, `DesignPicker.svelte`). The
+   file is cleaned and kept as it renders. Its texts are bound three ways: by id (layers
+   named `dc-…`); by value, a text that says what the owner's card says (her name, also as
+   "Krause, Nico", a phone number written with spaces or brackets, an email in capitals, a
+   website with `www.`) becomes that field's placeholder; by choice, the form lists every
+   text with the field it shows or _Fixed text_. A second file of the other format makes the
+   design turn with the phone. The first design made so is Le-Space's
+   (`docs/templates/le-space-business-card.svg`, see `docs/templates/README.md`).
 3. **From a photo or PDF, with AI (after 0.6).** A vision model (e.g. Claude) gets the image
    and the owner's fields and returns the text boxes and their fields; the app keeps the
    original as the background, covers the boxes with their background colour and sets live
@@ -417,7 +422,7 @@ setting for the domain are set by Nico.
 | 3     | ✅ Transport in the card, circles and business cards per contact, Bob's full-screen view and sheet, the card on a contact's page     | yes          |
 | 4     | ✅ Show my code with the card behind it, business card choice                                                                        | yes          |
 | 5     | ✅ Fonts: HarfBuzz and the policy change, own fonts cut and embedded; later: the Noto catalogue over IPFS, own fonts on every device | yes          |
-| 6     | SVG import with binding by value and by tap                                                                                          | yes          |
+| 6     | ✅ SVG import with binding by id, by value and by choice; the Le-Space design                                                        | yes          |
 | 7     | The new domain and the move of users                                                                                                 | yes          |
 | 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                                       | needed for 5 |
 | 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                                         | after 0.6    |
