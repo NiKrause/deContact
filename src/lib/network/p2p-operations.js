@@ -24,6 +24,7 @@ import {
     subscription,
     connectedPeers,
     networkState,
+    onRelay,
     peerList,
     followList, dbMessages, syncedDevices,
     useWebRTC,
@@ -60,6 +61,7 @@ import { createArrivals } from "./arrivals.js";
 import { liftRevocation, removedUs, revoke, revokedDids, withoutRevoked } from "./revocations.js";
 import { copiesToForget, deleteCopy, localBooks } from "./removed-books.js";
 import { catchUp, relayHolding } from "./relay-heads.js";
+import { vaultLogs } from "#lib/identity/session.js";
 import { answeredBefore } from "./answered.js";
 import { answerContactRequests, deliverContactRequest } from "./contact-protocol.js";
 import { devicesOf, withDevice } from "./devices.js";
@@ -1563,6 +1565,23 @@ export async function stopSharing(did) {
     await getAddressRecords()
     // a contact's book is still followed, for their card; nobody's is kept for nothing
     if (!listed) forgetCopies(theirBooks, did)
+}
+
+/**
+ * Whether a relay holds our address book and our vault record, asked of the relays we are
+ * connected to (relay-heads.js relayHolding). An app installed on an iPhone has a storage of
+ * its own and starts empty: it opens with the passkey and gets both from a relay (#181,
+ * pwa/install.js installOffer). The answer goes into the store `onRelay`.
+ */
+export async function checkOnRelay() {
+    const logs = vaultLogs()
+    let held = Boolean(_dbMyAddressBook && _libp2p) && logs.length > 0
+    for (const db of held ? [_dbMyAddressBook, ...logs] : []) {
+        held = Boolean(await relayHolding(db, { libp2p: _libp2p, relays: relayPeerIds, tries: 1 }))
+        if (!held) break
+    }
+    onRelay.set(held)
+    return held
 }
 
 /** the books whose copy is being forgotten: one try at a time each */

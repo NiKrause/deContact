@@ -16,6 +16,7 @@
         createAddressBook,
         createForPasskey,
         forgetPendingPasskey,
+        lookAgainForPasskey,
         handRecord,
         legacySeedRemoved,
         unlockWithPasskey,
@@ -27,6 +28,8 @@
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
+    import { newPasskeyLabel } from './passkey-name.js'
+    import { installed, isIos } from '#lib/pwa/install.js'
     import { Disclosure, FileUploaderButton } from 'carbon-components-svelte'
     import { asset } from '$app/paths'
 
@@ -35,6 +38,8 @@
 
     const supported = passkeysSupported()
     const kept = vaultKeptHere()
+    /** the app installed on an iPhone or iPad, at its first start: nothing is kept here, and nothing of Safari's came along (#181) */
+    const fresh = $derived(!kept && $installed && isIos())
     let busy = $state(false)
     /** what went wrong, read in the language on screen @type {(() => string) | undefined} */
     let problem = $state()
@@ -63,7 +68,7 @@
 
     const create = () =>
         run(async () => {
-            await createAddressBook({ label: label.trim() || 'deContact' })
+            await createAddressBook({ label: newPasskeyLabel(label) })
             // a new address book has no card yet: My card, with why (#110)
             if (!onboarding) window.location.hash = '#/card'
         })
@@ -74,6 +79,8 @@
             wordsText = ''
             notify(t('notify.openedWithWords'))
         })
+    /** the passkey that opened nothing, looked for again: its vault record may have arrived meanwhile (#181) */
+    const lookAgain = () => run(() => lookAgainForPasskey())
     const confirmNew = () =>
         run(async () => {
             askNew = false
@@ -132,7 +139,8 @@
         <div class="choice" role="dialog" aria-labelledby="ask-new" data-testid="ask-new">
             <h2 id="ask-new" class="choice-title">{$_('gate.askNewTitle')}</h2>
             <p>{$_('gate.askNewText')}</p>
-            <button class="bx--btn bx--btn--primary" disabled={busy} onclick={confirmNew}>{$_('gate.continueWithPasskey')}</button>
+            <button class="bx--btn bx--btn--primary" disabled={busy} onclick={lookAgain} data-testid="look-again">{$_('gate.lookAgain')}</button>
+            <button class="bx--btn bx--btn--tertiary" disabled={busy} onclick={confirmNew}>{$_('gate.continueWithPasskey')}</button>
             <button class="bx--btn bx--btn--secondary" disabled={busy} onclick={cancelNew}>{$_('common.cancel')}</button>
         </div>
     {:else}
@@ -147,17 +155,24 @@
         {#if kept}
             <button class="bx--btn bx--btn--primary main" disabled={busy} onclick={() => unlock(false)}>{$_('gate.unlock')}</button>
         {:else}
+            {#if fresh}
+                <!-- installed on an iPhone: a storage of its own, empty; the address book opens with a passkey made in Safari (#181) -->
+                <p class="fresh" data-testid="installed-hint">{$_('gate.installedHint')}</p>
+                <button class="bx--btn bx--btn--primary main" disabled={busy} onclick={() => unlock(true)}>{$_('gate.signIn')}</button>
+            {/if}
             <div class="new">
                 <label class="bx--label" for="passkey-label">{$_('gate.passkeyName')}</label>
                 <input id="passkey-label" class="bx--text-input" placeholder={$_('gate.passkeyNamePlaceholder')} bind:value={label} />
-                <button class="bx--btn bx--btn--primary main" disabled={busy} onclick={create}>{$_('gate.create')}</button>
+                <button class="bx--btn main" class:bx--btn--primary={!fresh} class:bx--btn--tertiary={fresh} disabled={busy} onclick={create}>{$_('gate.create')}</button>
             </div>
         {/if}
 
         <!-- the other ways, quieter: another passkey, the recovery words, a vault file -->
         <div class="other" role="group" aria-labelledby="other-ways">
             <p class="bx--label" id="other-ways">{$_('gate.otherWays')}</p>
-            <button class="bx--btn bx--btn--ghost" disabled={busy} onclick={() => unlock(true)}>{$_(kept ? 'gate.anotherPasskey' : 'gate.signIn')}</button>
+            {#if !fresh}
+                <button class="bx--btn bx--btn--ghost" disabled={busy} onclick={() => unlock(true)}>{$_(kept ? 'gate.anotherPasskey' : 'gate.signIn')}</button>
+            {/if}
             <button class="bx--btn bx--btn--ghost" disabled={busy} aria-expanded={showWords} onclick={() => (showWords = !showWords)}>{$_('gate.restoreWords')}</button>
             {#if showWords}
                 <div class="words">
@@ -184,6 +199,9 @@
 </div>
 
 <style>
+    .fresh {
+        margin-bottom: 0.5rem;
+    }
     /* one column: a tile in the middle of a wide screen (#110) */
     .gate {
         box-sizing: border-box;

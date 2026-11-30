@@ -17,6 +17,7 @@ import {
     readPrfOutput
 } from '@le-space/orbitdb-identity-provider-webauthn-did'
 import { t } from '#lib/i18n/index.js'
+import { passkeyLabel } from './passkey-label.js'
 
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
 
@@ -32,7 +33,7 @@ export function passkeysSupported() {
  * @param {{ label?: string }} options label: the name the passkey picker shows
  * @returns {Promise<{ rawCredentialId: Uint8Array, credentialId: string, prfInput?: Uint8Array }>}
  */
-export async function createPasskey({ label = 'deContact' } = {}) {
+export async function createPasskey({ label = passkeyLabel() } = {}) {
     const credential = await WebAuthnDIDProvider.createCredential({
         userId: label,
         displayName: 'deContact',

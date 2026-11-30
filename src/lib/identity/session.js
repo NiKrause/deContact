@@ -24,6 +24,7 @@ import { withPasskeySteps } from '@le-space/orbitdb-identity-provider-webauthn-d
 import { lookUpRecords, publishRecord } from './vault-directory.js'
 import { deviceStorage } from './held-storage.js'
 import { createTabHandover } from './tab-handover.js'
+import { passkeyLabel } from './passkey-label.js'
 import { normalizeWords, seedFromWords, newRecoveryWords } from './recovery-words.js'
 import { createPasskey, discoverPasskeyPrf, readPasskeyPrf } from './passkeys.js'
 import {
@@ -234,6 +235,19 @@ export async function createForPasskey() {
     return openPasskey(pending, { mayCreate: true })
 }
 
+/**
+ * The passkey that opened nothing, asked for once more without a second prompt: its vault
+ * record may have reached the network meanwhile (#181). A device that secured its address
+ * book a moment ago publishes the record, and a relay has to take it first.
+ */
+export async function lookAgainForPasskey() {
+    if (!pending) throw new Error('No passkey is waiting')
+    return openPasskey(pending)
+}
+
+/** the logs our vault record is published in (vault-directory.js): whether a relay holds them is asked of each */
+export const vaultLogs = () => [...logs.values()]
+
 export function forgetPendingPasskey() {
     pending = undefined
 }
@@ -242,7 +256,7 @@ export function forgetPendingPasskey() {
  * A new address book: a new passkey (two prompts: register, read its PRF output) and a
  * new vault with that output as the root.
  */
-export async function createAddressBook({ label = 'deContact' } = {}) {
+export async function createAddressBook({ label = passkeyLabel() } = {}) {
     const answer = await withPasskeySteps(2, async () => {
         const credential = await createPasskey({ label })
         return { rawCredentialId: credential.rawCredentialId, prfOutput: await readPasskeyPrf(credential) }
@@ -315,7 +329,7 @@ export const isTemporary = () => temporaryRoot !== undefined
  *
  * A prompt that fails or is cancelled leaves the identity temporary, and nothing written.
  */
-export function secureWithPasskey({ label = 'deContact' } = {}) {
+export function secureWithPasskey({ label = passkeyLabel() } = {}) {
     // the banner and the settings both offer it: one passkey, however often it is asked
     securing ??= seal(label).finally(() => (securing = undefined))
     return securing
@@ -365,7 +379,7 @@ function vaultOpen() {
  * One more passkey for this vault (two prompts: register, read its PRF output); every
  * passkey with a slot writes as the same identity.
  */
-export async function addNewPasskey({ label = 'deContact' } = {}) {
+export async function addNewPasskey({ label = passkeyLabel() } = {}) {
     vaultOpen()
     const answer = await withPasskeySteps(2, async () => {
         const credential = await createPasskey({ label })

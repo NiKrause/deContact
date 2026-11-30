@@ -530,8 +530,11 @@ export default {
 		unsupported: 'Dieser Browser kann keine Passkeys verwenden.',
 		askNewTitle: 'Zu diesem Passkey haben wir kein Adressbuch gefunden',
 		askNewText:
-			'Wenn du dein deContact-Adressbuch mit diesem Passkey angelegt hast, mach weiter: Dieselbe Identität und dasselbe Adressbuch kommen aus dem Netzwerk zurück. Sonst brich ab und öffne einen Geräte-Link, importiere eine Tresordatei oder nutze deine Wiederherstellungswörter.',
+			'Hast du dein deContact-Adressbuch mit diesem Passkey auf diesem Bildschirm angelegt, mach weiter: Dieselbe Identität und dasselbe Adressbuch kommen aus dem Netzwerk zurück. Hast du mit ihm ein Adressbuch nach einem Einladungslink gesichert, mach nicht weiter, denn das beginnt ein neues, leeres Adressbuch: Vielleicht ist der Tresor noch nicht im Netzwerk angekommen, schau gleich noch einmal nach. Sonst brich ab und öffne einen Geräte-Link, importiere eine Tresordatei oder nutze deine Wiederherstellungswörter.',
 		continueWithPasskey: 'Mit diesem Passkey weiter',
+		lookAgain: 'Noch einmal nachsehen',
+		installedHint:
+			'Hier startet deContact leer: Die App auf dem Home-Bildschirm übernimmt nichts aus Safari. Melde dich mit dem Passkey an, mit dem du dein Adressbuch gesichert hast, dem zuletzt angelegten; dein Adressbuch kommt aus dem Netzwerk zurück.',
 		onboardingHint:
 			'Leg einen Passkey an, um dein eigenes Adressbuch zu öffnen. Dann kommen die Kontaktdaten an.',
 		handedOver:
@@ -590,6 +593,7 @@ export default {
 		settingsTitle: 'Noch nicht gesichert',
 		settingsText: 'Dieses Adressbuch gibt es nur in diesem Tab. Sichere es mit einem Passkey, um es später wieder zu öffnen.',
 		securedTitle: 'Mit deinem Passkey gesichert',
+		installTitle: 'Noch ein Schritt: deContact installieren',
 		safeguards:
 			'Zwei weitere Wege zurück, wenn du magst: Wiederherstellungswörter, falls der Passkey verloren geht, und die Tresordatei, falls das Netzwerk deine Tresordaten nicht hat.',
 		words: 'Wiederherstellungswörter aufschreiben',
@@ -755,6 +759,10 @@ export default {
 	install: {
 		button: 'deContact installieren',
 		why: 'Dann erreichen dich die Änderungen deiner Kontakte, auch wenn dieser Tab geschlossen ist.',
+		secureFirst: 'Sichere dein Adressbuch zuerst mit einem Passkey. Auf dem iPhone startet die installierte App leer und öffnet sich mit diesem Passkey.',
+		wait: 'Dein Adressbuch ist unterwegs zu einem Relay. Die installierte App holt es von dort; installieren kannst du, sobald es angekommen ist.',
+		iosAfter: 'Die App auf dem Home-Bildschirm startet leer. Öffne sie mit dem Passkey „{passkey}“: Dein Adressbuch kommt aus dem Netzwerk zurück.',
+		iosAfterNameless: 'Die App auf dem Home-Bildschirm startet leer. Öffne sie mit dem Passkey, mit dem du dein Adressbuch gesichert hast: Es kommt aus dem Netzwerk zurück.',
 		ios: 'Tippe in Safari auf „Teilen“ (das Quadrat mit dem Pfeil) und dann auf „Zum Home-Bildschirm“.'
 	},
 	// eine neue Version ist da, während die App läuft (#121, UpdateBanner.svelte)

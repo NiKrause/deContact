@@ -86,11 +86,13 @@ export async function invitationLink(page, { twoWay = true, circle, profile } = 
 /**
  * a browser of its own with a virtual authenticator, its console collected
  *
- * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] } }} [settings] as newPerson's
+ * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] }, setup?: (context: import('@playwright/test').BrowserContext) => Promise<void> }} [settings]
+ *   as newPerson's; setup: runs before the app loads, e.g. to pose as an iPhone (asIphone)
  */
 export async function newBrowser(browser, settings) {
 	const context = await browser.newContext();
 	await browserSettings(context, settings);
+	if (settings?.setup) await settings.setup(context);
 	const page = await context.newPage();
 	const lines = [];
 	page.on('console', (message) => lines.push(message.text()));
@@ -200,3 +202,19 @@ export async function everPutUnder(owner, key) {
 	const keys = await encryptionKeysFromSeed(seed, { did: owner.did });
 	return Promise.all(values.map((value) => openCard(value, { bookOwner: owner.did, keys })));
 }
+
+/**
+ * The browser says it is an iPhone's Safari, and, with `installed`, the app on its Home
+ * Screen (`navigator.standalone`): what lib/pwa/install.js asks (#181). The engine stays
+ * Chromium; the storage of its own that an installed app has there is a new context here.
+ */
+export const asIphone = ({ installed = false } = {}) =>
+	async (context) => {
+		await context.addInitScript((installed) => {
+			Object.defineProperty(navigator, 'userAgent', {
+				get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
+			});
+			if (installed) Object.defineProperty(navigator, 'standalone', { get: () => true });
+		}, installed);
+	};
+
