@@ -1,0 +1,53 @@
+/**
+ * Sharing a business card (docs/business-card-templates.md, Screens): the card as a picture
+ * (PNG) and as a vCard, through the phone's share sheet (Web Share), to a messenger, mail,
+ * AirDrop. Where a browser cannot share files, the picture is downloaded instead.
+ *
+ * The picture is the card's SVG drawn on a canvas (card-template/render.js gives its data
+ * URL): an SVG shown as an image loads nothing, so the canvas stays clean and can be read.
+ */
+import { download } from './save-vcard.js'
+
+/**
+ * A rendered card as a PNG, `scale` times its size.
+ *
+ * @param {{ url: string, width: number, height: number }} rendered
+ * @param {string} name the file's name, without its extension
+ * @returns {Promise<File>}
+ */
+export async function cardPng({ url, width, height }, name, { scale = 2 } = {}) {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(width * scale)
+    canvas.height = Math.round(height * scale)
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((it) => (it ? resolve(it) : reject(new Error('no PNG'))), 'image/png'))
+    return new File([blob], `${name}.png`, { type: 'image/png' })
+}
+
+/**
+ * Shares the files through the share sheet: both, or the first alone where both cannot go
+ * together; downloads the first where no file can be shared.
+ *
+ * @param {File[]} files the picture first, then the vCard
+ * @param {{ title?: string, text?: string, navigator?: any }} [options]
+ * @returns {Promise<'shared' | 'cancelled' | 'downloaded'>}
+ */
+export async function shareFiles(files, { title, text, navigator = globalThis.navigator } = {}) {
+    const canShare = (some) => typeof navigator?.canShare === 'function' && navigator.canShare({ files: some })
+    const shareable = canShare(files) ? files : canShare(files.slice(0, 1)) ? files.slice(0, 1) : undefined
+    if (!shareable) {
+        download(files[0])
+        return 'downloaded'
+    }
+    try {
+        await navigator.share({ files: shareable, title, text })
+        return 'shared'
+    } catch (error) {
+        // the person closed the share sheet
+        if (error?.name === 'AbortError') return 'cancelled'
+        throw error
+    }
+}

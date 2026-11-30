@@ -209,3 +209,29 @@ describe('the lines of a group data-dc-stack', () => {
 		expect(two).toContain('<text id="dc-email" x="1" y="100"><tspan x="1" y="100">bob@example.com</tspan></text><text id="dc-adr" x="1" y="150">Berlin</text>')
 	})
 })
+
+describe('a card on the whole screen (decision 8)', async () => {
+	const { formatsOf, renderBusinessCard, viewOf } = await import('./builtins.js')
+
+	it('is shown in its template format; turned when the device is held the other way, unless the screen could be locked', () => {
+		expect(viewOf(['landscape'], 'landscape')).toEqual({ shown: 'landscape', turned: false })
+		expect(viewOf(['landscape'], 'portrait')).toEqual({ shown: 'landscape', turned: true })
+		expect(viewOf(['landscape'], 'portrait', { locked: true })).toEqual({ shown: 'landscape', turned: false })
+		expect(viewOf(['portrait'], 'landscape')).toEqual({ shown: 'portrait', turned: true })
+		expect(viewOf(['square'], 'portrait')).toEqual({ shown: 'square', turned: false })
+	})
+
+	it('a template with both formats follows the device', () => {
+		expect(viewOf(['landscape', 'portrait'], 'portrait')).toEqual({ shown: 'portrait', turned: false })
+		expect(viewOf(['landscape', 'portrait'], 'landscape')).toEqual({ shown: 'landscape', turned: false })
+	})
+
+	it("knows the formats of a card's template, and renders the default when its own cannot be", () => {
+		expect(formatsOf({ template: { v: 1, builtin: 'bold' } })).toEqual(['landscape', 'portrait'])
+		expect(formatsOf({ template: { v: 1, builtin: 'minimal' } })).toEqual(['portrait'])
+		expect(formatsOf({ template: { v: 1, variants: ['<html/>'] } })).toEqual(['landscape'])
+		const broken = renderBusinessCard({ ...alice, template: { v: 1, variants: ['<svg><script>'] } })
+		expect(broken).toMatchObject({ orientation: 'landscape', width: 850 })
+		expect(broken.svg).toContain('Alice Wolkenfabrik')
+	})
+})

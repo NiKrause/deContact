@@ -8,10 +8,7 @@
     import { Button } from "carbon-components-svelte";
     import Download from "carbon-icons-svelte/lib/Download.svelte";
     import { saveVCard } from "#lib/card/save-vcard.js";
-    import { askLink } from "#lib/card/vcard.js";
-    import { contactAddress } from "#lib/network/contact-address.js";
-    import { isPeerId } from "#lib/network/contact-protocol.js";
-    import { appUrlIn } from "#lib/app-url.js";
+    import { vCardExtraOf } from "#lib/card/vcard-link.js";
     import { _, language } from "#lib/i18n/index.js";
 
     /** @type {{ card: any, peer?: string, label: string, testid?: string }} */
@@ -20,13 +17,9 @@
     let saving = $state(false);
 
     async function save() {
-        const did = typeof card?.owner === "string" ? card.owner : "";
-        const devices = Array.isArray(card?.devices) ? card.devices.map((device) => device?.peer) : [];
-        const device = [peer, ...devices].find((it) => isPeerId(it));
-        const link = did && device ? askLink(appUrlIn($language), contactAddress(did, device)) : undefined;
         saving = true;
         try {
-            await saveVCard(card, { link, note: link ? $_("vcard.note", { link }) : $_("vcard.noteNoLink") });
+            await saveVCard(card, vCardExtraOf(card, { peer, language: $language, tr: $_ }));
         } finally {
             saving = false;
         }

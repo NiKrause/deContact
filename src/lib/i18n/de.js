@@ -320,6 +320,12 @@ export default {
 		withheld: '{name} bekommt deine Visitenkarte nicht.',
 		withheldNameless: 'Dieser Kontakt bekommt deine Visitenkarte nicht.',
 		withheldHelp: 'Zum Wieder-Teilen tauscht ihr noch einmal Codes.',
+		profile: {
+			label: 'Visitenkarte, die sie bekommen',
+			help: 'Welche Angaben darauf sie sehen, entscheidet weiter ihr Kreis.',
+			default: 'Deine Haupt-Visitenkarte',
+			gone: 'Eine Visitenkarte, die es nicht mehr gibt'
+		},
 		// dieselbe Person unter zwei DIDs (duplicates.js)
 		duplicate: '{name} gibt es zweimal in deinen Kontakten.',
 		duplicateNameless: 'Diesen Kontakt gibt es zweimal.',
@@ -685,6 +691,7 @@ export default {
 		cardTooLong: 'Nicht gespeichert: Ein Feld ist zu lang. Es ist im Formular markiert.',
 		noteSaved: 'Notiz gespeichert.',
 		circleChanged: 'Gespeichert. Ab jetzt kommt an, was dieser Kreis zeigt.',
+		profileChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
 		requestNotDelivered: 'Noch nicht erreicht. Die App versucht es weiter, solange sie offen ist.',
@@ -731,6 +738,17 @@ export default {
 		help: 'Eine Kopie für das Adressbuch deines Handys. Sie aktualisiert sich nicht selbst, deContact schon.',
 		note: 'Aus deContact übernommen. Dort immer aktuell: {link}',
 		noteNoLink: 'Aus deContact übernommen. Dort ist sie immer aktuell.'
+	},
+	viewer: {
+		open: 'Visitenkarte von {name} bildschirmfüllend zeigen',
+		showOptions: 'Optionen zeigen: speichern und teilen',
+		hideOptions: 'Optionen ausblenden',
+		close: 'Schließen',
+		share: 'Teilen',
+		languages: 'Sprachen dieser Karte',
+		defaultLanguage: 'Wie geschrieben',
+		yourCardFor: 'Deine Karte für {name}',
+		yourCard: 'Deine Karte'
 	},
 	// die App installieren (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

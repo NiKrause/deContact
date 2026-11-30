@@ -259,20 +259,27 @@ the code, slightly dimmed (the card of the profile the code gives). The options 
 now_ or _let them ask_, the circle, the profile) move into a sheet that folds away, so the
 card stays visible. A tap on the code copies it, as today.
 
-**Bob: the card, full screen** (`#/card/<did>`), right after the invitation and from a
-contact's page.
+**Bob: the card, full screen** (`CardViewer.svelte`, built in phase 3), right after the
+invitation and from a contact's page.
 
-- **Orientation** (decision 8): one variant is shown in its own format, whatever way the
-  phone is held. Where the browser can (Android, Chrome in full screen),
+- **By itself after the invitation**: Alice's card opens on the whole screen as it arrives,
+  unless Bob has typed into his form already (a focus alone does not count: on a phone
+  without deContact the inviter is asked only once the form has the focus, #97). Closed, it
+  stays on the form as a picture, a tap away. On a contact's page the card is a tap away.
+- **Orientation** (decision 8, `builtins.js viewOf`): one variant is shown in its own format,
+  whatever way the phone is held. Where the browser can (Android, Chrome in full screen),
   `screen.orientation.lock()` holds it; elsewhere (iPhone) the whole view, the sheet
   included, is turned 90° in CSS, so the card fills the screen and Bob turns his phone. With
-  two variants the view follows the device and crossfades.
-- **Several profiles**: Bob swipes from one card to the next.
-- **A touch** brings the sheet up from below (opacity and transform, about 250 ms, the card
-  behind it blurred; with _reduce motion_ only a fade): _Save_, _Send mine back_ (the
-  existing two-way exchange), _Save as vCard_ (`card/save-vcard.js`), _Share_ (Web Share
-  with the vCard and a PNG of the card), _Close_.
-- **A contact's page** shows the rendered card at its top: that is where Bob sees it update.
+  two variants the view follows the device.
+- **A touch** brings the sheet up from below (opacity and transform, about 300 ms, the card
+  behind it blurred; with _reduce motion_ only a fade): _Your card for Alice_ (to the form,
+  on the invitation), _Share_ (Web Share with a PNG of the card and the vCard; where a
+  browser cannot share files, the picture is downloaded), _Save to my contacts (vCard)_, the
+  card's languages to switch between, _Close_. Escape puts the sheet away, then closes; a
+  close button is always there.
+- **Which business card a contact gets** is chosen on their page (`ContactProfile.svelte`),
+  next to their circle; the card is written into their book again at once. A contact removed
+  who keeps our card keeps it too (`about.js circleOnly`).
 
 **Alice: My card → Design.** Per profile: a template from the app's own (three to five), an
 imported SVG, or one made from a photo (later, see below). A live preview with her own
@@ -350,18 +357,18 @@ setting for the domain are set by Nico.
 
 ## Phases and the 0.6 release
 
-| Phase | Content                                                                                                                 | In 0.6       |
-| ----- | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                      | yes          |
-| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                            | yes          |
-| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                    | yes          |
-| 3     | Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
-| 4     | Show my code with the card behind it, profile choice                                                                    | yes          |
-| 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                   | yes          |
-| 6     | SVG import with binding by value and by tap                                                                             | yes          |
-| 7     | The new domain and the move of users                                                                                    | yes          |
-| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                          | needed for 5 |
-| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                            | after 0.6    |
+| Phase | Content                                                                                                                    | In 0.6       |
+| ----- | -------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                         | yes          |
+| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                               | yes          |
+| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                       | yes          |
+| 3     | ✅ Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
+| 4     | Show my code with the card behind it, profile choice                                                                       | yes          |
+| 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                      | yes          |
+| 6     | SVG import with binding by value and by tap                                                                                | yes          |
+| 7     | The new domain and the move of users                                                                                       | yes          |
+| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                             | needed for 5 |
+| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                               | after 0.6    |
 
 ## Tests
 

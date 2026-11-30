@@ -31,8 +31,11 @@
     import ContactPhoto from './ContactPhoto.svelte'
     import InstallApp from './InstallApp.svelte'
     import VCardButton from './VCardButton.svelte'
+    import BusinessCard from './BusinessCard.svelte'
+    import CardViewer from './CardViewer.svelte'
+    import { vCardExtraOf } from '#lib/card/vcard-link.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
-    import { _, t } from '#lib/i18n/index.js'
+    import { _, t, language } from '#lib/i18n/index.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
     const inviter = ($did ?? '').trim()
@@ -70,6 +73,27 @@
             .then(() => sendInvitationLinkRequest(inviter, onBoardingToken))
             .catch((error) => console.log('could not send the request of the invitation link:', error?.message))
     })
+
+    /**
+     * The person typed into the form: the inviter's card no longer opens on the whole screen by
+     * itself, so as not to break into what they type. A focus alone does not count: on a
+     * device without deContact the inviter is asked only once the form has the focus (#97), and
+     * their card arrives a moment later.
+     */
+    let touched = $state(false)
+    /** the inviter's card on the whole screen (CardViewer.svelte): by a tap, or by itself as it arrives */
+    let viewerOpened = $state(false)
+    let viewerClosed = $state(false)
+    const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (!touched && !viewerClosed)))
+    function closeViewer() {
+        viewerOpened = false
+        viewerClosed = true
+    }
+    /** "Your card for Alice": from the whole screen to the form */
+    function toForm(close) {
+        close()
+        document.getElementById('onboarding-email')?.focus()
+    }
 
     /** the person starts on the form: a temporary identity starts, if one is to (#97) */
     function engage() {
@@ -167,6 +191,10 @@
                 {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
             </h3>
         </div>
+        <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
+        <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
+            <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
+        </button>
         <!-- a copy for the phone's own address book, with the way back here (#146) -->
         <VCardButton card={inviterCard} peer={inviterPeer} label={$_('vcard.save')} testid="save-inviter-vcard" />
     {:else}
@@ -177,7 +205,7 @@
         </div>
     {/if}
 
-    <form class="card" onsubmit={(event) => event.preventDefault()} onfocusin={engage} oninput={engage}>
+    <form class="card" onsubmit={(event) => event.preventDefault()} onfocusin={engage} oninput={() => { touched = true; engage() }}>
         <h4>{$_('onboarding.yourDetails')}</h4>
         <label class="bx--label" for="onboarding-email">{$_('onboarding.email')}</label>
         <input id="onboarding-email" class="bx--text-input" type="email" autocomplete="email" placeholder={$_('onboarding.emailPlaceholder')} bind:value={card.email} />
@@ -259,6 +287,16 @@
     <LanguageSwitch testid="onboarding-language" />
 </div>
 
+{#if viewing && inviterCard}
+    <CardViewer card={inviterCard} vcard={vCardExtraOf(inviterCard, { peer: inviterPeer, language: $language, tr: $_ })} onclose={closeViewer}>
+        {#snippet actions(close)}
+            <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-to-form">
+                {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
+            </button>
+        {/snippet}
+    </CardViewer>
+{/if}
+
 <style>
     /* below Carbon's fixed header, 3rem tall: the line about the inviter's card comes first */
     .onboarding {
@@ -288,6 +326,15 @@
     .arriving h3 {
         font-size: 1.25rem;
         line-height: 1.4;
+    }
+    .business-card {
+        align-self: flex-start;
+        width: 100%;
+        max-width: 34rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-in;
     }
     .inviter {
         display: flex;

@@ -38,7 +38,7 @@ import { t } from "#lib/i18n/index.js";
 import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOrbitDB.js";
 import AddressBookAccessController, { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { sealedBook } from "../encryption/sealed-book.js";
-import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withWithheld } from "#lib/card/about.js";
+import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withProfile, withWithheld } from "#lib/card/about.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
@@ -1705,6 +1705,22 @@ export async function setCircle(did, circle) {
     const card = ownCard()
     if (card) await writeMyCardIntoFollowedBooks(card, { only: did })
     notify(t('notify.circleChanged'))
+}
+
+/**
+ * The business card a contact gets (profiles.js), in our document about them: our card is
+ * written into their book again at once, as that business card makes it. Undefined: our
+ * default card.
+ *
+ * @param {string} did the contact
+ * @param {string | undefined} profile the id of one of our other business cards
+ */
+export async function setProfile(did, profile) {
+    await _dbMyAddressBook.put(withProfile(_aboutContact?.get(did), did, profile))
+    await getAddressRecords()
+    const card = ownCard()
+    if (card) await writeMyCardIntoFollowedBooks(card, { only: did })
+    notify(t('notify.profileChanged'))
 }
 
 /**

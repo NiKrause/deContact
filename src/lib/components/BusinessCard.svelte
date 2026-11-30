@@ -7,8 +7,8 @@
      * The card is the one the reader has: our own on My card, a contact's as their copy in
      * our book holds it.
      */
-    import { renderCard, canvasMeasure } from "#lib/card-template/render.js";
-    import { BUILTINS, DEFAULT_TEMPLATE, variantsOf } from "#lib/card-template/builtins.js";
+    import { canvasMeasure } from "#lib/card-template/render.js";
+    import { renderBusinessCard } from "#lib/card-template/builtins.js";
     import { entriesOf } from "#lib/card/entries.js";
     import { fullNameOf } from "#lib/card-template/fields.js";
     import { _ } from "#lib/i18n/index.js";
@@ -21,15 +21,7 @@
     let { card, variants, orientation, language = "", size = "full", testid = "business-card" } = $props();
 
     const measure = canvasMeasure();
-    const rendered = $derived.by(() => {
-        const chosen = variants ?? variantsOf(card?.template);
-        try {
-            return renderCard(chosen, card ?? {}, { orientation, language, measure });
-        } catch (error) {
-            console.log("could not render the business card, showing the default:", error?.message);
-            return renderCard(BUILTINS[DEFAULT_TEMPLATE], card ?? {}, { orientation, language, measure });
-        }
-    });
+    const rendered = $derived(renderBusinessCard(card, { variants, orientation, language, measure }));
     const name = $derived(fullNameOf(entriesOf(card)));
 </script>
 

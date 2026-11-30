@@ -343,6 +343,13 @@ export default {
 		withheld: '{name} does not get your business card.',
 		withheldNameless: 'This contact does not get your business card.',
 		withheldHelp: 'To share again, exchange codes once more.',
+		// which of our business cards they get (ContactProfile.svelte, profiles.js)
+		profile: {
+			label: 'Business card they get',
+			help: 'Your circle for them still decides which of its details they see.',
+			default: 'Your main business card',
+			gone: 'A business card you no longer have'
+		},
 		duplicate: '{name} is in your contacts twice.',
 		duplicateNameless: 'This contact is here twice.',
 		merge: 'Merge …',
@@ -721,6 +728,7 @@ export default {
 		cardTooLong: 'Not saved: a field is too long. It is marked in the form.',
 		noteSaved: 'Note saved.',
 		circleChanged: 'Saved. They get what this circle shows.',
+		profileChanged: 'Saved. They get this business card from now on.',
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
 		requestNotDelivered: 'Not reached yet. The app keeps trying while it is open.',
@@ -766,6 +774,18 @@ export default {
 		help: "A copy for your phone's address book. It does not update itself: deContact does.",
 		note: 'Saved from deContact. Always up to date there: {link}',
 		noteNoLink: 'Saved from deContact. It is always up to date there.'
+	},
+	// a business card on the whole screen (CardViewer.svelte)
+	viewer: {
+		open: "Show {name}'s business card on the whole screen",
+		showOptions: 'Show the options: save and share',
+		hideOptions: 'Hide the options',
+		close: 'Close',
+		share: 'Share',
+		languages: 'Languages of this card',
+		defaultLanguage: 'As written',
+		yourCardFor: 'Your card for {name}',
+		yourCard: 'Your card'
 	},
 	// installing the app (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

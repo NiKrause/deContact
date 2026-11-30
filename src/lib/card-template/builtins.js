@@ -12,6 +12,7 @@ import boldLandscape from './builtin/bold-landscape.svg?raw'
 import boldPortrait from './builtin/bold-portrait.svg?raw'
 import minimal from './builtin/minimal.svg?raw'
 import { templateOf } from '../card/template.js'
+import { renderCard, variantFor } from './render.js'
 
 /** the templates by their ids, each with one or two variants */
 export const BUILTINS = Object.freeze({
@@ -48,4 +49,46 @@ export function builtinOf(template) {
     const checked = templateOf(template)
     if (checked && 'variants' in checked) return undefined
     return checked && Object.hasOwn(BUILTINS, checked.builtin) ? checked.builtin : DEFAULT_TEMPLATE
+}
+
+/**
+ * A card rendered with its template (render.js renderCard), or with the default one when
+ * its own cannot be rendered (from a newer app, broken): a card always shows.
+ *
+ * @param {any} card
+ * @param {{ variants?: readonly string[], orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure }} [options]
+ *   variants: a template other than the card's (the form's preview of a design)
+ */
+export function renderBusinessCard(card, { variants, ...options } = {}) {
+    try {
+        return renderCard(variants ?? variantsOf(card?.template), card ?? {}, options)
+    } catch (error) {
+        console.log('could not render the business card, showing the default:', error?.message)
+        return renderCard(BUILTINS[DEFAULT_TEMPLATE], card ?? {}, options)
+    }
+}
+
+/** the orientations a card's template is shown in: one, or two when it turns with the device */
+export function formatsOf(card, variants = variantsOf(card?.template)) {
+    try {
+        return variants.map((text) => variantFor([text]).orientation)
+    } catch {
+        return BUILTINS[DEFAULT_TEMPLATE].map((text) => variantFor([text]).orientation)
+    }
+}
+
+/**
+ * How a card fills the screen (decision 8): in its template's format; with a variant for
+ * each, in the device's. When the format is not the device's, the view is turned 90°, unless
+ * the browser could lock the screen to the format (`locked`).
+ *
+ * @param {import('./render.js').Orientation[]} formats the template's (formatsOf)
+ * @param {'landscape' | 'portrait'} device
+ * @param {{ locked?: boolean }} [options]
+ * @returns {{ shown: import('./render.js').Orientation, turned: boolean }}
+ */
+export function viewOf(formats, device, { locked = false } = {}) {
+    if (formats.includes(device) || formats.includes('square')) return { shown: formats.includes(device) ? device : 'square', turned: false }
+    const shown = formats[0] ?? 'landscape'
+    return { shown, turned: !locked && shown !== device }
 }
