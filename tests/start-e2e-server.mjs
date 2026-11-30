@@ -90,6 +90,8 @@ function spawnRelay(ports, datastore, logPath, portVariable) {
 			// peer id, addresses, and whether the HTTP port was taken; plain text with timestamps
 			ENABLE_GENERAL_LOGS: 'true',
 			DEBUG_COLORS: 'false',
+			// DIAGNOSTICS for #174 on CI, to be reverted: which blocks peers want, and what is sent
+			DEBUG: 'helia:bitswap:peer-want-lists*',
 			ENABLE_SYNC_LOGS: 'true'
 		},
 		stdio: ['ignore', 'pipe', 'pipe']

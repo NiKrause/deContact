@@ -1,4 +1,6 @@
 import { test, expect } from './helpers/policy.js';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { names, newPerson, listedContacts, openContact, editMyCard, exchangeCards } from './helpers/passkeys.js';
 import { times } from './helpers/onboarding.js';
@@ -117,6 +119,7 @@ test('only the owner, and an invited contact with their own card, write into an 
 
 test("a removed contact's card stays out until they are invited again", async ({ browser }) => {
 	test.setTimeout(480000);
+	// DIAGNOSTICS for #174 on CI, to be reverted: variant A, no bitswap logs in Alice's console
 	const alice = await newPerson(browser, people.alice);
 	const bob = await newPerson(browser, people.bob);
 	try {
@@ -174,7 +177,21 @@ test("a removed contact's card stays out until they are invited again", async ({
 		});
 
 		await test.step('Alice and Bob exchange cards again: Bob is back', async () => {
-			await exchangeCards(bob, alice);
+			try {
+				await exchangeCards(bob, alice);
+			} catch (error) {
+				// DIAGNOSTICS for #174 on CI, to be reverted
+				const pick = (lines) => lines.filter((line) => /bitswap|catch up|take the heads|wrote our card|no placeholder|LoadBlock|forgot our copy|asking to confirm|sent a request|reached the device/i.test(line));
+				console.log('DIAG alice lines', pick(alice.lines).length);
+				for (const line of pick(alice.lines).slice(-250)) console.log('DIAG', line.slice(0, 400));
+				const connections = await alice.page.evaluate(() =>
+					window.orbitdb.ipfs.libp2p.getConnections().map((c) => [String(c.remotePeer).slice(-6), c.limits ? 'limited' : 'unlimited', String(c.remoteAddr).slice(0, 120), c.status])
+				);
+				console.log('DIAG alice connections', JSON.stringify(connections));
+				console.log('DIAG relays', JSON.stringify(Object.values(JSON.parse(readFileSync(path.join(process.cwd(), 'test-results', 'e2e-relays.json'), 'utf8'))).map((r) => r.address.slice(-6))));
+				console.log('DIAG bob', bob.did.slice(-6), 'alice', alice.did.slice(-6));
+				throw error;
+			}
 			await expect.poll(() => alice.saw(`lifted the revocation of ${bob.did}: we invite them again`), { timeout: 30000 }).toBe(true);
 			expect((await documents(alice.page, book)).some((doc) => doc.key === `revoked:${bob.did}`)).toBe(false);
 			await expect.poll(() => listedContacts(alice.page), { timeout: 90000, message: "Bob's card in Alice's list" })

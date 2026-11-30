@@ -21,6 +21,17 @@ export function createHeldStorage(backing) {
         get holding() {
             return held !== undefined
         },
+        /** what is held, as entries: handed to another tab with the identity (tab-handover.js) */
+        snapshot() {
+            return held ? [...held] : []
+        },
+        /** what another tab held for the identity it handed over: held here from now on */
+        adopt(entries) {
+            held ??= new Map()
+            for (const entry of entries ?? []) {
+                if (Array.isArray(entry) && typeof entry[0] === 'string' && (typeof entry[1] === 'string' || entry[1] === null)) held.set(entry[0], entry[1])
+            }
+        },
         /** what was held goes to `backing`; later writes go there directly */
         keep() {
             if (!held) return

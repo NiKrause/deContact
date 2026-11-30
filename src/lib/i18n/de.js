@@ -685,6 +685,11 @@ export default {
 		warning: 'Der andere Eintrag wird entfernt: Seine Identität bekommt keine Änderungen mehr von dir, und deine Visitenkarte verschwindet aus ihrem Adressbuch.',
 		confirm: 'Zusammenführen'
 	},
+	// die temporäre Identität ging an einen anderen Tab dieses Browsers (tab-handover.js)
+	moved: {
+		title: 'Die Einladung geht in einem anderen Tab weiter',
+		text: 'Du hast den Einladungslink noch einmal geöffnet. Dort geht es mit derselben Identität weiter; diesen Tab kannst du schließen.'
+	},
 	vcard: {
 		save: 'In meine Kontakte übernehmen (vCard)',
 		export: 'Als vCard exportieren',
