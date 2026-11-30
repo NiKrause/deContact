@@ -36,19 +36,20 @@ phone number: a self-updating business card.
 
 ## Decisions
 
-| #   | Decision                                                                                                                                                              |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | A tap on the QR code still copies it, as today.                                                                                                                       |
-| 2   | The card gets a **title** (job title), per profile; vCard `TITLE`.                                                                                                    |
-| 3   | A profile may have **its own photo** (e.g. a company portrait); without one it shows the person's photo.                                                              |
-| 4   | **Bilingual cards**: name, title, organisation and addresses may be kept in more languages, optionally; there is always a default.                                    |
-| 5   | Le Space's relays **pin the font catalogue** and keep users' **sealed own fonts**, with a quota per DID.                                                              |
-| 6   | Fonts come from the relays over bitswap, and over the relays' HTTP `/ipfs/` endpoint when bitswap does not deliver; always checked against the CID.                   |
-| 7   | `'wasm-unsafe-eval'` may enter the policy, for HarfBuzz's subsetter, and only together with it.                                                                       |
-| 8   | Orientation: a card is shown in its template's format (wider than high: landscape; higher than wide: portrait). Only a template with two variants follows the device. |
-| 9   | Template format: SVG, fields bound by element id (`dc-…`), placeholder names after vCard.                                                                             |
-| 10  | The template travels inside the sealed card; no new document, no change to the access controller.                                                                     |
-| 11  | Fonts are subset by the sender to exactly the characters the card shows.                                                                                              |
+| #   | Decision                                                                                                                                                                         |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A tap on the QR code still copies it, as today.                                                                                                                                  |
+| 2   | The card gets a **title** (job title), per profile; vCard `TITLE`.                                                                                                               |
+| 3   | A profile may have **its own photo** (e.g. a company portrait); without one it shows the person's photo.                                                                         |
+| 4   | **Bilingual cards**: name, title, organisation and addresses may be kept in more languages, optionally; there is always a default.                                               |
+| 5   | Le Space's relays **pin the font catalogue** and keep users' **sealed own fonts**, with a quota per DID.                                                                         |
+| 6   | Fonts come from the relays over bitswap, and over the relays' HTTP `/ipfs/` endpoint when bitswap does not deliver; always checked against the CID.                              |
+| 7   | `'wasm-unsafe-eval'` may enter the policy, for HarfBuzz's subsetter, and only together with it.                                                                                  |
+| 8   | Orientation: a card is shown in its template's format (wider than high: landscape; higher than wide: portrait). Only a template with two variants follows the device.            |
+| 9   | Template format: SVG, fields bound by element id (`dc-…`), placeholder names after vCard.                                                                                        |
+| 10  | The template travels inside the sealed card; no new document, no change to the access controller.                                                                                |
+| 11  | Fonts are subset by the sender to exactly the characters the card shows.                                                                                                         |
+| 12  | Brand packs (#152) are parked: the cleaner and the font licence check are built so they can reuse them; whether builds under another name are still needed is decided after 0.6. |
 
 ## Data model
 
