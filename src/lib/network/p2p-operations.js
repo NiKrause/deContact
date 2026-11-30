@@ -18,6 +18,7 @@ import {
     orbitdb,
     myAddressBook,
     aboutContact,
+    cardRecipients,
     circles,
     dbMyAddressBook,
     subscription,
@@ -37,7 +38,8 @@ import { t } from "#lib/i18n/index.js";
 import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOrbitDB.js";
 import AddressBookAccessController, { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { sealedBook } from "../encryption/sealed-book.js";
-import { aboutContacts, isAbout, withCircle, withNote } from "#lib/card/about.js";
+import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withWithheld } from "#lib/card/about.js";
+import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, cardForCircle, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
@@ -810,11 +812,14 @@ async function sendInvitation(invitee, onBoardingToken) {
 }
 
 /** a hidden record of somebody's book, so that we keep our card in it up to date and keep a backup */
-async function rememberTheirBook(owner, sharedAddress) {
+async function rememberTheirBook(owner, sharedAddress, { name } = {}) {
     const subscriber = { sharedAddress, owner, subscriber: true }
     subscriber._id = await sha256(JSON.stringify(subscriber));
     // their app resends its request: one record is enough
-    if (await _dbMyAddressBook.get(subscriber._id)) return
+    const known = await _dbMyAddressBook.get(subscriber._id)
+    // their name, for somebody our list no longer shows (recipients.js); the key stays as it was
+    if (name) subscriber.name = name
+    if (known && (!name || known.value?.name === name)) return
     await _dbMyAddressBook.put(subscriber)
 }
 
@@ -867,6 +872,7 @@ async function readAddressRecords() {
         }));
         // what we keep about a contact for ourselves (#109), and our circles (#100), are no contacts
         aboutContact.set(aboutContacts(addressRecords))
+        cardRecipients.set(recipientsNotListed(addressRecords.map((record) => record.value), _orbitdb?.identity?.id))
         circles.set(circlesOf(addressRecords.find((record) => record.key === CIRCLES_KEY)?.value))
         transformedRecords = transformedRecords.filter((addr)=> {
             return addr.id !==undefined && addr.subscriber===undefined && !isAbout(addr) && addr.id !== CIRCLES_KEY
@@ -1374,6 +1380,9 @@ export async function writeMyAddressIntoRequesterDB(requesterDB, invitation, { w
         }
         const hash = await requesterDB.put(cardFor(card, invitation, requesterDB.bookOwner))
         console.log(`wrote our card into ${requesterDB.address}:`, hash)
+        // shared again with somebody we had stopped sharing with
+        const about = _aboutContact?.get(requesterDB.bookOwner)
+        if (isWithheld(about)) await _dbMyAddressBook.put(withWithheld(about, requesterDB.bookOwner, false))
         // the name their signed request carries
         const name = to?.firstName || to?.lastName
         if (notice) notify(name ? t('notify.cardWritten', { name }) : t('notify.cardWrittenNameless'));
@@ -1421,6 +1430,8 @@ export async function writeMyCardIntoFollowedBooks(ownCard, { only } = {}) {
                 console.log(`not updating our card in ${followed.db.address}: its owner removed us`)
                 continue
             }
+            // we stopped sharing with them (stopSharing): their book is followed for their card only
+            if (isWithheld(_aboutContact?.get(followed.db.bookOwner))) continue
             const ours = await followed.db.get(contactKey(me))
             const invitation = ours?.value?.invitation
             if (!invitation) continue // never invited into this book
@@ -1442,7 +1453,7 @@ export async function writeMyCardIntoFollowedBooks(ownCard, { only } = {}) {
  *
  * @param did the contact's DID
  */
-export async function removeContact(did) {
+export async function removeContact(did, { withdrawCard = true } = {}) {
     const me = _orbitdb?.identity?.id
     if (!did || did === me) return
     await revoke(_dbMyAddressBook, did, { owner: me })
@@ -1452,7 +1463,28 @@ export async function removeContact(did) {
     // their card, our placeholder, the record of their book, and our notes about them (#109)
     const records = (await _dbMyAddressBook.all()).filter((record) => record.value?.owner === did || (isAbout(record.value) && record.value.about === did))
     const addresses = new Set(records.map((record) => record.value.sharedAddress).filter((address) => typeof address === 'string'))
-    /** their books, whose copy goes once a relay holds our deletion (removed-books.js) */
+    if (!withdrawCard) {
+        await keepSharingWith(did, records, addresses)
+        console.log(`removed ${did} from our address book: they keep our card`)
+        await initReplicationBackup(me)
+        await getAddressRecords()
+        return
+    }
+    const theirBooks = await withdrawOurCard(did, addresses)
+    for (const record of records) await _dbMyAddressBook.del(record.key)
+    console.log(`removed ${did} from our address book`)
+    await initReplicationBackup(me)
+    await getAddressRecords()
+    forgetCopies(theirBooks, did)
+}
+
+/**
+ * Our card leaves the books of `did` among `addresses`: no later change of ours reaches them.
+ *
+ * @returns {Promise<string[]>} their books, whose copy goes once a relay holds our deletion (removed-books.js)
+ */
+async function withdrawOurCard(did, addresses) {
+    const me = _orbitdb?.identity?.id
     const theirBooks = []
     for (const address of addresses) {
         try {
@@ -1468,14 +1500,65 @@ export async function removeContact(did) {
             console.log(`could not remove our card from ${address}:`, error?.message)
         }
     }
-    for (const record of records) await _dbMyAddressBook.del(record.key)
-    console.log(`removed ${did} from our address book`)
+    return theirBooks
+}
+
+/** in the background: a relay may take a while to hold our deletion */
+function forgetCopies(books, owner) {
+    void (async () => {
+        for (const address of books) await forgetCopy(address, owner)
+    })()
+}
+
+/**
+ * A contact goes from our list and keeps our card: their card, our placeholder and our note
+ * go; the record of their book stays, with their name, and so does their circle, so that
+ * our card still reaches them with what the circle shows. My business card lists them from
+ * now on (recipients.js), where sharing with them can be stopped.
+ */
+async function keepSharingWith(did, records, addresses) {
+    // from the book itself: our list shows their card no more once their invitation is revoked
+    const card = records.map((record) => record.value).find((value) => value?.owner === did && value.subscriber !== true && !isPlaceholder(value, did))
+    const name = nameOf(card)
+    for (const address of addresses) await rememberTheirBook(did, address, { name })
+    const about = _aboutContact?.get(did)
+    const kept = circleOnly(about)
+    for (const record of records) {
+        if (record.value?.subscriber === true) continue
+        if (kept && record.key === kept._id) continue
+        await _dbMyAddressBook.del(record.key)
+    }
+    if (kept) await _dbMyAddressBook.put(kept)
+}
+
+/**
+ * Our card is no longer shared with `did`: it leaves their book, and they get no more
+ * changes of ours. A contact we have stays in our list, marked (about.js withWithheld), and
+ * their changes still reach us; somebody our list does not show (recipients.js) is forgotten.
+ * What they already received stays with them.
+ */
+export async function stopSharing(did) {
+    const me = _orbitdb?.identity?.id
+    if (!did || did === me) return
+    const records = (await _dbMyAddressBook.all()).filter((record) => record.value?.owner === did)
+    const addresses = new Set(records.map((record) => record.value.sharedAddress).filter((address) => typeof address === 'string'))
+    const theirBooks = await withdrawOurCard(did, addresses)
+    // the hidden record of their book: nothing of ours is kept there any more
+    for (const record of records) {
+        if (record.value?.subscriber === true) await _dbMyAddressBook.del(record.key)
+    }
+    const about = _aboutContact?.get(did)
+    const listed = Boolean(cardOf(did))
+    if (listed) {
+        await _dbMyAddressBook.put(withWithheld(about, did, true))
+    } else if (about) {
+        await _dbMyAddressBook.del(about._id)
+    }
+    console.log(`stopped sharing our card with ${did}`)
     await initReplicationBackup(me)
     await getAddressRecords()
-    // in the background: a relay may take a while to hold our deletion
-    void (async () => {
-        for (const address of theirBooks) await forgetCopy(address, did)
-    })()
+    // a contact's book is still followed, for their card; nobody's is kept for nothing
+    if (!listed) forgetCopies(theirBooks, did)
 }
 
 /** the books whose copy is being forgotten: one try at a time each */

@@ -70,3 +70,37 @@ export function withNote(about, did, note, { now = Date.now(), key = newAboutKey
     if (typeof did !== 'string' || did === '') throw new TypeError('A note is about a DID')
     return { ...about, _id: about?._id ?? key(), about: did, note: String(note ?? '').trim().slice(0, MAX_NOTE_LENGTH), changedAt: now }
 }
+
+/** whether our card is withheld from them: we stopped sharing it (p2p-operations.js stopSharing) */
+export const isWithheld = (about) => about?.withheld === true
+
+/**
+ * The document about `did` saying whether our card is withheld from them. A contact we keep
+ * while no longer sharing our card with them: their page says so, and an update of our card
+ * does not go to them. Sharing again (answering a request of theirs) takes the mark off.
+ *
+ * @param {object | undefined} about the document we have about them
+ * @param {string} did
+ * @param {boolean} withheld
+ * @param {{ now?: number, key?: () => string }} options
+ */
+export function withWithheld(about, did, withheld, { now = Date.now(), key = newAboutKey } = {}) {
+    if (typeof did !== 'string' || did === '') throw new TypeError('A card is withheld from a DID')
+    const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
+    if (withheld) next.withheld = true
+    else delete next.withheld
+    return next
+}
+
+/**
+ * What stays of the document about a contact we removed while they keep our card: their
+ * circle, which says what of our card still goes to them. The note goes with the contact.
+ * Undefined when they are in no circle: nothing to keep.
+ *
+ * @param {object | undefined} about
+ * @param {{ now?: number }} options
+ */
+export function circleOnly(about, { now = Date.now() } = {}) {
+    if (typeof about?.circle !== 'string' || about.circle === '') return undefined
+    return { _id: about._id, about: about.about, circle: about.circle, changedAt: now }
+}
