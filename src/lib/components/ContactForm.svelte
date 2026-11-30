@@ -19,7 +19,7 @@
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
     import PhotoCrop from "./PhotoCrop.svelte";
-    import { ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, newEntry, profileLink } from "#lib/card/entries.js";
+    import { ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, handleHintKey, newEntry, profileLink } from "#lib/card/entries.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** our own card, or a new one: it may get a photo (#87), and the browser may fill in our own data */
@@ -99,8 +99,7 @@
     const labelText = (tr, label) => tr(`card.labels.${label}`);
     const networkText = (tr, network) => tr(`card.networks.${network}`);
     /** what a handle of the network looks like, as the field's placeholder */
-    const HANDLES = ["mastodon", "bluesky", "website"];
-    const handleHint = (tr, network) => tr(`form.handles.${HANDLES.includes(network) ? network : "other"}`);
+    const handleHint = (tr, network) => tr(handleHintKey(network));
     /** a handle that is no profile of its network: it shows as text, and the form says so */
     const notALink = (profile) => profile.network !== "other" && profile.handle.trim() !== "" && !profileLink(profile);
 </script>
