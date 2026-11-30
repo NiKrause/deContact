@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Entry, Identities, KeyStore, MemoryStorage } from '@orbitdb/core';
-import { catchUp, entryHash, headsOf, headsProtocol, holdsAll, relayHolding } from './relay-heads.js';
+import { CID } from 'multiformats/cid';
+import { base58btc } from 'multiformats/bases/base58';
+import { catchUp, entryHash, fetchHistory, headsOf, headsProtocol, holdsAll, relayHolding } from './relay-heads.js';
 
 // What a relay holds of a book, through OrbitDB's head exchange. Made-up books, relays and
 // peers; the entries are OrbitDB's own.
@@ -149,10 +151,94 @@ describe('catchUp', () => {
 		expect(db.joined).toEqual([a.hash, b.hash]);
 	});
 
+	it("fetches the history of the relay's heads before OrbitDB joins them", async () => {
+		const [a] = await entries(1);
+		const db = copy([], []);
+		const steps = [];
+		db.log.joinEntry = async (entry) => steps.push(`join ${entry.hash}`);
+		const helia = { name: 'helia' };
+		const fetch = async (node, heads) => steps.push(`fetch ${node.name} ${heads.length}`);
+		expect(await catchUp(db, { libp2p, helia, relays, exchange: async () => [a.bytes], fetch })).toBe('relay-a');
+		expect(steps).toEqual(['fetch helia 1', `join ${a.hash}`]);
+	});
+
 	it('without a relay that answers, nothing is joined', async () => {
 		const db = copy([], []);
 		const none = { getConnections: () => [{ remotePeer: peer('browser-c') }] };
 		expect(await catchUp(db, { libp2p: none, relays, exchange: async () => [] })).toBeUndefined();
 		expect(db.joined).toEqual([]);
+	});
+});
+
+describe('fetchHistory', () => {
+	/** three entries in a row: the third names the second, and the first further back */
+	async function chain() {
+		const keystore = await KeyStore({ storage: await MemoryStorage() });
+		const identities = await Identities({ keystore, storage: await MemoryStorage() });
+		const identity = await identities.createIdentity({ id: 'example' });
+		const make = async (key, next = [], refs = []) => Entry.encode(await Entry.create(identity, BOOK, { op: 'PUT', key, value: {} }, null, null, next, refs));
+		const first = await make('card-1');
+		const second = await make('card-2', [first.hash]);
+		const third = await make('card-3', [second.hash], [first.hash]);
+		return [first, second, third];
+	}
+
+	/**
+	 * A blockstore as Helia's: `held` is here; the others come from the network as `answers`
+	 * says for each try of a hash: bytes, or 'never', which waits until the try is given up.
+	 */
+	function node(held, answers = {}) {
+		const here = new Map(held.map((entry) => [entry.hash, entry.bytes]));
+		const wants = [];
+		return {
+			wants,
+			here,
+			blockstore: {
+				has: async (cid) => here.has(cid.toString(base58btc)),
+				async *get(cid, { signal }) {
+					const hash = cid.toString(base58btc);
+					if (here.has(hash)) return yield here.get(hash);
+					wants.push(hash);
+					const answer = (answers[hash] ?? []).shift() ?? 'never';
+					if (answer === 'never') {
+						await new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+					}
+					here.set(hash, answer);
+					yield answer;
+				}
+			}
+		};
+	}
+
+	it('fetches what the heads lead to; a block that does not come is wanted anew, and comes', async () => {
+		const [first, second, third] = await chain();
+		// the peer does not answer the first want of the second entry: it sent that block before
+		const helia = node([], { [second.hash]: ['never', second.bytes], [first.hash]: [first.bytes] });
+		expect(await fetchHistory(helia, [third.bytes], { tries: 3, tryMs: 20 })).toEqual({ fetched: 2, missing: [] });
+		// each entry once, however many name it, and the one that did not come twice
+		expect(helia.wants.sort()).toEqual([first.hash, second.hash, second.hash].sort());
+		expect([...helia.here.keys()].sort()).toEqual([first.hash, second.hash].sort());
+		expect(() => CID.parse(first.hash, base58btc)).not.toThrow();
+	});
+
+	it('what is here is read here, and nothing is wanted', async () => {
+		const [first, second, third] = await chain();
+		const helia = node([first, second]);
+		expect(await fetchHistory(helia, [third.bytes], { tries: 2, tryMs: 20 })).toEqual({ fetched: 0, missing: [] });
+		expect(helia.wants).toEqual([]);
+	});
+
+	it('a block no try brings is left, and named', async () => {
+		const [first, second, third] = await chain();
+		const helia = node([]);
+		const result = await fetchHistory(helia, [third.bytes], { tries: 2, tryMs: 10 });
+		expect(result.fetched).toBe(0);
+		// the third names both: neither comes
+		expect(result.missing.sort()).toEqual([first.hash, second.hash].sort());
+	});
+
+	it('heads without a history: nothing to fetch', async () => {
+		const [first] = await chain();
+		expect(await fetchHistory(node([]), [first.bytes])).toEqual({ fetched: 0, missing: [] });
 	});
 });

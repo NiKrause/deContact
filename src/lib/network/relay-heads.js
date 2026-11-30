@@ -13,6 +13,13 @@
  *   lacks newer entries, it is older than they are, and the newer ones win. A copy opened
  *   anew (deleted when its owner was removed, or a new device) wrote our card at clock 1,
  *   and our own earlier deletion of it, at a later clock, kept it out of their book.
+ * - `fetchHistory`: the entries those heads lead to, fetched in short tries before OrbitDB
+ *   joins them. A peer's bitswap remembers the blocks it sent us, and a second want for one
+ *   of them is merged into that memory instead of being answered (@helia/bitswap
+ *   peer-want-lists/ledger.js `addWants`). So a block we had, deleted (removed-books.js) and
+ *   want again never comes, and OrbitDB's own fetch waits its 30 seconds per block for
+ *   nothing. A try given up cancels the want at the peer; the next try is a new want, which
+ *   the peer answers.
  */
 import { CID } from 'multiformats/cid'
 import { base58btc } from 'multiformats/bases/base58'
@@ -25,6 +32,9 @@ export const RELAY_TRIES = 6
 export const RELAY_TRY_EVERY_MS = 5_000
 /** how long one exchange with a relay may take */
 const EXCHANGE_TIMEOUT_MS = 10_000
+/** how long one try for a block of the history may take, and how many tries a block gets */
+export const BLOCK_TRY_MS = 3_000
+export const BLOCK_TRIES = 5
 
 /** the protocol of OrbitDB's head exchange for `address` (@orbitdb/core sync.js headsSyncAddress) */
 export const headsProtocol = (address) => `/orbitdb/heads/${address.replace(/^\/+/, '')}`
@@ -124,21 +134,87 @@ async function headBytes(db) {
  * first relay that answers counts.
  *
  * @param {any} db the OrbitDB database (p2p-operations.js bookOf passes it through)
- * @param {{ libp2p: any, relays: () => Promise<Set<string>>, exchange?: typeof exchangeHeads, decode?: (bytes: Uint8Array) => Promise<any> }} options
+ * @param {{
+ *   libp2p: any,
+ *   helia?: any,
+ *   relays: () => Promise<Set<string>>,
+ *   exchange?: typeof exchangeHeads,
+ *   decode?: (bytes: Uint8Array) => Promise<any>,
+ *   fetch?: typeof fetchHistory
+ * }} options helia: whose blockstore the history is fetched into (fetchHistory); without it OrbitDB fetches alone
  * @returns {Promise<string | undefined>} the relay whose heads we took, if one answered
  */
-export async function catchUp(db, { libp2p, relays, exchange = exchangeHeads, decode = (bytes) => Entry.decode(bytes) }) {
+export async function catchUp(db, { libp2p, helia, relays, exchange = exchangeHeads, decode = (bytes) => Entry.decode(bytes), fetch = fetchHistory }) {
     const { bytes } = await headBytes(db)
     for (const peer of connectedRelays(libp2p, await relays())) {
         try {
-            for (const theirs of await exchange(libp2p, peer, db.address, bytes)) {
+            const heads = await exchange(libp2p, peer, db.address, bytes)
+            // the history first, in short tries: OrbitDB's join then finds every block here
+            if (helia) await fetch(helia, heads)
+            for (const theirs of heads) {
                 const entry = await decode(theirs)
                 if (!(await db.log.has(entry.hash))) await db.log.joinEntry(entry)
             }
             return String(peer)
         } catch (error) {
-            console.log(`could not take the heads of ${db.address} from relay ${peer}: ${error?.name ?? error}: ${error?.message ?? ''}`)
+            console.log(`could not take the heads of ${db.address} from relay ${peer}: ${error?.name ?? error}`)
         }
     }
     return undefined
+}
+
+/** the entries an entry names: those before it, and the ones it points further back to */
+function namedBy(bytes) {
+    const entry = dagCbor.decode(bytes)
+    return [...(Array.isArray(entry?.next) ? entry.next : []), ...(Array.isArray(entry?.refs) ? entry.refs : [])].filter((hash) => typeof hash === 'string')
+}
+
+/** a block from `helia`'s blockstore, from the network if it is not there, within `ms` */
+async function blockWithin(helia, cid, ms) {
+    const chunks = []
+    for await (const chunk of helia.blockstore.get(cid, { signal: AbortSignal.timeout(ms) })) chunks.push(chunk)
+    const bytes = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.byteLength, 0))
+    let offset = 0
+    for (const chunk of chunks) {
+        bytes.set(chunk.subarray ? chunk.subarray() : chunk, offset)
+        offset += chunk.byteLength
+    }
+    return bytes
+}
+
+/**
+ * The entries `heads` lead to, each fetched into `helia`'s blockstore unless it is there: in
+ * short tries, a new want each time (see above). A block no try brings is left to OrbitDB.
+ *
+ * @param {any} helia
+ * @param {Uint8Array[]} heads the bytes of head entries
+ * @param {{ tries?: number, tryMs?: number }} options
+ * @returns {Promise<{ fetched: number, missing: string[] }>} how many blocks came from the network, and the hashes that did not come
+ */
+export async function fetchHistory(helia, heads, { tries = BLOCK_TRIES, tryMs = BLOCK_TRY_MS } = {}) {
+    const seen = new Set()
+    const missing = []
+    let fetched = 0
+    let level = [...new Set(heads.flatMap(namedBy))]
+    while (level.length > 0) {
+        for (const hash of level) seen.add(hash)
+        const next = await Promise.all(level.map(async (hash) => {
+            const cid = CID.parse(hash, base58btc)
+            const here = await helia.blockstore.has(cid)
+            for (let attempt = 1; attempt <= tries; attempt++) {
+                try {
+                    const bytes = await blockWithin(helia, cid, tryMs)
+                    if (!here) fetched++
+                    return namedBy(bytes)
+                } catch {
+                    // given up: the want is cancelled at the peers, and the next try is a new one
+                }
+            }
+            missing.push(hash)
+            return []
+        }))
+        level = [...new Set(next.flat())].filter((hash) => !seen.has(hash))
+    }
+    if (missing.length > 0) console.log(`could not fetch ${missing.length} entries of a book's history in ${tries} tries each`)
+    return { fetched, missing }
 }

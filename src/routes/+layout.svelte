@@ -12,7 +12,6 @@
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
     import { keepInstallPrompt } from "#lib/pwa/install.js";
-    import SecureOffer from "#lib/components/SecureOffer.svelte";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
     import { qrCodeOpen, qrCodeData, helia, orbitdb, myAddressBook } from "../stores.js";
@@ -161,7 +160,6 @@
     </div>
 {:else if $session || ($temporaryAhead && $hash==='/onboarding')}
     <!-- one branch for both: the form stays as it is while its temporary identity starts (OnBoarding.svelte, #97) -->
-    {#if $session && $hash!=='/onboarding'}<SecureOffer />{/if}
     <View />
     <!-- the four places put it into their own column, flush with it (+page.svelte) -->
     {#if View !== Home}<AppInfo />{/if}

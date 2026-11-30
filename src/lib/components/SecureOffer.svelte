@@ -153,8 +153,9 @@
         gap: 0.5rem;
         max-width: 40rem;
     }
+    /* in the place's column (+page.svelte), flush with it */
     .banner {
-        margin: 1rem 3rem 0;
+        margin: 0 0 1.5rem;
         padding: 1rem;
         border-left: 3px solid var(--cds-border-interactive, #4589ff);
         background: rgba(69, 137, 255, 0.1);
