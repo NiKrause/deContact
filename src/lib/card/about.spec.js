@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_NOTE_LENGTH, aboutContacts, isAbout, newAboutKey, noteOf, withNote, withProfile } from './about.js';
+import { MAX_NOTE_LENGTH, aboutContacts, circleOnly, isAbout, isWithheld, newAboutKey, noteOf, withNote, withProfile, withWithheld } from './about.js';
 
 const bob = 'did:key:z6MkBob';
 const carol = 'did:key:z6MkCarol';
@@ -40,6 +40,45 @@ describe('what we keep about a contact (#109)', () => {
 		expect(noteOf(about.get('did:key:z6MkNobody'))).toBe('');
 		expect(isAbout(records[0].value)).toBe(false);
 		expect(isAbout(records[4].value)).toBe(false);
+	});
+});
+
+describe('a card withheld from a contact we keep', () => {
+	const key = () => 'about:new';
+
+	it('the mark goes into the document we have, and comes off again', () => {
+		const about = { _id: 'about:x', about: bob, note: 'Met at the stand', circle: 'business', changedAt: 1 };
+		const withheld = withWithheld(about, bob, true, { now: 2 });
+		expect(withheld).toEqual({ ...about, withheld: true, changedAt: 2 });
+		expect(isWithheld(withheld)).toBe(true);
+		const shared = withWithheld(withheld, bob, false, { now: 3 });
+		expect(shared).toEqual({ ...about, changedAt: 3 });
+		expect(isWithheld(shared)).toBe(false);
+		expect(isAbout(withheld)).toBe(true);
+	});
+
+	it('a new document when we have none about them', () => {
+		expect(withWithheld(undefined, carol, true, { now: 5, key })).toEqual({ _id: 'about:new', about: carol, withheld: true, changedAt: 5 });
+		expect(isWithheld(undefined)).toBe(false);
+		expect(() => withWithheld(undefined, '', true)).toThrow(TypeError);
+	});
+});
+
+describe('a contact removed who keeps our card', () => {
+	it('their circle stays, the note and the rest go', () => {
+		const about = { _id: 'about:x', about: bob, note: 'Met at the stand', circle: 'business', withheld: true, changedAt: 1 };
+		expect(circleOnly(about, { now: 9 })).toEqual({ _id: 'about:x', about: bob, circle: 'business', changedAt: 9 });
+	});
+
+	it('the business card they get stays too (docs/business-card-templates.md)', () => {
+		const about = { _id: 'about:x', about: bob, note: 'Met at the stand', profile: 'le-space', changedAt: 1 };
+		expect(circleOnly(about, { now: 9 })).toEqual({ _id: 'about:x', about: bob, profile: 'le-space', changedAt: 9 });
+		expect(circleOnly({ ...about, circle: 'business' }, { now: 9 })).toEqual({ _id: 'about:x', about: bob, circle: 'business', profile: 'le-space', changedAt: 9 });
+	});
+
+	it('in no circle: nothing to keep', () => {
+		expect(circleOnly({ _id: 'about:x', about: bob, note: 'Met at the stand' })).toBeUndefined();
+		expect(circleOnly(undefined)).toBeUndefined();
 	});
 });
 

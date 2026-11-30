@@ -15,6 +15,7 @@
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactForm from "./ContactForm.svelte";
+    import CardRecipients from "./CardRecipients.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
     import PhotoCrop from "./PhotoCrop.svelte";
     import { entriesOf } from "#lib/card/entries.js";
@@ -121,6 +122,8 @@
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
         </div>
     </article>
+    <!-- who has this card without being in our contacts, and the way to stop sharing with them -->
+    <CardRecipients />
     {#if cropping}
         <PhotoCrop file={cropping} onapply={usePhoto} oncancel={() => (cropping = undefined)} onproblem={photoFailed} />
     {/if}

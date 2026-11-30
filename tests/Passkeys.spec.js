@@ -374,6 +374,16 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 		await test.step('"Keep this contact?" - Not now; Settings still offers it', async () => {
 			const offer = page.getByTestId('secure-offer');
 			await expect(offer.getByRole('heading', { name: 'Keep this contact?' })).toBeVisible({ timeout: 60000 });
+			// below Carbon's fixed header, at the top of the page: once it began under the header,
+			// and nobody could scroll up to its heading
+			const desktop = page.viewportSize();
+			for (const size of [desktop, { width: 412, height: 915 }, desktop]) {
+				await page.setViewportSize(size);
+				await page.evaluate(() => window.scrollTo(0, 0));
+				const header = await page.getByRole('banner').boundingBox();
+				const heading = await offer.getByRole('heading', { name: 'Keep this contact?' }).boundingBox();
+				expect(heading.y, `the offer's heading at ${size.width} px`).toBeGreaterThanOrEqual(header.y + header.height);
+			}
 			await offer.getByRole('button', { name: 'Not now' }).click();
 			await expect(offer).toHaveCount(0);
 			expect(await warnsBeforeLeaving(page)).toBe(true);

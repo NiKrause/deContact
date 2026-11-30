@@ -156,18 +156,23 @@ export async function updateContact() {
 
 /**
  * Deletes the selected contact. A card somebody else keeps up to date (or the placeholder
- * of a request to them) means removing that person: our card leaves their book too, and
- * they get no more updates from us (removeContact).
+ * of a request to them) means removing that person (removeContact). Two wishes, one each:
+ * they go from our list, and, unless `withdrawCard` is false, our card leaves their book
+ * too, so that they get no more updates from us.
+ *
+ * @param {{ withdrawCard?: boolean }} [options]
  */
-export async function deleteContact() {
+export async function deleteContact(options) {
+    const withdrawCard = options?.withdrawCard !== false
     const owner = _selectedAddr.owner
     // a placeholder has their DID as its last name: no name for a notice
     const name = _selectedAddr.lastName === owner ? '' : [_selectedAddr.firstName, _selectedAddr.lastName].filter(Boolean).join(' ')
     let deleted
     if (owner && owner !== _orbitdb?.identity?.id) {
-        await removeContact(owner)
+        await removeContact(owner, { withdrawCard })
         console.log(`removed ${owner}`)
-        notify(name ? t('notify.contactRemoved', { name }) : t('notify.contactRemovedNameless'))
+        if (withdrawCard) notify(name ? t('notify.contactRemoved', { name }) : t('notify.contactRemovedNameless'))
+        else notify(name ? t('notify.contactRemovedKept', { name }) : t('notify.contactRemovedKeptNameless'))
     } else {
         deleted = _selectedAddr._id
         const hash = await _dbMyAddressBook.del(deleted)

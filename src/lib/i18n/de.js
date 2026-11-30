@@ -196,6 +196,10 @@ export default {
 		whyUpdates: 'Ändert sich etwas, bekommen sie die neue Fassung von selbst.',
 		later: 'Später',
 		asOthersSeeIt: 'So sehen deine Kontakte deine Visitenkarte.',
+		// wer die Karte hat, ohne in den Kontakten zu stehen (lib/card/recipients.js)
+		recipients: 'Außerdem haben deine Visitenkarte',
+		recipientsHelp: 'Menschen, die nicht in deinen Kontakten stehen: Du hast nur deine Visitenkarte geteilt oder den Kontakt entfernt.',
+		recipientNameless: 'Jemand ohne Namen ({id})',
 		edit: 'Bearbeiten',
 		addPhoto: 'Foto hinzufügen',
 		photoMenu: 'Dein Foto: ändern oder entfernen',
@@ -303,6 +307,19 @@ export default {
 			book: 'Adressbuch'
 		},
 		clearSearch: 'Suche leeren',
+		// entfernen und nicht mehr teilen sind zwei Wünsche (p2p-operations.js removeContact, stopSharing)
+		removeLead: 'Der Kontakt verschwindet aus deinem Adressbuch, und seine Änderungen kommen nicht mehr bei dir an.',
+		removeWithdraw: 'Auch meine Visitenkarte bei {name} entfernen',
+		removeWithdrawNameless: 'Auch meine Visitenkarte dort entfernen',
+		removeWithdrawHelp: 'Mit Haken kommen deine Änderungen dort nicht mehr an. Ohne Haken behält die Person deine Visitenkarte, und du findest sie unter „Meine Visitenkarte“. Was schon angekommen ist, bleibt in jedem Fall dort.',
+		stopSharing: 'Nicht mehr teilen',
+		stopSharingTitle: 'Deine Visitenkarte nicht mehr mit {name} teilen?',
+		stopSharingTitleNameless: 'Deine Visitenkarte nicht mehr teilen?',
+		stopSharingText: 'Deine Visitenkarte verschwindet aus dem Adressbuch der Person, und deine Änderungen kommen dort nicht mehr an. Was schon angekommen ist, bleibt dort.',
+		stopSharingKept: 'Der Kontakt bleibt in deinem Adressbuch, und seine Änderungen kommen weiter bei dir an.',
+		withheld: '{name} bekommt deine Visitenkarte nicht.',
+		withheldNameless: 'Dieser Kontakt bekommt deine Visitenkarte nicht.',
+		withheldHelp: 'Zum Wieder-Teilen tauscht ihr noch einmal Codes.',
 		// dieselbe Person unter zwei DIDs (duplicates.js)
 		duplicate: '{name} gibt es zweimal in deinen Kontakten.',
 		duplicateNameless: 'Diesen Kontakt gibt es zweimal.',
@@ -654,6 +671,10 @@ export default {
 		contactUpdated: 'Gespeichert.',
 		contactRemoved: '{name} entfernt: Die Person bekommt keine Änderungen mehr von dir.',
 		contactRemovedNameless: 'Entfernt: Die Person bekommt keine Änderungen mehr von dir.',
+		contactRemovedKept: '{name} entfernt. Deine Visitenkarte bleibt dort.',
+		contactRemovedKeptNameless: 'Entfernt. Deine Visitenkarte bleibt dort.',
+		sharingStopped: 'Du teilst deine Visitenkarte nicht mehr mit {name}.',
+		sharingStoppedNameless: 'Du teilst deine Visitenkarte dort nicht mehr.',
 		merged: '{name}: zusammengeführt.',
 		mergedNameless: 'Zusammengeführt.',
 		contactDeleted: '{name} gelöscht.',
@@ -698,6 +719,11 @@ export default {
 		noteHeader: 'Von der früheren Karte:',
 		warning: 'Der andere Eintrag wird entfernt: Seine Identität bekommt keine Änderungen mehr von dir, und deine Visitenkarte verschwindet aus ihrem Adressbuch.',
 		confirm: 'Zusammenführen'
+	},
+	// die temporäre Identität ging an einen anderen Tab dieses Browsers (tab-handover.js)
+	moved: {
+		title: 'Die Einladung geht in einem anderen Tab weiter',
+		text: 'Du hast den Einladungslink noch einmal geöffnet. Dort geht es mit derselben Identität weiter; diesen Tab kannst du schließen.'
 	},
 	vcard: {
 		save: 'In meine Kontakte übernehmen (vCard)',

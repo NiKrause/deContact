@@ -12,6 +12,7 @@
     import ContactPage from "#lib/components/ContactPage.svelte";
     import Settings from "#lib/components/Settings.svelte";
     import Exchange from "#lib/components/Exchange.svelte";
+    import SecureOffer from "#lib/components/SecureOffer.svelte";
     import ExchangeNotices from "#lib/components/ExchangeNotices.svelte";
     import MainNav from "#lib/components/MainNav.svelte";
     import MyCard from "#lib/components/MyCard.svelte";
@@ -58,6 +59,9 @@
 <div class="shell">
     <MainNav {place} />
     <main class="content place" class:wide={place === "contacts" || place === "settings"} data-testid="place-{place}">
+        <!-- a temporary identity with a contact: the offer to secure it, at the top of every place.
+             Inside the column: before it, it lay under Carbon's fixed header -->
+        <SecureOffer />
         {#if place === "exchange"}
             <Exchange />
         {:else if place === "contacts"}
