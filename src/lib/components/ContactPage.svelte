@@ -3,10 +3,13 @@
      * @component A contact's page (#110): their card as they share it, read-only, with every
      * entry of #109: a phone number calls, an email writes, an address reads in lines and can be
      * copied (CardEntries.svelte). Their DID and the address of their book sit under a
-     * collapsed "Technical details". "Remove contact" asks first, then removes them: our card
-     * leaves their book and they get no more updates (operations.js deleteContact).
+     * collapsed "Technical details". Two wishes have a button each. "Remove contact" asks
+     * first, then removes them from our list; a checkbox, checked, also takes our card out of
+     * their book (operations.js deleteContact). "Stop sharing" takes our card out of their book
+     * and keeps them (p2p-operations.js stopSharing); their page then says that they do not
+     * get our card.
      */
-    import { Accordion, AccordionItem, Button, ConfirmModal, InlineNotification } from "carbon-components-svelte";
+    import { Accordion, AccordionItem, Button, Checkbox, ConfirmModal, InlineNotification } from "carbon-components-svelte";
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactCircle from "./ContactCircle.svelte";
@@ -17,9 +20,12 @@
     import VCardButton from "./VCardButton.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { isPhoto } from "#lib/photo/photo.js";
-    import { myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
+    import { isWithheld } from "#lib/card/about.js";
+    import { stopSharing } from "#lib/network/p2p-operations.js";
+    import { aboutContact, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
     import { deleteContact } from "../../operations.js";
-    import { _ } from "#lib/i18n/index.js";
+    import { notify } from "../../utils/utils.js";
+    import { _, t } from "#lib/i18n/index.js";
 
     /** the card as the book has it now: a change of theirs shows while the page is open */
     const card = $derived(($myAddressBook ?? []).find((row) => row.id === $selectedRowIds[0]) ?? $selectedAddr ?? {});
@@ -33,6 +39,23 @@
     const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
 
     let confirmRemove = $state(false);
+    /** we stopped sharing our card with them: they are a contact, and get nothing of ours */
+    const withheld = $derived(isWithheld($aboutContact.get(text(card.owner))));
+    /** our card may be with them: not for a placeholder (removing it takes back whatever went), not once withheld */
+    const shares = $derived(Boolean(text(card.owner)) && !placeholder && !withheld);
+    /** the checkbox of the remove dialog: our card leaves their book too */
+    let withdrawCard = $state(true);
+    let confirmStop = $state(false);
+
+    function askToRemove() {
+        withdrawCard = true;
+        confirmRemove = true;
+    }
+
+    async function stop() {
+        await stopSharing(text(card.owner));
+        notify(name ? t("notify.sharingStopped", { name }) : t("notify.sharingStoppedNameless"));
+    }
     /** the same person under another DID, likely (duplicates.js): an email in common or the same name */
     const duplicates = $derived(placeholder ? [] : duplicatesOf($myAddressBook, card.owner, $orbitdb?.identity?.id));
     let merging = $state(false);
@@ -67,9 +90,17 @@
         <VCardButton {card} label={$_("vcard.export")} testid="export-vcard" />
     {/if}
 
+    {#if withheld}
+        <div class="withheld" data-testid="contact-withheld">
+            <p>{name ? $_("contacts.withheld", { name }) : $_("contacts.withheldNameless")}</p>
+            <p class="helper">{$_("contacts.withheldHelp")}</p>
+        </div>
+    {/if}
     {#if text(card.owner)}
-        <!-- which fields of our card they get (#100) -->
-        <ContactCircle did={text(card.owner)} name={placeholder ? "" : text(card.firstName) || name} />
+        {#if !withheld}
+            <!-- which fields of our card they get (#100) -->
+            <ContactCircle did={text(card.owner)} name={placeholder ? "" : text(card.firstName) || name} />
+        {/if}
         <!-- ours alone, never part of their card (#109) -->
         <ContactNotes did={text(card.owner)} name={placeholder ? "" : text(card.firstName) || name} />
     {/if}
@@ -86,7 +117,10 @@
     {/if}
 
     <div class="actions">
-        <Button kind="danger-tertiary" icon={TrashCan} on:click={() => (confirmRemove = true)}>{$_("contacts.remove")}</Button>
+        {#if shares}
+            <Button kind="tertiary" on:click={() => (confirmStop = true)}>{$_("contacts.stopSharing")}</Button>
+        {/if}
+        <Button kind="danger-tertiary" icon={TrashCan} on:click={askToRemove}>{$_("contacts.remove")}</Button>
     </div>
 </article>
 
@@ -95,8 +129,29 @@
         title={name ? $_("form.removeTitle", { name }) : $_("form.removeTitleNameless")}
         confirmText={$_("form.remove")}
         cancelText={$_("common.cancel")}
-        confirm={deleteContact}>
-    <p>{$_("form.removeText")}</p>
+        confirm={() => deleteContact({ withdrawCard: shares ? withdrawCard : true })}>
+    {#if shares}
+        <!-- two wishes: they go from our list, and our card leaves their book -->
+        <p>{$_("contacts.removeLead")}</p>
+        <div class="withdraw" data-testid="remove-withdraw">
+            <Checkbox bind:checked={withdrawCard} labelText={name ? $_("contacts.removeWithdraw", { name }) : $_("contacts.removeWithdrawNameless")} />
+            <p class="helper">{$_("contacts.removeWithdrawHelp")}</p>
+        </div>
+    {:else if withheld}
+        <p>{$_("contacts.removeLead")}</p>
+    {:else}
+        <p>{$_("form.removeText")}</p>
+    {/if}
+</ConfirmModal>
+
+<ConfirmModal
+        bind:open={confirmStop}
+        title={name ? $_("contacts.stopSharingTitle", { name }) : $_("contacts.stopSharingTitleNameless")}
+        confirmText={$_("contacts.stopSharing")}
+        cancelText={$_("common.cancel")}
+        confirm={stop}>
+    <p>{$_("contacts.stopSharingText")}</p>
+    <p>{$_("contacts.stopSharingKept")}</p>
 </ConfirmModal>
 
 <style>
@@ -154,7 +209,19 @@
         margin: 0;
         max-width: none;
     }
+    .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+    }
     .actions :global(.bx--btn) {
         margin: 0;
+    }
+    .withdraw {
+        margin-top: 1rem;
+    }
+    .helper {
+        color: var(--cds-text-secondary);
+        font-size: 0.875rem;
     }
 </style>
