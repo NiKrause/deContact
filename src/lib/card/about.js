@@ -5,7 +5,7 @@
  * A contact's card is written by the contact, so a note cannot live in it: their next update
  * would overwrite it, and it would travel back to them. It is a document of its own in our
  * own book, sealed to us like every document there (cards.js): `{ _id, about, note,
- * changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
+ * circle, profile, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
  * them; a contact cannot write it, the access controller lets them write only
  * `contact:<their DID>`.
  *
@@ -53,6 +53,18 @@ export function withCircle(about, did, circle, { now = Date.now(), key = newAbou
     const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
     if (circle) next.circle = circle
     else delete next.circle
+    return next
+}
+
+/**
+ * The document about `did` with the profile of our card they get (profiles.js); undefined:
+ * the default card.
+ */
+export function withProfile(about, did, profile, { now = Date.now(), key = newAboutKey } = {}) {
+    if (typeof did !== 'string' || did === '') throw new TypeError('A profile is for a DID')
+    const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
+    if (profile) next.profile = profile
+    else delete next.profile
     return next
 }
 

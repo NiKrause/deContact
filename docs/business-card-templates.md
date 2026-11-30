@@ -53,56 +53,67 @@ phone number: a self-updating business card.
 
 ## Data model
 
+Built in phase 1 (`card/entries.js`, `card/languages.js`, `card/profiles.js`).
+
 The card stays one document per contact (the access controller lets a contact write only
-`contactKey(their DID)`, `packages/orbitdb-access-controller-decontact/index.js`). Profiles,
-languages and templates therefore live inside it:
+`contactKey(their DID)`, `packages/orbitdb-access-controller-decontact/index.js`). The card
+as the owner saves it is her **default business card**, as before, with a title and other
+languages added; `profiles` holds her **other business cards**:
 
 ```js
 card = {
 	firstName,
 	lastName,
-	photo, // the person: every profile shows them
+	photo, // the person
+	organization,
+	title, // title is new (decision 2)
 	phones,
 	emails,
 	addresses,
-	social, // personal entries, as today (#109)
-	lang: 'de', // the language of the default values
-	alt: { en: { firstName, lastName } }, // optional: the same fields in other languages
+	social, // as before (#109); an address may have `alt`
+	lang: 'de', // optional: the language of the values above
+	alt: { ar: { firstName, lastName, organization, title } }, // optional (decision 4)
 	profiles: [
 		{
+			// optional: other business cards
 			id,
 			name: 'Le Space', // the name only the owner sees
 			organization,
-			title, // title is new (decision 2)
-			photo, // optional (decision 3)
+			title,
+			photo, // optional (decision 3); else the person's
 			phones,
 			emails,
 			addresses,
-			social, // the profile's own entries
-			alt: { ar: { organization, title, addresses } }, // optional (decision 4)
-			template // see Template format
+			social, // the work entries of this company
+			alt: { ar: { organization, title } }
 		}
 	]
 };
 ```
 
-- **Default and languages.** Every field has its default value; `alt.<lang>` holds the same
-  field in another language, as vCard does with `ALTID` and `LANGUAGE`. A placeholder without
-  a language takes the default; one with a language (`dc-fn@ar`) takes that language and,
-  where it is missing, the default.
-- **Which card a contact gets.** Our document about a contact (`about.js`) holds the profiles
-  they get (`profiles: ['le-space']`) next to their circle. The copy written into their book
-  holds those profiles only, each filtered by the circle as today. _Only personal_ is a
-  choice too: no profile.
-- **Circles** (`circles.js`) keep deciding how much of the personal entries a contact sees;
-  `template` and the profiles become fields a circle may leave out.
-- **Migration.** A card without `profiles` reads as one default profile made of its
-  `organization` and its entries labelled _work_. The flat fields that older app versions
-  read and write stay filled from the default profile, as `entries.js` does for #109.
-- **vCard.** One vCard per profile, with that profile's `ORG`, `TITLE`, entries and photo,
-  and the other languages as `ALTID` values.
-- **Limits.** The existing ones (`MAX_LENGTH`, `MAX_ENTRIES`), plus: at most 5 profiles, at
-  most 3 languages besides the default, `title` at most 100 characters.
+- **Languages.** Every field has its default value; `alt.<lang>` holds the same field in
+  another language, a field missing there falls back to the default. A placeholder without a
+  language takes the default; one with a language (`dc-fn@ar`) takes that language.
+- **A contact never sees `profiles`.** The copy written into their book
+  (`profiles.js cardForContact`) is a plain card: the default card, or the one a profile
+  makes of it. A profile replaces the organisation, the title (and their other languages),
+  the photo if it has one, and the work entries: the phones, emails and addresses labelled
+  _Work_ and the social profiles of the networks it names. The personal entries stay. Then
+  the contact's circle applies. So every app version reads the copy as it reads any card,
+  and nothing needed migrating: a card without `profiles` is a default card.
+- **Which card a contact gets.** Our document about a contact (`about.js`) holds the
+  profile they get (`profile: 'le-space'`) next to their circle; without one, the default
+  card. Choosing it in the app comes with phases 3 and 4.
+- **Circles** keep deciding which entries a contact sees. The title goes with the
+  organisation, in every language: a circle that hides the organisation hides the title.
+- **vCard.** vCard 3.0 stays (iOS, Android and Outlook read it). It cannot pair a value with
+  its translation (vCard 4's `ALTID`), so a bilingual card gives one vCard per language
+  (`vcard.js`, option `language`), with `TITLE`.
+- **In the app** the other business cards are called _Other business cards_ (_Weitere
+  Visitenkarten_): _profile_ already names a social media profile there.
+- **Limits.** The existing ones (`MAX_LENGTH`, `MAX_ENTRIES`), plus: at most 5 other business
+  cards, at most 3 languages besides the default, `title` at most 100 characters, a business
+  card's name at most 40. Text is counted in characters as a reader sees them (phase 0).
 
 ## Template format
 
@@ -323,8 +334,8 @@ setting for the domain are set by Nico.
 
 | Phase | Content                                                                                                                 | In 0.6       |
 | ----- | ----------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 0     | Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                         | yes          |
-| 1     | Data model: `title`, profiles with their own photo, languages; migration and vCard                                      | yes          |
+| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                      | yes          |
+| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                            | yes          |
 | 2     | Renderer (`card-template/`), the app's own templates, the card on My card                                               | yes          |
 | 3     | Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
 | 4     | Show my code with the card behind it, profile choice                                                                    | yes          |

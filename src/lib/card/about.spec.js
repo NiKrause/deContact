@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_NOTE_LENGTH, aboutContacts, isAbout, newAboutKey, noteOf, withNote } from './about.js';
+import { MAX_NOTE_LENGTH, aboutContacts, isAbout, newAboutKey, noteOf, withNote, withProfile } from './about.js';
 
 const bob = 'did:key:z6MkBob';
 const carol = 'did:key:z6MkCarol';
@@ -40,5 +40,16 @@ describe('what we keep about a contact (#109)', () => {
 		expect(noteOf(about.get('did:key:z6MkNobody'))).toBe('');
 		expect(isAbout(records[0].value)).toBe(false);
 		expect(isAbout(records[4].value)).toBe(false);
+	});
+});
+
+describe('the profile a contact gets (docs/business-card-templates.md)', () => {
+	it('is kept in our document about them, with the note and the circle', () => {
+		const about = { _id: 'about:x', about: 'did:key:z6MkBob', note: 'met at the stand', circle: 'business', changedAt: 1 };
+		const next = withProfile(about, 'did:key:z6MkBob', 'le-space', { now: 2 });
+		expect(next).toEqual({ ...about, profile: 'le-space', changedAt: 2 });
+		expect(withProfile(next, 'did:key:z6MkBob', undefined, { now: 3 })).not.toHaveProperty('profile');
+		expect(withProfile(undefined, 'did:key:z6MkBob', 'le-space', { now: 4, key: () => 'about:new' })).toMatchObject({ _id: 'about:new', profile: 'le-space' });
+		expect(() => withProfile(about, '', 'le-space')).toThrow();
 	});
 });

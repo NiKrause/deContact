@@ -165,7 +165,7 @@ export default {
 		field: 'Feld',
 		name: 'Name',
 		photo: 'Foto',
-		organization: 'Organisation',
+		organization: 'Organisation und Position',
 		shows: '{circle} sieht {field}',
 		defaultCircle: 'Ein neuer Code ist für',
 		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Im Code-Dialog kannst du einen anderen wählen.',
@@ -225,7 +225,8 @@ export default {
 			website: 'Website',
 			other: 'Sonstiges'
 		},
-		copyAddress: 'Adresse kopieren'
+		copyAddress: 'Adresse kopieren',
+		otherCards: 'Weitere Visitenkarten: {names}'
 	},
 	exchange: {
 		ready: 'Bereit zum Austausch',
@@ -325,6 +326,26 @@ export default {
 		lastName: 'Nachname',
 		lastNamePlaceholder: 'Nachname eingeben …',
 		organization: 'Organisation (optional)',
+		title: 'Position (optional)',
+		inLanguage: 'Auf {language}',
+		languages: {
+			legend: 'Deine Karte in weiteren Sprachen',
+			help: 'Für eine zweisprachige Visitenkarte. Ein leeres Feld zeigt, was du oben eingetragen hast.',
+			default: 'Sprache deiner Angaben oben',
+			notSet: 'Nicht angegeben',
+			another: 'Weitere Sprache',
+			add: 'Sprache hinzufügen',
+			remove: '{language} entfernen'
+		},
+		profiles: {
+			legend: 'Weitere Visitenkarten',
+			help: 'Eine für jede Firma oder jedes Projekt, mit eigener Organisation, Position, Foto und dienstlichen Kontaktdaten. Deine Kontakte bekommen die Karte oben, wenn du ihnen keine andere gibst.',
+			name: 'Name dieser Karte (nur für dich)',
+			namePlaceholder: 'z. B. die Firma',
+			untitled: 'Visitenkarte {n}',
+			add: 'Visitenkarte hinzufügen',
+			remove: 'Diese Visitenkarte entfernen'
+		},
 		kinds: {
 			phones: 'Telefon',
 			emails: 'E-Mail',

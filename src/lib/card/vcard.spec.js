@@ -102,3 +102,36 @@ describe('a card as a vCard (#146)', () => {
 		expect(vCardFileName({})).toBe('contact.vcf');
 	});
 });
+
+describe('the title and other languages in a vCard (docs/business-card-templates.md)', () => {
+	const mohammed = {
+		lang: 'en',
+		firstName: 'Mohammed',
+		lastName: 'Abdullah',
+		organization: 'Desert Cloud LLC',
+		title: 'Managing director',
+		alt: { ar: { firstName: 'محمد', lastName: 'عبد الله', title: 'المدير العام' } },
+		addresses: [{ label: 'work', street: 'King Fahd Road 1', city: 'Riyadh', countryRegion: 'Saudi Arabia', alt: { ar: { street: 'طريق الملك فهد 1', city: 'الرياض' } } }]
+	};
+
+	it('carries the title', () => {
+		expect(parse(toVCard(mohammed))).toContainEqual(['TITLE', 'Managing director']);
+		expect(names(toVCard({ firstName: 'Bob' }))).not.toContain('TITLE');
+	});
+
+	it('is in the default language without one asked for', () => {
+		const lines = parse(toVCard(mohammed));
+		expect(lines).toContainEqual(['N', 'Abdullah;Mohammed;;;']);
+		expect(lines).toContainEqual(['ADR;TYPE=WORK', ';;King Fahd Road 1;Riyadh;;;Saudi Arabia']);
+	});
+
+	it('in another language takes its values, and the default where it has none', () => {
+		const lines = parse(toVCard(mohammed, { language: 'ar' }));
+		expect(lines).toContainEqual(['N', 'عبد الله;محمد;;;']);
+		expect(lines).toContainEqual(['FN', 'محمد عبد الله']);
+		expect(lines).toContainEqual(['TITLE', 'المدير العام']);
+		// no organisation in Arabic: the default
+		expect(lines).toContainEqual(['ORG', 'Desert Cloud LLC']);
+		expect(lines).toContainEqual(['ADR;TYPE=WORK', ';;طريق الملك فهد 1;الرياض;;;Saudi Arabia']);
+	});
+});

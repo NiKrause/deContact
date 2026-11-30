@@ -6,10 +6,14 @@
      * profiles), each entry with its label, and "Add …" for more. A kind without entries is
      * only its "Add …" button. Nothing is deleted before saving.
      *
-     * The form edits `selectedAddr`, a copy with the entries of #109 (operations.js editable);
-     * saving writes them, and the first email and address again for older app versions
-     * (entries.js withEntries). A field over its length is marked, and a card over the limits
-     * is not saved.
+     * The form edits `selectedAddr`, a copy with the entries of #109 (profiles.js
+     * editableCard); saving writes them, and the first email and address again for older app
+     * versions (entries.js withEntries). A field over its length is marked, and a card over
+     * the limits is not saved.
+     *
+     * Our own card also has a job title, other languages for a bilingual business card
+     * (languages.js) and other business cards, one per company or project (profiles.js), each
+     * with its own organisation, title, photo and work entries (EntriesEditor.svelte).
      */
     import { tick } from "svelte";
     import { selectedAddr, orbitdb } from "../../stores.js";
@@ -18,10 +22,13 @@
     import Add from "carbon-icons-svelte/lib/Add.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
+    import EntriesEditor from "./EntriesEditor.svelte";
     import PhotoCrop from "./PhotoCrop.svelte";
-    import { ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, newEntry, profileLink } from "#lib/card/entries.js";
+    import { MAX_LENGTH } from "#lib/card/entries.js";
+    import { LANGUAGE_CHOICES, MAX_LANGUAGES, languageName, languagesIn } from "#lib/card/languages.js";
+    import { MAX_PROFILE_NAME, MAX_PROFILES, newProfile } from "#lib/card/profiles.js";
     import { lengthOf } from "#lib/card/text.js";
-    import { _ } from "#lib/i18n/index.js";
+    import { _, language } from "#lib/i18n/index.js";
 
     /** our own card, or a new one: it may get a photo (#87), and the browser may fill in our own data */
     const ours = $derived($selectedAddr.owner === $orbitdb?.identity?.id || !$selectedAddr._id);
@@ -45,6 +52,8 @@
     let photoProblem = $state();
     /** the picked or taken image, while the crop dialog is open @type {File | undefined} */
     let cropping = $state();
+    /** whose photo is being chosen: the card's (-1), or that of one of its business cards */
+    let photoFor = $state(-1);
 
     /** the picked or taken image goes to the crop dialog (PhotoCrop.svelte) */
     function choosePhoto(event) {
@@ -55,10 +64,15 @@
         photoProblem = undefined;
         cropping = file;
     }
+    function pickPhoto(index) {
+        photoFor = index;
+        photoInput?.click();
+    }
     /** its section, made small and without its metadata (photo.js); saved with the card */
     function usePhoto(photo) {
         cropping = undefined;
-        $selectedAddr = { ...$selectedAddr, photo };
+        if (photoFor < 0) $selectedAddr = { ...$selectedAddr, photo };
+        else $selectedAddr = { ...$selectedAddr, profiles: $selectedAddr.profiles.map((profile, i) => (i === photoFor ? { ...profile, photo } : profile)) };
     }
     function photoFailed(error) {
         console.log("could not use the photo:", error?.message);
@@ -72,38 +86,71 @@
         $selectedAddr = card;
     }
 
-    /** the kinds in the order of the form, each with its labels and its texts */
-    const KINDS = [
-        { kind: "phones", one: "phone", labels: PHONE_LABELS },
-        { kind: "emails", one: "email", labels: EMAIL_LABELS },
-        { kind: "addresses", one: "address", labels: ADDRESS_LABELS },
-        { kind: "social", one: "profile", labels: NETWORKS }
-    ];
-    const entriesOfKind = (card, kind) => (Array.isArray(card[kind]) ? card[kind] : []);
-    const withEntries = $derived(KINDS.filter(({ kind }) => entriesOfKind($selectedAddr, kind).length > 0));
-    const withoutEntries = $derived(KINDS.filter(({ kind }) => entriesOfKind($selectedAddr, kind).length === 0));
-
-    /** a new, empty entry at the end, with its default label; its first field gets the focus */
-    async function add(kind) {
-        const entries = entriesOfKind($selectedAddr, kind);
-        if (entries.length >= MAX_ENTRIES) return;
-        $selectedAddr = { ...$selectedAddr, [kind]: [...entries, newEntry(kind, entries.length)] };
-        await tick();
-        document.getElementById(`${kind}-${entries.length}`)?.focus();
+    /** the card's other languages (languages.js), in the form: those it has, and those just added */
+    const languages = $derived(languagesIn($selectedAddr.alt));
+    const nameOf = (tag) => languageName(tag, $language);
+    /** the default language, and the languages offered to add: not the default, not one there already */
+    const defaultChoices = $derived([...new Set([...LANGUAGE_CHOICES, ...($selectedAddr.lang ? [$selectedAddr.lang] : [])])]);
+    const addable = $derived(LANGUAGE_CHOICES.filter((tag) => tag !== $selectedAddr.lang && !languages.includes(tag)));
+    let adding = $state("");
+    function addLanguage() {
+        const tag = adding || addable[0];
+        if (!tag || languages.length >= MAX_LANGUAGES) return;
+        $selectedAddr = { ...$selectedAddr, alt: { ...($selectedAddr.alt ?? {}), [tag]: {} } };
+        adding = "";
     }
-    function remove(kind, index) {
-        $selectedAddr = { ...$selectedAddr, [kind]: entriesOfKind($selectedAddr, kind).filter((_, i) => i !== index) };
+    /** a language removed: from the card, its addresses, its other business cards and theirs */
+    function removeLanguage(tag) {
+        const without = (alt) => {
+            if (!alt) return alt;
+            // eslint-disable-next-line no-unused-vars
+            const { [tag]: _gone, ...rest } = alt;
+            return rest;
+        };
+        const addresses = (list) => (Array.isArray(list) ? list.map((address) => ({ ...address, alt: without(address.alt) })) : list);
+        $selectedAddr = {
+            ...$selectedAddr,
+            alt: without($selectedAddr.alt),
+            addresses: addresses($selectedAddr.addresses),
+            profiles: ($selectedAddr.profiles ?? []).map((profile) => ({ ...profile, alt: without(profile.alt), addresses: addresses(profile.addresses) }))
+        };
+    }
+    /** a field of the card or of one of its business cards in another language, typed */
+    function altOfRecord(record, tag, field, value) {
+        const alt = { ...(record.alt ?? {}) };
+        alt[tag] = { ...(alt[tag] ?? {}), [field]: value ?? "" };
+        return { ...record, alt };
+    }
+    const setCardAlt = (tag, field, value) => ($selectedAddr = altOfRecord($selectedAddr, tag, field, value));
+    function setProfileAlt(index, tag, field, value) {
+        $selectedAddr = { ...$selectedAddr, profiles: $selectedAddr.profiles.map((profile, i) => (i === index ? altOfRecord(profile, tag, field, value) : profile)) };
+    }
+    const altValue = (record, tag, field) => record?.alt?.[tag]?.[field] ?? "";
+
+    /** other business cards: only on our own card (profiles.js) */
+    const profiles = $derived(Array.isArray($selectedAddr.profiles) ? $selectedAddr.profiles : []);
+    async function addProfile() {
+        if (profiles.length >= MAX_PROFILES) return;
+        $selectedAddr = { ...$selectedAddr, profiles: [...profiles, newProfile(profiles)] };
+        await tick();
+        document.getElementById(`profile-${profiles.length - 1}-name`)?.focus();
+    }
+    function removeProfile(index) {
+        $selectedAddr = { ...$selectedAddr, profiles: profiles.filter((_, i) => i !== index) };
+    }
+    function removeProfilePhoto(index) {
+        $selectedAddr = {
+            ...$selectedAddr,
+            profiles: profiles.map((profile, i) => {
+                if (i !== index) return profile;
+                // eslint-disable-next-line no-unused-vars
+                const { photo, ...rest } = profile;
+                return rest;
+            })
+        };
     }
 
     const tooLong = (value, max) => lengthOf(value) > max;
-    /** a label or a network in words */
-    const labelText = (tr, label) => tr(`card.labels.${label}`);
-    const networkText = (tr, network) => tr(`card.networks.${network}`);
-    /** what a handle of the network looks like, as the field's placeholder */
-    const HANDLES = ["mastodon", "bluesky", "website"];
-    const handleHint = (tr, network) => tr(`form.handles.${HANDLES.includes(network) ? network : "other"}`);
-    /** a handle that is no profile of its network: it shows as text, and the form says so */
-    const notALink = (profile) => profile.network !== "other" && profile.handle.trim() !== "" && !profileLink(profile);
 </script>
 
 <form class="card-form" data-testid="card-form" onsubmit={(event) => event.preventDefault()}>
@@ -112,7 +159,7 @@
         {#if ours}
             <!-- no capture attribute: on a phone the system then offers the camera and the gallery -->
             <input bind:this={photoInput} type="file" accept="image/*" hidden onchange={choosePhoto} />
-            <Button kind="tertiary" size="sm" disabled={Boolean(cropping)} on:click={() => photoInput?.click()}>{$_("form.choosePhoto")}</Button>
+            <Button kind="tertiary" size="sm" disabled={Boolean(cropping)} on:click={() => pickPhoto(-1)}>{$_("form.choosePhoto")}</Button>
             {#if $selectedAddr.photo}
                 <Button kind="ghost" size="sm" on:click={removePhoto}>{$_("form.removePhoto")}</Button>
             {/if}
@@ -128,79 +175,102 @@
                    invalid={tooLong($selectedAddr.lastName, MAX_LENGTH.lastName)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.lastName })}
                    bind:value={$selectedAddr.lastName} />
     </div>
-    <TextInput size="xl" labelText={$_("form.organization")} autocomplete={fill("organization")}
-               invalid={tooLong($selectedAddr.organization, MAX_LENGTH.organization)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.organization })}
-               bind:value={$selectedAddr.organization} />
+    <div class="pair">
+        <TextInput size="xl" labelText={$_("form.organization")} autocomplete={fill("organization")}
+                   invalid={tooLong($selectedAddr.organization, MAX_LENGTH.organization)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.organization })}
+                   bind:value={$selectedAddr.organization} />
+        <TextInput data-testid="form-title" size="xl" labelText={$_("form.title")} autocomplete={fill("organization-title")}
+                   invalid={tooLong($selectedAddr.title, MAX_LENGTH.title)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.title })}
+                   bind:value={$selectedAddr.title} />
+    </div>
 
-    {#each withEntries as { kind, one, labels } (kind)}
-        <fieldset class="kind" data-testid="kind-{kind}">
-            <legend class="bx--label">{$_(`form.kinds.${kind}`)}</legend>
-            {#each $selectedAddr[kind] as entry, i (i)}
-                <div class="entry" class:address={kind === "addresses"} data-testid="entry-{kind}">
-                    {#if kind === "social"}
-                        <Select size="xl" hideLabel labelText={$_("form.networkOf", { n: i + 1 })} bind:selected={$selectedAddr.social[i].network}>
-                            {#each labels as network (network)}<SelectItem value={network} text={networkText($_, network)} />{/each}
-                        </Select>
-                    {:else}
-                        <Select size="xl" hideLabel labelText={$_(`form.labelOf.${one}`, { n: i + 1 })} bind:selected={$selectedAddr[kind][i].label}>
-                            {#each labels as label (label)}<SelectItem value={label} text={labelText($_, label)} />{/each}
-                        </Select>
-                    {/if}
+    <EntriesEditor bind:record={$selectedAddr} {fill} {languages} languageName={nameOf} />
 
-                    {#if kind === "phones"}
-                        <TextInput id="phones-{i}" size="xl" hideLabel labelText={$_("form.entryOf.phone", { n: i + 1 })} placeholder={$_("form.phonePlaceholder")}
-                                   type="tel" inputmode="tel" autocomplete={fill("tel")}
-                                   invalid={tooLong(entry.value, MAX_LENGTH.phone)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.phone })}
-                                   bind:value={$selectedAddr.phones[i].value} />
-                    {:else if kind === "emails"}
-                        <TextInput id="emails-{i}" size="xl" hideLabel labelText={$_("form.entryOf.email", { n: i + 1 })} placeholder={$_("form.emailPlaceholder")}
-                                   type="email" inputmode="email" autocomplete={fill("email")}
-                                   invalid={tooLong(entry.value, MAX_LENGTH.email)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.email })}
-                                   bind:value={$selectedAddr.emails[i].value} />
-                    {:else if kind === "social"}
-                        <TextInput id="social-{i}" size="xl" hideLabel labelText={$_("form.entryOf.profile", { n: i + 1 })} placeholder={handleHint($_, entry.network)}
-                                   inputmode={entry.network === "website" ? "url" : undefined} autocapitalize="off" spellcheck="false"
-                                   invalid={tooLong(entry.handle, MAX_LENGTH.handle)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.handle })}
-                                   warn={notALink(entry)} warnText={$_("form.notALink", { network: networkText($_, entry.network) })}
-                                   bind:value={$selectedAddr.social[i].handle} />
-                    {/if}
-
-                    <span class="remove">
-                        <Button kind="ghost" icon={Close} iconDescription={$_(`form.removeEntry.${one}`, { n: i + 1 })} tooltipPosition="left" on:click={() => remove(kind, i)} />
-                    </span>
-
-                    {#if kind === "addresses"}
-                        <div class="address-fields">
-                            <TextInput id="addresses-{i}" data-cy="txtStreet" size="xl" labelText={$_("form.street")} placeholder={$_("form.streetPlaceholder")} autocomplete={fill("street-address")}
-                                       invalid={tooLong(entry.street, MAX_LENGTH.street)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.street })}
-                                       bind:value={$selectedAddr.addresses[i].street} />
-                            <div class="pair">
-                                <TextInput data-cy="txtZipCode" size="xl" labelText={$_("form.zipCode")} placeholder={$_("form.zipCodePlaceholder")} autocomplete={fill("postal-code")}
-                                           invalid={tooLong(entry.postalCode, MAX_LENGTH.postalCode)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.postalCode })}
-                                           bind:value={$selectedAddr.addresses[i].postalCode} />
-                                <TextInput data-cy="txtCity" size="xl" labelText={$_("form.city")} placeholder={$_("form.cityPlaceholder")} autocomplete={fill("address-level2")}
-                                           invalid={tooLong(entry.city, MAX_LENGTH.city)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.city })}
-                                           bind:value={$selectedAddr.addresses[i].city} />
-                            </div>
-                            <TextInput data-cy="txtCountry" size="xl" labelText={$_("form.country")} placeholder={$_("form.countryPlaceholder")} autocomplete={fill("country-name")}
-                                       invalid={tooLong(entry.countryRegion, MAX_LENGTH.countryRegion)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.countryRegion })}
-                                       bind:value={$selectedAddr.addresses[i].countryRegion} />
-                        </div>
-                    {/if}
-                </div>
+    {#if ours}
+        <!-- a bilingual card (languages.js): the name, organisation and title in other languages -->
+        <fieldset class="section" data-testid="card-languages">
+            <legend class="bx--label">{$_("form.languages.legend")}</legend>
+            <p class="help">{$_("form.languages.help")}</p>
+            <Select size="xl" labelText={$_("form.languages.default")} bind:selected={$selectedAddr.lang} data-testid="card-language">
+                <SelectItem value="" text={$_("form.languages.notSet")} />
+                {#each defaultChoices as tag (tag)}<SelectItem value={tag} text={nameOf(tag)} />{/each}
+            </Select>
+            {#each languages as tag (tag)}
+                <fieldset class="in-language" data-testid="card-in-{tag}">
+                    <div class="heading">
+                        <legend class="bx--label">{$_("form.inLanguage", { language: nameOf(tag) })}</legend>
+                        <Button kind="ghost" size="sm" icon={Close} iconDescription={$_("form.languages.remove", { language: nameOf(tag) })} tooltipPosition="left" on:click={() => removeLanguage(tag)} />
+                    </div>
+                    <div class="pair">
+                        {#each [["firstName", "form.firstName"], ["lastName", "form.lastName"], ["organization", "form.organization"], ["title", "form.title"]] as [field, text] (field)}
+                            <TextInput size="xl" labelText={$_(text)} lang={tag} dir="auto" autocomplete="off"
+                                       value={altValue($selectedAddr, tag, field)}
+                                       invalid={tooLong(altValue($selectedAddr, tag, field), MAX_LENGTH[field])} invalidText={$_("form.tooLong", { max: MAX_LENGTH[field] })}
+                                       on:input={(event) => setCardAlt(tag, field, event.detail)} />
+                        {/each}
+                    </div>
+                </fieldset>
             {/each}
-            {#if $selectedAddr[kind].length < MAX_ENTRIES}
-                <div class="add"><Button kind="ghost" icon={Add} on:click={() => add(kind)}>{$_(`form.more.${one}`)}</Button></div>
+            {#if languages.length < MAX_LANGUAGES && addable.length > 0}
+                <div class="add-language">
+                    <Select size="xl" labelText={$_("form.languages.another")} bind:selected={adding} data-testid="add-language-choice">
+                        {#each addable as tag (tag)}<SelectItem value={tag} text={nameOf(tag)} />{/each}
+                    </Select>
+                    <Button kind="ghost" icon={Add} on:click={addLanguage} data-testid="add-language">{$_("form.languages.add")}</Button>
+                </div>
             {/if}
         </fieldset>
-    {/each}
+    {/if}
 
-    {#if withoutEntries.length}
-        <div class="add more" data-testid="add-entries">
-            {#each withoutEntries as { kind, one } (kind)}
-                <Button kind="ghost" icon={Add} on:click={() => add(kind)}>{$_(`form.more.${one}`)}</Button>
+    {#if $selectedAddr.own}
+        <!-- other business cards, one per company or project (profiles.js) -->
+        <fieldset class="section" data-testid="card-profiles">
+            <legend class="bx--label">{$_("form.profiles.legend")}</legend>
+            <p class="help">{$_("form.profiles.help")}</p>
+            {#each profiles as profile, p (profile.id)}
+                <fieldset class="profile" data-testid="profile">
+                    <legend class="profile-name">{profile.name || $_("form.profiles.untitled", { n: p + 1 })}</legend>
+                    <div class="heading">
+                        <TextInput id="profile-{p}-name" size="xl" labelText={$_("form.profiles.name")} placeholder={$_("form.profiles.namePlaceholder")} autocomplete="off"
+                                   invalid={tooLong(profile.name, MAX_PROFILE_NAME)} invalidText={$_("form.tooLong", { max: MAX_PROFILE_NAME })}
+                                   bind:value={$selectedAddr.profiles[p].name} />
+                        <Button kind="ghost" icon={Close} iconDescription={$_("form.profiles.remove")} tooltipPosition="left" on:click={() => removeProfile(p)} />
+                    </div>
+                    <div class="photo">
+                        <ContactPhoto photo={profile.photo ?? $selectedAddr.photo} size={64} alt={$_("form.photo")} testid="profile-{p}-photo" />
+                        <Button kind="tertiary" size="sm" disabled={Boolean(cropping)} on:click={() => pickPhoto(p)}>{$_("form.choosePhoto")}</Button>
+                        {#if profile.photo}
+                            <Button kind="ghost" size="sm" on:click={() => removeProfilePhoto(p)}>{$_("form.removePhoto")}</Button>
+                        {/if}
+                    </div>
+                    <div class="pair">
+                        <TextInput size="xl" labelText={$_("form.organization")} autocomplete="off"
+                                   invalid={tooLong(profile.organization, MAX_LENGTH.organization)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.organization })}
+                                   bind:value={$selectedAddr.profiles[p].organization} />
+                        <TextInput size="xl" labelText={$_("form.title")} autocomplete="off"
+                                   invalid={tooLong(profile.title, MAX_LENGTH.title)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.title })}
+                                   bind:value={$selectedAddr.profiles[p].title} />
+                    </div>
+                    {#each languages as tag (tag)}
+                        <fieldset class="in-language">
+                            <legend class="bx--label">{$_("form.inLanguage", { language: nameOf(tag) })}</legend>
+                            <div class="pair">
+                                {#each [["organization", "form.organization"], ["title", "form.title"]] as [field, text] (field)}
+                                    <TextInput size="xl" labelText={$_(text)} lang={tag} dir="auto" autocomplete="off"
+                                               value={altValue(profile, tag, field)}
+                                               invalid={tooLong(altValue(profile, tag, field), MAX_LENGTH[field])} invalidText={$_("form.tooLong", { max: MAX_LENGTH[field] })}
+                                               on:input={(event) => setProfileAlt(p, tag, field, event.detail)} />
+                                {/each}
+                            </div>
+                        </fieldset>
+                    {/each}
+                    <EntriesEditor bind:record={$selectedAddr.profiles[p]} prefix="profile-{p}-" {languages} languageName={nameOf} />
+                </fieldset>
             {/each}
-        </div>
+            {#if profiles.length < MAX_PROFILES}
+                <div><Button kind="ghost" icon={Add} on:click={addProfile} data-testid="add-profile">{$_("form.profiles.add")}</Button></div>
+            {/if}
+        </fieldset>
     {/if}
 
     <div class="buttons">
@@ -249,36 +319,42 @@
         grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
         gap: 1rem;
     }
-    .kind {
+    .section,
+    .in-language,
+    .profile {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 1rem;
         margin: 0;
         padding: 0;
         border: 0;
         min-width: 0;
     }
-    /* the label, the field, the remove button; an address has its fields below */
-    .entry {
+    .section {
+        margin-top: 1rem;
+    }
+    .in-language {
+        padding-inline-start: 1rem;
+        border-inline-start: 2px solid var(--cds-border-subtle-01, #c6c6c6);
+    }
+    .profile {
+        padding: 1rem;
+        background: var(--cds-layer-01, #f4f4f4);
+    }
+    .profile-name {
+        font-weight: 600;
+        padding: 0;
+    }
+    .heading,
+    .add-language {
         display: grid;
-        grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         gap: 0.5rem;
-        align-items: start;
+        align-items: end;
     }
-    .entry.address .remove {
-        grid-column: 3;
-    }
-    .address-fields {
-        grid-column: 1 / -1;
-        display: flex;
-        flex-direction: column;
-        gap: 1rem;
-        padding-bottom: 0.5rem;
-    }
-    .add {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+    .help {
+        color: var(--cds-text-secondary, #525252);
+        margin: 0;
     }
     .buttons {
         display: flex;

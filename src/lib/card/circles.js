@@ -140,9 +140,10 @@ export function movedMembers(abouts, moves) {
 
 /**
  * Our card as a contact in a circle gets it: the name always, the photo, the organisation
- * and each entry only if the circle shows it, and the first email and address again for
- * older app versions (entries.js withEntries) from what is left. Whatever else the card
- * carries (our devices, the address of our book) stays: the app needs it to work.
+ * (and with it the title, in every language) and each entry only if the circle shows it,
+ * and the first email and address again for older app versions (entries.js withEntries)
+ * from what is left. Whatever else the card carries (our devices, the address of our book)
+ * stays: the app needs it to work.
  *
  * @param {object} card our card, as saved
  * @param {string[] | undefined} fields the circle's; undefined: the whole card
@@ -160,7 +161,21 @@ export function cardForCircle(card, fields) {
         social: social.filter((it) => shows(`social.${it.network}`))
     })
     if (!shows('photo')) delete next.photo
-    if (!shows('organization')) next.organization = ''
+    if (!shows('organization')) {
+        // the title goes with the organisation, in every language
+        next.organization = ''
+        next.title = ''
+        if (next.alt) {
+            const alt = {}
+            for (const [language, values] of Object.entries(next.alt)) {
+                // eslint-disable-next-line no-unused-vars
+                const { organization, title, ...name } = values
+                if (Object.keys(name).length > 0) alt[language] = name
+            }
+            if (Object.keys(alt).length > 0) next.alt = alt
+            else delete next.alt
+        }
+    }
     return next
 }
 

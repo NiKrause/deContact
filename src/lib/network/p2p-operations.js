@@ -39,7 +39,8 @@ import AddressBookAccessController, { contactKey, createInvitation } from '@le-s
 import { sealedBook } from "../encryption/sealed-book.js";
 import { aboutContacts, isAbout, withCircle, withNote } from "#lib/card/about.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
-import { CIRCLES_KEY, cardForCircle, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
+import { CIRCLES_KEY, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
+import { cardForContact } from "#lib/card/profiles.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
     REQUEST_ADDRESS,
@@ -981,7 +982,8 @@ async function signer() {
 async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, resentOf, now = Date.now() } = {}) {
     const data = { sharedAddress: _dbMyAddressBook.address, invitation: await invite(recipient) }
     const card = ownCard()
-    const from = card && cardForCircle(card, fieldsOf(_circles, _aboutContact?.get(recipient)?.circle))
+    const about = _aboutContact?.get(recipient)
+    const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), profile: about?.profile })
     const photo = await requestPhotoOf(from)
     return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, resentOf }, { now })
 }
@@ -1628,9 +1630,10 @@ export async function setCircle(did, circle) {
  */
 function cardFor(ownCard, invitation, bookOwner) {
     const me = _orbitdb?.identity?.id
-    const fields = fieldsOf(_circles, _aboutContact?.get(bookOwner)?.circle)
+    const about = _aboutContact?.get(bookOwner)
+    // the profile chosen for them and what their circle shows; never our other profiles
     // eslint-disable-next-line no-unused-vars
-    const { own, id, ...card } = cardForCircle(ownCard, fields)
+    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), profile: about?.profile })
     return { ...card, _id: contactKey(me), owner: me, invitation }
 }
 

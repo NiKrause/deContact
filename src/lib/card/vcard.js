@@ -3,8 +3,13 @@
  * invitee's form or a contact's page.
  *
  * vCard 3.0 (RFC 2426), which iOS, Android and Outlook all read. Built from the card's
- * entries as entriesOf reads them (#109): names, organisation, phones, emails, addresses
- * with their labels, and profiles only where profileLink builds a link. Nothing else of the
+ * entries as entriesOf reads them (#109): names, organisation, title, phones, emails,
+ * addresses with their labels, and profiles only where profileLink builds a link.
+ *
+ * A card in more than one language (languages.js) gives one vCard per language: vCard 3.0
+ * has no way to pair a value with its translation (vCard 4's ALTID), and an address book
+ * shows every extra value as a field of its own. `language` picks the card's values in that
+ * language, the default where it has none. Nothing else of the
  * card goes in: no DID, no book address, never our notes about the contact (#109).
  *
  * Every value comes from another person. Text is escaped as the RFC asks (backslash, comma,
@@ -16,6 +21,7 @@
  * vCard can still get the self-updating card.
  */
 import { entriesOf, profileLink } from './entries.js'
+import { inLanguage } from './languages.js'
 
 /** the TYPE of each label (entries.js), as address books know them */
 const PHONE_TYPES = { mobile: 'CELL', home: 'HOME', work: 'WORK', other: 'VOICE' }
@@ -71,13 +77,15 @@ export function fold(line) {
 
 /**
  * @param {object} card the card as the book has it
- * @param {{ link?: string, note?: string, photo?: { type: 'JPEG' | 'PNG', base64: string } }} [extra]
+ * @param {{ link?: string, note?: string, photo?: { type: 'JPEG' | 'PNG', base64: string }, language?: string }} [extra]
  *   link: the way back into deContact (an http(s) address); note: the sentence that says the
- *   copy does not update, with the link in it; photo: the card's photo as the app prepared it
+ *   copy does not update, with the link in it; photo: the card's photo as the app prepared it;
+ *   language: one of the card's other languages (languages.js), the default without it
  * @returns {string} the vCard, with CRLF line ends
  */
-export function toVCard(card, { link, note, photo } = {}) {
-    const entries = entriesOf(card)
+export function toVCard(card, { link, note, photo, language = '' } = {}) {
+    const read = entriesOf(card)
+    const entries = { ...inLanguage(read, language), addresses: read.addresses.map((address) => inLanguage(address, language)) }
     const fullName = [entries.firstName, entries.lastName].filter(Boolean).join(' ') || entries.organization || entries.emails[0]?.value || ''
     const lines = [
         'BEGIN:VCARD',
@@ -86,6 +94,7 @@ export function toVCard(card, { link, note, photo } = {}) {
         `FN:${escapeText(fullName)}`
     ]
     if (entries.organization) lines.push(`ORG:${escapeText(entries.organization)}`)
+    if (entries.title) lines.push(`TITLE:${escapeText(entries.title)}`)
     for (const phone of entries.phones) lines.push(`TEL;TYPE=${PHONE_TYPES[phone.label] ?? 'VOICE'}:${escapeText(phone.value)}`)
     for (const email of entries.emails) lines.push(`EMAIL;TYPE=${EMAIL_TYPES[email.label] ?? 'INTERNET'}:${escapeText(email.value)}`)
     for (const address of entries.addresses) {

@@ -30,7 +30,7 @@
     const initials = $derived(placeholder ? "?" : [text(card.firstName)[0] ?? "", text(card.lastName)[0] ?? ""].join("").toUpperCase() || "?");
     /** under the name: their organisation and the city of their first address */
     const entries = $derived(entriesOf(card));
-    const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+    const sub = $derived([entries.title, entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
 
     let confirmRemove = $state(false);
     /** the same person under another DID, likely (duplicates.js): an email in common or the same name */

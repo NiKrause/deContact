@@ -19,6 +19,7 @@
     import PhotoCrop from "./PhotoCrop.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { ownCardOf } from "#lib/card/own.js";
+    import { profilesOf } from "#lib/card/profiles.js";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
     import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
@@ -31,8 +32,10 @@
     const name = $derived([text(card?.firstName), text(card?.lastName)].filter(Boolean).join(" "));
     const initials = $derived([text(card?.firstName)[0] ?? "", text(card?.lastName)[0] ?? ""].join("").toUpperCase() || "?");
     const entries = $derived(entriesOf(card));
-    /** under the name: the organisation and the city of the first address */
-    const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+    /** under the name: the job title, the organisation and the city of the first address */
+    const sub = $derived([entries.title, entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+    /** our other business cards (profiles.js), by the names we gave them */
+    const others = $derived(profilesOf(card).map((profile, i) => profile.name || profile.organization || $_("form.profiles.untitled", { n: i + 1 })));
 
     /** @type {HTMLInputElement | undefined} */
     let photoInput = $state();
@@ -104,6 +107,9 @@
         </header>
         {#if photoProblem}<p class="problem" role="alert">{$_(photoProblem)}</p>{/if}
         <CardEntries {card} testid="my-card-details" />
+        {#if others.length}
+            <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
+        {/if}
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
         </div>

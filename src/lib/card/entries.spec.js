@@ -339,3 +339,45 @@ describe('a card in any script (docs/business-card-templates.md, phase 0)', () =
 		expect(withEntries({ phones: [{ label: 'work', value: ' ＋４９ ' }] }).phones[0].value).toBe('＋４９');
 	});
 });
+
+describe('the title and other languages (docs/business-card-templates.md)', () => {
+	it('a card has a title, read and cut like the organisation', () => {
+		expect(entriesOf({ title: '  CTO ' }).title).toBe('CTO');
+		expect(entriesOf({ title: 'T'.repeat(MAX_LENGTH.title + 3) }).title).toHaveLength(MAX_LENGTH.title);
+		expect(entriesOf({}).title).toBe('');
+		expect(withEntries({ title: ' CTO ' }).title).toBe('CTO');
+		expect(problemsOf(withEntries({ title: 'T'.repeat(MAX_LENGTH.title + 1) }))).toEqual(['title']);
+	});
+
+	it('the name, organisation, title and each address may have other languages; the default is the card', () => {
+		const card = withEntries({
+			lang: 'EN',
+			firstName: 'Mohammed',
+			alt: { ar: { firstName: ' محمد ', street: 'not a field of the name' }, en: { firstName: 'same as the default' } },
+			addresses: [{ label: 'work', street: 'King Fahd Road 1', city: 'Riyadh', alt: { ar: { street: 'طريق الملك فهد 1', city: 'الرياض' } } }]
+		});
+		expect(card.lang).toBe('en');
+		expect(card.alt).toEqual({ ar: { firstName: 'محمد' } });
+		expect(card.addresses[0].alt).toEqual({ ar: { street: 'طريق الملك فهد 1', city: 'الرياض' } });
+		const read = entriesOf(card);
+		expect(read.alt).toEqual({ ar: { firstName: 'محمد' } });
+		expect(read.addresses[0].alt.ar.city).toBe('الرياض');
+		// an older app version reads the default
+		expect(card).toMatchObject({ firstName: 'Mohammed', street: 'King Fahd Road 1', city: 'Riyadh' });
+	});
+
+	it('a card without other languages has no alt, and its addresses none either', () => {
+		const card = withEntries({ firstName: 'Bob', addresses: [{ label: 'home', city: 'Berlin' }] });
+		expect(card).not.toHaveProperty('alt');
+		expect(card).not.toHaveProperty('lang');
+		expect(card.addresses[0]).not.toHaveProperty('alt');
+	});
+
+	it('problemsOf says when a language is too long or there are too many', () => {
+		const card = withEntries({
+			alt: { ar: { title: 'T'.repeat(MAX_LENGTH.title + 1) }, en: { firstName: 'a' }, fr: { firstName: 'b' }, es: { firstName: 'c' } },
+			addresses: [{ label: 'home', city: 'X', alt: { ar: { city: 'C'.repeat(MAX_LENGTH.city + 1) } } }]
+		});
+		expect(problemsOf(card)).toEqual(['alt', 'alt.ar.title', 'addresses.0.alt.ar.city']);
+	});
+});

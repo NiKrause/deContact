@@ -173,7 +173,8 @@ export default {
 		field: 'Field',
 		name: 'Name',
 		photo: 'Photo',
-		organization: 'Organization',
+		// the job title goes with the organisation (circles.js cardForCircle)
+		organization: 'Organization and job title',
 		shows: '{circle} sees {field}',
 		defaultCircle: 'A new code is for',
 		defaultCircleHelp: 'Who opens your code joins this circle. The code dialog lets you choose another.',
@@ -243,7 +244,9 @@ export default {
 			website: 'Website',
 			other: 'Other'
 		},
-		copyAddress: 'Copy address'
+		copyAddress: 'Copy address',
+		// our other business cards on My card (profiles.js)
+		otherCards: 'Other business cards: {names}'
 	},
 	exchange: {
 		ready: 'Ready to exchange',
@@ -346,6 +349,29 @@ export default {
 		lastName: 'Last name',
 		lastNamePlaceholder: 'Enter lastname...',
 		organization: 'Organization (optional)',
+		title: 'Job title (optional)',
+		// a field in one of the card's other languages (languages.js): "In Arabic"
+		inLanguage: 'In {language}',
+		// a bilingual card (docs/business-card-templates.md, decision 4)
+		languages: {
+			legend: 'Your card in other languages',
+			help: 'For a bilingual business card. A field left empty shows what you entered above.',
+			default: 'Language of what you entered above',
+			notSet: 'Not set',
+			another: 'Another language',
+			add: 'Add language',
+			remove: 'Remove {language}'
+		},
+		// other business cards: one per company or project (profiles.js)
+		profiles: {
+			legend: 'Other business cards',
+			help: 'One for each company or project, with its own organization, job title, photo and work contacts. Your contacts get the card above unless you choose another one for them.',
+			name: 'Name of this card (only you see it)',
+			namePlaceholder: 'e.g. the company',
+			untitled: 'Business card {n}',
+			add: 'Add business card',
+			remove: 'Remove this business card'
+		},
 		// the entries of #109: each kind with its entries, "Add …" for more
 		kinds: {
 			phones: 'Phone',

@@ -35,8 +35,8 @@
     const subOf = (row) => subtitleOf(row);
     /** what a search finds a contact by: the name and every entry of their card */
     const wordsOf = (row, tr) => {
-        const { organization, phones, emails, addresses, social } = entriesOf(row);
-        return [nameOf(row, tr), organization, ...phones.map((it) => it.value), ...emails.map((it) => it.value), ...addresses.flatMap((it) => [it.street, it.city]), ...social.map((it) => it.handle)];
+        const { organization, title, phones, emails, addresses, social } = entriesOf(row);
+        return [nameOf(row, tr), organization, title, ...phones.map((it) => it.value), ...emails.map((it) => it.value), ...addresses.flatMap((it) => [it.street, it.city]), ...social.map((it) => it.handle)];
     };
 
     const contacts = $derived(
