@@ -38,6 +38,7 @@ import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOr
 import AddressBookAccessController, { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { sealedBook } from "../encryption/sealed-book.js";
 import { aboutContacts, isAbout, withCircle, withNote } from "#lib/card/about.js";
+import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, cardForCircle, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
@@ -538,16 +539,97 @@ async function answerRequest(request) {
             initReplicationBackup(me) //init replication of all subscriber ids
             return
         }
+        // our link, answered in the dialog: a resend is answered as a link's is, without asking again
+        const answered = linkAnswers.get(`${sender} ${request.onBoardingToken}`)
+        if (answered) {
+            if (answered === 'share' && request.twoWay === true) await sendInvitation(sender, request.onBoardingToken)
+            await writeMyAddressIntoRequesterDB(await requesterBook(), data.invitation, { to: request.from, notice: false })
+            return
+        }
         if (answeredLinks.has(`${sender} ${request.onBoardingToken}`)) {
             console.log(`dropped contact message from ${sender}: we answered this invitation link already`)
             return
         }
         console.log(`rejected the invitation link of ${sender}: it ${redeemed.reason}`)
-        notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
+        // our link again, from another DID: the dialog says who came first and offers to merge (duplicates.js)
+        if (redeemed.usedBy === undefined) notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
+        await askToConfirm(request, requesterBook, {
+            ourLink: OUR_LINK.has(redeemed.reason),
+            ...(redeemed.usedBy !== undefined ? { earlier: earlierOf(redeemed.usedBy), circle: redeemed.circle } : {})
+        })
+        answeredLinks.add(`${sender} ${request.onBoardingToken}`)
+        return
     }
 
     await askToConfirm(request, requesterBook)
-    if (request.onBoardingToken !== undefined) answeredLinks.add(`${sender} ${request.onBoardingToken}`)
+}
+
+/**
+ * Why a link we are asked with did not do, when it was ours all the same: its sender opened
+ * a link of ours, so the app answers them as a link does (#86), without a placeholder.
+ */
+const OUR_LINK = new Set(['was already used', 'was not issued on this device', 'has expired'])
+
+/**
+ * Our links answered in the dialog, by "<sender> <token>": 'share' or 'only'. Their app
+ * resends its request until it has what it needs; each resend gets the invitation again, as
+ * a link we take does, in case one did not arrive. For this page's life: after a reload a
+ * resend asks again.
+ */
+const linkAnswers = new Map()
+
+/** the DID that used one of our links first, as the dialog names it: by the name on their card, if one came */
+function earlierOf(did) {
+    const card = cardOf(did)
+    const name = [card?.firstName, card?.lastName].map((part) => (typeof part === 'string' ? part.trim() : '')).filter(Boolean).join(' ')
+    return { did, ...(name ? { name } : {}) }
+}
+
+/**
+ * The circle the dialog offers for `did`: the one they are in, if we know them; else our
+ * link's they came with, else the default for a new code. '' is the whole card.
+ */
+function circleToOffer(did, linkCircle) {
+    const about = _aboutContact?.get(did)
+    if (about !== undefined && cardOf(did)) return about.circle ?? ''
+    if (typeof linkCircle === 'string') return linkCircle
+    return _circles?.defaultCircle ?? ''
+}
+
+/** `did` joins `circle` ('' the whole card), as chosen in the request dialog */
+async function chooseCircle(did, circle) {
+    const about = _aboutContact?.get(did)
+    const next = circle || undefined
+    if (about?.circle === next) return
+    await _dbMyAddressBook.put(withCircle(about, did, next))
+    await getAddressRecords()
+    console.log(next ? `${did} joins the circle ${next}` : `${did} gets the whole card`)
+}
+
+/**
+ * One person under two DIDs (duplicates.js): what is ours about `drop` goes to `keep`, their
+ * circle if `keep` has none and both notes, and `carried`, what only their card said, into
+ * the note; then `drop` is removed as any contact is (removeContact). Their cards stay their
+ * own: we cannot merge them.
+ *
+ * @param {string} keep the DID that stays
+ * @param {string} drop the DID that goes
+ * @param {{ carried?: string }} options
+ */
+export async function mergeContacts(keep, drop, { carried = '' } = {}) {
+    const me = _orbitdb?.identity?.id
+    if (!keep || !drop || keep === drop || keep === me || drop === me) return
+    const circleBefore = _aboutContact?.get(keep)?.circle
+    const next = mergedAbout(_aboutContact?.get(keep), _aboutContact?.get(drop), keep, { carried })
+    if (next) {
+        await _dbMyAddressBook.put(next)
+        await getAddressRecords()
+    }
+    await removeContact(drop)
+    console.log(`merged ${drop} into ${keep}`)
+    // a circle taken over: our card in their book shows what it shows now
+    const card = ownCard()
+    if (card && next?.circle !== circleBefore) await writeMyCardIntoFollowedBooks(card, { only: keep })
 }
 
 /** the first call runs `fn`; every call gets its promise */
@@ -583,7 +665,7 @@ async function openRequesterBook(address, sender) {
  *
  * @param requesterBook resolves with the sender's book, opened on the first call
  */
-async function askToConfirm(request, requesterBook) {
+async function askToConfirm(request, requesterBook, { ourLink = false, earlier, circle: linkCircle } = {}) {
     const me = _orbitdb.identity.id
     const { sender, data } = request
     // their app resends until our card has arrived in their book: a resend of a request we answered asks nobody (answered.js)
@@ -596,27 +678,43 @@ async function askToConfirm(request, requesterBook) {
     console.log(`asking to confirm the request of ${sender}`)
     // with "Let them ask first", the request dialog takes over from the code (QRCodeModal.svelte)
     linkOutcomes.asked(sender, request.onBoardingToken)
-    const result = await confirm({ data: request });
+    const { choice, circle, merge } = await confirm({
+        data: request,
+        circle: circleToOffer(sender, linkCircle),
+        ...(earlier && earlier.did !== sender ? { earlier } : {})
+    });
     answeredRequests.set(sender, Math.max(request.timestamp, answeredRequests.get(sender) ?? 0))
     const requesterDB = await requesterBook()
 
-    if(result){
-        if(result==='ONLY_HANDOUT'){
-            //As Bob updates his contact data (without requesting contact data of Alice), Bob needs to remember Alice db address so he can
-            //1) update his contact data in her address book
-            //2) keep a backup of her data
-            await rememberTheirBook(sender, data.sharedAddress)
-            await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from }); //Bob writes his address into Alice address book
-        }
-        else {
-            await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from });
-            await requestAddress(sender, true)
-        }
-        initReplicationBackup(me) //init replication of all subscriber ids
-
-    } else{
+    if (!choice) {
         await decline(requesterDB, data.invitation)
+        return
     }
+    // the same person under the DID that came first: ours about them moves here, that DID goes
+    if (merge && earlier && earlier.did !== sender) await mergeContacts(sender, earlier.did)
+    // the circle chosen in the dialog, before our card goes to them (#100)
+    if (typeof circle === 'string') await chooseCircle(sender, circle)
+    if (choice === 'ONLY_HANDOUT') {
+        if (ourLink) linkAnswers.set(`${sender} ${request.onBoardingToken}`, 'only')
+        //As Bob updates his contact data (without requesting contact data of Alice), Bob needs to remember Alice db address so he can
+        //1) update his contact data in her address book
+        //2) keep a backup of her data
+        await rememberTheirBook(sender, data.sharedAddress)
+        await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from }); //Bob writes his address into Alice address book
+    } else if (ourLink && request.twoWay === true) {
+        linkAnswers.set(`${sender} ${request.onBoardingToken}`, 'share')
+        // they opened our link and want to share theirs (#86): the invitation they asked for,
+        // as a link we take gives it, with no placeholder of ours and no resends: their app
+        // resends until it has what it needs. A placeholder here waited for good when that
+        // DID was gone again (a link opened twice, duplicates.js)
+        await sendInvitation(sender, request.onBoardingToken)
+        await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from })
+        await rememberTheirBook(sender, data.sharedAddress)
+    } else {
+        await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from });
+        await requestAddress(sender, true)
+    }
+    initReplicationBackup(me) //init replication of all subscriber ids
 }
 
 /**

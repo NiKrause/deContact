@@ -339,7 +339,10 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             const tokens = load()
             const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
             if (!isObject(entry) || !(entry.expiresAt > now)) return { ok: false, reason: 'was not issued on this device' }
-            if (entry.redeemedBy !== undefined && entry.redeemedBy !== invitee) return { ok: false, reason: 'was already used' }
+            // who used it, and the circle chosen for it: somebody under a second DID is offered to be merged (duplicates.js)
+            if (entry.redeemedBy !== undefined && entry.redeemedBy !== invitee) {
+                return { ok: false, reason: 'was already used', usedBy: entry.redeemedBy, ...(typeof entry.circle === 'string' ? { circle: entry.circle } : {}) }
+            }
             entry.redeemedBy = invitee
             save(tokens, now)
             return { ok: true, circle: typeof entry.circle === 'string' ? entry.circle : undefined }

@@ -407,7 +407,8 @@ describe('invitation link tokens', () => {
 		expect(await redeem(bob.did)).toEqual({ ok: true, twoWay: true, expiresAt: token.expiresAt });
 		// Bob's app resends its request until it is answered
 		expect(await redeem(bob.did, now + 1000)).toEqual({ ok: true, twoWay: true, expiresAt: token.expiresAt });
-		expect(await redeem(carol.did)).toEqual({ ok: false, reason: 'was already used' });
+		// who used it: Carol may be Bob under a second DID (duplicates.js)
+		expect(await redeem(carol.did)).toEqual({ ok: false, reason: 'was already used', usedBy: bob.did });
 		expect(await redeem(bob.did, token.expiresAt)).toEqual({ ok: false, reason: 'has expired' });
 	});
 
@@ -437,6 +438,13 @@ describe('invitation link tokens', () => {
 		expect(await redeem(forBusiness)).toMatchObject({ ok: true, twoWay: true, circle: 'business' });
 		expect(await redeem(wholeCard)).toMatchObject({ ok: true, twoWay: true, circle: '' });
 		expect((await redeem(unchosen)).circle).toBeUndefined();
+		// used already: the circle comes with who used it, for whoever comes second
+		expect(await redeemOnboardingToken(forBusiness.text, { inviter: alice.did, invitee: carol.did, store, now })).toEqual({
+			ok: false,
+			reason: 'was already used',
+			usedBy: bob.did,
+			circle: 'business'
+		});
 	});
 
 	it('expires an unused token', async () => {
@@ -468,7 +476,7 @@ describe('invitation link tokens', () => {
 		createOnboardingTokenStore(storage).redeem(token, bob.did, now);
 
 		const reloaded = createOnboardingTokenStore(storage);
-		expect(reloaded.redeem(token, carol.did, now + 1)).toEqual({ ok: false, reason: 'was already used' });
+		expect(reloaded.redeem(token, carol.did, now + 1)).toEqual({ ok: false, reason: 'was already used', usedBy: bob.did });
 		reloaded.issued(await createOnboardingToken(alice.signer, { now: now + 2000 }), now + 2000);
 		expect(Object.keys(JSON.parse(storage.getItem('onboardingTokens')))).not.toContain(short.nonce);
 	});
