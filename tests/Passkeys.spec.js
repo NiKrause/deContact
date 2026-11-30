@@ -256,6 +256,15 @@ test('a passkey that opens nothing gets no address book without asking', async (
 		});
 		await page.getByRole('button', { name: 'Sign in with an existing passkey' }).click();
 		await expect(page.getByTestId('ask-new')).toBeVisible({ timeout: 60000 });
+		// the vault record may not have reached the network yet (#181): looking again asks the
+		// passkey no second time, and with nothing found still, asks the person again
+		await expect(page.getByTestId('ask-new')).toContainText('do not continue');
+		const prompts = (await takeCeremonies(page)).length;
+		await page.getByTestId('look-again').click();
+		await expect(page.getByTestId('look-again')).toBeEnabled({ timeout: 60000 });
+		await expect(page.getByTestId('ask-new')).toBeVisible();
+		expect((await takeCeremonies(page)).length, 'passkey prompts for looking again').toBe(0);
+		expect(prompts).toBeGreaterThan(0);
 		await page.getByRole('button', { name: 'Cancel' }).click();
 		await expect(page.getByTestId('passkey-problem')).toContainText('No address book was created');
 		expect(await page.evaluate(() => localStorage.getItem('decontact.vaults.v1'))).toBeNull();
@@ -393,7 +402,8 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 			]);
 			expect(bob.saw(`vault opened (new, for the temporary identity), identity ${bob.did}`)).toBe(true);
 			await expect(page.getByLabel('DID', { exact: true })).toHaveValue(bob.did);
-			await expect(page.getByTestId('vault-slot')).toHaveText([/deContact \(opened this session\)/]);
+			// named after his card and the time, so that it can be told from another deContact passkey (#181)
+			await expect(page.getByTestId('vault-slot')).toHaveText([/^deContact · Bob Stromwerk · .+ \(opened this session\)/]);
 			expect(await warnsBeforeLeaving(page)).toBe(false);
 			await expect.poll(() => bob.lines.find((line) => line.startsWith('published the vault record in')), { timeout: 30000 }).toBeTruthy();
 			// what was held in memory is kept now: the link's exchange outlives a reload

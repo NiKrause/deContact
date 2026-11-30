@@ -50,11 +50,11 @@ const hex = (bytes) => Buffer.from(bytes).toString('hex')
  * the other tabs it can reach (tab-handover.js); none unless given, as the pages of other
  * tests are no tabs of this one's browser.
  */
-async function loadPage(storage, { tabs = createTabHandover({ channel: null }) } = {}) {
+async function loadPage(storage, { tabs = createTabHandover({ channel: null }), helia } = {}) {
     vi.resetModules()
     const session = await import('./session.js')
     const held = createHeldStorage(storage)
-    session.initVault({ storage, helia: Promise.resolve(undefined), held, tabs })
+    session.initVault({ storage, helia: Promise.resolve(helia), held, tabs })
     return { session, held }
 }
 
@@ -173,6 +173,30 @@ describe('a temporary identity (#97)', () => {
         // and stored in the clear: neither the root nor the identity's key
         const seed = await deriveSubkey(root, IDENTITY_INFO)
         for (const secret of [hex(root), hex(seed)]) expect(storage.text()).not.toContain(secret)
+    })
+
+    it('an empty browser finds nothing until the vault record is in the network; looking again then opens the same DID (#181)', async () => {
+        const first = await loadPage(memoryStorage())
+        first.session.expectTemporary()
+        const { did } = await first.session.startTemporary()
+        await first.session.attachOrbitDB({ stand: 'in' })
+        await first.session.secureWithPasskey()
+        const [{ record }] = directory.published
+
+        // as the app installed on an iPhone: its own storage, empty; the network is there
+        const empty = await loadPage(memoryStorage(), { helia: { stand: 'in' } })
+        const { lookUpRecords } = await import('./vault-directory.js')
+        expect(empty.session.vaultKeptHere()).toBe(false)
+        await expect(empty.session.unlockWithPasskey({ any: true })).rejects.toMatchObject({ code: 'VAULT_NO_SLOT' })
+        // the record has not arrived yet: the same passkey, no second prompt, nothing again
+        await expect(empty.session.lookAgainForPasskey()).rejects.toMatchObject({ code: 'VAULT_NO_SLOT' })
+        expect(get(empty.session.session)).toBeUndefined()
+        // now it has
+        lookUpRecords.mockResolvedValueOnce([record])
+        const signer = await empty.session.lookAgainForPasskey()
+        expect(signer.did).toBe(did)
+        expect(get(empty.session.session).temporary).toBeUndefined()
+        await expect(empty.session.lookAgainForPasskey()).rejects.toThrow('No passkey is waiting')
     })
 
     it('after a reload the passkey unlocks the same DID', async () => {
