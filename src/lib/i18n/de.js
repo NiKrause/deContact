@@ -226,6 +226,9 @@ export default {
 			github: 'GitHub',
 			instagram: 'Instagram',
 			x: 'X',
+			telegram: 'Telegram',
+			whatsapp: 'WhatsApp',
+			signal: 'Signal',
 			website: 'Website',
 			other: 'Sonstiges'
 		},
@@ -376,6 +379,9 @@ export default {
 		handles: {
 			mastodon: '@name@server.example',
 			bluesky: 'name.bsky.social',
+			telegram: '@name oder +49 …',
+			whatsapp: '+49 …',
+			signal: 'name.01 oder +49 …',
 			website: 'https://…',
 			other: 'Dein Name dort'
 		},

@@ -1,0 +1,311 @@
+// Which end-to-end specs a change needs (scripts/tests-for-changes.mjs reads these tables;
+// docs/development.md, "Tests by area").
+//
+// A pull request runs the specs of the areas its files belong to, not all of them. Two
+// tables say which:
+//   SPEC_AREAS    each spec in tests/*.spec.js → the areas it exercises
+//   SOURCE_AREAS  each file of the repository  → the areas whose specs it can break
+// A changed spec runs itself. A file no line of SOURCE_AREAS knows runs every spec, and so
+// does a file that cannot be narrowed safely (EVERYTHING). A push to main always runs every
+// spec, before the deploy.
+//
+// A new spec gets a line in SPEC_AREAS: scripts/tests-for-changes.spec.js fails without it.
+
+/** the areas, and what a spec in each of them is about */
+export const AREAS = {
+	identity:
+		'passkeys, the vault, recovery words, a second device, the temporary identity and its tabs, securing afterwards',
+	exchange:
+		'requests and answers, invitation links and codes, the onboarding, who may write, removing and no longer sharing',
+	card: 'a card and what it holds: entries, the own card, circles, notes, the photo, the vCard, duplicates, the contact list and page',
+	network:
+		'relays and reservations, the peers toggletip, the search for relays, what comes from a relay while the other app is closed',
+	shell:
+		'the frame around it all: settings, theme, language, layout, PWA and installing, the update banner, the Content-Security-Policy',
+	screens:
+		'the tours of every screen at every width, light and dark: axe and the screenshots. Every component and stylesheet runs them'
+};
+
+/** every spec in tests/, by file name, with the areas it exercises */
+export const SPEC_AREAS = {
+	'Accessibility.spec.js': ['screens'],
+	'AddressArrives.spec.js': ['exchange', 'network'],
+	'BasicAddressExchange.spec.js': ['exchange', 'card'],
+	'CardEntries.spec.js': ['card'],
+	'Circles.spec.js': ['card'],
+	'ContactPanes.spec.js': ['card', 'shell'],
+	'ContactPhoto.spec.js': ['card', 'exchange'],
+	'ContactRequestSecurity.spec.js': ['exchange', 'identity'],
+	'Csp.spec.js': ['shell'],
+	'Encryption.spec.js': ['exchange'],
+	'ExchangeDone.spec.js': ['exchange'],
+	'InstallOnIphone.spec.js': ['identity', 'shell'],
+	'InvitationProfiles.spec.js': ['exchange', 'card'],
+	'InvitationTabs.spec.js': ['identity', 'exchange'],
+	'InvitationTwice.spec.js': ['exchange', 'card'],
+	'Language.spec.js': ['shell'],
+	'Layout.spec.js': ['shell', 'screens'],
+	'MyDevicesAutoSync.spec.js': ['identity', 'network'],
+	'Notes.spec.js': ['card'],
+	'OfflineInvitation.spec.js': ['exchange', 'network'],
+	'Onboarding.spec.js': ['exchange'],
+	'OnboardingToInstalledApp.spec.js': ['identity', 'exchange', 'shell'],
+	'OwnCard.spec.js': ['card'],
+	'Passkeys.spec.js': ['identity'],
+	'PeersToggletip.spec.js': ['network'],
+	'PhotoCrop.spec.js': ['card'],
+	'Pwa.spec.js': ['shell'],
+	'QrScan.spec.js': ['exchange'],
+	'RelayAfterAnHour.spec.js': ['network'],
+	'RelaySearch.spec.js': ['network'],
+	'RemoveOrStopSharing.spec.js': ['exchange', 'card'],
+	'RemovedContactBook.spec.js': ['exchange', 'network'],
+	'Screens.spec.js': ['screens'],
+	'Settings.spec.js': ['shell', 'network'],
+	'Theme.spec.js': ['shell'],
+	'TwoRelays.spec.js': ['network', 'exchange'],
+	'UpdateAfterMove.spec.js': ['exchange', 'network'],
+	'UpdateBanner.spec.js': ['shell', 'identity'],
+	'VCard.spec.js': ['card', 'exchange', 'shell'],
+	'WriteAccess.spec.js': ['exchange', 'network']
+};
+
+/** every spec and the unit tests: the change cannot be narrowed safely */
+export const EVERYTHING = 'everything';
+/** the unit tests, no end-to-end spec: no page of the app is built from it */
+export const UNIT = 'unit';
+/** no test at all: nothing the tests run reads it */
+export const NOTHING = 'nothing';
+
+/**
+ * A component's areas, and the tours: a change to what a screen shows can bring an axe
+ * finding or a sideways scroll at one of the widths.
+ *
+ * @param {string[]} areas
+ * @param {string[]} names file names in src/lib/components
+ * @returns {[string, string[]][]}
+ */
+const components = (areas, names) =>
+	names.map((name) => [`src/lib/components/${name}`, [...areas, 'screens']]);
+
+/**
+ * What a changed file needs: `[files, needs, why]`, the first line that fits counts.
+ * `files` is a path, with `*` for anything but a slash and `**` for anything.
+ * `needs` is EVERYTHING, UNIT, NOTHING, or the areas whose specs run (with the unit tests).
+ *
+ * @type {[files: string, needs: string | string[], why?: string][]}
+ */
+export const SOURCE_AREAS = [
+	// --- unit tests beside their module, and the browser unit tests: they run themselves
+	['src/**/*.spec.js', UNIT],
+	['scripts/**/*.spec.js', UNIT],
+	['packages/**/*.spec.js', UNIT],
+
+	// --- what cannot be narrowed safely
+	['package.json', EVERYTHING, 'the dependencies and the scripts'],
+	['pnpm-lock.yaml', EVERYTHING, 'the dependencies'],
+	['pnpm-workspace.yaml', EVERYTHING, 'the dependencies'],
+	['.npmrc', EVERYTHING, 'the dependencies'],
+	['patches/**', EVERYTHING, 'a patched dependency'],
+	['vite.config.js', EVERYTHING, 'the build of the app and the unit tests'],
+	['playwright.config.js', EVERYTHING, 'how every spec runs'],
+	['playwright.unit.config.js', EVERYTHING, 'how the browser unit tests run'],
+	['.github/workflows/main.yml', EVERYTHING, 'the workflow that runs the tests'],
+	['tests/areas.js', EVERYTHING, 'these tables'],
+	['scripts/tests-for-changes.mjs', EVERYTHING, 'the selection itself'],
+	['tests/helpers/**', EVERYTHING, 'the helpers of nearly every spec'],
+	['tests/start-e2e-server.mjs', EVERYTHING, 'the relay and the build every spec runs against'],
+	['src/relay.js', EVERYTHING, "the suite's relay"],
+	[
+		'packages/orbitdb-access-controller-decontact/index.js',
+		EVERYTHING,
+		'who may write what, in every browser and on the relay'
+	],
+	['packages/orbitdb-access-controller-decontact/package.json', EVERYTHING, 'the dependencies'],
+	[
+		'src/lib/network/p2p-operations.js',
+		EVERYTHING,
+		'start-up, requests, card updates and removing: imported almost everywhere'
+	],
+	['src/lib/network/getIdendityAndCreateOrbitDB.js', EVERYTHING, 'how every address book opens'],
+	['src/lib/network/open-once.js', EVERYTHING, 'how every address book opens'],
+	['src/lib/network/e2e-hook.js', EVERYTHING, 'the hook the specs reach the app through'],
+	['src/lib/identity/session.js', EVERYTHING, 'the open vault of every page'],
+	['src/stores.js', EVERYTHING, 'state nearly every component reads'],
+	['src/operations.js', EVERYTHING, 'saving and deleting cards, from every form'],
+	['src/utils/utils.js', EVERYTHING, 'used across every area'],
+	['src/routes/+layout.svelte', EVERYTHING, 'the frame and start-up of every page'],
+	['src/routes/+page.svelte', EVERYTHING, 'the four places and every dialog'],
+	['src/routes/+layout.js', EVERYTHING, 'how every page is built'],
+	['src/routes/+page.js', EVERYTHING, 'how every page is built'],
+	['src/routes/router.js', EVERYTHING, 'every address in the app'],
+	['src/app.html', EVERYTHING, 'the page every spec loads'],
+	['src/service-worker.js', EVERYTHING, 'it answers every request of every page'],
+	['src/lib/csp.js', EVERYTHING, 'every spec fails on what the policy refuses'],
+	['src/lib/i18n/en.js', EVERYTHING, 'the specs find buttons and texts by their English wording'],
+	['src/lib/i18n/index.js', EVERYTHING, 'every text on every screen'],
+	['src/lib/i18n/locale.svelte.js', EVERYTHING, 'every text on every screen'],
+
+	// --- what no test reads
+	['docs/**', NOTHING],
+	['*.md', NOTHING],
+	['LICENSE', NOTHING],
+	['packages/*/LICENSE', NOTHING],
+	['packages/*/*.md', NOTHING],
+	['Dockerfile', NOTHING],
+	['.env.example', NOTHING],
+	['.gitignore', NOTHING],
+	// formatting and lint are no step of the workflow
+	['.prettierrc', NOTHING],
+	['.prettierignore', NOTHING],
+	['.eslintrc.cjs', NOTHING],
+	['.eslintignore', NOTHING],
+	['eslint/**', NOTHING],
+	// the build for IPFS, the brand images and the README's pictures: made by hand
+	['ipfs_fixes/**', NOTHING],
+	['scripts/brand/**', NOTHING],
+	['scripts/render-brand-images.mjs', NOTHING],
+	['scripts/readme-screens.mjs', NOTHING],
+	// Alice and Bob on two networks: a workflow of its own, started by hand
+	['.github/workflows/remote-replication.yml', NOTHING],
+	['playwright.remote.config.js', NOTHING],
+	['tests/remote/**', NOTHING],
+
+	// --- the unit tests only
+	// the check of the production build, which the workflow runs with every change of code
+	['scripts/check-production-build.mjs', UNIT],
+	['scripts/test-hooks.js', UNIT],
+	// imported by nothing in the app
+	['src/lib/doichain/**', UNIT],
+
+	// --- identity
+	// the temporary identity of an invitation link, and its tabs
+	['src/lib/identity/temporary.js', ['identity', 'exchange']],
+	['src/lib/identity/tab-handover.js', ['identity', 'exchange']],
+	['src/lib/identity/**', ['identity']],
+	// the vault and every request are sealed with it, and every card in every book
+	['src/lib/encryption/**', ['identity', 'exchange', 'card']],
+	...components(
+		['identity', 'shell'],
+		// the first screen, the offer to secure, and a section of Settings
+		['PasskeyGate.svelte', 'SecureOffer.svelte', 'PasskeySettings.svelte']
+	),
+	...components(['identity'], ['RecoveryWordsDraft.svelte']),
+	['src/lib/components/passkey-name.js', ['identity']],
+
+	// --- exchange
+	// the request/answer protocol and what it keeps; the network specs do not depend on these
+	['src/lib/network/answered.js', ['exchange']],
+	['src/lib/network/arrivals.js', ['exchange']],
+	['src/lib/network/book-owner.js', ['exchange']],
+	['src/lib/network/contact-address.js', ['exchange']],
+	['src/lib/network/contact-messages.js', ['exchange']],
+	['src/lib/network/contact-protocol.js', ['exchange', 'network']],
+	['src/lib/network/devices.js', ['exchange']],
+	['src/lib/network/exchanges.js', ['exchange']],
+	['src/lib/network/link-outcomes.js', ['exchange']],
+	['src/lib/network/readiness.js', ['exchange']],
+	['src/lib/network/revocations.js', ['exchange']],
+	['src/lib/interfaces.js', ['exchange']],
+	// links in codes, device links and vCards
+	['src/lib/app-url.js', ['exchange', 'identity', 'card']],
+	// the code of an invitation, and of a device link
+	['src/lib/qr/**', ['exchange', 'identity']],
+	...components(['exchange', 'identity'], ['QrCodeImage.svelte']),
+	...components(
+		['exchange'],
+		[
+			'AddressModal.svelte',
+			'Exchange.svelte',
+			'ExchangeNotices.svelte',
+			'QrScanner.svelte',
+			'ReadinessList.svelte'
+		]
+	),
+	// the code's circle
+	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
+	// the invitee's form: their card, their temporary identity
+	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// the request dialog; the update banner waits while it is open
+	['src/lib/components/addressModal.js', ['exchange', 'shell']],
+
+	// --- card
+	// what a code or a request carries of the card, and the invitee's form
+	['src/lib/card/circles.js', ['card', 'exchange']],
+	['src/lib/card/entries.js', ['card', 'exchange']],
+	['src/lib/card/own.js', ['card', 'exchange']],
+	['src/lib/card/**', ['card']],
+	['src/lib/photo/**', ['card']],
+	...components(
+		['card'],
+		[
+			'CardEntries.svelte',
+			'CardRecipients.svelte',
+			'ContactCircle.svelte',
+			'ContactForm.svelte',
+			'ContactList.svelte',
+			'ContactNotes.svelte',
+			'ContactPage.svelte',
+			'ContactPhoto.svelte',
+			'MergeDialog.svelte',
+			'MyCard.svelte',
+			'PhotoCrop.svelte',
+			'VCardButton.svelte'
+		]
+	),
+	// sections of Settings
+	...components(
+		['card', 'shell'],
+		['CircleSettings.svelte', 'ChoiceSwitch.svelte', 'DeveloperSettings.svelte']
+	),
+
+	// --- network
+	// who is connected and how, as the toggletip and My card show it
+	['src/lib/network/peer-list.js', ['network', 'card']],
+	// everything else there dials, reserves or replicates: an exchange depends on it
+	['src/lib/network/**', ['network', 'exchange']],
+	['src/config.js', ['network', 'exchange']],
+	...components(
+		['network'],
+		['PeerList.svelte', 'PeersStatus.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
+	),
+	...components(['network', 'shell'], ['NetworkSettings.svelte']),
+
+	// --- shell
+	// the German texts: the specs that switch to German are in these two
+	['src/lib/i18n/de.js', ['shell', 'screens']],
+	['src/lib/theme.js', ['shell', 'screens']],
+	['static/theme.js', ['shell', 'screens']],
+	['src/lib/accent.css', ['shell', 'screens']],
+	['src/lib/fonts.css', ['shell', 'screens']],
+	['static/fonts/**', ['shell', 'screens']],
+	['src/lib/settings-sections.js', ['shell', 'screens']],
+	// the manifest names the screenshots the tour takes
+	['src/lib/web-manifest.js', ['shell', 'screens']],
+	['src/lib/seo.js', ['shell']],
+	['src/lib/pwa/**', ['shell']],
+	['src/hooks.server.js', ['shell']],
+	['src/routes/manifest.json/**', ['shell']],
+	['src/routes/de/**', ['shell']],
+	['static/**', ['shell']],
+	// what the build is made with: its version, its fonts, the check of its policy
+	['scripts/app-version.js', ['shell']],
+	['scripts/carbon-fonts.js', ['shell']],
+	['scripts/csp-check.js', ['shell']],
+	...components(
+		['shell'],
+		[
+			'AccentSwitch.svelte',
+			'AppInfo.svelte',
+			'AppearanceSettings.svelte',
+			'InstallApp.svelte',
+			'LanguageSwitch.svelte',
+			'MainNav.svelte',
+			'Settings.svelte',
+			'SettingsList.svelte',
+			'ThemeSwitch.svelte'
+		]
+	),
+	// it offers the passkey first when the address book lives in the tab only
+	...components(['shell', 'identity'], ['UpdateBanner.svelte'])
+];
