@@ -254,10 +254,15 @@ every book it goes to, like the photo today; the limits keep that small.
 
 ## Screens
 
-**Alice: Show my code.** The dialog becomes a full-screen view: her rendered card behind
-the code, slightly dimmed (the card of the profile the code gives). The options (_share
-now_ or _let them ask_, the circle, the profile) move into a sheet that folds away, so the
-card stays visible. A tap on the code copies it, as today.
+**Alice: Show my code** (built in phase 4, `QRCodeModal.svelte`). Her business card fills
+the stage behind the code, as whoever scans it will see it: with the business card and the
+circle chosen for the code. The code stays on its white tile in front, at the size it had, so
+that it scans as well as before. A tap on the code copies it, as today (decision 1). With
+other business cards, _Business card for this code_ chooses the one whoever opens it gets;
+like the circle, the choice stays on this device, with the token, not in the link
+(`contact-messages.js`), and is kept for them when they open it
+(`p2p-operations.js profileForNewContact`). On a phone the dialog fills the screen already;
+the options stay below the code.
 
 **Bob: the card, full screen** (`CardViewer.svelte`, built in phase 3), right after the
 invitation and from a contact's page.
@@ -363,7 +368,7 @@ setting for the domain are set by Nico.
 | 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                               | yes          |
 | 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                       | yes          |
 | 3     | ✅ Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
-| 4     | Show my code with the card behind it, profile choice                                                                       | yes          |
+| 4     | ✅ Show my code with the card behind it, profile choice                                                                    | yes          |
 | 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                      | yes          |
 | 6     | SVG import with binding by value and by tap                                                                                | yes          |
 | 7     | The new domain and the move of users                                                                                       | yes          |

@@ -30,15 +30,20 @@ export const QR_SUMMARY = {
  * build's hook, src/lib/network/e2e-hook.js), or does again.
  */
 export const answerRequests = (page, answering) =>
-	page.evaluate((answering) => (answering ? window.__decontactE2E.resumeRequests() : window.__decontactE2E.pauseRequests()), answering);
+	page.evaluate(
+		(answering) =>
+			answering ? window.__decontactE2E.resumeRequests() : window.__decontactE2E.pauseRequests(),
+		answering
+	);
 
 /**
  * The invitation link in the QR code of `page`, pointing at the app under test.
  * "Share right away" and "Also ask for their contact details" are on by default;
  * `twoWay: false` turns the second off first. `circle`: the one whoever opens it joins
- * (#100), '' for the whole card; else the default for a new code.
+ * (#100), '' for the whole card; else the default for a new code. `profile`: the name of the
+ * business card they get (profiles.js); else the default card.
  */
-export async function invitationLink(page, { twoWay = true, circle } = {}) {
+export async function invitationLink(page, { twoWay = true, circle, profile } = {}) {
 	await page.getByRole('link', { name: 'Exchange' }).click();
 	await page.getByRole('button', { name: 'Show my code' }).click();
 	await expect(page.getByRole('radio', { name: 'Share right away' })).toBeChecked();
@@ -58,9 +63,19 @@ export async function invitationLink(page, { twoWay = true, circle } = {}) {
 		await circles.selectOption(circle);
 		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
 	}
+	// the business card the code gives (profiles.js), by the name its owner gave it
+	if (profile !== undefined) {
+		await expect(page.locator('img.qrcode')).toHaveAttribute('alt', /onBoardingToken=/);
+		const before = await page.locator('img.qrcode').getAttribute('alt');
+		await page.getByLabel('Business card for this code').selectOption({ label: profile });
+		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
+	}
 	// a token of 1.<nonce>.<expiry>.<two-way>.<signature>, issued again for the new choice
 	const qrCode = page.locator('img.qrcode');
-	await expect(qrCode).toHaveAttribute('alt', new RegExp(`onBoardingToken=1\\.[A-Za-z0-9_-]{22}\\.\\d+\\.${twoWay ? 1 : 0}\\.`));
+	await expect(qrCode).toHaveAttribute(
+		'alt',
+		new RegExp(`onBoardingToken=1\\.[A-Za-z0-9_-]{22}\\.\\d+\\.${twoWay ? 1 : 0}\\.`)
+	);
 	const link = await qrCode.getAttribute('alt');
 	await page.keyboard.press('Escape');
 	// the link leads back to the app that showed it, not to some other address
@@ -127,7 +142,10 @@ export async function openLinkWithPasskey(browser, link, label = 'Invitee') {
 }
 
 /** "Secure with a passkey" (the banner's or the settings'): two prompts, the second announced */
-export async function secure(page, button = page.getByRole('button', { name: 'Secure with a passkey' })) {
+export async function secure(
+	page,
+	button = page.getByRole('button', { name: 'Secure with a passkey' })
+) {
 	await button.click();
 	await continuePasskeyStep(page);
 	await expect(page.getByTestId('secure-safeguards')).toBeVisible();
@@ -159,7 +177,9 @@ export async function fillOnboardingCard(page, { email, first, last }) {
 export function names(page) {
 	return page.evaluate(async () => {
 		if (!window.mydb) return [];
-		return (await window.mydb.all()).map((record) => `${record.value.firstName} ${record.value.lastName}`);
+		return (await window.mydb.all()).map(
+			(record) => `${record.value.firstName} ${record.value.lastName}`
+		);
 	});
 }
 
@@ -171,7 +191,9 @@ export function names(page) {
 export async function everPutUnder(owner, key) {
 	const values = await owner.page.evaluate(async (key) => {
 		const entries = await window.mydb.raw.log.values();
-		return entries.filter((entry) => entry.payload?.op === 'PUT' && entry.payload?.key === key).map((entry) => entry.payload.value);
+		return entries
+			.filter((entry) => entry.payload?.op === 'PUT' && entry.payload?.key === key)
+			.map((entry) => entry.payload.value);
 	}, key);
 	const [root] = await prfOutputs(owner.page);
 	const seed = await deriveSubkey(Uint8Array.from(Buffer.from(root, 'hex')), IDENTITY_INFO);

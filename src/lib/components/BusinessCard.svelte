@@ -15,7 +15,8 @@
 
     /**
      * @type {{ card: any, variants?: readonly string[], orientation?: 'landscape' | 'portrait',
-     *   language?: string, size?: 'full' | 'small', testid?: string }}
+     *   language?: string, size?: 'full' | 'small' | 'cover', testid?: string }}
+     *   size cover: the card fills the box around it, behind something (the QR code)
      *   variants: a template other than the card's (the form's preview of a design)
      */
     let { card, variants, orientation, language = "", size = "full", testid = "business-card" } = $props();
@@ -45,6 +46,15 @@
     .full.square {
         width: 100%;
         max-width: 22rem;
+    }
+    .cover {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: 0;
+        box-shadow: none;
     }
     .small.landscape {
         width: 10rem;

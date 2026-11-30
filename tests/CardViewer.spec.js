@@ -172,3 +172,69 @@ test('a business card on the whole screen, turning with the phone, with its shee
 		await Promise.all([alice.close(), bob?.close()]);
 	}
 });
+
+// Show my code with the business card behind it (docs/business-card-templates.md, phase 4):
+// the card as whoever scans it will see it, with the business card chosen for the code;
+// Bob, who opens it, gets that business card, and Alice's page of Bob says so.
+test('show my code: the business card behind it, and a business card chosen for the code', async ({
+	browser
+}) => {
+	test.setTimeout(480000);
+	const alice = await newPerson(browser, people.alice);
+	let bob;
+	try {
+		await test.step('Alice has a main card and one for Le Space', async () => {
+			const { page } = alice;
+			await editMyCard(page);
+			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+			await page.getByTestId('add-profile').click();
+			const profile = page.getByTestId('profile');
+			await profile.getByLabel('Name of this card (only you see it)').fill('Le Space');
+			await profile.getByLabel('Organization (optional)').first().fill('Le Space UG');
+			await profile.getByLabel('Job title (optional)').first().fill('CTO');
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
+		});
+
+		await test.step('her code has her card behind it; the business card chosen for it shows', async () => {
+			const { page } = alice;
+			await page.getByRole('link', { name: 'Exchange' }).click();
+			await page.getByRole('button', { name: 'Show my code' }).click();
+			const card = page.getByTestId('qr-stage').getByTestId('qr-card');
+			await expect(card).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
+			const shown = async () =>
+				decodeURIComponent(
+					(await card.getAttribute('src')).replace('data:image/svg+xml;charset=utf-8,', '')
+				);
+			expect(await shown()).toContain('Wolkenfabrik GmbH');
+			await page.getByLabel('Business card for this code').selectOption({ label: 'Le Space' });
+			await expect.poll(shown).toContain('Le Space UG');
+			expect(await shown()).toContain('CTO');
+			expect(await shown()).not.toContain('Wolkenfabrik GmbH');
+			// the code stays on its white tile, in front
+			await expect(page.getByTestId('qr-stage').locator('img.qrcode')).toBeVisible();
+			await page.keyboard.press('Escape');
+		});
+
+		await test.step('Bob opens the code for Le Space: he gets that business card', async () => {
+			bob = await openLink(browser, await invitationLink(alice.page, { profile: 'Le Space' }));
+			await fillOnboardingCard(bob.page, people.bob);
+			await bob.page
+				.getByRole('button', { name: `Save and share with ${people.alice.first}` })
+				.click({ timeout: 120000 });
+			await expect
+				.poll(async () => (await hersAtBob(bob, alice.did))?.organization, { timeout: 120000 })
+				.toBe('Le Space UG');
+			expect(JSON.stringify(await hersAtBob(bob, alice.did))).not.toContain('Wolkenfabrik GmbH');
+			await expect
+				.poll(async () => (await listedContacts(alice.page)).join(' | '), { timeout: 120000 })
+				.toContain(people.bob.last);
+			await openContact(alice.page, people.bob.last);
+			await expect(
+				alice.page.getByTestId('contact-profile').getByLabel('Business card they get')
+			).toHaveValue('profile');
+		});
+	} finally {
+		await Promise.all([alice.close(), bob?.close()]);
+	}
+});

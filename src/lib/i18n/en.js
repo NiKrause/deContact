@@ -472,6 +472,8 @@ export default {
 		deleteText: 'The business card leaves your address book.'
 	},
 	qr: {
+		// which of our business cards whoever opens the code gets (profiles.js)
+		profileFor: 'Business card for this code',
 		heading: 'Share your contact',
 		summaryBoth:
 			'The first person to scan gets your contact details right away and can send you theirs. The code works for 24 hours.',

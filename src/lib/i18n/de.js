@@ -442,6 +442,7 @@ export default {
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
 	},
 	qr: {
+		profileFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
 		summaryBoth:
 			'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.',

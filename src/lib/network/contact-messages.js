@@ -324,12 +324,13 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
     }
     return {
         /**
-         * remember a token from createOnboardingToken, and the circle chosen for it (#100):
-         * on this device only, not in the link; '' is the whole card
+         * remember a token from createOnboardingToken, and the circle chosen for it (#100) and
+         * the business card (profiles.js): on this device only, not in the link; circle '' is
+         * the whole card, profile '' the default card
          */
-        issued({ nonce, expiresAt, circle }, now = Date.now()) {
+        issued({ nonce, expiresAt, circle, profile }, now = Date.now()) {
             const tokens = load()
-            tokens[nonce] = typeof circle === 'string' ? { expiresAt, circle } : { expiresAt }
+            tokens[nonce] = { expiresAt, ...(typeof circle === 'string' ? { circle } : {}), ...(typeof profile === 'string' ? { profile } : {}) }
             save(tokens, now)
         },
         /**
@@ -346,7 +347,11 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             }
             entry.redeemedBy = invitee
             save(tokens, now)
-            return { ok: true, circle: typeof entry.circle === 'string' ? entry.circle : undefined }
+            return {
+                ok: true,
+                circle: typeof entry.circle === 'string' ? entry.circle : undefined,
+                profile: typeof entry.profile === 'string' ? entry.profile : undefined
+            }
         }
     }
 }
@@ -355,13 +360,13 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
  * Accepts an invitation link token from `invitee`: signed by us, not expired, issued on
  * this device and not used by anybody else.
  *
- * @returns {Promise<{ ok: true, twoWay: boolean, circle?: string, expiresAt: number } | { ok: false, reason: string }>}
+ * @returns {Promise<{ ok: true, twoWay: boolean, circle?: string, profile?: string, expiresAt: number } | { ok: false, reason: string }>}
  *   twoWay: whether the token allows a two-way exchange; circle: the one chosen for it (#100);
- *   expiresAt: when it stops working
+ *   profile: the business card chosen for it (profiles.js); expiresAt: when it stops working
  */
 export async function redeemOnboardingToken(text, { inviter, invitee, store, now = Date.now() }) {
     const verified = await verifyOnboardingToken(text, { inviter, now })
     if (!verified.ok) return verified
     const redeemed = store.redeem(verified.token, invitee, now)
-    return redeemed.ok ? { ok: true, twoWay: verified.token.twoWay, circle: redeemed.circle, expiresAt: verified.token.expiresAt } : redeemed
+    return redeemed.ok ? { ok: true, twoWay: verified.token.twoWay, circle: redeemed.circle, profile: redeemed.profile, expiresAt: verified.token.expiresAt } : redeemed
 }

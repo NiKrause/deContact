@@ -533,8 +533,9 @@ async function answerRequest(request) {
                 card: cardOf(sender),
                 expiresAt: redeemed.expiresAt
             })
-            // the circle chosen for the code (#100), before our card goes to them
+            // the circle chosen for the code (#100) and the business card, before our card goes to them
             await circleForNewContact(sender, redeemed.circle)
+            await profileForNewContact(sender, redeemed.profile)
             // two-way exchange (#86): the invitation they asked for, in case they share their card
             if (twoWay) await sendInvitation(sender, request.onBoardingToken)
             // the notice is "<name> has your business card" (ExchangeNotices.svelte), once per link
@@ -1026,15 +1027,16 @@ function onboardingTokens() {
  * A one-time token for our invitation link (QR code): the first person who opens the link
  * gets our contact data without us confirming; later or after 24 hours we are asked.
  *
- * @param {{ twoWay?: boolean, circle?: string }} options twoWay: whether they may share
+ * @param {{ twoWay?: boolean, circle?: string, profile?: string }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
- *   whole card; kept on this device, not in the link
+ *   whole card; profile: the business card they get (profiles.js), '' the default one; both
+ *   kept on this device, not in the link
  * @returns {Promise<string>}
  */
-export async function issueOnboardingToken({ twoWay = true, circle } = {}) {
+export async function issueOnboardingToken({ twoWay = true, circle, profile } = {}) {
     const token = await createOnboardingToken(await signer(), { twoWay })
-    onboardingTokens().issued({ ...token, circle })
+    onboardingTokens().issued({ ...token, circle, profile })
     return token.text
 }
 
@@ -1670,6 +1672,21 @@ async function circleForNewContact(did, circle) {
     await _dbMyAddressBook.put(withCircle(about, did, chosen))
     await getAddressRecords()
     console.log(`${did} joins the circle ${chosen}`)
+}
+
+/**
+ * The business card of somebody who opened our code (profiles.js): the one chosen for it;
+ * '' or none: the default card. One they already get stays.
+ *
+ * @param {string} did
+ * @param {string} [profile]
+ */
+async function profileForNewContact(did, profile) {
+    const about = _aboutContact?.get(did)
+    if (about?.profile !== undefined || !profile) return
+    await _dbMyAddressBook.put(withProfile(about, did, profile))
+    await getAddressRecords()
+    console.log(`${did} gets our business card ${profile}`)
 }
 
 /**
