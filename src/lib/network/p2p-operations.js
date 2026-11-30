@@ -1372,7 +1372,7 @@ export async function writeMyAddressIntoRequesterDB(requesterDB, invitation, { w
         }
         // what a relay holds of their book first: our card is to be newer than all of it
         // (relay-heads.js catchUp); a copy opened anew holds nothing yet
-        await catchUp(requesterDB, { libp2p: _libp2p, relays: relayPeerIds }).catch((error) => console.log(`could not catch up with ${requesterDB.address}:`, error?.message))
+        await catchUp(requesterDB, { libp2p: _libp2p, helia: _helia, relays: relayPeerIds }).catch((error) => console.log(`could not catch up with ${requesterDB.address}:`, error?.message))
         // write after the requester's placeholder, so our card replaces it
         if (waitForPlaceholder) {
             const placeholder = await waitForOurEntries(requesterDB)
