@@ -364,6 +364,20 @@ export default {
 			portrait: 'Hochformat',
 			turns: 'Dreht sich mit dem Handy'
 		},
+		font: {
+			label: 'Schrift',
+			help: 'Nur die Buchstaben, die deine Karte zeigt, gehen mit ihr.',
+			system: 'Die Schrift des Handys',
+			elsewhere: '{family} (auf einem anderen Gerät hinzugefügt)',
+			add: 'Schrift hinzufügen (TTF oder OTF)',
+			woff: 'Das ist eine WOFF-Datei: Bitte wähle die TTF- oder OTF-Datei dieser Schrift.',
+			notAFont: 'Diese Datei ist keine Schrift.',
+			problem: 'Diese Schrift ließ sich nicht verwenden.',
+			licenceTitle: 'Darfst du diese Schrift einbetten?',
+			licence: 'Die Buchstaben von {family}, die deine Karte zeigt, gehen mit deiner Karte an jeden Kontakt. Viele Schriften erlauben das, die SIL Open Font License tut es, wie die meisten Google Fonts; viele gekaufte Schriften nicht.',
+			licenceConfirm: 'Ihre Lizenz erlaubt mir, sie in meine Visitenkarte einzubetten',
+			addFont: 'Schrift hinzufügen'
+		},
 		inLanguage: 'Auf {language}',
 		languages: {
 			legend: 'Deine Karte in weiteren Sprachen',
@@ -696,6 +710,8 @@ export default {
 		cardTooLong: 'Nicht gespeichert: Ein Feld ist zu lang. Es ist im Formular markiert.',
 		noteSaved: 'Notiz gespeichert.',
 		circleChanged: 'Gespeichert. Ab jetzt kommt an, was dieser Kreis zeigt.',
+		fontTooLarge: 'Nicht gespeichert: Die Schrift {name} ist zu groß für deine Karte, auch nur mit ihren Buchstaben. Bitte wähle eine andere.',
+		fontProblem: 'Nicht gespeichert: Eine Schrift deiner Karte ließ sich nicht verwenden.',
 		businessCardChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',

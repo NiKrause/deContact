@@ -8,7 +8,7 @@
  * portrait when higher than wide, either when square. A template with one variant is shown
  * in its own format; one with two follows the device.
  */
-import { TemplateError, serializeXml } from './xml.js'
+import { TemplateError, attributeOf, serializeXml, withAttribute } from './xml.js'
 import { cleanSvg, viewBoxOf } from './clean.js'
 import { fillTemplate } from './fill.js'
 
@@ -66,6 +66,24 @@ export function canvasMeasure() {
     }
 }
 
+/**
+ * A template with fonts of the card's own (card/template.js fontsOf): an `@font-face` for each,
+ * written here from checked values only (a family of letters, digits, spaces and dashes, an
+ * embedded TTF or OTF), never from the template. `primary`: the first font becomes the
+ * template's own, ahead of the system's (on the app's own templates).
+ *
+ * @param {any} svg a cleaned template
+ * @param {{ family: string, data: string }[]} fonts
+ */
+export function withFonts(svg, fonts, { primary = false } = {}) {
+    if (fonts.length === 0) return svg
+    const css = fonts.map(({ family, data }) => `@font-face{font-family:"${family}";src:url(${data}) format("${data.startsWith('data:font/otf') ? 'opentype' : 'truetype'}")}`).join('')
+    const style = { type: 'element', name: 'style', attributes: [], children: [{ type: 'text', value: css }] }
+    let next = { ...svg, children: [style, ...svg.children] }
+    if (primary) next = withAttribute(next, 'font-family', `"${fonts[0].family}", ${attributeOf(svg, 'font-family') ?? 'sans-serif'}`)
+    return next
+}
+
 /** an SVG text as a data URL for an `<img>` */
 export const svgUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
 
@@ -74,12 +92,14 @@ export const svgUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURICom
  *
  * @param {string[]} variants the template's SVG texts (templates.js variantsOf)
  * @param {any} card the card as its reader has it
- * @param {{ orientation?: Orientation, language?: string, measure?: import('./fill.js').Measure }} [options]
+ * @param {{ orientation?: Orientation, language?: string, measure?: import('./fill.js').Measure,
+ *   fonts?: { family: string, data: string }[], primaryFont?: boolean }} [options] fonts: the
+ *   card's own (withFonts); primaryFont: the first replaces the template's
  * @returns {{ url: string, svg: string, orientation: Orientation, width: number, height: number }}
  */
-export function renderCard(variants, card, { orientation, language = '', measure } = {}) {
+export function renderCard(variants, card, { orientation, language = '', measure, fonts = [], primaryFont = false } = {}) {
     const variant = variantFor(variants, orientation)
-    const filled = fillTemplate(variant.svg, card, { language, measure })
+    const filled = fillTemplate(withFonts(variant.svg, fonts, { primary: primaryFont }), card, { language, measure })
     const svg = serializeXml(filled)
     const { width, height } = viewBoxOf(variant.svg)
     return { url: svgUrl(svg), svg, orientation: variant.orientation, width, height }

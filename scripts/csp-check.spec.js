@@ -34,7 +34,7 @@ const page = ({ csp = policy(), head = '', body = '', start = START } = {}) => `
 
 describe('policyOf', () => {
 	it('reads the meta tag, by directive', () => {
-		expect(policyOf(page())?.['script-src']).toEqual(["'self'", sha256(START)]);
+		expect(policyOf(page())?.['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'", sha256(START)]);
 		expect(policyOf(page({ csp: null }))).toBeNull();
 	});
 });
@@ -104,7 +104,7 @@ describe('policyProblems', () => {
 			'require-trusted-types-for is missing',
 			'trusted-types also allows default',
 			'Trusted Types are not required',
-			'trusted-types allows more than svelte-trusted-html, sveltekit-trusted-url: svelte-trusted-html sveltekit-trusted-url default'
+			'trusted-types allows more than svelte-trusted-html, sveltekit-trusted-url, decontact-font-worker: svelte-trusted-html sveltekit-trusted-url decontact-font-worker default'
 		]);
 	});
 

@@ -60,11 +60,15 @@ export function builtinOf(template) {
  *   variants: a template other than the card's (the form's preview of a design)
  */
 export function renderBusinessCard(card, { variants, ...options } = {}) {
+    const template = templateOf(card?.template)
+    const fonts = template?.fonts ?? []
+    // the card's own font leads on the app's own templates; one of its own names its fonts itself
+    const ownDesign = !variants && Boolean(template && 'variants' in template)
     try {
-        return renderCard(variants ?? variantsOf(card?.template), card ?? {}, options)
+        return renderCard(variants ?? variantsOf(card?.template), card ?? {}, { ...options, fonts, primaryFont: !ownDesign })
     } catch (error) {
         console.log('could not render the business card, showing the default:', error?.message)
-        return renderCard(BUILTINS[DEFAULT_TEMPLATE], card ?? {}, options)
+        return renderCard(BUILTINS[DEFAULT_TEMPLATE], card ?? {}, { ...options, fonts, primaryFont: true })
     }
 }
 

@@ -4,7 +4,20 @@
      * (card-template/builtins.js), each as a small preview of the card with what the form
      * holds now, and whether it is landscape, portrait or turns with the phone. A design of
      * the owner's own (phase 6) stays as a choice of its own.
+     *
+     * Below, its font (docs/business-card-templates.md, Fonts): the system's, or one of the
+     * owner's own on this device (fonts/store.js). A font is added as a TTF or OTF file once its
+     * licence allows embedding it; chosen, it is cut at once to what the card shows
+     * (fonts/embed.js), so that the previews show it, and cut again when the card is saved.
      */
+    import { onMount } from "svelte";
+    import { Button, Checkbox, Modal, Select, SelectItem } from "carbon-components-svelte";
+    import Add from "carbon-icons-svelte/lib/Add.svelte";
+    import { fontsOnDevice, keepFont, refreshFonts } from "#lib/fonts/store.js";
+    import { fontKindOf } from "#lib/fonts/harfbuzz.js";
+    import { codePointsOf } from "#lib/fonts/characters.js";
+    import { templateWithFonts } from "#lib/fonts/embed.js";
+    import { isFamily } from "#lib/card/template.js";
     import BusinessCard from "./BusinessCard.svelte";
     import { BUILTINS, BUILTIN_IDS, builtinOf } from "#lib/card-template/builtins.js";
     import { variantFor } from "#lib/card-template/render.js";
@@ -19,6 +32,69 @@
     let { card, template, onchange, name, testid = "design" } = $props();
 
     const chosen = $derived(builtinOf(template) ?? "own");
+    /** the template without its design: its fonts, kept when another design is chosen */
+    const fontsPart = $derived(Array.isArray(template?.fonts) && template.fonts.length ? { fonts: template.fonts } : {});
+
+    onMount(refreshFonts);
+    /** the font chosen now: the id of the whole font here, or the family of one added elsewhere */
+    const font = $derived(Array.isArray(template?.fonts) ? template.fonts[0] : undefined);
+    const fontChoice = $derived(font ? (font.source && $fontsOnDevice.some((it) => it.id === font.source) ? font.source : "elsewhere") : "");
+    /** what went wrong with a font: a key of the catalogue */
+    let fontProblem = $state();
+    let cutting = $state(false);
+    /** @type {HTMLInputElement | undefined} */
+    let fontInput = $state();
+    /** a font file waiting for the licence question @type {{ family: string, kind: 'ttf' | 'otf', bytes: Uint8Array } | undefined} */
+    let pending = $state();
+    let allowed = $state(false);
+
+    /** the base of the template: the design chosen now, or the default's */
+    const design = () => (template?.variants ? { v: 1, variants: template.variants } : { v: 1, builtin: builtinOf(template) ?? "classic" });
+
+    async function chooseFont(event) {
+        const id = event.currentTarget.value;
+        fontProblem = undefined;
+        if (id === "elsewhere") return;
+        if (!id) return onchange(design());
+        const kept = $fontsOnDevice.find((it) => it.id === id);
+        if (!kept) return;
+        cutting = true;
+        try {
+            onchange(await templateWithFonts({ ...design(), fonts: [{ family: kept.family, source: id }] }, codePointsOf(card)));
+        } catch (error) {
+            console.log("could not use the font:", error?.message);
+            fontProblem = "form.font.problem";
+        } finally {
+            cutting = false;
+        }
+    }
+
+    /** a family from a file's name: "Inter-Regular.ttf" is "Inter Regular" */
+    function familyOf(name) {
+        const family = name.replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} _-]+/gu, " ").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+        return isFamily(family) ? family : "Font";
+    }
+    async function picked(event) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = "";
+        fontProblem = undefined;
+        if (!file) return;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const kind = fontKindOf(bytes);
+        if (kind === "woff") return (fontProblem = "form.font.woff");
+        if (!kind) return (fontProblem = "form.font.notAFont");
+        allowed = false;
+        pending = { family: familyOf(file.name), kind, bytes };
+    }
+    async function addFont() {
+        const font = pending;
+        pending = undefined;
+        if (!font || !allowed) return;
+        const id = await keepFont(font);
+        await refreshFonts();
+        await chooseFont({ currentTarget: { value: id } });
+    }
     const own = $derived.by(() => {
         const checked = templateOf(template);
         return checked && "variants" in checked ? checked : undefined;
@@ -32,7 +108,7 @@
     <div class="choices">
         {#each BUILTIN_IDS as id (id)}
             <label class="choice" class:chosen={chosen === id}>
-                <input type="radio" {name} value={id} checked={chosen === id} onchange={() => onchange({ v: 1, builtin: id })} />
+                <input type="radio" {name} value={id} checked={chosen === id} onchange={() => onchange({ v: 1, builtin: id, ...fontsPart })} />
                 <BusinessCard {card} variants={BUILTINS[id]} size="small" testid="{testid}-{id}" />
                 <span class="text">
                     <span class="name">{$_(`form.design.templates.${id}`)}</span>
@@ -42,7 +118,7 @@
         {/each}
         {#if own}
             <label class="choice" class:chosen={chosen === "own"}>
-                <input type="radio" {name} value="own" checked={chosen === "own"} onchange={() => onchange(own)} />
+                <input type="radio" {name} value="own" checked={chosen === "own"} onchange={() => onchange({ ...own, ...fontsPart })} />
                 <BusinessCard {card} variants={own.variants} size="small" testid="{testid}-own" />
                 <span class="text">
                     <span class="name">{$_("form.design.own")}</span>
@@ -51,7 +127,24 @@
             </label>
         {/if}
     </div>
+    <div class="font">
+        <Select labelText={$_("form.font.label")} helperText={$_("form.font.help")} selected={fontChoice} disabled={cutting} on:change={chooseFont} data-testid="{testid}-font">
+            <SelectItem value="" text={$_("form.font.system")} />
+            {#each $fontsOnDevice as kept (kept.id)}<SelectItem value={kept.id} text={kept.family} />{/each}
+            {#if fontChoice === "elsewhere"}<SelectItem value="elsewhere" text={$_("form.font.elsewhere", { family: font.family })} />{/if}
+        </Select>
+        <input bind:this={fontInput} type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden onchange={picked} data-testid="{testid}-font-file" />
+        <Button kind="ghost" icon={Add} disabled={cutting} on:click={() => fontInput?.click()}>{$_("form.font.add")}</Button>
+    </div>
+    {#if fontProblem}<p class="problem" role="alert">{$_(fontProblem)}</p>{/if}
 </fieldset>
+
+<Modal open={Boolean(pending)} modalHeading={$_("form.font.licenceTitle")} primaryButtonText={$_("form.font.addFont")} primaryButtonDisabled={!allowed}
+       secondaryButtonText={$_("common.cancel")} on:click:button--secondary={() => (pending = undefined)} on:close={() => (pending = undefined)}
+       on:submit={addFont} data-testid="{testid}-font-licence">
+    <p>{$_("form.font.licence", { family: pending?.family ?? "" })}</p>
+    <Checkbox labelText={$_("form.font.licenceConfirm")} bind:checked={allowed} />
+</Modal>
 
 <style>
     .design {
@@ -92,6 +185,16 @@
     .text {
         display: flex;
         flex-direction: column;
+    }
+    .font {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.5rem;
+        align-items: end;
+        margin-top: 1rem;
+    }
+    .problem {
+        color: var(--cds-text-error, #da1e28);
     }
     .format {
         color: var(--cds-text-secondary, #525252);

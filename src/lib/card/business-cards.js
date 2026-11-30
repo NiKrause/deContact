@@ -206,5 +206,10 @@ export function cardForContact(card, { fields, businessCard } = {}) {
     const next = cardForCircle(chosen ? cardWithBusinessCard(base, chosen) : base, fields)
     // eslint-disable-next-line no-unused-vars
     const { businessCards: _left, ...out } = next
+    // a font's cut goes to them; where its whole lies on our devices does not
+    if (Array.isArray(out.template?.fonts)) {
+        // eslint-disable-next-line no-unused-vars
+        out.template = { ...out.template, fonts: out.template.fonts.map(({ source: _source, ...font }) => font) }
+    }
     return out
 }

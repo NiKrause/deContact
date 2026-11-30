@@ -223,26 +223,51 @@ Rendered as an `<img>` under the app's policy, every subset drew pixel for pixel
 full font drew: conjuncts (क्ष, श्री), Arabic joining, Thai stacked marks and right-to-left
 text survive. Safari and Firefox are still to be checked.
 
-- **Subsetter.** HarfBuzz's `hb-subset` (WebAssembly), because it keeps the OpenType layout
-  tables (GSUB, GPOS) complex scripts need; pure-JS subsetters drop them. It runs in a Web
-  Worker, is loaded only by the template editor, never at start and not in the PWA's
-  precache, from the app's own host, at a pinned version.
+**Built in phase 5** (`src/lib/fonts/`):
+
+- **Subsetter.** HarfBuzz's `hb-subset` (harfbuzzjs 1.6.4, WebAssembly), because it keeps the
+  OpenType layout tables (GSUB, GPOS) complex scripts need; pure-JS subsetters drop them. It
+  runs in a Web Worker (`subset.worker.js`), started with the first font, from the app's own
+  host; the service worker leaves its 0.7 MB out of the precache. The page allows
+  `'wasm-unsafe-eval'` for it, and the worker's address goes through a Trusted Types policy
+  of its own, `decontact-font-worker`, which lets that one file through (`src/lib/csp.js`).
+  Cut again with HarfBuzz in Chromium, the same lines as above drew pixel for pixel what the
+  full font drew; its output is TTF or OTF, about twice the WOFF2 sizes above (Devanagari
+  31 KB, Arabic 19 KB, the others 7–9 KB, a Latin card line in Inter 14 KB).
+- **Own fonts.** A TTF or OTF file is added in the form's design (`DesignPicker.svelte`) once
+  its owner says that its licence allows embedding it; WOFF and WOFF2 are compressed, which
+  HarfBuzz does not undo, so the form asks for the TTF or OTF file. The whole font stays on
+  the device that added it (`store.js`, IndexedDB, under the SHA-256 of its bytes).
+- **The cut.** Chosen, a font is cut at once to the characters the card shows, so that the
+  previews show it; saved, it is cut again for the whole card, all its business cards and
+  languages included (`characters.js`, `embed.js`), and embedded as `data:font/otf` or
+  `data:font/ttf` in the template (`card/template.js` `fonts`). On another device of the
+  owner the last cut stays until the font is added there too. A contact gets the cut, never
+  where the whole font lies (`source`).
+- **Showing it.** The renderer writes an `@font-face` for each font from checked values only
+  (a family of letters, digits, spaces and dashes; an embedded TTF or OTF) and, on the app's
+  own templates, puts the font first. The same bytes go into the page as a `FontFace`, so that
+  fitting measures with the font the card shows (`document-fonts.js`).
+- **Limits.** At most two fonts per template, their cuts at most 96 KB together.
+- **Characters a font lacks** show in the reader's system font, as any SVG text does: a
+  phone draws Arabic, Devanagari, Thai or Chinese with its own fonts.
+
+**Later, with the relays:**
+
 - **The catalogue.** The free Noto family (OFL) covers practically every script. The app
-  carries only a list _script → family → CID_ (a few KB). A full font is fetched only by
+  would carry only a list _script → family → CID_ (a few KB). A full font is fetched only by
   someone who composes a card in that script: from the local blockstore, then over bitswap
   from the relays, which pin the catalogue, then over a relay's `/ipfs/<cid>` HTTP endpoint;
   always checked against the CID. Fonts are UnixFS files in blocks of 256 KiB (bitswap
-  refuses messages above 4 MiB); Helia gets the `raw` and `dag-pb` codecs for them.
+  refuses messages above 4 MiB); Helia gets the `raw` and `dag-pb` codecs for them. Needs the
+  relays (orbitdb-relay) to pin it.
 - **Fallback per script.** A template designed with a Latin font gets, for a field in
-  another script, the subset of the matching Noto font after its own.
-- **Own fonts.** An uploaded font (WOFF2, WOFF, TTF, OTF) is kept whole on the owner's
-  devices only: sealed to her (`encryption/sealing.js`) and stored as blocks, its CID and key
-  in her own book, so her other devices fetch it over bitswap; the relays keep those blocks
-  within a quota per DID. A font is never put into the blockstore unsealed: bitswap gives a
-  block to anyone who asks for its CID, which would hand out a licensed font. Uploading asks
-  _I may embed this font_ unless the font's own licence field names the OFL.
-- **Limits.** At most two design fonts per template, plus the script fallbacks; all subsets
-  together at most 64 KB.
+  another script, the cut of the matching Noto font after its own, for a look of one piece.
+- **Own fonts on every device.** The whole font sealed to its owner (`encryption/sealing.js`)
+  and stored as blocks, its CID and key in her own book, so her other devices fetch it over
+  bitswap; the relays keep those blocks within a quota per DID. A font is never put into the
+  blockstore unsealed: bitswap gives a block to anyone who asks for its CID, which would hand
+  out a licensed font.
 
 ## Transport
 
@@ -384,18 +409,18 @@ setting for the domain are set by Nico.
 
 ## Phases and the 0.6 release
 
-| Phase | Content                                                                                                                          | In 0.6       |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                               | yes          |
-| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                                     | yes          |
-| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                             | yes          |
-| 3     | ✅ Transport in the card, circles and business cards per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
-| 4     | ✅ Show my code with the card behind it, business card choice                                                                    | yes          |
-| 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                            | yes          |
-| 6     | SVG import with binding by value and by tap                                                                                      | yes          |
-| 7     | The new domain and the move of users                                                                                             | yes          |
-| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                                   | needed for 5 |
-| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                                     | after 0.6    |
+| Phase | Content                                                                                                                              | In 0.6       |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------ |
+| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                                   | yes          |
+| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                                         | yes          |
+| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                                 | yes          |
+| 3     | ✅ Transport in the card, circles and business cards per contact, Bob's full-screen view and sheet, the card on a contact's page     | yes          |
+| 4     | ✅ Show my code with the card behind it, business card choice                                                                        | yes          |
+| 5     | ✅ Fonts: HarfBuzz and the policy change, own fonts cut and embedded; later: the Noto catalogue over IPFS, own fonts on every device | yes          |
+| 6     | SVG import with binding by value and by tap                                                                                          | yes          |
+| 7     | The new domain and the move of users                                                                                                 | yes          |
+| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                                       | needed for 5 |
+| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                                         | after 0.6    |
 
 ## Tests
 

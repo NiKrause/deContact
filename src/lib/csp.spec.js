@@ -24,9 +24,9 @@ describe('the policy', () => {
 	const sources = Object.values(production).flat();
 
 	it("runs the app's own scripts only: no eval, no inline script, no other host", () => {
-		expect(production['script-src']).toEqual(['self']);
+		// WebAssembly may be compiled, for the font subsetter (lib/fonts); JavaScript is never made from text
+		expect(production['script-src']).toEqual(['self', 'wasm-unsafe-eval']);
 		expect(sources).not.toContain('unsafe-eval');
-		expect(sources).not.toContain('wasm-unsafe-eval');
 		expect(sources).not.toContain('unsafe-inline');
 	});
 
@@ -64,10 +64,10 @@ describe('the policy', () => {
 		});
 	});
 
-	it("requires Trusted Types, with Svelte's and SvelteKit's policies and no default one", () => {
+	it("requires Trusted Types, with Svelte's and SvelteKit's policies, the font worker's and no default one", () => {
 		expect(production['require-trusted-types-for']).toEqual(['script']);
 		expect(production['trusted-types']).toEqual(TRUSTED_TYPES_POLICIES);
-		expect(TRUSTED_TYPES_POLICIES).toEqual(['svelte-trusted-html', 'sveltekit-trusted-url']);
+		expect(TRUSTED_TYPES_POLICIES).toEqual(['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker']);
 	});
 
 	it('lets through inline styles only by their hashes', () => {

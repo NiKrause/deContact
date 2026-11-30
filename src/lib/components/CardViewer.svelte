@@ -18,6 +18,8 @@
     import Share from "carbon-icons-svelte/lib/Share.svelte";
     import Download from "carbon-icons-svelte/lib/Download.svelte";
     import { canvasMeasure } from "#lib/card-template/render.js";
+    import { templateOf } from "#lib/card/template.js";
+    import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
     import { formatsOf, renderBusinessCard, viewOf } from "#lib/card-template/builtins.js";
     import { fullNameOf } from "#lib/card-template/fields.js";
     import { entriesOf } from "#lib/card/entries.js";
@@ -36,6 +38,12 @@
     let { card, onclose, vcard = {}, actions, testid = "card-viewer" } = $props();
 
     const measure = canvasMeasure();
+    /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
+    let fontsAdded = $state(0);
+    $effect(() => {
+        const fonts = templateOf(card?.template)?.fonts;
+        if (fonts?.length) addDocumentFonts(fonts).then((changed) => changed && fontsAdded++);
+    });
     /** the device, as it is held now */
     let device = $state(portraitNow() ? "portrait" : "landscape");
     let locked = $state(false);
@@ -52,7 +60,10 @@
 
     const formats = $derived(formatsOf(card));
     const view = $derived(viewOf(formats, device, { locked }));
-    const rendered = $derived(renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure }));
+    const rendered = $derived.by(() => {
+        void fontsAdded;
+        return renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure });
+    });
     const entries = $derived(entriesOf(card));
     const name = $derived(fullNameOf(entries));
     /** the card's languages: its default first, then the others */

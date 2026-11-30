@@ -82,6 +82,7 @@
 		"carbon-icons-svelte": "^13.18.2",
 		"datastore-level": "13.0.1",
 		"dotenv": "^16.4.1",
+		"harfbuzzjs": "1.6.4",
 		"helia": "7.1.16",
 		"libp2p": "3.5.2",
 		"multiformats": "14.0.7",

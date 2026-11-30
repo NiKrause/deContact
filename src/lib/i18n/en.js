@@ -388,6 +388,21 @@ export default {
 			portrait: 'Portrait',
 			turns: 'Turns with the phone'
 		},
+		// the font of a business card (DesignPicker.svelte, lib/fonts)
+		font: {
+			label: 'Font',
+			help: 'Only the letters your card shows go with it.',
+			system: "The phone's own font",
+			elsewhere: '{family} (added on another device)',
+			add: 'Add a font (TTF or OTF)',
+			woff: 'This is a WOFF file: please choose the TTF or OTF file of this font.',
+			notAFont: 'This file is no font.',
+			problem: 'This font could not be used.',
+			licenceTitle: 'May you embed this font?',
+			licence: 'The letters of {family} that your card shows go with your card to every contact. Many fonts allow that, the SIL Open Font License does, as most Google Fonts; many bought fonts do not.',
+			licenceConfirm: 'Its licence allows me to embed it in my business card',
+			addFont: 'Add font'
+		},
 		// a field in one of the card's other languages (languages.js): "In Arabic"
 		inLanguage: 'In {language}',
 		// a bilingual card (docs/business-card-templates.md, decision 4)
@@ -734,6 +749,8 @@ export default {
 		cardTooLong: 'Not saved: a field is too long. It is marked in the form.',
 		noteSaved: 'Note saved.',
 		circleChanged: 'Saved. They get what this circle shows.',
+		fontTooLarge: 'Not saved: the font {name} is too large for your card, even with only its letters. Please choose another one.',
+		fontProblem: 'Not saved: a font of your card could not be used.',
 		businessCardChanged: 'Saved. They get this business card from now on.',
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',

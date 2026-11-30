@@ -15,6 +15,14 @@ const people = {
 	bob: { first: 'Bob', last: 'Stromwerk', email: 'bob@example.com' }
 };
 
+/** Alice's card as Bob's book holds it */
+const hersAtBob = (bob, did) =>
+	bob.page.evaluate(
+		async (did) =>
+			(await window.mydb.all()).map((record) => record.value).find((value) => value.owner === did),
+		did
+	);
+
 test('a job title, a second language and another business card', async ({ browser }) => {
 	test.setTimeout(480000);
 	const alice = await newPerson(browser, people.alice);
@@ -125,6 +133,83 @@ test('a job title, a second language and another business card', async ({ browse
 			expect(hers).not.toHaveProperty('businessCards');
 			expect(JSON.stringify(hers)).not.toContain('Le Space');
 			expect(JSON.stringify(hers)).not.toContain('+49 341 7777');
+		});
+	} finally {
+		await Promise.all([alice.close(), bob?.close()]);
+	}
+});
+
+// A font of one's own (docs/business-card-templates.md, phase 5): Alice adds Inter, cut for
+// the tests to Latin, Greek and Cyrillic (tests/fixtures/fonts, OFL-1.1), says that its licence
+// allows embedding it, and chooses it. Her card carries only the letters it shows; Bob gets
+// that cut, not where the whole font lies on her device. A WOFF file is refused.
+test('a font of her own, cut to the letters her card shows', async ({ browser }) => {
+	test.setTimeout(480000);
+	const alice = await newPerson(browser, people.alice);
+	let bob;
+	try {
+		await test.step('Alice adds a font: a WOFF is refused, a TTF or OTF asks for its licence', async () => {
+			const { page } = alice;
+			await editMyCard(page);
+			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+			const file = page.getByTestId('card-design-font-file');
+			await file.setInputFiles({
+				name: 'Brand.woff2',
+				mimeType: 'font/woff2',
+				buffer: Buffer.from('wOF2' + '\0'.repeat(40))
+			});
+			await expect(
+				page.getByText('This is a WOFF file: please choose the TTF or OTF file of this font.')
+			).toBeVisible();
+			await file.setInputFiles('tests/fixtures/fonts/Inter-sample.otf');
+			const licence = page.getByRole('dialog', { name: 'May you embed this font?' });
+			await expect(licence).toBeVisible();
+			await expect(licence.getByRole('button', { name: 'Add font' })).toBeDisabled();
+			await licence.getByText('Its licence allows me to embed it in my business card').click();
+			await licence.getByRole('button', { name: 'Add font' }).click();
+			await expect(page.getByTestId('card-design-font')).toHaveValue(/^[0-9a-f]{64}$/);
+			// the previews show it, cut at once
+			const preview = page.getByTestId('card-design-classic');
+			await expect
+				.poll(async () => decodeURIComponent(await preview.getAttribute('src')))
+				.toContain('font-family:"Inter sample"');
+			await page.getByRole('button', { name: 'Update' }).click();
+			const card = page.getByTestId('my-business-card');
+			await expect
+				.poll(async () => decodeURIComponent(await card.getAttribute('src')))
+				.toContain('@font-face{font-family:"Inter sample";src:url(data:font/otf;base64,');
+		});
+
+		await test.step('saved: the cut, small, and where the whole font lies on her device', async () => {
+			const own = await alice.page.evaluate(async (did) => {
+				return (await window.mydb.all())
+					.map((record) => record.value)
+					.find((value) => value.owner === did && value.own);
+			}, alice.did);
+			const [font] = own.template.fonts;
+			expect(font).toMatchObject({
+				family: 'Inter sample',
+				source: expect.stringMatching(/^[0-9a-f]{64}$/),
+				data: expect.stringMatching(/^data:font\/otf;base64,/)
+			});
+			// the whole fixture has 115 KB; the cut only the letters of her card
+			expect(font.data.length).toBeLessThan(40 * 1024);
+		});
+
+		await test.step('Bob gets the cut, not where the whole font lies', async () => {
+			bob = await openLink(browser, await invitationLink(alice.page));
+			await fillOnboardingCard(bob.page, people.bob);
+			await bob.page
+				.getByRole('button', { name: `Save and share with ${people.alice.first}` })
+				.click({ timeout: 120000 });
+			await expect
+				.poll(async () => (await hersAtBob(bob, alice.did))?.template?.fonts?.[0]?.family, {
+					timeout: 120000
+				})
+				.toBe('Inter sample');
+			const [font] = (await hersAtBob(bob, alice.did)).template.fonts;
+			expect(font).not.toHaveProperty('source');
+			expect(font.data).toMatch(/^data:font\/otf;base64,/);
 		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);

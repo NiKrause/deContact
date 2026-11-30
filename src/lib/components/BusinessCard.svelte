@@ -8,6 +8,8 @@
      * our book holds it.
      */
     import { canvasMeasure } from "#lib/card-template/render.js";
+    import { templateOf } from "#lib/card/template.js";
+    import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
     import { renderBusinessCard } from "#lib/card-template/builtins.js";
     import { entriesOf } from "#lib/card/entries.js";
     import { fullNameOf } from "#lib/card-template/fields.js";
@@ -22,7 +24,16 @@
     let { card, variants, orientation, language = "", size = "full", testid = "business-card" } = $props();
 
     const measure = canvasMeasure();
-    const rendered = $derived(renderBusinessCard(card, { variants, orientation, language, measure }));
+    /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
+    let fontsAdded = $state(0);
+    $effect(() => {
+        const fonts = templateOf(card?.template)?.fonts;
+        if (fonts?.length) addDocumentFonts(fonts).then((changed) => changed && fontsAdded++);
+    });
+    const rendered = $derived.by(() => {
+        void fontsAdded;
+        return renderBusinessCard(card, { variants, orientation, language, measure });
+    });
     const name = $derived(fullNameOf(entriesOf(card)));
 </script>
 

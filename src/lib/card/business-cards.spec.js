@@ -221,3 +221,12 @@ describe('the id of a new business card', () => {
 		}
 	});
 });
+
+describe('the fonts of a card as a contact gets it', () => {
+	it('carry their cut, not where the whole font lies on our devices', () => {
+		const data = 'data:font/otf;base64,T1RUTwAA';
+		const card = cardToStore({ firstName: 'Alice', template: { v: 1, builtin: 'classic', fonts: [{ family: 'Inter', data, source: 'a'.repeat(64) }] } });
+		expect(card.template.fonts[0].source).toBe('a'.repeat(64));
+		expect(cardForContact(card).template.fonts).toEqual([{ family: 'Inter', data }]);
+	});
+});

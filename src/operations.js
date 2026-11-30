@@ -3,6 +3,7 @@ import { ensureOwnDevice, removeContact, writeMyCardIntoFollowedBooks } from "./
 import { t } from "#lib/i18n/index.js";
 import { entriesOf } from "#lib/card/entries.js";
 import { cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
+import { FontTooLarge, cardWithFonts } from "#lib/fonts/embed.js";
 import { ownCardOf } from "#lib/card/own.js";
 import {
     myAddressBook,
@@ -97,11 +98,20 @@ function typedIn(card) {
 
 /**
  * The form's card as it is saved (business-cards.js cardToStore: entries.js withEntries and the
- * business cards), or undefined: a field is too long or a kind has too many entries. The form
- * marks the field; a notice says why (#109).
+ * business cards), its fonts cut for it (fonts/embed.js), or undefined: a field is too long, a
+ * kind has too many entries, or a font is too large even cut. The form marks the field; a
+ * notice says why (#109).
  */
-function cardToSave() {
-    const card = cardToStore(_selectedAddr)
+async function cardToSave() {
+    let withFonts
+    try {
+        withFonts = await cardWithFonts(_selectedAddr)
+    } catch (error) {
+        console.log('not saved, a font:', error?.message)
+        notify(error instanceof FontTooLarge ? t('notify.fontTooLarge', { name: error.family }) : t('notify.fontProblem'), 'error')
+        return undefined
+    }
+    const card = cardToStore(withFonts)
     const problems = problemsOfCard(card)
     if (problems.length === 0) return card
     console.log('not saved, over the limits:', problems.join(', '))
@@ -116,7 +126,7 @@ function cardToSave() {
  * @returns {Promise<void>}
  */
 export async function addContact() {
-    const card = cardToSave()
+    const card = await cardToSave()
     if (!card) return
     card.owner = _orbitdb?.identity?.id
     card.sharedAddress = _dbMyAddressBook?.address
@@ -137,7 +147,7 @@ export async function addContact() {
  * @returns {Promise<void>}
  */
 export async function updateContact() {
-    const card = cardToSave()
+    const card = await cardToSave()
     if (!card) return
     const newAddrBook = _myAddressBook.filter( el => el._id !== card._id )
     card.owner = _orbitdb?.identity?.id
