@@ -3,6 +3,7 @@ import { get } from 'svelte/store'
 import { deriveAesKey, deriveSubkey, openVault, rootOf } from '@le-space/orbitdb-identity-provider-webauthn-did/vault'
 import { IDENTITY_INFO, LAST_SLOT_KEY, SLOT_INFO, VAULTS_KEY } from './vault.js'
 import { createHeldStorage } from './held-storage.js'
+import { createTabHandover } from './tab-handover.js'
 
 // The switch from a temporary identity to a vault (#97), through session.js as the app
 // uses it. The passkey prompts and the network are stand-ins: a passkey is a credential id
@@ -44,13 +45,35 @@ function memoryStorage() {
 
 const hex = (bytes) => Buffer.from(bytes).toString('hex')
 
-/** session.js as a page loads it: its own module state, the given browser storage */
-async function loadPage(storage) {
+/**
+ * session.js as a page loads it: its own module state, the given browser storage. `tabs`:
+ * the other tabs it can reach (tab-handover.js); none unless given, as the pages of other
+ * tests are no tabs of this one's browser.
+ */
+async function loadPage(storage, { tabs = createTabHandover({ channel: null }) } = {}) {
     vi.resetModules()
     const session = await import('./session.js')
     const held = createHeldStorage(storage)
-    session.initVault({ storage, helia: Promise.resolve(undefined), held })
+    session.initVault({ storage, helia: Promise.resolve(undefined), held, tabs })
     return { session, held }
+}
+
+/** the BroadcastChannels of one browser: what one tab posts, the others get */
+function browserTabs() {
+    const channels = new Set()
+    return () => {
+        const listeners = []
+        const channel = {
+            postMessage(message) {
+                const copy = structuredClone(message)
+                for (const other of channels) if (other !== channel) setTimeout(() => other.listeners.forEach((listener) => listener({ data: copy })))
+            },
+            addEventListener: (type, listener) => type === 'message' && listeners.push(listener),
+            listeners
+        }
+        channels.add(channel)
+        return createTabHandover({ channel, locks: undefined, answerMs: 50 })
+    }
 }
 
 /** the root the vault in `storage` holds, opened with the PRF output of the passkey made first */
@@ -89,6 +112,28 @@ describe('a temporary identity (#97)', () => {
         expect(session.currentEncryptionKeys().publicKey).toHaveLength(32)
         expect(passkeys.made).toEqual([])
         expect(storage.keys()).toEqual([])
+    })
+
+    it('a second tab of the browser takes it over, with what was held; the first steps back', async () => {
+        const tab = browserTabs()
+        const first = await loadPage(memoryStorage(), { tabs: tab() })
+        first.session.expectTemporary()
+        first.held.setItem('decontact.exchanges.v1', '{"did:key:z6MkAlice":{}}')
+        const signer = await first.session.startTemporary()
+
+        const storage = memoryStorage()
+        const second = await loadPage(storage, { tabs: tab() })
+        second.session.expectTemporary()
+        const taken = await second.session.startTemporary()
+        expect(taken.did).toBe(signer.did)
+        expect(get(second.session.session)).toEqual({ did: signer.did, slots: [], temporary: true })
+        expect(second.held.getItem('decontact.exchanges.v1')).toBe('{"did:key:z6MkAlice":{}}')
+        expect(get(second.session.movedToOtherTab)).toBe(false)
+        // nothing written on the way
+        expect(storage.keys()).toEqual([])
+        // the first tab holds the root no more, and says where the invitation goes on
+        expect(get(first.session.movedToOtherTab)).toBe(true)
+        expect(first.session.isTemporary()).toBe(false)
     })
 
     it('a passkey secures it: same DID, same keys, a vault with the temporary root, published', async () => {
