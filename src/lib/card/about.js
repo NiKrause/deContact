@@ -5,7 +5,7 @@
  * A contact's card is written by the contact, so a note cannot live in it: their next update
  * would overwrite it, and it would travel back to them. It is a document of its own in our
  * own book, sealed to us like every document there (cards.js): `{ _id, about, note,
- * circle, profile, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
+ * circle, business card, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
  * them; a contact cannot write it, the access controller lets them write only
  * `contact:<their DID>`.
  *
@@ -57,14 +57,14 @@ export function withCircle(about, did, circle, { now = Date.now(), key = newAbou
 }
 
 /**
- * The document about `did` with the profile of our card they get (profiles.js); undefined:
+ * The document about `did` with the business card of our card they get (business-cards.js); undefined:
  * the default card.
  */
-export function withProfile(about, did, profile, { now = Date.now(), key = newAboutKey } = {}) {
-    if (typeof did !== 'string' || did === '') throw new TypeError('A profile is for a DID')
+export function withBusinessCard(about, did, businessCard, { now = Date.now(), key = newAboutKey } = {}) {
+    if (typeof did !== 'string' || did === '') throw new TypeError('A businessCard is for a DID')
     const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
-    if (profile) next.profile = profile
-    else delete next.profile
+    if (businessCard) next.businessCard = businessCard
+    else delete next.businessCard
     return next
 }
 
@@ -107,7 +107,7 @@ export function withWithheld(about, did, withheld, { now = Date.now(), key = new
 
 /**
  * What stays of the document about a contact we removed while they keep our card: their
- * circle and the business card they get (profiles.js), which say what of our card still goes
+ * circle and the business card they get (business-cards.js), which say what of our card still goes
  * to them. The note goes with the contact. Undefined when they are in no circle and get the
  * default card: nothing to keep.
  *
@@ -116,7 +116,7 @@ export function withWithheld(about, did, withheld, { now = Date.now(), key = new
  */
 export function circleOnly(about, { now = Date.now() } = {}) {
     const circle = typeof about?.circle === 'string' && about.circle !== '' ? about.circle : undefined
-    const profile = typeof about?.profile === 'string' && about.profile !== '' ? about.profile : undefined
-    if (!circle && !profile) return undefined
-    return { _id: about._id, about: about.about, ...(circle ? { circle } : {}), ...(profile ? { profile } : {}), changedAt: now }
+    const businessCard = typeof about?.businessCard === 'string' && about.businessCard !== '' ? about.businessCard : undefined
+    if (!circle && !businessCard) return undefined
+    return { _id: about._id, about: about.about, ...(circle ? { circle } : {}), ...(businessCard ? { businessCard } : {}), changedAt: now }
 }

@@ -5,7 +5,7 @@
     import { circles, dbMyAddressBook, libp2p, myAddressBook, networkState, orbitdb } from "../../stores.js";
     import { circleName, fieldsOf } from "#lib/card/circles.js";
     import { ownCardOf } from "#lib/card/own.js";
-    import { cardForContact, profilesOf } from "#lib/card/profiles.js";
+    import { cardForContact, businessCardsOf } from "#lib/card/business-cards.js";
     import BusinessCard from "./BusinessCard.svelte";
     import ReadinessList from "./ReadinessList.svelte";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
@@ -38,16 +38,16 @@
      */
     let circle = $state($circles.defaultCircle)
     /**
-     * with 'now': the business card whoever opens the link gets (profiles.js), '' our default
+     * with 'now': the business card whoever opens the link gets (business-cards.js), '' our default
      * one. It stays on this device, not in the link.
      */
-    let profile = $state('')
+    let businessCard = $state('')
     // each time the dialog opens: the default, as Settings has it now, and our default card
     let wasOpen = false
     $effect(() => {
         if (qrCodeOpen && !wasOpen) {
             circle = untrack(() => $circles.defaultCircle)
-            profile = ''
+            businessCard = ''
         }
         wasOpen = qrCodeOpen
     })
@@ -59,12 +59,12 @@
     // changes (it is signed in); the contact address needs none
     let issuing = 0
     $effect(() => {
-        if (qrCodeOpen && $orbitdb && shareNow) issueToken(twoWay, circle, profile)
+        if (qrCodeOpen && $orbitdb && shareNow) issueToken(twoWay, circle, businessCard)
     })
-    function issueToken(twoWay, circle, profile) {
+    function issueToken(twoWay, circle, businessCard) {
         const issue = ++issuing
         onBoardingToken = undefined
-        issueOnboardingToken({ twoWay, circle, profile })
+        issueOnboardingToken({ twoWay, circle, businessCard })
             .then((token) => { if (issue === issuing) onBoardingToken = token })
             .catch((error) => console.log("could not create an invitation link:", error?.message))
     }
@@ -95,7 +95,7 @@
     })
     const me = $derived($orbitdb?.identity?.id)
     /** our other business cards, to choose one for the code */
-    const profiles = $derived(profilesOf(ownCardOf($myAddressBook, me)))
+    const businessCards = $derived(businessCardsOf(ownCardOf($myAddressBook, me)))
     /**
      * Behind the code, our business card as whoever scans it will see it: the business card
      * and the circle chosen for the code (docs/business-card-templates.md, Screens)
@@ -103,7 +103,7 @@
     const shownCard = $derived.by(() => {
         const own = ownCardOf($myAddressBook, me)
         if (!own) return undefined
-        return shareNow ? cardForContact(own, { fields: fieldsOf($circles, circle || undefined), profile: profile || undefined }) : cardForContact(own)
+        return shareNow ? cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard || undefined }) : cardForContact(own)
     })
     /** the checklist (readiness.js): the code shows once book, network, link and card are there */
     const readiness = $derived(readinessOf({
@@ -167,12 +167,12 @@
                     <Checkbox id="two-way-exchange" labelText={$_('qr.twoWay')} bind:checked={twoWay} />
                     <div class="bx--form__helper-text">{$_('qr.twoWayHelp')}</div>
                 </div>
-                {#if profiles.length > 0}
-                    <!-- which of our business cards they get (profiles.js) -->
-                    <Select labelText={$_('qr.profileFor')} bind:selected={profile} data-testid="qr-profile">
-                        <SelectItem value="" text={$_('contacts.profile.default')} />
-                        {#each profiles as option, i (option.id)}
-                            <SelectItem value={option.id} text={option.name || option.organization || $_('form.profiles.untitled', { n: i + 1 })} />
+                {#if businessCards.length > 0}
+                    <!-- which of our business cards they get (business-cards.js) -->
+                    <Select labelText={$_('qr.businessCardFor')} bind:selected={businessCard} data-testid="qr-business-card">
+                        <SelectItem value="" text={$_('contacts.businessCard.default')} />
+                        {#each businessCards as option, i (option.id)}
+                            <SelectItem value={option.id} text={option.name || option.organization || $_('form.businessCards.untitled', { n: i + 1 })} />
                         {/each}
                     </Select>
                 {/if}

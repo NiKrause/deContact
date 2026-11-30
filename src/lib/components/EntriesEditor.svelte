@@ -1,15 +1,16 @@
 <script>
     /**
      * @component The entries of a card or of one of its other business cards (#109,
-     * profiles.js), in the card form: each kind with entries (phones, emails, addresses,
+     * business-cards.js), in the card form: each kind with entries (phones, emails, addresses,
      * social profiles), each entry with its label, and "Add …" for more. A kind without
      * entries is only its "Add …" button.
      *
      * An address has its fields in each of the card's other languages below it
      * (languages.js), for a bilingual card.
      *
-     * `record` is bound: the form's card, or one of its profiles. Field ids start with
-     * `prefix`, so that the card's and each profile's are distinct (the card's have none).
+     * `record` is bound: the form's card, or one of its other business cards. Field ids start
+     * with `prefix`, so that the card's and each business card's are distinct (the card's have
+     * none).
      */
     import { tick } from "svelte";
     import { Button, Select, SelectItem, TextInput } from "carbon-components-svelte";

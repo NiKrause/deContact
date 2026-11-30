@@ -35,18 +35,21 @@ test('a job title, a second language and another business card', async ({ browse
 			await arabic.getByLabel('First name').fill('أليس');
 			await expect(arabic.getByLabel('First name')).toHaveAttribute('lang', 'ar');
 
-			await page.getByTestId('add-profile').click();
-			const profile = page.getByTestId('profile');
-			await expect(profile.getByLabel('Name of this card (only you see it)')).toBeFocused();
+			await page.getByTestId('add-business-card').click();
+			const businessCard = page.getByTestId('business-card');
+			await expect(businessCard.getByLabel('Name of this card (only you see it)')).toBeFocused();
 			await page.keyboard.type('Le Space');
-			await profile.getByLabel('Organization (optional)').first().fill('Le Space UG');
-			await profile.getByLabel('Job title (optional)').first().fill('CTO');
-			await profile.getByRole('button', { name: 'Add phone' }).click();
-			await expect(profile.getByLabel('Phone 1', { exact: true })).toBeFocused();
+			await businessCard.getByLabel('Organization (optional)').first().fill('Le Space UG');
+			await businessCard.getByLabel('Job title (optional)').first().fill('CTO');
+			await businessCard.getByRole('button', { name: 'Add phone' }).click();
+			await expect(businessCard.getByLabel('Phone 1', { exact: true })).toBeFocused();
 			await page.keyboard.type('+49 341 7777');
 			// the design: Bold for her card, previewed with what she typed
 			const design = page.getByTestId('card-design');
-			await expect(design.getByTestId('card-design-classic')).toHaveAttribute('src', /^data:image\/svg\+xml/);
+			await expect(design.getByTestId('card-design-classic')).toHaveAttribute(
+				'src',
+				/^data:image\/svg\+xml/
+			);
 			await design.getByText('Bold', { exact: true }).click();
 			await expect(design.getByRole('radio', { name: /Bold/ })).toBeChecked();
 			await page.getByRole('button', { name: 'Update' }).click();
@@ -58,8 +61,12 @@ test('a job title, a second language and another business card', async ({ browse
 			// her business card, rendered: an image the browser could draw, with her name in it
 			const card = page.getByTestId('my-business-card');
 			await expect(card).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
-			await expect.poll(() => card.evaluate((image) => image.complete && image.naturalWidth)).toBeGreaterThan(0);
-			const svg = decodeURIComponent((await card.getAttribute('src')).replace('data:image/svg+xml;charset=utf-8,', ''));
+			await expect
+				.poll(() => card.evaluate((image) => image.complete && image.naturalWidth))
+				.toBeGreaterThan(0);
+			const svg = decodeURIComponent(
+				(await card.getAttribute('src')).replace('data:image/svg+xml;charset=utf-8,', '')
+			);
 			expect(svg).toContain('Alice Wolkenfabrik');
 			expect(svg).toContain('Managing director');
 			expect(svg).toContain('#002d9c');
@@ -77,9 +84,9 @@ test('a job title, a second language and another business card', async ({ browse
 				lang: 'en',
 				alt: { ar: { firstName: 'أليس' } }
 			});
-			expect(own.profiles).toEqual([
+			expect(own.businessCards).toEqual([
 				{
-					id: 'profile',
+					id: 'business-card',
 					name: 'Le Space',
 					organization: 'Le Space UG',
 					title: 'CTO',
@@ -115,7 +122,7 @@ test('a job title, a second language and another business card', async ({ browse
 				title: 'Managing director',
 				alt: { ar: { firstName: 'أليس' } }
 			});
-			expect(hers).not.toHaveProperty('profiles');
+			expect(hers).not.toHaveProperty('businessCards');
 			expect(JSON.stringify(hers)).not.toContain('Le Space');
 			expect(JSON.stringify(hers)).not.toContain('+49 341 7777');
 		});

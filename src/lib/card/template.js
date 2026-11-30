@@ -1,7 +1,7 @@
 /**
  * The design of a business card as the card carries it (docs/business-card-templates.md,
  * decisions 9 and 10): `template` on the card and on each of its other business cards
- * (profiles.js), inside the sealed part like every field.
+ * (business-cards.js), inside the sealed part like every field.
  *
  * - `{ v: 1, builtin: 'classic' }`: one of the app's own templates (card-template/builtins.js),
  *   by its id; a few bytes. An app that does not know the id shows its default.
@@ -23,7 +23,7 @@ const isRecord = (value) => value !== null && typeof value === 'object' && !Arra
 /**
  * A card's template, checked; undefined when it has none or none of a known form.
  *
- * @param {unknown} value the card's or a profile's `template`
+ * @param {unknown} value the card's or a business card's `template`
  * @returns {{ v: 1, builtin: string } | { v: 1, variants: string[] } | undefined}
  */
 export function templateOf(value) {

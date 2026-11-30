@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_PROFILES, cardForContact, cardToStore, cardWithProfile, editableCard, newProfile, problemsOfCard, profileOf, profilesOf } from './profiles.js';
+import { MAX_BUSINESS_CARDS, cardForContact, cardToStore, cardWithBusinessCard, editableCard, newBusinessCard, problemsOfCard, businessCardOf, businessCardsOf } from './business-cards.js';
 import { DEFAULT_CIRCLES, fieldsOf } from './circles.js';
 import { MAX_LENGTH, entriesOf } from './entries.js';
 
@@ -37,7 +37,7 @@ const alice = cardToStore({
 		{ network: 'github', handle: 'alice' },
 		{ network: 'website', handle: 'https://wolkenfabrik.example' }
 	],
-	profiles: [
+	businessCards: [
 		{
 			id: 'le-space',
 			name: 'Le Space (side job)',
@@ -53,11 +53,11 @@ const alice = cardToStore({
 	]
 });
 
-const leSpace = profileOf(alice, 'le-space');
+const leSpace = businessCardOf(alice, 'le-space');
 
-describe('profiles: one person, several working lives', () => {
+describe('businessCards: one person, several working lives', () => {
 	it('are saved with the card, each with its own organisation, title, photo and work entries', () => {
-		expect(alice.profiles).toHaveLength(1);
+		expect(alice.businessCards).toHaveLength(1);
 		expect(leSpace).toMatchObject({ id: 'le-space', name: 'Le Space (side job)', organization: 'Le Space UG', title: 'CTO', photo: COMPANY_PORTRAIT });
 		expect(leSpace.addresses[0]).toMatchObject({ city: 'Leipzig', alt: { en: { countryRegion: 'Germany' } } });
 		// the default card is as it was: an older app version reads it as before
@@ -65,66 +65,66 @@ describe('profiles: one person, several working lives', () => {
 		expect(alice).toMatchObject({ email: 'alice@home.example', street: 'Wolkenweg 1' });
 	});
 
-	it('a card without profiles has none, and saves without the key', () => {
-		expect(profilesOf({ firstName: 'Bob' })).toEqual([]);
-		expect(cardToStore({ firstName: 'Bob', profiles: [] })).not.toHaveProperty('profiles');
+	it('a card without businessCards has none, and saves without the key', () => {
+		expect(businessCardsOf({ firstName: 'Bob' })).toEqual([]);
+		expect(cardToStore({ firstName: 'Bob', businessCards: [] })).not.toHaveProperty('businessCards');
 	});
 
 	it('are read checked, whatever app wrote them', () => {
 		const card = {
 			lang: 'de',
-			profiles: [
+			businessCards: [
 				{ id: 'ok', organization: 'A'.repeat(MAX_LENGTH.organization + 5), photo: 'https://tracker.example/pixel.png' },
 				{ id: 'ok', organization: 'twice' },
 				{ id: 'Not An Id', organization: 'x' },
 				{ organization: 'no id' },
 				'not a record',
-				...Array.from({ length: MAX_PROFILES + 2 }, (_, i) => ({ id: `p${i}` }))
+				...Array.from({ length: MAX_BUSINESS_CARDS + 2 }, (_, i) => ({ id: `p${i}` }))
 			]
 		};
-		const profiles = profilesOf(card);
-		expect(profiles).toHaveLength(MAX_PROFILES);
-		expect(profiles[0].organization).toHaveLength(MAX_LENGTH.organization);
-		expect(profiles[0]).not.toHaveProperty('photo');
-		expect(profiles.map((it) => it.id)).toEqual(['ok', 'p0', 'p1', 'p2', 'p3']);
-		for (const value of [null, 1, 'x', { profiles: 'x' }, { profiles: [null] }]) expect(() => profilesOf(value)).not.toThrow();
+		const businessCards = businessCardsOf(card);
+		expect(businessCards).toHaveLength(MAX_BUSINESS_CARDS);
+		expect(businessCards[0].organization).toHaveLength(MAX_LENGTH.organization);
+		expect(businessCards[0]).not.toHaveProperty('photo');
+		expect(businessCards.map((it) => it.id)).toEqual(['ok', 'p0', 'p1', 'p2', 'p3']);
+		for (const value of [null, 1, 'x', { businessCards: 'x' }, { businessCards: [null] }]) expect(() => businessCardsOf(value)).not.toThrow();
 	});
 
-	it('a new profile gets an id none has', () => {
-		expect(newProfile([], 'Le Space').id).toBe('le-space');
-		expect(newProfile([{ id: 'le-space' }], 'Le Space!').id).toBe('le-space-2');
-		expect(newProfile([], 'Café Müller').id).toBe('cafe-muller');
-		expect(newProfile([], '王小明').id).toBe('profile');
-		expect(newProfile([], '')).toMatchObject({ id: 'profile', phones: [], title: '' });
+	it('a new businessCard gets an id none has', () => {
+		expect(newBusinessCard([], 'Le Space').id).toBe('le-space');
+		expect(newBusinessCard([{ id: 'le-space' }], 'Le Space!').id).toBe('le-space-2');
+		expect(newBusinessCard([], 'Café Müller').id).toBe('cafe-muller');
+		expect(newBusinessCard([], '王小明').id).toBe('business-card');
+		expect(newBusinessCard([], '')).toMatchObject({ id: 'business-card', phones: [], title: '' });
 	});
 
 	it('the form edits a copy of them', () => {
 		const form = editableCard(alice);
-		form.profiles[0].title = 'changed';
-		form.profiles[0].phones.push({ label: 'work', value: '1' });
-		expect(profileOf(alice, 'le-space').title).toBe('CTO');
-		expect(alice.profiles[0].phones).toHaveLength(1);
+		form.businessCards[0].title = 'changed';
+		form.businessCards[0].phones.push({ label: 'work', value: '1' });
+		expect(businessCardOf(alice, 'le-space').title).toBe('CTO');
+		expect(alice.businessCards[0].phones).toHaveLength(1);
 	});
 
-	it('problemsOfCard says what is over the limits, in a profile too', () => {
+	it('problemsOfCard says what is over the limits, in a businessCard too', () => {
 		const card = cardToStore({
 			...alice,
-			profiles: [
-				...alice.profiles,
+			businessCards: [
+				...alice.businessCards,
 				{ id: 'long', name: 'N'.repeat(41), title: 'T'.repeat(MAX_LENGTH.title + 1), alt: { en: { organization: 'O'.repeat(MAX_LENGTH.organization + 1) } } }
 			]
 		});
-		expect(problemsOfCard(card)).toEqual(['profiles.1.name', 'profiles.1.title', 'profiles.1.alt.en.organization']);
+		expect(problemsOfCard(card)).toEqual(['businessCards.1.name', 'businessCards.1.title', 'businessCards.1.alt.en.organization']);
 		expect(problemsOfCard(alice)).toEqual([]);
-		const many = cardToStore({ profiles: Array.from({ length: MAX_PROFILES + 1 }, (_, i) => ({ id: `p${i}` })) });
-		expect(problemsOfCard(many)).toEqual(['profiles']);
+		const many = cardToStore({ businessCards: Array.from({ length: MAX_BUSINESS_CARDS + 1 }, (_, i) => ({ id: `p${i}` })) });
+		expect(problemsOfCard(many)).toEqual(['businessCards']);
 	});
 });
 
-describe('the card a profile makes', () => {
-	const card = cardWithProfile(alice, leSpace);
+describe('the card a businessCard makes', () => {
+	const card = cardWithBusinessCard(alice, leSpace);
 
-	it('has the profile organisation, title, photo and work entries, the person and personal entries stay', () => {
+	it('has the businessCard organisation, title, photo and work entries, the person and personal entries stay', () => {
 		expect(card).toMatchObject({ firstName: 'Alice', lastName: 'Wolkenfabrik', organization: 'Le Space UG', title: 'CTO', photo: COMPANY_PORTRAIT });
 		expect(card.phones).toEqual([
 			{ label: 'work', value: '+49 341 7' },
@@ -133,7 +133,7 @@ describe('the card a profile makes', () => {
 		expect(card.emails.map((it) => it.value)).toEqual(['alice@le-space.example', 'alice@home.example']);
 		expect(card.addresses.map((it) => it.city)).toEqual(['Leipzig', 'Musterstadt']);
 		expect(card.addresses[1].street).toBe('Wolkenweg 1');
-		// the profile's website replaces the default one; GitHub is the person's
+		// the business card's website replaces the default one; GitHub is the person's
 		expect(card.social).toEqual([
 			{ network: 'website', handle: 'https://le-space.example' },
 			{ network: 'github', handle: 'alice' }
@@ -147,32 +147,32 @@ describe('the card a profile makes', () => {
 		}
 	});
 
-	it('keeps the name in other languages, and takes organisation and title in them from the profile', () => {
+	it('keeps the name in other languages, and takes organisation and title in them from the businessCard', () => {
 		expect(card.alt).toEqual({ ar: { firstName: 'أليس' }, en: { title: 'Chief technology officer' } });
 	});
 
 	it('without a photo of its own shows the person photo', () => {
-		const plain = cardWithProfile(alice, { ...leSpace, photo: undefined });
+		const plain = cardWithBusinessCard(alice, { ...leSpace, photo: undefined });
 		expect(plain.photo).toBe(PORTRAIT);
 	});
 });
 
 describe('our card as a contact gets it', () => {
-	it('never carries our profiles or their names', () => {
-		for (const options of [{}, { profile: 'le-space' }, { fields: fieldsOf(DEFAULT_CIRCLES, 'business') }, { profile: 'le-space', fields: fieldsOf(DEFAULT_CIRCLES, 'family') }]) {
+	it('never carries our businessCards or their names', () => {
+		for (const options of [{}, { businessCard: 'le-space' }, { fields: fieldsOf(DEFAULT_CIRCLES, 'business') }, { businessCard: 'le-space', fields: fieldsOf(DEFAULT_CIRCLES, 'family') }]) {
 			const card = cardForContact(alice, options);
-			expect(card).not.toHaveProperty('profiles');
+			expect(card).not.toHaveProperty('businessCards');
 			expect(JSON.stringify(card)).not.toContain('side job');
 		}
 	});
 
-	it('without a profile, or with one that is gone, is the default card', () => {
+	it('without a businessCard, or with one that is gone, is the default card', () => {
 		expect(cardForContact(alice, {})).toMatchObject({ organization: 'Wolkenfabrik GmbH', title: 'Geschäftsführerin' });
-		expect(cardForContact(alice, { profile: 'gone' })).toMatchObject({ organization: 'Wolkenfabrik GmbH' });
+		expect(cardForContact(alice, { businessCard: 'gone' })).toMatchObject({ organization: 'Wolkenfabrik GmbH' });
 	});
 
-	it('the profile first, then the circle: Business sees Le Space at work, nothing private', () => {
-		const card = cardForContact(alice, { profile: 'le-space', fields: fieldsOf(DEFAULT_CIRCLES, 'business') });
+	it('the businessCard first, then the circle: Business sees Le Space at work, nothing private', () => {
+		const card = cardForContact(alice, { businessCard: 'le-space', fields: fieldsOf(DEFAULT_CIRCLES, 'business') });
 		expect(card).toMatchObject({ organization: 'Le Space UG', title: 'CTO', photo: COMPANY_PORTRAIT });
 		expect(card.emails.map((it) => it.value)).toEqual(['alice@le-space.example']);
 		expect(card.addresses.map((it) => it.city)).toEqual(['Leipzig']);
@@ -187,7 +187,7 @@ describe('our card as a contact gets it', () => {
 	});
 
 	it('keeps what the app needs to work', () => {
-		expect(cardForContact(alice, { profile: 'le-space' })).toMatchObject({ sharedAddress: alice.sharedAddress, devices: alice.devices, owner: alice.owner });
+		expect(cardForContact(alice, { businessCard: 'le-space' })).toMatchObject({ sharedAddress: alice.sharedAddress, devices: alice.devices, owner: alice.owner });
 	});
 });
 
@@ -195,20 +195,29 @@ describe('the design a card carries (card/template.js)', () => {
 	const designed = cardToStore({
 		...alice,
 		template: { v: 1, builtin: 'classic' },
-		profiles: [{ ...alice.profiles[0], template: { v: 1, builtin: 'bold' } }, { id: 'plain', name: 'Plain', organization: 'Plain Ltd' }]
+		businessCards: [{ ...alice.businessCards[0], template: { v: 1, builtin: 'bold' } }, { id: 'plain', name: 'Plain', organization: 'Plain Ltd' }]
 	});
 
 	it('is saved checked, on the card and on each business card', () => {
 		expect(designed.template).toEqual({ v: 1, builtin: 'classic' });
-		expect(profileOf(designed, 'le-space').template).toEqual({ v: 1, builtin: 'bold' });
-		expect(profileOf(designed, 'plain')).not.toHaveProperty('template');
+		expect(businessCardOf(designed, 'le-space').template).toEqual({ v: 1, builtin: 'bold' });
+		expect(businessCardOf(designed, 'plain')).not.toHaveProperty('template');
 		expect(cardToStore({ ...alice, template: { v: 1, builtin: 'Not An Id' } })).not.toHaveProperty('template');
 	});
 
 	it('goes with the card to every contact, whatever their circle; a business card brings its own', () => {
 		expect(cardForContact(designed, { fields: fieldsOf(DEFAULT_CIRCLES, 'acquaintances') }).template).toEqual({ v: 1, builtin: 'classic' });
-		expect(cardForContact(designed, { profile: 'le-space' }).template).toEqual({ v: 1, builtin: 'bold' });
+		expect(cardForContact(designed, { businessCard: 'le-space' }).template).toEqual({ v: 1, builtin: 'bold' });
 		// a business card without a design of its own: the default card's
-		expect(cardForContact(designed, { profile: 'plain' }).template).toEqual({ v: 1, builtin: 'classic' });
+		expect(cardForContact(designed, { businessCard: 'plain' }).template).toEqual({ v: 1, builtin: 'classic' });
+	});
+});
+
+describe('the id of a new business card', () => {
+	it('is always one that business cards are read with', () => {
+		for (const name of ['', '王小明', 'Le Space', '!!!', 'x'.repeat(80)]) {
+			const card = cardToStore({ businessCards: [newBusinessCard([], name)] });
+			expect(businessCardsOf(card), name).toHaveLength(1);
+		}
 	});
 });

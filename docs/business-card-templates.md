@@ -32,7 +32,7 @@ phone number: a self-updating business card.
 1. Alice shows her code: her rendered card fills the screen behind the QR code.
 2. Bob scans it: Alice's card arrives with its template, and he sees it full screen.
 3. A touch shows the sheet to save and share, softly animated.
-4. Alice works for several companies and projects: each is a profile with its own card,
+4. Alice works for several companies and projects: each is a business card with its own card,
    template, title, addresses and photo; she chooses which one a code gives.
 
 ## Decisions
@@ -40,8 +40,8 @@ phone number: a self-updating business card.
 | #   | Decision                                                                                                                                                                         |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | A tap on the QR code still copies it, as today.                                                                                                                                  |
-| 2   | The card gets a **title** (job title), per profile; vCard `TITLE`.                                                                                                               |
-| 3   | A profile may have **its own photo** (e.g. a company portrait); without one it shows the person's photo.                                                                         |
+| 2   | The card gets a **title** (job title), per business card; vCard `TITLE`.                                                                                                         |
+| 3   | A business card may have **its own photo** (e.g. a company portrait); without one it shows the person's photo.                                                                   |
 | 4   | **Bilingual cards**: name, title, organisation and addresses may be kept in more languages, optionally; there is always a default.                                               |
 | 5   | Le Space's relays **pin the font catalogue** and keep users' **sealed own fonts**, with a quota per DID.                                                                         |
 | 6   | Fonts come from the relays over bitswap, and over the relays' HTTP `/ipfs/` endpoint when bitswap does not deliver; always checked against the CID.                              |
@@ -54,12 +54,12 @@ phone number: a self-updating business card.
 
 ## Data model
 
-Built in phase 1 (`card/entries.js`, `card/languages.js`, `card/profiles.js`).
+Built in phase 1 (`card/entries.js`, `card/languages.js`, `card/business-cards.js`).
 
 The card stays one document per contact (the access controller lets a contact write only
 `contactKey(their DID)`, `packages/orbitdb-access-controller-decontact/index.js`). The card
 as the owner saves it is her **default business card**, as before, with a title and other
-languages added; `profiles` holds her **other business cards**:
+languages added; `businessCards` holds her **other business cards**:
 
 ```js
 card = {
@@ -74,7 +74,7 @@ card = {
 	social, // as before (#109); an address may have `alt`
 	lang: 'de', // optional: the language of the values above
 	alt: { ar: { firstName, lastName, organization, title } }, // optional (decision 4)
-	profiles: [
+	businessCards: [
 		{
 			// optional: other business cards
 			id,
@@ -95,15 +95,15 @@ card = {
 - **Languages.** Every field has its default value; `alt.<lang>` holds the same field in
   another language, a field missing there falls back to the default. A placeholder without a
   language takes the default; one with a language (`dc-fn@ar`) takes that language.
-- **A contact never sees `profiles`.** The copy written into their book
-  (`profiles.js cardForContact`) is a plain card: the default card, or the one a profile
-  makes of it. A profile replaces the organisation, the title (and their other languages),
+- **A contact never sees `businessCards`.** The copy written into their book
+  (`business-cards.js cardForContact`) is a plain card: the default card, or the one a business card
+  makes of it. A business card replaces the organisation, the title (and their other languages),
   the photo if it has one, and the work entries: the phones, emails and addresses labelled
   _Work_ and the social profiles of the networks it names. The personal entries stay. Then
   the contact's circle applies. So every app version reads the copy as it reads any card,
-  and nothing needed migrating: a card without `profiles` is a default card.
+  and nothing needed migrating: a card without `businessCards` is a default card.
 - **Which card a contact gets.** Our document about a contact (`about.js`) holds the
-  profile they get (`profile: 'le-space'`) next to their circle; without one, the default
+  business card they get (`businessCard: 'le-space'`) next to their circle; without one, the default
   card. Choosing it in the app comes with phases 3 and 4.
 - **Circles** keep deciding which entries a contact sees. The title goes with the
   organisation, in every language: a circle that hides the organisation hides the title.
@@ -140,7 +140,7 @@ normal, viewable design with sample text in it.
 | `dc-tel-<label>`, `dc-email-<label>`      | the first phone or email with that label (`work`, `mobile`, …); without a label the first one          |
 | `dc-adr-<label>`, `dc-adr-<label>-<part>` | an address, formatted after its country, or one part (`street`, `postalCode`, `city`, `countryRegion`) |
 | `dc-social-<network>`                     | a profile (`linkedin`, `github`, `website`, …)                                                         |
-| `dc-photo`                                | the profile's or the person's photo                                                                    |
+| `dc-photo`                                | the business card's or the person's photo                                                              |
 | `dc-if-<field>`                           | a group shown only when the field has a value                                                          |
 | `…@<lang>`                                | the same, in that language                                                                             |
 
@@ -200,7 +200,7 @@ placeholder shows), `fill.js`, `render.js`, `builtins.js` and `builtin/*.svg`.
 ## Fonts
 
 **Subset by the sender.** Only the owner's own values are ever filled into her template,
-so her app subsets each font to exactly the characters her card shows (all profiles and
+so her app subsets each font to exactly the characters her card shows (all business cards and
 languages a contact gets, and the fixed text of the template). The subset travels in the
 card; the reader never needs anything else.
 
@@ -249,7 +249,7 @@ text survive. Safari and Firefox are still to be checked.
 The template is a field of the card, inside its sealed part. Nothing new is in the clear,
 the access controller and the relays stay as they are, the card reaches a contact who is
 offline through the relay, and whoever opens an invitation link gets the template with the
-card. A card with a photo, a profile photo and a template stays below about 200 KB sealed,
+card. A card with a photo, a business card photo and a template stays below about 200 KB sealed,
 far from the 4 MiB libp2p accepts. Each change of the card writes the template again into
 every book it goes to, like the photo today; the limits keep that small.
 
@@ -262,7 +262,7 @@ that it scans as well as before. A tap on the code copies it, as today (decision
 other business cards, _Business card for this code_ chooses the one whoever opens it gets;
 like the circle, the choice stays on this device, with the token, not in the link
 (`contact-messages.js`), and is kept for them when they open it
-(`p2p-operations.js profileForNewContact`). On a phone the dialog fills the screen already;
+(`p2p-operations.js businessCardForNewContact`). On a phone the dialog fills the screen already;
 the options stay below the code.
 
 **Bob: the card, full screen** (`CardViewer.svelte`, built in phase 3), right after the
@@ -283,11 +283,11 @@ invitation and from a contact's page.
   browser cannot share files, the picture is downloaded), _Save to my contacts (vCard)_, the
   card's languages to switch between, _Close_. Escape puts the sheet away, then closes; a
   close button is always there.
-- **Which business card a contact gets** is chosen on their page (`ContactProfile.svelte`),
+- **Which business card a contact gets** is chosen on their page (`ContactBusinessCard.svelte`),
   next to their circle; the card is written into their book again at once. A contact removed
   who keeps our card keeps it too (`about.js circleOnly`).
 
-**Alice: My card → Design.** Per profile: a template from the app's own (three to five), an
+**Alice: My card → Design.** Per business card: a template from the app's own (three to five), an
 imported SVG, or one made from a photo (later, see below). A live preview with her own
 data in both orientations and every language warns when a text does not fit.
 
@@ -384,25 +384,25 @@ setting for the domain are set by Nico.
 
 ## Phases and the 0.6 release
 
-| Phase | Content                                                                                                                    | In 0.6       |
-| ----- | -------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                         | yes          |
-| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                               | yes          |
-| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                       | yes          |
-| 3     | ✅ Transport in the card, circles and profiles per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
-| 4     | ✅ Show my code with the card behind it, profile choice                                                                    | yes          |
-| 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                      | yes          |
-| 6     | SVG import with binding by value and by tap                                                                                | yes          |
-| 7     | The new domain and the move of users                                                                                       | yes          |
-| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                             | needed for 5 |
-| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                               | after 0.6    |
+| Phase | Content                                                                                                                          | In 0.6       |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 0     | ✅ Unicode: NFC and cutting at grapheme boundaries in `entries.js`                                                               | yes          |
+| 1     | ✅ Data model and form: `title`, other business cards with their own photo, languages; vCard                                     | yes          |
+| 2     | ✅ Renderer (`card-template/`), the app's own templates, the card on My card, the design in the form                             | yes          |
+| 3     | ✅ Transport in the card, circles and business cards per contact, Bob's full-screen view and sheet, the card on a contact's page | yes          |
+| 4     | ✅ Show my code with the card behind it, business card choice                                                                    | yes          |
+| 5     | Fonts: HarfBuzz and the policy change, the Noto catalogue over IPFS, own fonts sealed                                            | yes          |
+| 6     | SVG import with binding by value and by tap                                                                                      | yes          |
+| 7     | The new domain and the move of users                                                                                             | yes          |
+| 8     | Relays: pin the catalogue, keep sealed fonts with a quota (orbitdb-relay, not this repository)                                   | needed for 5 |
+| 9     | Template from a photo with AI; vertical text; Apple and Google Wallet passes                                                     | after 0.6    |
 
 ## Tests
 
 - Unit (Vitest): the cleaner against hostile SVGs, filling, empty fields, languages and
-  their default, name order, address formats, cutting at graphemes, profile and circle
-  filtering, migration of a card without profiles, the subset's characters.
-- Browser (Playwright, as `tests/`): Alice shares a code from a profile, Bob sees the card
+  their default, name order, address formats, cutting at graphemes, business card and circle
+  filtering, migration of a card without business cards, the subset's characters.
+- Browser (Playwright, as `tests/`): Alice shares a code from a business card, Bob sees the card
   full screen in both phone orientations, the sheet, an update of Alice's address redrawn
   on Bob's side; a matrix of samples in every script compared as pictures; the screen tour
   gets the new screens.
@@ -428,10 +428,10 @@ Agreed with the work on the invitation form (#183) and on installing on an iPhon
    #183 is in.
 5. `data-testid="inviter-card"` stays; `tests/helpers/policy.js` closes the card viewer for
    every spec that does not keep it open.
-6. In the code, `profiles` are a person's other business cards, while in `entries.js` a
-   profile is a social profile. **Open for Nico:** rename the business cards in the code
-   (`profiles.js`, `about.profile`, `setProfile`, `ContactProfile.svelte`, the token field)
-   before the pull request, while nothing is released.
+6. In the code, the other business cards were called `profiles`, while in `entries.js` a
+   profile is a social profile. Renamed with Nico's word (2026-11-30): `business-cards.js`,
+   `card.businessCards`, `about.businessCard`, `setBusinessCard`,
+   `ContactBusinessCard.svelte`, the token's `businessCard`.
 
 This branch touches next: `csp.js`, `csp.spec.js`, `tests/Csp.spec.js`, the CSP section of
 `how-it-works.md`, `package.json` and the lockfile (HarfBuzz), `src/lib/card-template/`, a new
@@ -446,4 +446,4 @@ invitation form's fields, and merges `main` again before its pull request.
 - **Open**: how users move to the new domain (above), and which domain.
 - **Open**: does orbitdb-relay serve `/ipfs/<cid>` over HTTPS for blocks it holds, and how
   large may the quota per DID be?
-- **Open**: may a contact get several profiles at once, or one at a time?
+- **Open**: may a contact get several business cards at once, or one at a time?

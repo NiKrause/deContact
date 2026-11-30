@@ -415,12 +415,12 @@ describe('invitation link tokens', () => {
 	it('keeps the circle and the business card chosen for it on this device, not in the link (docs/business-card-templates.md)', async () => {
 		const store = createOnboardingTokenStore(memoryStorage());
 		const token = await createOnboardingToken(alice.signer, { now });
-		store.issued({ ...token, circle: 'business', profile: 'le-space' }, now);
+		store.issued({ ...token, circle: 'business', businessCard: 'le-space' }, now);
 		expect(token.text).not.toContain('le-space');
-		expect(await redeemOnboardingToken(token.text, { inviter: alice.did, invitee: bob.did, store, now })).toEqual({ ok: true, twoWay: true, circle: 'business', profile: 'le-space', expiresAt: token.expiresAt });
+		expect(await redeemOnboardingToken(token.text, { inviter: alice.did, invitee: bob.did, store, now })).toEqual({ ok: true, twoWay: true, circle: 'business', businessCard: 'le-space', expiresAt: token.expiresAt });
 		const plain = await createOnboardingToken(alice.signer, { now });
 		store.issued(plain, now);
-		expect(await redeemOnboardingToken(plain.text, { inviter: alice.did, invitee: carol.did, store, now })).not.toHaveProperty('profile', expect.anything());
+		expect(await redeemOnboardingToken(plain.text, { inviter: alice.did, invitee: carol.did, store, now })).not.toHaveProperty('businessCard', expect.anything());
 	});
 
 	it('says whether a two-way exchange is allowed, on by default', async () => {

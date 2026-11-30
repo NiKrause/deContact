@@ -39,11 +39,11 @@ import { t } from "#lib/i18n/index.js";
 import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOrbitDB.js";
 import AddressBookAccessController, { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { sealedBook } from "../encryption/sealed-book.js";
-import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withProfile, withWithheld } from "#lib/card/about.js";
+import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withWithheld } from "#lib/card/about.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
-import { cardForContact } from "#lib/card/profiles.js";
+import { cardForContact } from "#lib/card/business-cards.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
     REQUEST_ADDRESS,
@@ -537,7 +537,7 @@ async function answerRequest(request) {
             })
             // the circle chosen for the code (#100) and the business card, before our card goes to them
             await circleForNewContact(sender, redeemed.circle)
-            await profileForNewContact(sender, redeemed.profile)
+            await businessCardForNewContact(sender, redeemed.businessCard)
             // two-way exchange (#86): the invitation they asked for, in case they share their card
             if (twoWay) await sendInvitation(sender, request.onBoardingToken)
             // the notice is "<name> has your business card" (ExchangeNotices.svelte), once per link
@@ -992,7 +992,7 @@ async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, 
     const data = { sharedAddress: _dbMyAddressBook.address, invitation: await invite(recipient) }
     const card = ownCard()
     const about = _aboutContact?.get(recipient)
-    const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), profile: about?.profile })
+    const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), businessCard: about?.businessCard })
     const photo = await requestPhotoOf(from)
     return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, resentOf }, { now })
 }
@@ -1029,16 +1029,16 @@ function onboardingTokens() {
  * A one-time token for our invitation link (QR code): the first person who opens the link
  * gets our contact data without us confirming; later or after 24 hours we are asked.
  *
- * @param {{ twoWay?: boolean, circle?: string, profile?: string }} options twoWay: whether they may share
+ * @param {{ twoWay?: boolean, circle?: string, businessCard?: string }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
- *   whole card; profile: the business card they get (profiles.js), '' the default one; both
+ *   whole card; businessCard: the business card they get (business-cards.js), '' the default one; both
  *   kept on this device, not in the link
  * @returns {Promise<string>}
  */
-export async function issueOnboardingToken({ twoWay = true, circle, profile } = {}) {
+export async function issueOnboardingToken({ twoWay = true, circle, businessCard } = {}) {
     const token = await createOnboardingToken(await signer(), { twoWay })
-    onboardingTokens().issued({ ...token, circle, profile })
+    onboardingTokens().issued({ ...token, circle, businessCard })
     return token.text
 }
 
@@ -1694,18 +1694,18 @@ async function circleForNewContact(did, circle) {
 }
 
 /**
- * The business card of somebody who opened our code (profiles.js): the one chosen for it;
+ * The business card of somebody who opened our code (business-cards.js): the one chosen for it;
  * '' or none: the default card. One they already get stays.
  *
  * @param {string} did
- * @param {string} [profile]
+ * @param {string} [business card]
  */
-async function profileForNewContact(did, profile) {
+async function businessCardForNewContact(did, businessCard) {
     const about = _aboutContact?.get(did)
-    if (about?.profile !== undefined || !profile) return
-    await _dbMyAddressBook.put(withProfile(about, did, profile))
+    if (about?.businessCard !== undefined || !businessCard) return
+    await _dbMyAddressBook.put(withBusinessCard(about, did, businessCard))
     await getAddressRecords()
-    console.log(`${did} gets our business card ${profile}`)
+    console.log(`${did} gets our business card ${businessCard}`)
 }
 
 /**
@@ -1744,19 +1744,19 @@ export async function setCircle(did, circle) {
 }
 
 /**
- * The business card a contact gets (profiles.js), in our document about them: our card is
+ * The business card a contact gets (business-cards.js), in our document about them: our card is
  * written into their book again at once, as that business card makes it. Undefined: our
  * default card.
  *
  * @param {string} did the contact
- * @param {string | undefined} profile the id of one of our other business cards
+ * @param {string | undefined} business card the id of one of our other business cards
  */
-export async function setProfile(did, profile) {
-    await _dbMyAddressBook.put(withProfile(_aboutContact?.get(did), did, profile))
+export async function setBusinessCard(did, businessCard) {
+    await _dbMyAddressBook.put(withBusinessCard(_aboutContact?.get(did), did, businessCard))
     await getAddressRecords()
     const card = ownCard()
     if (card) await writeMyCardIntoFollowedBooks(card, { only: did })
-    notify(t('notify.profileChanged'))
+    notify(t('notify.businessCardChanged'))
 }
 
 /**
@@ -1766,9 +1766,9 @@ export async function setProfile(did, profile) {
 function cardFor(ownCard, invitation, bookOwner) {
     const me = _orbitdb?.identity?.id
     const about = _aboutContact?.get(bookOwner)
-    // the profile chosen for them and what their circle shows; never our other profiles
+    // the business card chosen for them and what their circle shows; never our other business cards
     // eslint-disable-next-line no-unused-vars
-    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), profile: about?.profile })
+    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: about?.businessCard })
     return { ...card, _id: contactKey(me), owner: me, invitation }
 }
 

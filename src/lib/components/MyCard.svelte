@@ -20,7 +20,7 @@
     import PhotoCrop from "./PhotoCrop.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { ownCardOf } from "#lib/card/own.js";
-    import { cardWithProfile, profilesOf } from "#lib/card/profiles.js";
+    import { cardWithBusinessCard, businessCardsOf } from "#lib/card/business-cards.js";
     import BusinessCard from "./BusinessCard.svelte";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
@@ -36,8 +36,8 @@
     const entries = $derived(entriesOf(card));
     /** under the name: the job title, the organisation and the city of the first address */
     const sub = $derived([entries.title, entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
-    /** our other business cards (profiles.js), by the names we gave them */
-    const others = $derived(profilesOf(card).map((profile, i) => profile.name || profile.organization || $_("form.profiles.untitled", { n: i + 1 })));
+    /** our other business cards (business-cards.js), by the names we gave them */
+    const others = $derived(businessCardsOf(card).map((businessCard, i) => businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })));
 
     /** @type {HTMLInputElement | undefined} */
     let photoInput = $state();
@@ -113,8 +113,8 @@
         {#if others.length}
             <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
             <div class="other-cards">
-                {#each profilesOf(card) as profile (profile.id)}
-                    <BusinessCard card={cardWithProfile(card, profile)} size="small" testid="my-other-business-card" />
+                {#each businessCardsOf(card) as businessCard (businessCard.id)}
+                    <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
                 {/each}
             </div>
         {/if}

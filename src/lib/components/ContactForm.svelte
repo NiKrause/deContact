@@ -3,16 +3,16 @@
      * @component The card form (#109): our own card under My card, and a contact added by hand
      * under Contacts. It shows what is filled in, plus a button to add more: the name, an
      * optional organisation, then each kind with entries (phones, emails, addresses, social
-     * profiles), each entry with its label, and "Add …" for more. A kind without entries is
+     * business cards), each entry with its label, and "Add …" for more. A kind without entries is
      * only its "Add …" button. Nothing is deleted before saving.
      *
-     * The form edits `selectedAddr`, a copy with the entries of #109 (profiles.js
+     * The form edits `selectedAddr`, a copy with the entries of #109 (business-cards.js
      * editableCard); saving writes them, and the first email and address again for older app
      * versions (entries.js withEntries). A field over its length is marked, and a card over
      * the limits is not saved.
      *
      * Our own card also has a job title, other languages for a bilingual business card
-     * (languages.js) and other business cards, one per company or project (profiles.js), each
+     * (languages.js) and other business cards, one per company or project (business-cards.js), each
      * with its own organisation, title, photo and work entries (EntriesEditor.svelte).
      */
     import { tick } from "svelte";
@@ -27,7 +27,7 @@
     import PhotoCrop from "./PhotoCrop.svelte";
     import { MAX_LENGTH } from "#lib/card/entries.js";
     import { LANGUAGE_CHOICES, MAX_LANGUAGES, languageName, languagesIn } from "#lib/card/languages.js";
-    import { MAX_PROFILE_NAME, MAX_PROFILES, cardWithProfile, newProfile } from "#lib/card/profiles.js";
+    import { MAX_BUSINESS_CARD_NAME, MAX_BUSINESS_CARDS, cardWithBusinessCard, newBusinessCard } from "#lib/card/business-cards.js";
     import { lengthOf } from "#lib/card/text.js";
     import { _, language } from "#lib/i18n/index.js";
 
@@ -73,7 +73,7 @@
     function usePhoto(photo) {
         cropping = undefined;
         if (photoFor < 0) $selectedAddr = { ...$selectedAddr, photo };
-        else $selectedAddr = { ...$selectedAddr, profiles: $selectedAddr.profiles.map((profile, i) => (i === photoFor ? { ...profile, photo } : profile)) };
+        else $selectedAddr = { ...$selectedAddr, businessCards: $selectedAddr.businessCards.map((businessCard, i) => (i === photoFor ? { ...businessCard, photo } : businessCard)) };
     }
     function photoFailed(error) {
         console.log("could not use the photo:", error?.message);
@@ -113,7 +113,7 @@
             ...$selectedAddr,
             alt: without($selectedAddr.alt),
             addresses: addresses($selectedAddr.addresses),
-            profiles: ($selectedAddr.profiles ?? []).map((profile) => ({ ...profile, alt: without(profile.alt), addresses: addresses(profile.addresses) }))
+            businessCards: ($selectedAddr.businessCards ?? []).map((businessCard) => ({ ...businessCard, alt: without(businessCard.alt), addresses: addresses(businessCard.addresses) }))
         };
     }
     /** a field of the card or of one of its business cards in another language, typed */
@@ -123,29 +123,29 @@
         return { ...record, alt };
     }
     const setCardAlt = (tag, field, value) => ($selectedAddr = altOfRecord($selectedAddr, tag, field, value));
-    function setProfileAlt(index, tag, field, value) {
-        $selectedAddr = { ...$selectedAddr, profiles: $selectedAddr.profiles.map((profile, i) => (i === index ? altOfRecord(profile, tag, field, value) : profile)) };
+    function setBusinessCardAlt(index, tag, field, value) {
+        $selectedAddr = { ...$selectedAddr, businessCards: $selectedAddr.businessCards.map((businessCard, i) => (i === index ? altOfRecord(businessCard, tag, field, value) : businessCard)) };
     }
     const altValue = (record, tag, field) => record?.alt?.[tag]?.[field] ?? "";
 
-    /** other business cards: only on our own card (profiles.js) */
-    const profiles = $derived(Array.isArray($selectedAddr.profiles) ? $selectedAddr.profiles : []);
-    async function addProfile() {
-        if (profiles.length >= MAX_PROFILES) return;
-        $selectedAddr = { ...$selectedAddr, profiles: [...profiles, newProfile(profiles)] };
+    /** other business cards: only on our own card (business-cards.js) */
+    const businessCards = $derived(Array.isArray($selectedAddr.businessCards) ? $selectedAddr.businessCards : []);
+    async function addBusinessCard() {
+        if (businessCards.length >= MAX_BUSINESS_CARDS) return;
+        $selectedAddr = { ...$selectedAddr, businessCards: [...businessCards, newBusinessCard(businessCards)] };
         await tick();
-        document.getElementById(`profile-${profiles.length - 1}-name`)?.focus();
+        document.getElementById(`business-card-${businessCards.length - 1}-name`)?.focus();
     }
-    function removeProfile(index) {
-        $selectedAddr = { ...$selectedAddr, profiles: profiles.filter((_, i) => i !== index) };
+    function removeBusinessCard(index) {
+        $selectedAddr = { ...$selectedAddr, businessCards: businessCards.filter((_, i) => i !== index) };
     }
-    function removeProfilePhoto(index) {
+    function removeBusinessCardPhoto(index) {
         $selectedAddr = {
             ...$selectedAddr,
-            profiles: profiles.map((profile, i) => {
-                if (i !== index) return profile;
+            businessCards: businessCards.map((businessCard, i) => {
+                if (i !== index) return businessCard;
                 // eslint-disable-next-line no-unused-vars
-                const { photo, ...rest } = profile;
+                const { photo, ...rest } = businessCard;
                 return rest;
             })
         };
@@ -230,33 +230,33 @@
     {/if}
 
     {#if $selectedAddr.own}
-        <!-- other business cards, one per company or project (profiles.js) -->
-        <fieldset class="section" data-testid="card-profiles">
-            <legend class="bx--label">{$_("form.profiles.legend")}</legend>
-            <p class="help">{$_("form.profiles.help")}</p>
-            {#each profiles as profile, p (profile.id)}
-                <fieldset class="profile" data-testid="profile">
-                    <legend class="profile-name">{profile.name || $_("form.profiles.untitled", { n: p + 1 })}</legend>
+        <!-- other business cards, one per company or project (business-cards.js) -->
+        <fieldset class="section" data-testid="card-business-cards">
+            <legend class="bx--label">{$_("form.businessCards.legend")}</legend>
+            <p class="help">{$_("form.businessCards.help")}</p>
+            {#each businessCards as businessCard, p (businessCard.id)}
+                <fieldset class="businessCard" data-testid="business-card">
+                    <legend class="businessCard-name">{businessCard.name || $_("form.businessCards.untitled", { n: p + 1 })}</legend>
                     <div class="heading">
-                        <TextInput id="profile-{p}-name" size="xl" labelText={$_("form.profiles.name")} placeholder={$_("form.profiles.namePlaceholder")} autocomplete="off"
-                                   invalid={tooLong(profile.name, MAX_PROFILE_NAME)} invalidText={$_("form.tooLong", { max: MAX_PROFILE_NAME })}
-                                   bind:value={$selectedAddr.profiles[p].name} />
-                        <Button kind="ghost" icon={Close} iconDescription={$_("form.profiles.remove")} tooltipPosition="left" on:click={() => removeProfile(p)} />
+                        <TextInput id="business-card-{p}-name" size="xl" labelText={$_("form.businessCards.name")} placeholder={$_("form.businessCards.namePlaceholder")} autocomplete="off"
+                                   invalid={tooLong(businessCard.name, MAX_BUSINESS_CARD_NAME)} invalidText={$_("form.tooLong", { max: MAX_BUSINESS_CARD_NAME })}
+                                   bind:value={$selectedAddr.businessCards[p].name} />
+                        <Button kind="ghost" icon={Close} iconDescription={$_("form.businessCards.remove")} tooltipPosition="left" on:click={() => removeBusinessCard(p)} />
                     </div>
                     <div class="photo">
-                        <ContactPhoto photo={profile.photo ?? $selectedAddr.photo} size={64} alt={$_("form.photo")} testid="profile-{p}-photo" />
+                        <ContactPhoto photo={businessCard.photo ?? $selectedAddr.photo} size={64} alt={$_("form.photo")} testid="business-card-{p}-photo" />
                         <Button kind="tertiary" size="sm" disabled={Boolean(cropping)} on:click={() => pickPhoto(p)}>{$_("form.choosePhoto")}</Button>
-                        {#if profile.photo}
-                            <Button kind="ghost" size="sm" on:click={() => removeProfilePhoto(p)}>{$_("form.removePhoto")}</Button>
+                        {#if businessCard.photo}
+                            <Button kind="ghost" size="sm" on:click={() => removeBusinessCardPhoto(p)}>{$_("form.removePhoto")}</Button>
                         {/if}
                     </div>
                     <div class="pair">
                         <TextInput size="xl" labelText={$_("form.organization")} autocomplete="off"
-                                   invalid={tooLong(profile.organization, MAX_LENGTH.organization)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.organization })}
-                                   bind:value={$selectedAddr.profiles[p].organization} />
+                                   invalid={tooLong(businessCard.organization, MAX_LENGTH.organization)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.organization })}
+                                   bind:value={$selectedAddr.businessCards[p].organization} />
                         <TextInput size="xl" labelText={$_("form.title")} autocomplete="off"
-                                   invalid={tooLong(profile.title, MAX_LENGTH.title)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.title })}
-                                   bind:value={$selectedAddr.profiles[p].title} />
+                                   invalid={tooLong(businessCard.title, MAX_LENGTH.title)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.title })}
+                                   bind:value={$selectedAddr.businessCards[p].title} />
                     </div>
                     {#each languages as tag (tag)}
                         <fieldset class="in-language">
@@ -264,20 +264,20 @@
                             <div class="pair">
                                 {#each [["organization", "form.organization"], ["title", "form.title"]] as [field, text] (field)}
                                     <TextInput size="xl" labelText={$_(text)} lang={tag} dir="auto" autocomplete="off"
-                                               value={altValue(profile, tag, field)}
-                                               invalid={tooLong(altValue(profile, tag, field), MAX_LENGTH[field])} invalidText={$_("form.tooLong", { max: MAX_LENGTH[field] })}
-                                               on:input={(event) => setProfileAlt(p, tag, field, event.detail)} />
+                                               value={altValue(businessCard, tag, field)}
+                                               invalid={tooLong(altValue(businessCard, tag, field), MAX_LENGTH[field])} invalidText={$_("form.tooLong", { max: MAX_LENGTH[field] })}
+                                               on:input={(event) => setBusinessCardAlt(p, tag, field, event.detail)} />
                                 {/each}
                             </div>
                         </fieldset>
                     {/each}
-                    <EntriesEditor bind:record={$selectedAddr.profiles[p]} prefix="profile-{p}-" {languages} languageName={nameOf} />
-                    <DesignPicker card={cardWithProfile($selectedAddr, profile)} template={profile.template ?? $selectedAddr.template} name="design-profile-{p}" testid="profile-{p}-design"
-                                  onchange={(template) => ($selectedAddr = { ...$selectedAddr, profiles: profiles.map((it, i) => (i === p ? { ...it, template } : it)) })} />
+                    <EntriesEditor bind:record={$selectedAddr.businessCards[p]} prefix="business-card-{p}-" {languages} languageName={nameOf} />
+                    <DesignPicker card={cardWithBusinessCard($selectedAddr, businessCard)} template={businessCard.template ?? $selectedAddr.template} name="design-business-card-{p}" testid="business-card-{p}-design"
+                                  onchange={(template) => ($selectedAddr = { ...$selectedAddr, businessCards: businessCards.map((it, i) => (i === p ? { ...it, template } : it)) })} />
                 </fieldset>
             {/each}
-            {#if profiles.length < MAX_PROFILES}
-                <div><Button kind="ghost" icon={Add} on:click={addProfile} data-testid="add-profile">{$_("form.profiles.add")}</Button></div>
+            {#if businessCards.length < MAX_BUSINESS_CARDS}
+                <div><Button kind="ghost" icon={Add} on:click={addBusinessCard} data-testid="add-business-card">{$_("form.businessCards.add")}</Button></div>
             {/if}
         </fieldset>
     {/if}
@@ -330,7 +330,7 @@
     }
     .section,
     .in-language,
-    .profile {
+    .businessCard {
         display: flex;
         flex-direction: column;
         gap: 1rem;
@@ -346,11 +346,11 @@
         padding-inline-start: 1rem;
         border-inline-start: 2px solid var(--cds-border-subtle-01, #c6c6c6);
     }
-    .profile {
+    .businessCard {
         padding: 1rem;
         background: var(--cds-layer-01, #f4f4f4);
     }
-    .profile-name {
+    .businessCard-name {
         font-weight: 600;
         padding: 0;
     }

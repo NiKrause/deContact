@@ -2,7 +2,7 @@ import {notify, sha256} from "./utils/utils.js";
 import { ensureOwnDevice, removeContact, writeMyCardIntoFollowedBooks } from "./lib/network/p2p-operations.js";
 import { t } from "#lib/i18n/index.js";
 import { entriesOf } from "#lib/card/entries.js";
-import { cardToStore, editableCard, problemsOfCard } from "#lib/card/profiles.js";
+import { cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
 import { ownCardOf } from "#lib/card/own.js";
 import {
     myAddressBook,
@@ -96,8 +96,8 @@ function typedIn(card) {
 }
 
 /**
- * The form's card as it is saved (profiles.js cardToStore: entries.js withEntries and the
- * profiles), or undefined: a field is too long or a kind has too many entries. The form
+ * The form's card as it is saved (business-cards.js cardToStore: entries.js withEntries and the
+ * business cards), or undefined: a field is too long or a kind has too many entries. The form
  * marks the field; a notice says why (#109).
  */
 function cardToSave() {

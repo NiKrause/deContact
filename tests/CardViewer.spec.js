@@ -41,10 +41,10 @@ test('a business card on the whole screen, turning with the phone, with its shee
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
 			await page.getByLabel('Job title (optional)').fill('Managing director');
 			await page.getByTestId('card-design').getByText('Bold', { exact: true }).click();
-			await page.getByTestId('add-profile').click();
-			const profile = page.getByTestId('profile');
-			await profile.getByLabel('Name of this card (only you see it)').fill('Le Space');
-			await profile.getByLabel('Organization (optional)').first().fill('Le Space UG');
+			await page.getByTestId('add-business-card').click();
+			const businessCard = page.getByTestId('business-card');
+			await businessCard.getByLabel('Name of this card (only you see it)').fill('Le Space');
+			await businessCard.getByLabel('Organization (optional)').first().fill('Le Space UG');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
 		});
@@ -128,7 +128,7 @@ test('a business card on the whole screen, turning with the phone, with its shee
 		await test.step('Alice gives Bob her business card of Le Space', async () => {
 			await openContact(alice.page, people.bob.last);
 			await alice.page
-				.getByTestId('contact-profile')
+				.getByTestId('contact-business-card-choice')
 				.getByLabel('Business card they get')
 				.selectOption({ label: 'Le Space' });
 			await expect(
@@ -138,14 +138,14 @@ test('a business card on the whole screen, turning with the phone, with its shee
 				.poll(async () => (await hersAtBob(bob, alice.did))?.organization, { timeout: 120000 })
 				.toBe('Le Space UG');
 			const hers = await hersAtBob(bob, alice.did);
-			expect(hers).not.toHaveProperty('profiles');
+			expect(hers).not.toHaveProperty('businessCards');
 			expect(JSON.stringify(hers)).not.toContain('Wolkenfabrik GmbH');
 		});
 
 		await test.step("Alice changes her design to Classic: on Bob's upright phone her card is turned", async () => {
 			// back to her main card, whose design she changes
 			await alice.page
-				.getByTestId('contact-profile')
+				.getByTestId('contact-business-card-choice')
 				.getByLabel('Business card they get')
 				.selectOption({ label: 'Wolkenfabrik GmbH' });
 			await editMyCard(alice.page);
@@ -187,11 +187,11 @@ test('show my code: the business card behind it, and a business card chosen for 
 			const { page } = alice;
 			await editMyCard(page);
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
-			await page.getByTestId('add-profile').click();
-			const profile = page.getByTestId('profile');
-			await profile.getByLabel('Name of this card (only you see it)').fill('Le Space');
-			await profile.getByLabel('Organization (optional)').first().fill('Le Space UG');
-			await profile.getByLabel('Job title (optional)').first().fill('CTO');
+			await page.getByTestId('add-business-card').click();
+			const businessCard = page.getByTestId('business-card');
+			await businessCard.getByLabel('Name of this card (only you see it)').fill('Le Space');
+			await businessCard.getByLabel('Organization (optional)').first().fill('Le Space UG');
+			await businessCard.getByLabel('Job title (optional)').first().fill('CTO');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
 		});
@@ -217,7 +217,7 @@ test('show my code: the business card behind it, and a business card chosen for 
 		});
 
 		await test.step('Bob opens the code for Le Space: he gets that business card', async () => {
-			bob = await openLink(browser, await invitationLink(alice.page, { profile: 'Le Space' }));
+			bob = await openLink(browser, await invitationLink(alice.page, { businessCard: 'Le Space' }));
 			await fillOnboardingCard(bob.page, people.bob);
 			await bob.page
 				.getByRole('button', { name: `Save and share with ${people.alice.first}` })
@@ -231,8 +231,8 @@ test('show my code: the business card behind it, and a business card chosen for 
 				.toContain(people.bob.last);
 			await openContact(alice.page, people.bob.last);
 			await expect(
-				alice.page.getByTestId('contact-profile').getByLabel('Business card they get')
-			).toHaveValue('profile');
+				alice.page.getByTestId('contact-business-card-choice').getByLabel('Business card they get')
+			).toHaveValue('business-card');
 		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);

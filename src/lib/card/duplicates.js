@@ -94,12 +94,12 @@ export function onlyOn(card, other) {
 export function mergedAbout(kept, other, did, { carried = '', now = Date.now(), key = newAboutKey } = {}) {
     const notes = [kept?.note, other?.note, carried].map((note) => (typeof note === 'string' ? note.trim() : '')).filter(Boolean)
     const circle = kept?.circle ?? other?.circle
-    // the business card they get (profiles.js) goes along like the circle
-    const profile = kept?.profile ?? other?.profile
-    if (notes.length === 0 && circle === undefined && profile === undefined) return undefined
+    // the business card they get (business-cards.js) goes along like the circle
+    const businessCard = kept?.businessCard ?? other?.businessCard
+    if (notes.length === 0 && circle === undefined && businessCard === undefined) return undefined
     const next = { ...kept, _id: kept?._id ?? key(), about: did, changedAt: now }
     if (notes.length > 0) next.note = cut(notes.join('\n\n'), MAX_NOTE_LENGTH)
     if (circle !== undefined) next.circle = circle
-    if (profile !== undefined) next.profile = profile
+    if (businessCard !== undefined) next.businessCard = businessCard
     return next
 }

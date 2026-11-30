@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_NOTE_LENGTH, aboutContacts, circleOnly, isAbout, isWithheld, newAboutKey, noteOf, withNote, withProfile, withWithheld } from './about.js';
+import { MAX_NOTE_LENGTH, aboutContacts, circleOnly, isAbout, isWithheld, newAboutKey, noteOf, withNote, withBusinessCard, withWithheld } from './about.js';
 
 const bob = 'did:key:z6MkBob';
 const carol = 'did:key:z6MkCarol';
@@ -71,9 +71,9 @@ describe('a contact removed who keeps our card', () => {
 	});
 
 	it('the business card they get stays too (docs/business-card-templates.md)', () => {
-		const about = { _id: 'about:x', about: bob, note: 'Met at the stand', profile: 'le-space', changedAt: 1 };
-		expect(circleOnly(about, { now: 9 })).toEqual({ _id: 'about:x', about: bob, profile: 'le-space', changedAt: 9 });
-		expect(circleOnly({ ...about, circle: 'business' }, { now: 9 })).toEqual({ _id: 'about:x', about: bob, circle: 'business', profile: 'le-space', changedAt: 9 });
+		const about = { _id: 'about:x', about: bob, note: 'Met at the stand', businessCard: 'le-space', changedAt: 1 };
+		expect(circleOnly(about, { now: 9 })).toEqual({ _id: 'about:x', about: bob, businessCard: 'le-space', changedAt: 9 });
+		expect(circleOnly({ ...about, circle: 'business' }, { now: 9 })).toEqual({ _id: 'about:x', about: bob, circle: 'business', businessCard: 'le-space', changedAt: 9 });
 	});
 
 	it('in no circle: nothing to keep', () => {
@@ -82,13 +82,13 @@ describe('a contact removed who keeps our card', () => {
 	});
 });
 
-describe('the profile a contact gets (docs/business-card-templates.md)', () => {
+describe('the businessCard a contact gets (docs/business-card-templates.md)', () => {
 	it('is kept in our document about them, with the note and the circle', () => {
 		const about = { _id: 'about:x', about: 'did:key:z6MkBob', note: 'met at the stand', circle: 'business', changedAt: 1 };
-		const next = withProfile(about, 'did:key:z6MkBob', 'le-space', { now: 2 });
-		expect(next).toEqual({ ...about, profile: 'le-space', changedAt: 2 });
-		expect(withProfile(next, 'did:key:z6MkBob', undefined, { now: 3 })).not.toHaveProperty('profile');
-		expect(withProfile(undefined, 'did:key:z6MkBob', 'le-space', { now: 4, key: () => 'about:new' })).toMatchObject({ _id: 'about:new', profile: 'le-space' });
-		expect(() => withProfile(about, '', 'le-space')).toThrow();
+		const next = withBusinessCard(about, 'did:key:z6MkBob', 'le-space', { now: 2 });
+		expect(next).toEqual({ ...about, businessCard: 'le-space', changedAt: 2 });
+		expect(withBusinessCard(next, 'did:key:z6MkBob', undefined, { now: 3 })).not.toHaveProperty('businessCard');
+		expect(withBusinessCard(undefined, 'did:key:z6MkBob', 'le-space', { now: 4, key: () => 'about:new' })).toMatchObject({ _id: 'about:new', businessCard: 'le-space' });
+		expect(() => withBusinessCard(about, '', 'le-space')).toThrow();
 	});
 });

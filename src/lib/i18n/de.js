@@ -320,7 +320,7 @@ export default {
 		withheld: '{name} bekommt deine Visitenkarte nicht.',
 		withheldNameless: 'Dieser Kontakt bekommt deine Visitenkarte nicht.',
 		withheldHelp: 'Zum Wieder-Teilen tauscht ihr noch einmal Codes.',
-		profile: {
+		businessCard: {
 			label: 'Visitenkarte, die sie bekommen',
 			help: 'Welche Angaben darauf sie sehen, entscheidet weiter ihr Kreis.',
 			default: 'Deine Haupt-Visitenkarte',
@@ -374,7 +374,7 @@ export default {
 			add: 'Sprache hinzufügen',
 			remove: '{language} entfernen'
 		},
-		profiles: {
+		businessCards: {
 			legend: 'Weitere Visitenkarten',
 			help: 'Eine für jede Firma oder jedes Projekt, mit eigener Organisation, Position, Foto und dienstlichen Kontaktdaten. Deine Kontakte bekommen die Karte oben, wenn du ihnen keine andere gibst.',
 			name: 'Name dieser Karte (nur für dich)',
@@ -442,7 +442,7 @@ export default {
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
 	},
 	qr: {
-		profileFor: 'Visitenkarte für diesen Code',
+		businessCardFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
 		summaryBoth:
 			'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.',
@@ -696,7 +696,7 @@ export default {
 		cardTooLong: 'Nicht gespeichert: Ein Feld ist zu lang. Es ist im Formular markiert.',
 		noteSaved: 'Notiz gespeichert.',
 		circleChanged: 'Gespeichert. Ab jetzt kommt an, was dieser Kreis zeigt.',
-		profileChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
+		businessCardChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
 		requestNotDelivered: 'Noch nicht erreicht. Die App versucht es weiter, solange sie offen ist.',

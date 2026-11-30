@@ -13,7 +13,7 @@
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactCircle from "./ContactCircle.svelte";
-    import ContactProfile from "./ContactProfile.svelte";
+    import ContactBusinessCard from "./ContactBusinessCard.svelte";
     import BusinessCard from "./BusinessCard.svelte";
     import CardViewer from "./CardViewer.svelte";
     import { vCardExtraOf } from "#lib/card/vcard-link.js";
@@ -111,8 +111,8 @@
     {/if}
     {#if text(card.owner)}
         {#if !withheld}
-            <!-- which of our business cards they get (profiles.js), and which fields of it (#100) -->
-            <ContactProfile did={text(card.owner)} />
+            <!-- which of our business cards they get (business-cards.js), and which fields of it (#100) -->
+            <ContactBusinessCard did={text(card.owner)} />
             <ContactCircle did={text(card.owner)} name={placeholder ? "" : text(card.firstName) || name} />
         {/if}
         <!-- ours alone, never part of their card (#109) -->

@@ -248,7 +248,7 @@ export default {
 			other: 'Other'
 		},
 		copyAddress: 'Copy address',
-		// our other business cards on My card (profiles.js)
+		// our other business cards on My card (business-cards.js)
 		otherCards: 'Other business cards: {names}',
 		// the card as a picture (BusinessCard.svelte)
 		businessCard: 'Business card',
@@ -343,8 +343,8 @@ export default {
 		withheld: '{name} does not get your business card.',
 		withheldNameless: 'This contact does not get your business card.',
 		withheldHelp: 'To share again, exchange codes once more.',
-		// which of our business cards they get (ContactProfile.svelte, profiles.js)
-		profile: {
+		// which of our business cards they get (ContactBusinessCard.svelte, business-cards.js)
+		businessCard: {
 			label: 'Business card they get',
 			help: 'Your circle for them still decides which of its details they see.',
 			default: 'Your main business card',
@@ -400,8 +400,8 @@ export default {
 			add: 'Add language',
 			remove: 'Remove {language}'
 		},
-		// other business cards: one per company or project (profiles.js)
-		profiles: {
+		// other business cards: one per company or project (business-cards.js)
+		businessCards: {
 			legend: 'Other business cards',
 			help: 'One for each company or project, with its own organization, job title, photo and work contacts. Your contacts get the card above unless you choose another one for them.',
 			name: 'Name of this card (only you see it)',
@@ -472,8 +472,8 @@ export default {
 		deleteText: 'The business card leaves your address book.'
 	},
 	qr: {
-		// which of our business cards whoever opens the code gets (profiles.js)
-		profileFor: 'Business card for this code',
+		// which of our business cards whoever opens the code gets (business-cards.js)
+		businessCardFor: 'Business card for this code',
 		heading: 'Share your contact',
 		summaryBoth:
 			'The first person to scan gets your contact details right away and can send you theirs. The code works for 24 hours.',
@@ -734,7 +734,7 @@ export default {
 		cardTooLong: 'Not saved: a field is too long. It is marked in the form.',
 		noteSaved: 'Note saved.',
 		circleChanged: 'Saved. They get what this circle shows.',
-		profileChanged: 'Saved. They get this business card from now on.',
+		businessCardChanged: 'Saved. They get this business card from now on.',
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
 		requestNotDelivered: 'Not reached yet. The app keeps trying while it is open.',
