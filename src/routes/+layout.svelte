@@ -24,6 +24,7 @@
         expectTemporary,
         handRecord,
         initVault,
+        movedToOtherTab,
         ready,
         session,
         temporaryAhead,
@@ -34,7 +35,7 @@
     import Home from './+page.svelte'
     import OnBoarding from "#lib/components/OnBoarding.svelte";
     import UpdateBanner from "#lib/components/UpdateBanner.svelte";
-    import { language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
+    import { _, language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
     import { followTheme } from "#lib/theme.js";
 
     // the language before the first screen: a choice made earlier, else the browser's (#89)
@@ -64,8 +65,15 @@
         }
     }
 
+    // one tab at a time under the identity: this one stops its network once it handed it over
+    onDestroy(movedToOtherTab.subscribe((moved) => {
+        if (moved) close().catch((error) => console.log('could not stop the network:', error?.message))
+    }))
+
     /** until a passkey secures it, closing the tab loses this side of the exchange (#97) */
     function warnBeforeLeaving(event) {
+        // handed to another tab: nothing is lost here
+        if ($movedToOtherTab) return
         if (!somethingToLose({ temporary: $session?.temporary, documents: $myAddressBook })) return
         event.preventDefault()
         event.returnValue = '' // what older browsers look for
@@ -145,7 +153,13 @@
         bind:qrCodeOpen={ $qrCodeOpen }
         qrCodeData={ $qrCodeData } />
 <!--<slot></slot>-->
-{#if $session || ($temporaryAhead && $hash==='/onboarding')}
+{#if $movedToOtherTab}
+    <!-- the invitation goes on in another tab of this browser, under the same identity (tab-handover.js) -->
+    <div class="start-screen" data-testid="moved-to-other-tab">
+        <h2>{$_('moved.title')}</h2>
+        <p>{$_('moved.text')}</p>
+    </div>
+{:else if $session || ($temporaryAhead && $hash==='/onboarding')}
     <!-- one branch for both: the form stays as it is while its temporary identity starts (OnBoarding.svelte, #97) -->
     {#if $session && $hash!=='/onboarding'}<SecureOffer />{/if}
     <View />

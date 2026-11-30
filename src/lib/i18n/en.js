@@ -695,6 +695,10 @@ export default {
 		warning: 'The other entry is removed: its identity gets no more updates from you, and your business card leaves its address book.',
 		confirm: 'Merge'
 	},
+	moved: {
+		title: 'The invitation goes on in another tab',
+		text: 'You opened the invitation link again. It goes on there, under the same identity; you can close this tab.'
+	},
 	vcard: {
 		save: 'Save to my contacts (vCard)',
 		export: 'Export as vCard',

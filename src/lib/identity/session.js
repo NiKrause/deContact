@@ -23,6 +23,7 @@ import { writable } from 'svelte/store'
 import { withPasskeySteps } from '@le-space/orbitdb-identity-provider-webauthn-did'
 import { lookUpRecords, publishRecord } from './vault-directory.js'
 import { deviceStorage } from './held-storage.js'
+import { createTabHandover } from './tab-handover.js'
 import { normalizeWords, seedFromWords, newRecoveryWords } from './recovery-words.js'
 import { createPasskey, discoverPasskeyPrf, readPasskeyPrf } from './passkeys.js'
 import {
@@ -64,6 +65,8 @@ export const legacySeedRemoved = writable(false)
 export const temporaryAhead = writable(false)
 /** the temporary identity was secured with a passkey in this session: offer the other ways back in */
 export const securedNow = writable(false)
+/** this tab handed its temporary identity to another tab, where the invitation goes on (tab-handover.js) */
+export const movedToOtherTab = writable(false)
 
 let keeper
 let storage
@@ -90,6 +93,8 @@ let temporary
 let securing
 /** localStorage for the rest of the app, held while the identity is temporary (held-storage.js) */
 let held
+/** the other tabs of this browser, which may have a temporary identity to take over */
+let tabs
 
 let resolveReady
 /** resolves with the signer once the vault is open */
@@ -98,13 +103,20 @@ export const ready = new Promise((resolve) => (resolveReady = resolve))
 /**
  * Before anything else on the page: the keeper, and the seed phrase identity removed.
  *
- * @param {{ storage?: Storage, helia: Promise<import('helia').Helia>, held?: ReturnType<typeof import('./held-storage.js').createHeldStorage> }} options
+ * @param {{
+ *   storage?: Storage,
+ *   helia: Promise<import('helia').Helia>,
+ *   held?: ReturnType<typeof import('./held-storage.js').createHeldStorage>,
+ *   tabs?: ReturnType<typeof createTabHandover>
+ * }} options
  *   helia: resolves once the node runs; lookups need it. held: what the rest of the app
- *   keeps, held while the identity is temporary
+ *   keeps, held while the identity is temporary. tabs: the other tabs of this browser
+ *   (tab-handover.js); made when a temporary identity starts, unless given
  */
-export function initVault({ storage: store = globalThis.localStorage, helia, held: heldStorage = deviceStorage }) {
+export function initVault({ storage: store = globalThis.localStorage, helia, held: heldStorage = deviceStorage, tabs: handover }) {
     storage = store
     held = heldStorage
+    tabs = handover
     keeper = createKeeper(storage)
     heliaReady = helia
     if (removeLegacySeed(storage)) legacySeedRemoved.set(true)
@@ -262,18 +274,34 @@ export function startTemporary() {
     if (opened) return Promise.resolve(signer)
     temporary ??= (async () => {
         held.hold()
-        const root = newRoot()
-        temporaryRoot = root
-        signer = await signerOfRoot(root)
-        encryptionKeys = await encryptionKeysOfRoot(root, signer.did)
+        tabs ??= createTabHandover()
+        // another tab of this browser with a temporary identity: it is taken over, not made again
+        await tabs.start(async (adopted) => {
+            const root = adopted?.root ?? newRoot()
+            if (adopted) held.adopt(adopted.held)
+            temporaryRoot = root
+            signer = await signerOfRoot(root)
+            encryptionKeys = await encryptionKeysOfRoot(root, signer.did)
+            tabs.serve({ did: signer.did, give: () => ({ root: temporaryRoot.slice(), held: held.snapshot() }), onGiven: handedOver })
+            console.log(adopted
+                ? `temporary identity ${signer.did}: taken over from another tab, in memory only, until a passkey secures it`
+                : `temporary identity ${signer.did}: in memory only, until a passkey secures it`)
+        })
         // the session first: the form stays on screen throughout (+layout.svelte)
         session.set({ did: signer.did, slots: [], temporary: true })
         temporaryAhead.set(false)
-        console.log(`temporary identity ${signer.did}: in memory only, until a passkey secures it`)
         resolveReady(signer)
         return signer
     })()
     return temporary
+}
+
+/** this tab's temporary identity went to another tab: its root goes from here, the layout steps back */
+function handedOver() {
+    temporaryRoot?.fill(0)
+    temporaryRoot = undefined
+    console.log(`temporary identity ${signer?.did}: handed over to another tab`)
+    movedToOtherTab.set(true)
 }
 
 /** whether the identity is temporary: nothing of it outlives the tab */
@@ -305,6 +333,8 @@ async function seal(label) {
     temporaryRoot.fill(0)
     temporaryRoot = undefined
     temporary = undefined
+    // a vault is kept now: another tab unlocks it, nothing is handed over
+    tabs?.stop()
     held.keep()
     console.log(`vault opened (new, for the temporary identity), identity ${signer.did}`)
     await refresh()
