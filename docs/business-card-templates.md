@@ -357,6 +357,27 @@ Two ways to carry users over (**Open**: which one):
    offers _Move to the new address_, which links the new origin as another device (the
    existing device link) or takes the recovery words. Each user adds a passkey there once.
 
+What #181 and #184 built for an app that starts empty applies here, since a new origin is
+the same case (notes from the work on #184, 2026-11-30):
+
+- **Send nobody before a relay holds the book.** `checkOnRelay()` in `p2p-operations.js`
+  and the store `onRelay` say whether a relay holds our address book and vault record; the
+  move waits for it, as `installOffer` in `pwa/install.js` does with `'wait'`.
+- **Secure first.** A temporary identity lives in one browser's memory and cannot move; the
+  move asks for a passkey first, as installing on an iPhone does (`'secure-first'`). An
+  identity secured after an invitation exists elsewhere only as its vault record on a relay.
+- **On the new origin**, `PasskeyGate.svelte` already has the hint for an app that starts
+  empty, _Look again_ (`lookAgainForPasskey` in `session.js`) for a vault record that has not
+  arrived, and the text for a passkey that finds no address book.
+- **Option 1** needs `/.well-known/webauthn` at the root of `nikrause.github.io`, the user
+  site's repository, not deContact's Pages path: to be checked before choosing it.
+- **Option 2**: a passkey added on the new domain is named with `passkeyLabel`
+  (`identity/passkey-label.js`), so the phone tells the two apart.
+- **An installed app stays on the old origin**: it is installed again from the new one, in
+  the order of `SecureOffer.svelte` and `InstallApp.svelte` (secure, a relay holds it,
+  install). Changes to those two, `session.js` or `PasskeyGate.svelte` are agreed with the
+  work on #184 first.
+
 Either way the old address stays up with a notice and keeps answering its invitation
 links; `VITE_SITE_URL` makes new links and previews name the new domain. DNS and the Pages
 setting for the domain are set by Nico.
