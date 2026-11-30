@@ -50,11 +50,13 @@ export async function install(prompt) {
  * - 'none': the app runs installed, or this browser cannot install it;
  * - 'install': Chrome's own dialog;
  * - 'guide': an iPhone or iPad, Share → Add to Home Screen;
- * - 'secure-first' and 'wait': on an iPhone or iPad the app on the Home Screen has a storage
- *   of its own and starts empty. It opens with a passkey and gets the address book from a
- *   relay. So no installing while the identity is temporary (it lives in this tab only), nor
- *   before a relay holds the address book and the vault record.
- * A browser whose installed app shares its storage (Chrome) keeps the dialog throughout.
+ * - 'secure-first': the identity is temporary. It lives in this tab only, and the installed
+ *   app is a new start: on an iPhone or iPad with a storage of its own, on Android with
+ *   Chrome's storage but in a window of its own, where the tab's memory is not. Either way
+ *   it would open without the address book just made. So securing comes first everywhere.
+ * - 'wait': on an iPhone or iPad the installed app starts empty and gets the address book
+ *   from a relay, so no installing before a relay holds it and the vault record. A browser
+ *   whose installed app shares its storage (Chrome) needs no relay for that.
  *
  * @param {{ installed?: boolean, prompt?: unknown, ios?: boolean, temporary?: boolean, onRelay?: boolean }} state
  *   temporary: the identity is temporary, or about to be; onRelay: a relay holds our book and vault record
@@ -62,8 +64,8 @@ export async function install(prompt) {
  */
 export function installOffer({ installed, prompt, ios, temporary, onRelay }) {
     if (installed) return 'none'
-    if (prompt) return 'install'
-    if (!ios) return 'none'
+    if (!prompt && !ios) return 'none'
     if (temporary) return 'secure-first'
+    if (prompt) return 'install'
     return onRelay ? 'guide' : 'wait'
 }

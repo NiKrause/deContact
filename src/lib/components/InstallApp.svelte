@@ -4,10 +4,13 @@
      * browser offered one (lib/pwa/install.js), a short guide on an iPhone or iPad, nothing
      * once the app runs installed or where the browser cannot install it.
      *
+     * A temporary identity is secured first, everywhere: it lives in the tab, and the
+     * installed app is a new start that would open without it. Until then a line says so.
+     *
      * On an iPhone or iPad the app on the Home Screen has a storage of its own and starts
-     * empty (#181). So there the guide comes only once the identity is secured with a passkey
-     * and a relay holds the address book and the vault record; until then a line says what is
-     * missing. The guide names the passkey the installed app is opened with.
+     * empty (#181). So there the guide comes only once a relay holds the address book and the
+     * vault record too; until then a line says what is missing. The guide names the passkey
+     * the installed app is opened with.
      */
     import { Button } from "carbon-components-svelte";
     import { install, installOffer, installPrompt, installed, isIos } from "#lib/pwa/install.js";
@@ -57,7 +60,7 @@
     </div>
 {:else if offer === "secure-first" || offer === "wait"}
     <div class="install" data-testid={testid}>
-        <p class="help" role="status" data-testid="{testid}-{offer}">{$_(offer === "wait" ? "install.wait" : "install.secureFirst")}</p>
+        <p class="help" role="status" data-testid="{testid}-{offer}">{$_(offer === "wait" ? "install.wait" : ios ? "install.secureFirst" : "install.secureFirstHere")}</p>
     </div>
 {/if}
 

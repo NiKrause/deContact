@@ -159,6 +159,8 @@
                 <!-- installed on an iPhone: a storage of its own, empty; the address book opens with a passkey made in Safari (#181) -->
                 <p class="fresh" data-testid="installed-hint">{$_('gate.installedHint')}</p>
                 <button class="bx--btn bx--btn--primary main" disabled={busy} onclick={() => unlock(true)}>{$_('gate.signIn')}</button>
+                <!-- installed past our button, before securing: no passkey yet, and a new address book here would be a second identity -->
+                <p class="fresh" data-testid="installed-not-secured">{$_('gate.installedNotSecured')}</p>
             {/if}
             <div class="new">
                 <label class="bx--label" for="passkey-label">{$_('gate.passkeyName')}</label>
