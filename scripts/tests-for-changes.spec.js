@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { AREAS, EVERYTHING, NOTHING, SOURCE_AREAS, SPEC_AREAS, UNIT } from '../tests/areas.js';
+import { needsOf, pattern, report, testsFor } from './tests-for-changes.mjs';
+
+// Node's own modules, past Vite: under Vite `node:fs`, `node:child_process` and `process`
+// are polyfilled away (vite.config.js), as scripts/carbon-fonts.spec.js finds too
+const { readdirSync } = globalThis.process.getBuiltinModule('node:fs');
+const { execFileSync } = globalThis.process.getBuiltinModule('node:child_process');
+
+/** the specs of an area, as paths */
+const specsOf = (/** @type {string[]} */ ...areas) =>
+	Object.keys(SPEC_AREAS)
+		.filter((spec) => SPEC_AREAS[spec].some((area) => areas.includes(area)))
+		.sort()
+		.map((spec) => `tests/${spec}`);
+
+const every = Object.keys(SPEC_AREAS)
+	.sort()
+	.map((spec) => `tests/${spec}`);
+
+describe('the tests a change needs', () => {
+	it('docs only: no test at all', () => {
+		const selection = testsFor(['docs/development.md', 'docs/screens/contacts.png', 'README.md']);
+		expect(selection).toMatchObject({ everything: false, unit: false, specs: [] });
+		expect(report(selection)).toContain('**No test**');
+	});
+
+	it('one area: its specs and the unit tests, nothing else', () => {
+		const selection = testsFor(['src/lib/card/vcard.js']);
+		expect(selection).toMatchObject({ everything: false, unit: true, specs: specsOf('card') });
+		expect(selection.specs).toContain('tests/VCard.spec.js');
+		expect(selection.specs).not.toContain('tests/Passkeys.spec.js');
+		expect(selection.specs).not.toContain('tests/Accessibility.spec.js');
+		expect(selection.pulledIn['tests/VCard.spec.js']).toEqual(['card ← `src/lib/card/vcard.js`']);
+	});
+
+	it('a more exact line comes first: the code carries what a circle shows', () => {
+		expect(testsFor(['src/lib/card/circles.js']).specs).toEqual(specsOf('card', 'exchange'));
+		expect(testsFor(['src/lib/network/peer-list.js']).specs).toEqual(specsOf('network', 'card'));
+		expect(testsFor(['src/lib/network/relay-heads.js']).specs).toEqual(
+			specsOf('network', 'exchange')
+		);
+		expect(testsFor(['static/theme.js']).specs).toEqual(specsOf('shell', 'screens'));
+		expect(testsFor(['static/icons/icon-192.png']).specs).toEqual(specsOf('shell'));
+	});
+
+	it('a component: its area and the tours of every screen', () => {
+		const selection = testsFor(['src/lib/components/ContactNotes.svelte']);
+		expect(selection.specs).toEqual(specsOf('card', 'screens'));
+		expect(selection.specs).toContain('tests/Accessibility.spec.js');
+		expect(selection.specs).toContain('tests/Screens.spec.js');
+	});
+
+	it('several files: the areas of each', () => {
+		const selection = testsFor([
+			'src/lib/identity/vault.js',
+			'src/lib/components/PeersStatus.svelte',
+			'docs/how-it-works.md'
+		]);
+		expect(selection.specs).toEqual(specsOf('identity', 'network', 'screens'));
+		expect(selection.pulledIn['tests/MyDevicesAutoSync.spec.js']).toEqual([
+			'identity ← `src/lib/identity/vault.js`',
+			'network ← `src/lib/components/PeersStatus.svelte`'
+		]);
+	});
+
+	it('i18n only: German alone runs the specs that switch to German, English runs every spec', () => {
+		const german = testsFor(['src/lib/i18n/de.js']);
+		expect(german).toMatchObject({
+			everything: false,
+			unit: true,
+			specs: specsOf('shell', 'screens')
+		});
+		expect(german.specs).toContain('tests/Language.spec.js');
+
+		const english = testsFor(['src/lib/i18n/en.js', 'src/lib/i18n/de.js']);
+		expect(english).toMatchObject({ everything: true, unit: true, specs: every });
+		expect(english.because).toEqual([
+			'`src/lib/i18n/en.js`: the specs find buttons and texts by their English wording'
+		]);
+	});
+
+	it('a core file: every test, and the reason names it', () => {
+		for (const file of [
+			'src/lib/network/p2p-operations.js',
+			'src/lib/identity/session.js',
+			'src/stores.js',
+			'src/operations.js',
+			'src/routes/+layout.svelte',
+			'patches/@orbitdb__core@4.0.0.patch',
+			'package.json',
+			'pnpm-lock.yaml',
+			'vite.config.js',
+			'playwright.config.js',
+			'playwright.unit.config.js',
+			'tests/helpers/passkeys.js',
+			'tests/start-e2e-server.mjs',
+			'.github/workflows/main.yml',
+			'tests/areas.js',
+			'scripts/tests-for-changes.mjs'
+		]) {
+			const selection = testsFor([file, 'src/lib/card/vcard.js']);
+			expect(selection, file).toMatchObject({ everything: true, unit: true, specs: every });
+			expect(selection.because.join('\n'), file).toContain(`\`${file}\``);
+		}
+	});
+
+	it('a file no line knows: every test', () => {
+		for (const file of [
+			'src/lib/sync/new-module.js',
+			'src/lib/components/NewDialog.svelte',
+			'src/lib/i18n/fr.js',
+			'tests/fixtures/card.json',
+			'.github/workflows/new.yml',
+			'new-thing.txt'
+		]) {
+			const selection = testsFor([file]);
+			expect(selection, file).toMatchObject({ everything: true, unit: true, specs: every });
+			expect(selection.because, file).toEqual([
+				`\`${file}\`: no line of tests/areas.js knows this file`
+			]);
+		}
+	});
+
+	it('a changed spec runs itself, without the unit tests', () => {
+		const selection = testsFor(['tests/Notes.spec.js']);
+		expect(selection).toMatchObject({
+			everything: false,
+			unit: false,
+			specs: ['tests/Notes.spec.js']
+		});
+		expect(selection.pulledIn['tests/Notes.spec.js']).toEqual(['changed itself']);
+	});
+
+	it('a new spec runs itself, also before it has a line in the table', () => {
+		const specs = [...Object.keys(SPEC_AREAS), 'Brand.spec.js'];
+		expect(testsFor(['tests/Brand.spec.js'], { specs }).specs).toEqual(['tests/Brand.spec.js']);
+		// and with a module of an area: beside that area's specs
+		const selection = testsFor(['tests/Brand.spec.js', 'src/lib/photo/photo.js'], { specs });
+		expect(selection.specs).toEqual([...specsOf('card'), 'tests/Brand.spec.js'].sort());
+		expect(selection.total).toBe(specs.length);
+	});
+
+	it('a spec that is gone runs nothing; a spec of another suite is no spec of this one', () => {
+		expect(testsFor(['tests/Gone.spec.js'])).toMatchObject({
+			everything: false,
+			unit: false,
+			specs: []
+		});
+		expect(testsFor(['tests/remote/AliceAndBob.remote.js'])).toMatchObject({
+			everything: false,
+			unit: false,
+			specs: []
+		});
+	});
+
+	it('a unit spec, or a module only unit tests read: the unit tests, no end-to-end spec', () => {
+		for (const file of [
+			'src/lib/card/vcard.spec.js',
+			'src/lib/photo/photo.browser.spec.js',
+			'scripts/csp-check.spec.js',
+			'packages/orbitdb-access-controller-decontact/index.spec.js',
+			'scripts/test-hooks.js'
+		]) {
+			expect(testsFor([file]), file).toMatchObject({ everything: false, unit: true, specs: [] });
+		}
+	});
+
+	it('no list of files is no reason to test less', () => {
+		expect(testsFor([])).toMatchObject({ everything: true, unit: true, specs: every });
+	});
+
+	it('a reason to run everything wins over any list: a push to main, the label full-tests', () => {
+		const selection = testsFor(['docs/relays.md'], { everything: 'a push to `main`' });
+		expect(selection).toMatchObject({ everything: true, unit: true, specs: every });
+		expect(selection.because).toEqual(['a push to `main`']);
+		expect(report(selection)).toContain('- a push to `main`');
+	});
+
+	it('the report names each spec with what pulled it in, and each file with its line', () => {
+		const text = report(testsFor(['src/lib/pwa/update.js', 'tests/Notes.spec.js', 'README.md']));
+		expect(text).toContain(
+			`**${specsOf('shell').length + 1} of ${every.length} end-to-end specs**, and the unit tests.`
+		);
+		expect(text).toContain('| `src/lib/pwa/update.js` | `src/lib/pwa/**` | shell |');
+		expect(text).toContain('| `tests/Notes.spec.js` |  | itself |');
+		expect(text).toContain('| `README.md` | `*.md` | nothing (no test reads it) |');
+		expect(text).toContain('| `tests/UpdateBanner.spec.js` | shell ← `src/lib/pwa/update.js` |');
+		expect(text).toContain('| `tests/Notes.spec.js` | changed itself |');
+	});
+});
+
+describe('a path of the table as a pattern', () => {
+	it('* stays within a directory, ** does not, and a dot is a dot', () => {
+		expect(pattern('*.md').test('README.md')).toBe(true);
+		expect(pattern('*.md').test('docs/relays.md')).toBe(false);
+		expect(pattern('docs/**').test('docs/screens/contacts.png')).toBe(true);
+		expect(pattern('src/**/*.spec.js').test('src/lib/card/own.spec.js')).toBe(true);
+		expect(pattern('scripts/**/*.spec.js').test('scripts/csp-check.spec.js')).toBe(true);
+		expect(pattern('scripts/**/*.spec.js').test('scripts-old/csp-check.spec.js')).toBe(false);
+		expect(pattern('src/**/*.spec.js').test('src/lib/card/own.js')).toBe(false);
+		expect(pattern('package.json').test('packageXjson')).toBe(false);
+		expect(pattern('src/routes/+page.svelte').test('src/routes/+page.svelte')).toBe(true);
+		expect(pattern('src/routes/+page.svelte').test('src/routes//page.svelte')).toBe(false);
+	});
+});
+
+describe('the tables of tests/areas.js', () => {
+	const areas = Object.keys(AREAS);
+	/** every file of the checkout that is not ignored */
+	const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+		encoding: 'utf8',
+		maxBuffer: 64 * 1024 * 1024
+	})
+		.split('\n')
+		.filter(Boolean);
+
+	it('every spec in tests/ has its areas: a new spec needs a line in SPEC_AREAS', () => {
+		const onDisk = readdirSync(new URL('../tests/', import.meta.url))
+			.filter((name) => name.endsWith('.spec.js'))
+			.sort();
+		expect(onDisk.filter((spec) => !(spec in SPEC_AREAS))).toEqual([]);
+		// and no line for a spec that is gone or renamed
+		expect(Object.keys(SPEC_AREAS).filter((spec) => !onDisk.includes(spec))).toEqual([]);
+	});
+
+	it('every spec is in at least one area, and only in areas there are', () => {
+		for (const [spec, itsAreas] of Object.entries(SPEC_AREAS)) {
+			expect(itsAreas.length, spec).toBeGreaterThan(0);
+			expect(
+				itsAreas.filter((area) => !areas.includes(area)),
+				spec
+			).toEqual([]);
+		}
+	});
+
+	it('every area has a spec', () => {
+		for (const area of areas) expect(specsOf(area).length, area).toBeGreaterThan(0);
+	});
+
+	it('every line names areas there are, or everything, the unit tests or nothing', () => {
+		for (const [path, needs] of SOURCE_AREAS) {
+			if (Array.isArray(needs)) {
+				expect(needs.length, path).toBeGreaterThan(0);
+				expect(
+					needs.filter((area) => !areas.includes(area)),
+					path
+				).toEqual([]);
+			} else {
+				expect([EVERYTHING, UNIT, NOTHING], path).toContain(needs);
+			}
+		}
+	});
+
+	it('every line is the one that counts for at least one file: none is stale, none hidden by a line before it', () => {
+		const counting = new Set(files.map((file) => needsOf(file).rule));
+		expect(SOURCE_AREAS.map(([path]) => path).filter((path) => !counting.has(path))).toEqual([]);
+	});
+
+	it('every line that runs everything says why', () => {
+		for (const [path, needs, why] of SOURCE_AREAS) {
+			if (needs === EVERYTHING) expect(why, path).toBeTruthy();
+		}
+	});
+});
