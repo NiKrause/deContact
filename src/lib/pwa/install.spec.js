@@ -36,9 +36,17 @@ describe('installing deContact (#146)', () => {
 		expect(installOffer({ ios, installed: true, onRelay: true })).toBe('none');
 	});
 
-	it("elsewhere: Chrome's dialog when it offered one, whatever the identity; else nothing", () => {
-		expect(installOffer({ prompt: {}, temporary: true, onRelay: false })).toBe('install');
+	it("where Chrome offered its dialog: secure first too, then the dialog, without waiting for a relay", () => {
+		// a temporary identity lives in the tab: the installed app, a window of its own, would open without it
+		expect(installOffer({ prompt: {}, temporary: true, onRelay: false })).toBe('secure-first');
+		expect(installOffer({ prompt: {}, temporary: true, onRelay: true })).toBe('secure-first');
+		// the installed app shares Chrome's storage: no relay needed
+		expect(installOffer({ prompt: {}, temporary: false, onRelay: false })).toBe('install');
 		expect(installOffer({ prompt: {}, installed: true })).toBe('none');
+	});
+
+	it('a browser that cannot install the app is offered nothing, whatever the identity', () => {
 		expect(installOffer({ temporary: false, onRelay: true })).toBe('none');
+		expect(installOffer({ temporary: true, onRelay: false })).toBe('none');
 	});
 });

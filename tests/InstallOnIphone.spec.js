@@ -11,7 +11,9 @@ import { asIphone, fillOnboardingCard, invitationLink, newBrowser, openLink, sec
 //    back in, the banner's last step offers to install, once a relay holds his address book
 //    and vault record, and its guide names the passkey the installed app opens with.
 // A second test: the installed app at its first start says that it starts empty and which
-// passkey to use, and offers to sign in first.
+// passkey to use, offers to sign in first, and tells somebody who has not secured yet to go
+// back to Safari. The whole way, into the installed app with the contact in it, is
+// tests/OnboardingToInstalledApp.spec.js.
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -70,6 +72,8 @@ test('the app installed on an iPhone says at its first start that it starts empt
 		const gate = page.getByTestId('passkey-gate');
 		await expect(gate.getByTestId('installed-hint')).toContainText('deContact starts empty here');
 		await expect(gate.getByTestId('installed-hint')).toContainText('the one you made last');
+		// installed past our button, before securing: no passkey to sign in with, so back to Safari
+		await expect(gate.getByTestId('installed-not-secured')).toContainText('Go back to Safari');
 		// signing in comes first; a new address book is still there, below
 		const buttons = await gate.getByRole('button').allTextContents();
 		expect(buttons.indexOf('Sign in with an existing passkey')).toBeGreaterThanOrEqual(0);

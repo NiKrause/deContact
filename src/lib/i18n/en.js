@@ -518,6 +518,9 @@ export default {
 		lookAgain: 'Look again',
 		installedHint:
 			'deContact starts empty here: the app on the Home Screen keeps nothing of Safari’s. Sign in with the passkey you secured your address book with, the one you made last, and your address book comes back from the network.',
+		// installed before the address book was secured: there is no passkey to sign in with yet
+		installedNotSecured:
+			'Not secured yet? Go back to Safari, where your address book is still open, secure it with a passkey there, and then open this app again.',
 		onboardingHint: 'Create a passkey to open your own address book, then the contact data arrive.',
 		handedOver:
 			'A vault from another device is at hand: open it with one of its passkeys or with the recovery words.',
@@ -734,6 +737,8 @@ export default {
 		button: 'Install deContact',
 		why: 'Then your contacts\' updates reach you, also after this tab is closed.',
 		secureFirst: 'Secure your address book with a passkey first. On an iPhone the installed app starts empty and opens with that passkey.',
+		// where the installed app shares the browser's storage (Chrome, Android)
+		secureFirstHere: 'Secure your address book with a passkey first: until then it lives in this tab only, and the installed app would open without it.',
 		wait: 'Your address book is on its way to a relay. The installed app gets it from there, so installing is offered once it has arrived.',
 		iosAfter: 'The app on the Home Screen starts empty. Open it with the passkey “{passkey}”: your address book comes back from the network.',
 		iosAfterNameless: 'The app on the Home Screen starts empty. Open it with the passkey you secured your address book with: it comes back from the network.',
