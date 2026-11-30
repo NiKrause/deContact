@@ -119,8 +119,8 @@ test('only the owner, and an invited contact with their own card, write into an 
 
 test("a removed contact's card stays out until they are invited again", async ({ browser }) => {
 	test.setTimeout(480000);
-	// DIAGNOSTICS for #174 on CI, to be reverted: Helia's bitswap logs in Alice's console
-	const alice = await newPerson(browser, people.alice, { setup: (context) => context.addInitScript(() => localStorage.setItem('debug', 'helia:bitswap*')) });
+	// DIAGNOSTICS for #174 on CI, to be reverted: variant A, no bitswap logs in Alice's console
+	const alice = await newPerson(browser, people.alice);
 	const bob = await newPerson(browser, people.bob);
 	try {
 		const book = await bookOf(alice.page);
