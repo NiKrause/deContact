@@ -8,7 +8,7 @@ export const requestDialogsOpen = writable(0);
 /**
  * Creates a Confirmation Dialog and waits for the user to click a button
  * @param {import('#lib/interfaces.js').AddressModalOptions? } options
- * @returns {Promise<boolean | 'ONLY_HANDOUT'>}
+ * @returns {Promise<{ choice: boolean | 'ONLY_HANDOUT', circle?: string, merge?: boolean }>}
  */
 export async function confirm(options) {
   // where the focus was: the dialog is taken away, not closed, so Carbon gives none back

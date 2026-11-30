@@ -1,17 +1,32 @@
 <script>
-    import { Accordion, AccordionItem, Button, ComposedModal, ModalBody, ModalFooter, ModalHeader } from "carbon-components-svelte";
+    import { Accordion, AccordionItem, Button, Checkbox, ComposedModal, InlineNotification, ModalBody, ModalFooter, ModalHeader, Select, SelectItem } from "carbon-components-svelte";
     import { _, formatDateTime } from "#lib/i18n/index.js";
+    import { circleName } from "#lib/card/circles.js";
+    import { circles } from "../../stores.js";
     import ContactPhoto from "./ContactPhoto.svelte";
 
     /**
      * @component The request dialog (#110): somebody asks for our card. `data` is the request,
      * opened and verified (contact-messages.js). `onresult` gets the choice (addressModal.js):
-     * true to share ours and ask for theirs, "ONLY_HANDOUT" to share ours only, false to
-     * decline. A request that answers one of ours (`nopingpong`: they shared their card and ask
-     * for ours in return) offers only "Share mine" and "Decline".
-     * @type {{ data: any, onresult: (result: boolean | 'ONLY_HANDOUT') => void }}
+     * `choice` true to share ours and ask for theirs, "ONLY_HANDOUT" to share ours only, false
+     * to decline; `circle`, the circle they join ('' for the whole card), chosen here and set
+     * beforehand to the one of our link they came with, else the default for a new code;
+     * `merge`, whether the earlier DID that used the same link goes (duplicates.js). A request
+     * that answers one of ours (`nopingpong`: they shared their card and ask for ours in
+     * return) offers only "Share mine" and "Decline".
+     * @type {{
+     *   data: any,
+     *   circle?: string,
+     *   earlier?: { did: string, name?: string },
+     *   onresult: (result: { choice: boolean | 'ONLY_HANDOUT', circle?: string, merge?: boolean }) => void
+     * }}
      */
-    let { data, onresult } = $props()
+    let { data, circle: chosen = "", earlier, onresult } = $props()
+    // the dialog's own choices, starting from what it was given
+    // svelte-ignore state_referenced_locally
+    let circle = $state(chosen)
+    let merge = $state(true)
+    const answer = (choice) => onresult({ choice, circle, merge: Boolean(earlier) && merge })
 
     /**
      * Who asks: the name and city their request carries. Their address book is sealed to them
@@ -28,7 +43,7 @@
     const answersOurs = $derived(Boolean(data.nopingpong))
 </script>
 
-<ComposedModal open size="sm" class="request-dialog" data-testid="request-dialog" on:close={() => onresult(false)}>
+<ComposedModal open size="sm" class="request-dialog" data-testid="request-dialog" on:close={() => answer(false)}>
     <ModalHeader title={$_('request.label')} iconDescription={$_('common.close')} />
     <ModalBody>
         <div class="who-line">
@@ -37,6 +52,23 @@
             <p class="who" data-testid="request-from">{$_(answersOurs ? 'request.wantsBack' : 'request.wants', { who: who($_) })}</p>
         </div>
         <p class="what">{$_(answersOurs ? 'request.whatBack' : 'request.what')}</p>
+        {#if earlier}
+            <!-- our link came back from a second DID: likely the same person in another browser (duplicates.js) -->
+            <div class="earlier" data-testid="request-earlier">
+                <InlineNotification lowContrast hideCloseButton kind="info"
+                    title={$_('request.usedBefore')}
+                    subtitle={earlier.name ? $_('request.usedBy', { name: earlier.name }) : $_('request.usedByNameless')} />
+                <Checkbox bind:checked={merge} data-testid="request-merge"
+                    labelText={earlier.name ? $_('request.merge', { name: earlier.name }) : $_('request.mergeNameless')} />
+                <p class="helper">{$_('request.mergeHelp')}</p>
+            </div>
+        {/if}
+        <div data-testid="request-circle">
+            <Select size="xl" labelText={$_('request.circle')} helperText={$_('circles.codeForHelp')} bind:selected={circle}>
+                <SelectItem value="" text={$_('circles.wholeCard')} />
+                {#each $circles.circles as option (option.id)}<SelectItem value={option.id} text={circleName($_, option)} />{/each}
+            </Select>
+        </div>
         <Accordion>
             <AccordionItem title={$_('request.details')}>
                 {#if data.timestamp}<p>{$_('request.asked', { value: formatDateTime(data.timestamp) })}</p>{/if}
@@ -48,17 +80,31 @@
     <ModalFooter>
         <div class="choices">
             {#if answersOurs}
-                <Button kind="primary" on:click={() => onresult('ONLY_HANDOUT')}>{$_('request.shareMine')}</Button>
+                <Button kind="primary" on:click={() => answer('ONLY_HANDOUT')}>{$_('request.shareMine')}</Button>
             {:else}
-                <Button kind="primary" on:click={() => onresult(true)}>{$_('request.shareAndAsk')}</Button>
-                <Button kind="secondary" on:click={() => onresult('ONLY_HANDOUT')}>{$_('request.onlyShare')}</Button>
+                <Button kind="primary" on:click={() => answer(true)}>{$_('request.shareAndAsk')}</Button>
+                <Button kind="secondary" on:click={() => answer('ONLY_HANDOUT')}>{$_('request.onlyShare')}</Button>
             {/if}
-            <Button kind="ghost" on:click={() => onresult(false)}>{$_('request.decline')}</Button>
+            <Button kind="ghost" on:click={() => answer(false)}>{$_('request.decline')}</Button>
         </div>
     </ModalFooter>
 </ComposedModal>
 
 <style>
+    .earlier {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+    .earlier :global(.bx--inline-notification) {
+        margin: 0;
+        max-width: none;
+    }
+    .helper {
+        color: var(--cds-text-secondary, #c6c6c6);
+        font-size: 0.875rem;
+    }
     .who-line {
         display: flex;
         align-items: center;
