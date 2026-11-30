@@ -8,7 +8,9 @@
      * - in Settings (`inSettings`), always.
      * Right after securing, the banner offers the other ways back in, short and skippable:
      * recovery words (if the passkey is lost) and the vault file (if the network does not
-     * have the vault record).
+     * have the vault record). Then, as the last step, it offers to install the app
+     * (InstallApp.svelte): securing comes first, as on an iPhone the installed app starts
+     * empty and opens with the passkey (#181).
      */
     import { keepRecoveryWords, draftRecoveryWords, secureWithPasskey, securedNow, session } from '#lib/identity/session.js'
     import { passkeyProblem } from '#lib/identity/passkeys.js'
@@ -16,8 +18,11 @@
     import { contactCount, offerSecuring } from '#lib/identity/temporary.js'
     import { myAddressBook } from '../../stores.js'
     import { notify } from '../../utils/utils.js'
+    import { newPasskeyLabel } from './passkey-name.js'
     import { _, t } from '#lib/i18n/index.js'
     import RecoveryWordsDraft from './RecoveryWordsDraft.svelte'
+    import InstallApp from './InstallApp.svelte'
+    import { installOffer, installPrompt, installed, isIos } from '#lib/pwa/install.js'
 
     /** inSettings: the offer in Settings, without "Not now"; the banner alone offers the other ways back in */
     let { inSettings = false } = $props()
@@ -37,6 +42,14 @@
     const contacts = $derived(contactCount($myAddressBook, $session?.did))
     const offered = $derived(inSettings ? temporary : offerSecuring({ temporary, contacts, dismissed, now }))
     const safeguards = $derived(!inSettings && $securedNow)
+    /** the last step, once the ways back in are done with: installing, where this browser can */
+    let installStep = $state(false)
+    const ios = isIos()
+    const installing = $derived(!inSettings && installStep && !temporary && installOffer({ installed: $installed, prompt: $installPrompt, ios, temporary, onRelay: true }) !== 'none')
+    function waysBackDone() {
+        securedNow.set(false)
+        installStep = true
+    }
 
     // the offer comes back by itself: look again now and then while it is put away
     $effect(() => {
@@ -60,7 +73,7 @@
 
     const secure = () =>
         run(async () => {
-            await secureWithPasskey()
+            await secureWithPasskey({ label: newPasskeyLabel() })
             notify(t('notify.secured'))
         })
 
@@ -114,7 +127,7 @@
                     <button class="bx--btn bx--btn--tertiary bx--btn--sm" disabled={busy} onclick={() => (draft = draftRecoveryWords())}>{$_('secure.words')}</button>
                 {/if}
                 <button class="bx--btn bx--btn--tertiary bx--btn--sm" disabled={busy} onclick={download}>{$_('passkeys.download')}</button>
-                <button class="bx--btn bx--btn--ghost bx--btn--sm" disabled={busy} onclick={() => securedNow.set(false)}>
+                <button class="bx--btn bx--btn--ghost bx--btn--sm" disabled={busy} onclick={waysBackDone}>
                     {wordsKept || downloaded ? $_('secure.done') : $_('secure.skip')}
                 </button>
             </div>
@@ -122,6 +135,14 @@
         {#if wordsKept}<p role="status">{$_('secure.wordsKept')}</p>{/if}
         {#if downloaded}<p role="status">{$_('secure.downloaded')}</p>{/if}
         {#if problem}<p class="problem" role="alert">{problem()}</p>{/if}
+    </section>
+{:else if installing}
+    <section class="secure banner" aria-labelledby="install-title" data-testid="secure-install">
+        <h4 id="install-title">{$_('secure.installTitle')}</h4>
+        <InstallApp testid="secure-install-offer" />
+        <div class="buttons">
+            <button class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => (installStep = false)}>{$_('secure.notNow')}</button>
+        </div>
     </section>
 {/if}
 

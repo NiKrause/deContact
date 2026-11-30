@@ -22,6 +22,7 @@
     import { fetchNextVersion, nextVersion, updateOffer } from "#lib/pwa/update.js";
     import { notify } from "../../utils/utils.js";
     import { _, t } from "#lib/i18n/index.js";
+    import { newPasskeyLabel } from "./passkey-name.js";
 
     /** when "Not now" was chosen, in this run of the app */
     let dismissedAt = $state();
@@ -83,7 +84,7 @@
     async function secure() {
         busy = true;
         try {
-            await secureWithPasskey();
+            await secureWithPasskey({ label: newPasskeyLabel() });
             notify(t("notify.secured"));
         } catch (error) {
             console.log("securing failed:", error?.code ?? error?.name, error?.message);
