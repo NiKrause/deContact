@@ -31,11 +31,14 @@
 
     /**
      * @type {{ card: any, onclose: () => void, vcard?: { link?: string, note?: string },
-     *   actions?: import('svelte').Snippet<[() => void]>, testid?: string }}
+     *   actions?: import('svelte').Snippet<[() => void]>, testid?: string, tapped?: boolean }}
      *   vcard: the way back into deContact for the vCard (VCardButton.svelte);
-     *   actions: more buttons for the sheet, given a function that closes the view
+     *   actions: more buttons for the sheet, given a function that closes the view;
+     *   tapped: opened by a tap. A view that opened by itself (the inviter's card as it
+     *   arrives, OnBoarding.svelte) asks for no full screen: it would take the screen from
+     *   whatever the person is doing, the form they type in
      */
-    let { card, onclose, vcard = {}, actions, testid = "card-viewer" } = $props();
+    let { card, onclose, vcard = {}, actions, testid = "card-viewer", tapped = true } = $props();
 
     const measure = canvasMeasure();
     /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
@@ -76,7 +79,7 @@
         media?.addEventListener("change", turned);
         const opener = document.activeElement;
         tick().then(() => cardButton?.focus());
-        lockToFormat();
+        if (tapped) lockToFormat();
         return () => {
             media?.removeEventListener("change", turned);
             unlock();
@@ -87,16 +90,24 @@
     /**
      * Full screen, locked to the card's format: only where the browser allows it, after a tap
      * (an Android phone). Anything else turns the view in CSS.
+     *
+     * Only a view opened by a tap asks (`tapped`). Full screen that we asked for stays only
+     * with the lock: where the lock fails (a desktop), the window is left as it was.
      */
     async function lockToFormat() {
         const format = formats.length === 1 && formats[0] !== "square" ? formats[0] : undefined;
         if (!format || typeof screen === "undefined" || typeof screen.orientation?.lock !== "function") return;
+        let enteredFullscreen = false;
         try {
-            if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+                enteredFullscreen = Boolean(document.fullscreenElement);
+            }
             await screen.orientation.lock(format);
             locked = true;
         } catch {
             locked = false;
+            if (enteredFullscreen && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
         }
     }
     function unlock() {

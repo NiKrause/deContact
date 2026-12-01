@@ -55,12 +55,31 @@ async function newDevice(browser) {
 	return { context, page, lines, saw: (text) => lines.some((line) => line.includes(text)) };
 }
 
-/** how many entries the relay holds of a database (0 when it has none yet) */
-async function relayEntries(address) {
+/**
+ * How many entries the relay holds of a database (0 when it has none yet). /pinning/databases
+ * counts no entries for a log the relay only saw in an update (see relayHoldsVaultRecord),
+ * which made this flaky: with `page`, the relay is then asked by the hashes of the page's own
+ * entries (/pinning/has-entry), which counts what its copy holds.
+ */
+async function relayEntries(address, page) {
 	const response = await fetch(`${relayHttp}/pinning/databases?address=${encodeURIComponent(address)}`);
-	if (!response.ok) return 0;
-	const { databases } = await response.json();
-	return databases[0]?.entryCount ?? 0;
+	const listed = response.ok ? ((await response.json()).databases[0]?.entryCount ?? 0) : 0;
+	if (listed > 0 || !page) return listed;
+	const hashes = await page.evaluate(async (at) => {
+		const db = await window.orbitdb?.open(at);
+		return db ? (await db.all()).map((entry) => entry.hash) : [];
+	}, address);
+	for (const entryHash of hashes) {
+		const asked = await fetch(`${relayHttp}/pinning/has-entry`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ dbAddress: address, entryHash })
+		});
+		if (!asked.ok) continue;
+		const { hasEntry, entryCount } = await asked.json();
+		if (hasEntry === true) return entryCount ?? 1;
+	}
+	return 0;
 }
 
 /**
@@ -206,8 +225,8 @@ test('an empty browser restores the identity and the own address book with the s
 			await expect.poll(() => device.lines.find((line) => line.startsWith('published the vault record in')), { timeout: 30000 })
 				.toBeTruthy();
 			const log = device.lines.find((line) => line.startsWith('published the vault record in')).split(' in ')[1];
-			await expect.poll(() => relayEntries(book), { timeout: 60000, message: 'the address book on the relay' }).toBeGreaterThan(0);
-			await expect.poll(() => relayEntries(log), { timeout: 60000, message: 'the vault record on the relay' }).toBeGreaterThan(0);
+			await expect.poll(() => relayEntries(book, page), { timeout: 60000, message: 'the address book on the relay' }).toBeGreaterThan(0);
+			await expect.poll(() => relayEntries(log, page), { timeout: 60000, message: 'the vault record on the relay' }).toBeGreaterThan(0);
 		});
 
 		await test.step('nothing is left in this browser; the passkey is', async () => {
