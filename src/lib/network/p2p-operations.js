@@ -194,7 +194,8 @@ export async function startNetwork() {
     _libp2p.addEventListener('connection:open',  async (c) => {
         console.log("connection:open",c.detail.remoteAddr.toString())
         countPeers()
-        if(_connectedPeers>1 && _dbMyAddressBook)
+        // only once our book is open: before, the store holds its first value, an empty list
+        if(_connectedPeers>1 && typeof _dbMyAddressBook?.all === 'function')
             await getAddressRecords();
     });
     _libp2p.addEventListener('connection:close', (c) => {
@@ -936,6 +937,8 @@ async function readAddressRecords() {
  * removed do not (#82, revocations.js), whenever they write it.
  */
 async function countingRecords() {
+    // our book is not open yet: nothing to count
+    if (typeof _dbMyAddressBook?.all !== 'function') return []
     const { visible, ignored } = withoutRevoked(await _dbMyAddressBook.all())
     for (const did of ignored) console.log(`ignored the card of ${did}: we removed them`)
     return visible
