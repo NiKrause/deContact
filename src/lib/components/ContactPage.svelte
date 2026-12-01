@@ -8,6 +8,10 @@
      * their book (operations.js deleteContact). "Stop sharing" takes our card out of their book
      * and keeps them (p2p-operations.js stopSharing); their page then says that they do not
      * get our card.
+     *
+     * Two tabs: "Card", their business card large (a tap: the whole screen), and "Details",
+     * everything else. The tab chosen stays while leafing through the contacts (contactTab).
+     * A contact without a card yet (a placeholder) shows the details alone.
      */
     import { Accordion, AccordionItem, Button, Checkbox, ConfirmModal, InlineNotification } from "carbon-components-svelte";
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
@@ -26,7 +30,7 @@
     import { isPhoto } from "#lib/photo/photo.js";
     import { isWithheld } from "#lib/card/about.js";
     import { stopSharing } from "#lib/network/p2p-operations.js";
-    import { aboutContact, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
+    import { aboutContact, contactTab, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
     import { deleteContact } from "../../operations.js";
     import { notify } from "../../utils/utils.js";
     import { _, t, language } from "#lib/i18n/index.js";
@@ -65,9 +69,43 @@
     let merging = $state(false);
     /** their business card on the whole screen (CardViewer.svelte) */
     let viewing = $state(false);
+
+    /** a card to show: the two tabs; a placeholder has none, only the details */
+    const hasCard = $derived(!placeholder && Boolean(name));
+    const tab = $derived(hasCard ? $contactTab : "details");
+    const TABS = ["card", "details"];
+    /** the arrow keys move between the tabs, as a tab list does; they leaf through contacts elsewhere */
+    function tabKey(event) {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        event.stopPropagation();
+        const next = TABS[(TABS.indexOf(tab) + (event.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+        contactTab.set(next);
+        document.getElementById(`contact-tab-${next}`)?.focus();
+    }
 </script>
 
 <article class="contact-page" data-testid="contact-page">
+    {#if hasCard}
+        <div class="tabs" role="tablist" aria-label={$_("contacts.tabs.label", { name })} data-testid="contact-tabs">
+            {#each TABS as which (which)}
+                <button type="button" role="tab" id="contact-tab-{which}" class:selected={tab === which}
+                        aria-selected={tab === which} aria-controls="contact-panel-{which}" tabindex={tab === which ? 0 : -1}
+                        onclick={() => contactTab.set(which)} onkeydown={tabKey} data-testid="contact-tab-{which}">{$_(`contacts.tabs.${which}`)}</button>
+            {/each}
+        </div>
+    {/if}
+
+    {#if tab === "card"}
+        <div class="panel" role="tabpanel" id="contact-panel-card" aria-labelledby="contact-tab-card">
+            <!-- their business card, as their template shows it (docs/business-card-templates.md); a tap: the whole screen -->
+            <button type="button" class="business-card" onclick={() => (viewing = true)} aria-label={$_("viewer.open", { name })} data-testid="contact-business-card">
+                <BusinessCard {card} testid="contact-business-card-image" />
+            </button>
+            <p class="hint">{$_("contacts.tabs.cardHint")}</p>
+        </div>
+    {:else}
+    <div class="panel" role={hasCard ? "tabpanel" : undefined} id="contact-panel-details" aria-labelledby={hasCard ? "contact-tab-details" : undefined}>
     <header class="who">
         {#if isPhoto(card.photo)}
             <ContactPhoto photo={card.photo} size={96} testid="contact-details-photo" />
@@ -79,13 +117,6 @@
             {#if sub}<p class="sub" data-testid="contact-sub">{sub}</p>{/if}
         </div>
     </header>
-
-    {#if !placeholder && name}
-        <!-- their business card, as their template shows it (docs/business-card-templates.md); a tap: the whole screen -->
-        <button type="button" class="business-card" onclick={() => (viewing = true)} aria-label={$_("viewer.open", { name })} data-testid="contact-business-card">
-            <BusinessCard {card} testid="contact-business-card-image" />
-        </button>
-    {/if}
 
     {#if duplicates.length > 0}
         <div class="duplicate" data-testid="contact-duplicate">
@@ -135,6 +166,8 @@
         {/if}
         <Button kind="danger-tertiary" icon={TrashCan} on:click={askToRemove}>{$_("contacts.remove")}</Button>
     </div>
+    </div>
+    {/if}
 </article>
 
 {#if viewing}
@@ -172,6 +205,42 @@
 </ConfirmModal>
 
 <style>
+    /* two tabs, Carbon's line under the chosen one */
+    .tabs {
+        display: flex;
+        border-bottom: 1px solid var(--cds-border-subtle, #393939);
+    }
+    .tabs button {
+        flex: 1 1 0;
+        min-height: 3rem;
+        padding: 0.75rem 1rem;
+        border: 0;
+        border-bottom: 3px solid transparent;
+        background: none;
+        color: var(--cds-text-secondary, #c6c6c6);
+        font: inherit;
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .tabs button.selected {
+        color: var(--cds-text-primary, #f4f4f4);
+        border-bottom-color: var(--cds-border-interactive, #4589ff);
+        font-weight: 600;
+    }
+    .tabs button:focus-visible {
+        outline: 2px solid var(--cds-focus, #fff);
+        outline-offset: -2px;
+    }
+    .panel {
+        display: flex;
+        flex-direction: column;
+        gap: inherit;
+    }
+    .hint {
+        color: var(--cds-text-secondary, #c6c6c6);
+        font-size: 0.875rem;
+        text-align: center;
+    }
     .business-card {
         align-self: flex-start;
         width: 100%;

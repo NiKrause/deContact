@@ -1,5 +1,5 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showCard } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A business card on the whole screen (docs/business-card-templates.md, phase 3).
@@ -156,6 +156,7 @@ test('a business card on the whole screen, turning with the phone, with its shee
 				.toBe('classic');
 			await openContact(bob.page, people.alice.last);
 			await expect(bob.page.getByTestId('contact-sub')).toContainText('Wolkenfabrik GmbH');
+			await showCard(bob.page);
 			await bob.page.getByTestId('contact-business-card').click();
 			const stage = viewer().locator('.stage');
 			await expect(stage).toHaveAttribute('data-shown', 'landscape');

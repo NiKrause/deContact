@@ -59,6 +59,7 @@ test('the invitation form takes a messenger instead of an email', async ({ brows
 			// he gave no name: the list shows him all the same
 			await alice.page.getByRole('link', { name: 'Contacts' }).click();
 			await alice.page.getByTestId('contact-row').first().click();
+			await alice.page.getByTestId('contact-tab-details').click();
 			const details = alice.page.getByTestId('contact-details');
 			await expect(details.getByRole('link', { name: '@bob_stromwerk' })).toHaveAttribute('href', 'https://t.me/bob_stromwerk');
 			await expect(details.getByRole('link', { name: '+49 170 0000000' })).toHaveAttribute('href', 'https://wa.me/491700000000');

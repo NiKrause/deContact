@@ -197,7 +197,22 @@ export async function openContact(page, lastName) {
 	await listedContacts(page);
 	await page.getByTestId('contact-row').filter({ hasText: lastName }).first().click();
 	await expect(page.getByTestId('contact-page')).toBeVisible();
+	await showDetails(page);
 	await expect(page.getByTestId('contact-name')).toContainText(lastName);
+}
+
+/**
+ * A contact's page opens on their business card ("Card"); "Details" shows everything else.
+ * A contact without a card yet has no tabs and shows the details at once.
+ */
+export async function showDetails(page) {
+	const details = page.getByTestId('contact-tab-details');
+	if ((await details.count()) > 0) await details.click();
+}
+
+/** "Card" on a contact's page: their business card */
+export async function showCard(page) {
+	await page.getByTestId('contact-tab-card').click();
 }
 
 /** names in this browser's own address book */

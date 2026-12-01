@@ -290,6 +290,8 @@ export default {
 		close: 'Meldung schließen'
 	},
 	contacts: {
+		// a contact's page: their business card, or everything else (ContactPage.svelte)
+		tabs: { label: 'Karte und Details von {name}', card: 'Karte', details: 'Details', cardHint: 'Tippe auf die Karte, um sie im Vollbild zu sehen.' },
 		search: 'Suchen …',
 		searchLabel: 'Kontakte durchsuchen',
 		add: 'Kontakt hinzufügen',

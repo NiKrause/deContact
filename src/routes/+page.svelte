@@ -70,7 +70,7 @@
     /** where a finger touched the contact's page, and when @type {{ x: number, y: number, at: number } | undefined} */
     let touchedAt;
     /** a field, a button or a link keeps its own gestures */
-    const ownGesture = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable], .bx--modal"));
+    const ownGesture = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable], [role='tab'], .bx--modal"));
     function pointerDown(event) {
         touchedAt = event.pointerType !== "mouse" && !ownGesture(event.target) ? { x: event.clientX, y: event.clientY, at: Date.now() } : undefined;
     }
