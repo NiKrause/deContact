@@ -107,6 +107,8 @@ export const qrCodeOpen = writable(false)
 export const qrCodeData = writable()
 
 export const selectedRowIds = writable([])
+/** the contacts' ids in the order the list shows them, its search included: what a swipe on a contact leafs through (lib/contacts/browse.js) */
+export const contactOrder = writable([])
 /** Contacts shows the form for a contact being added by hand (#110) */
 export const addingContact = writable(false)
 /** My card: the form open on our own card, after Edit (#110) */

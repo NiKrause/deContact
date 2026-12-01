@@ -11,7 +11,7 @@
     import ContactPhoto from "./ContactPhoto.svelte";
     import { entriesOf, subtitleOf } from "#lib/card/entries.js";
     import { isPhoto } from "#lib/photo/photo.js";
-    import { myAddressBook, orbitdb, selectedRowIds } from "../../stores.js";
+    import { contactOrder, myAddressBook, orbitdb, selectedRowIds } from "../../stores.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** @type {{ count?: number }} how many contacts there are, for the page around the list */
@@ -54,6 +54,10 @@
 
     $effect(() => {
         count = contacts.length;
+    });
+    // what a swipe on a contact's page leafs through: the list as it shows now
+    $effect(() => {
+        contactOrder.set(shown.map((row) => row.id));
     });
 
     /** the contact page of `row` */
