@@ -68,13 +68,14 @@ const DE = {
 				heading: '7. Haftung',
 				body: [
 					'Da deContact unentgeltlich überlassen wird, haftet der Anbieter nur für Vorsatz und grobe Fahrlässigkeit. Für Schäden an Leben, Körper oder Gesundheit und nach dem Produkthaftungsgesetz haftet er nach den gesetzlichen Vorschriften. Im Übrigen ist die Haftung ausgeschlossen, soweit das Gesetz es zulässt.',
-					'Für Datenverluste haftet der Anbieter nur in dem Umfang, in dem sie bei Sicherung nach Abschnitt 4 nicht eingetreten wären.'
+					'Für Datenverluste haftet der Anbieter nur in dem Umfang, in dem sie bei Sicherung nach Abschnitt 4 nicht eingetreten wären.',
+					'Für Mängel der App haftet der Anbieter nur, wenn er sie arglistig verschwiegen hat (§§ 524, 600 BGB).'
 				]
 			},
 			{
 				heading: '8. Quellcode',
 				body: [
-					'Der Quellcode von deContact steht unter der MIT-Lizenz (github.com/NiKrause/deContact). Diese Bedingungen regeln die Nutzung der vom Anbieter bereitgestellten App; wer den Code oder ein Relay selbst betreibt, tut das nach der MIT-Lizenz und in eigener Verantwortung.'
+					'Der Quellcode von deContact steht unter der MIT-Lizenz (github.com/NiKrause/deContact). Danach wird die Software bereitgestellt, wie sie ist, ohne Gewährleistung jeder Art. Diese Bedingungen regeln die Nutzung der vom Anbieter bereitgestellten App; wer den Code oder ein Relay selbst betreibt, tut das nach der MIT-Lizenz und in eigener Verantwortung.'
 				]
 			},
 			{
@@ -245,13 +246,14 @@ const EN = {
 				heading: '7. Liability',
 				body: [
 					'As deContact is provided free of charge, the provider is liable only for intent and gross negligence. Liability for injury to life, body or health and under the Product Liability Act follows the statutory rules. Otherwise liability is excluded as far as the law allows.',
-					'For loss of data the provider is liable only to the extent that it would not have occurred with the safeguards of section 4.'
+					'For loss of data the provider is liable only to the extent that it would not have occurred with the safeguards of section 4.',
+					'For defects of the app the provider is liable only if they were fraudulently concealed (sections 524 and 600 of the German Civil Code).'
 				]
 			},
 			{
 				heading: '8. Source code',
 				body: [
-					'The source code of deContact is under the MIT licence (github.com/NiKrause/deContact). These terms govern the use of the app the provider offers; whoever runs the code or a relay themselves does so under the MIT licence and on their own responsibility.'
+					'The source code of deContact is under the MIT licence (github.com/NiKrause/deContact), under which the software is provided as is, without warranty of any kind. These terms govern the use of the app the provider offers; whoever runs the code or a relay themselves does so under the MIT licence and on their own responsibility.'
 				]
 			},
 			{
