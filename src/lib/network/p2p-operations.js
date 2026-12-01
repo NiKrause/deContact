@@ -70,6 +70,7 @@ import { devicesOf, withDevice } from "./devices.js";
 import { addressBookOwner } from "./book-owner.js";
 // localStorage, held in memory while the identity is temporary (#97)
 import { deviceStorage } from "#lib/identity/held-storage.js";
+import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
 
 let blockstore = new LevelBlockstore("./helia-blocks")
@@ -651,6 +652,26 @@ export async function mergeContacts(keep, drop, { carried = '' } = {}) {
     if (card && next?.circle !== circleBefore) await writeMyCardIntoFollowedBooks(card, { only: keep })
 }
 
+let _pendingMerges
+/** the merges that wait for a card (pending-merges.js) */
+function pendingMerges() {
+    _pendingMerges ??= createPendingMerges(deviceStorage)
+    return _pendingMerges
+}
+let settlingMerges = false
+/** each merge whose card arrived: the earlier DID goes into the new one now */
+async function settlePendingMerges() {
+    if (settlingMerges || !_dbMyAddressBook) return
+    settlingMerges = true
+    try {
+        for (const { keep, drop } of pendingMerges().due((did) => Boolean(cardOf(did)))) {
+            await mergeContacts(keep, drop).catch((error) => console.log(`could not merge ${drop} into ${keep}:`, error?.message))
+        }
+    } finally {
+        settlingMerges = false
+    }
+}
+
 /** the first call runs `fn`; every call gets its promise */
 const once = (fn) => {
     let promise
@@ -727,8 +748,14 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
         await decline(requesterDB, data.invitation)
         return
     }
-    // the same person under the DID that came first: ours about them moves here, that DID goes
-    if (merge && earlier && earlier.did !== sender) await mergeContacts(sender, earlier.did)
+    // the same person under the DID that came first: ours about them moves here, and that DID
+    // goes once the card of this one is in our book; until then the earlier card stays, as it is
+    // all we have of them (pending-merges.js)
+    if (merge && earlier && earlier.did !== sender) {
+        pendingMerges().note(sender, earlier.did)
+        console.log(`merging ${earlier.did} into ${sender} once their card is here`)
+        void settlePendingMerges()
+    }
     // the circle chosen in the dialog, before our card goes to them (#100)
     if (typeof circle === 'string') await chooseCircle(sender, circle)
     if (choice === 'ONLY_HANDOUT') {
@@ -893,6 +920,8 @@ async function readAddressRecords() {
         myAddressBook.set(withOneOwnCard(transformedRecords, _orbitdb?.identity?.id));
         showWaiting()
         showGiven()
+        // a merge chosen in the request dialog whose card arrived now
+        void settlePendingMerges()
         console.log("records in dbMyAddressBook ",addressRecords)
         return addressRecords
     } catch (e) {
@@ -1603,6 +1632,8 @@ async function writeOwedCards() {
 export async function removeContact(did, { withdrawCard = true } = {}) {
     const me = _orbitdb?.identity?.id
     if (!did || did === me) return
+    // removed: a merge into them is off; one out of them as well
+    pendingMerges().forget(did)
     await revoke(_dbMyAddressBook, did, { owner: me })
     console.log(`revoked the invitation of ${did}`)
     // a link of theirs we opened is resent no more: each resend would invite them again
