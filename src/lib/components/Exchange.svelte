@@ -410,7 +410,13 @@
     .with-card .controls:not(.shown) {
         opacity: 0;
         transform: translateY(1.5rem);
-        pointer-events: none;
+    }
+    /* a touch screen: the first tap brings them in, it does not press a button it cannot see.
+       A mouse brings them in as it moves over them, before it can click */
+    @media (hover: none) {
+        .with-card .controls:not(.shown) {
+            pointer-events: none;
+        }
     }
     @media (prefers-reduced-motion: reduce) {
         .controls {
