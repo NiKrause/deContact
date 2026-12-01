@@ -14,7 +14,7 @@
      */
     import { onDestroy } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, myAddressBook, orbitdb } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, myAddressBook, networkState, orbitdb } from '../../stores.js'
     import {
         chooseExchange,
         leaveInvitationLink,
@@ -124,6 +124,19 @@
     const ownCard = $derived(ownCardOf($myAddressBook, me))
     /** the inviter's first name once their card is here; until then nobody's: the DID is no name (#110) */
     const inviterName = $derived(inviterCard?.firstName || inviterCard?.lastName || inviterCard?.email || '')
+    /**
+     * How far the request for the inviter's card got, under "on its way" (#86): a wait of a
+     * minute says why, instead of a spinner alone.
+     */
+    const reach = $derived.by(() => {
+        if (!me) return $temporaryAhead ? { key: 'onboarding.net.startTyping' } : { key: 'onboarding.net.connecting' }
+        if (!$networkState.started) return { key: 'onboarding.net.connecting' }
+        if ($networkState.relays === 0) return { key: 'onboarding.net.noRelay' }
+        const delivery = $invitationDelivery[inviter]
+        if (!delivery) return { key: 'onboarding.net.asking', values: { count: $networkState.relays } }
+        if (delivery.delivered) return { key: 'onboarding.net.delivered' }
+        return { key: 'onboarding.net.noAnswer', values: { count: delivery.tries } }
+    })
     /** what is being done after a click on save: shown while it lasts @type {'share' | 'only' | 'save' | undefined} */
     let savingAs = $state()
     // a name, an email, a phone number or a profile: any one of them is a card (#183)
@@ -213,7 +226,10 @@
         <!-- until their card is here, their name is not known: the line says whose card it is, without the DID -->
         <div class="arriving">
             <InlineLoading />
-            <h3 data-testid="waiting-for-phone">{$_('onboarding.onTheWay')}</h3>
+            <div>
+                <h3 data-testid="waiting-for-phone">{$_('onboarding.onTheWay')}</h3>
+                <p class="reach" role="status" data-testid="onboarding-reach">{$_(reach.key, reach.values)}</p>
+            </div>
         </div>
     {/if}
 
@@ -356,6 +372,11 @@
     .arriving h3 {
         font-size: 1.25rem;
         line-height: 1.4;
+    }
+    .reach {
+        margin-top: 0.25rem;
+        color: var(--cds-text-secondary);
+        font-size: 0.875rem;
     }
     .business-card {
         align-self: flex-start;

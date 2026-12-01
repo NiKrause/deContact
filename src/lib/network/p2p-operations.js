@@ -30,6 +30,7 @@ import {
     useWebRTC,
     webRTCRunning,
     exchangesWaiting,
+    invitationDelivery,
     exchangesGiven
 } from "../../stores.js";
 
@@ -1203,6 +1204,10 @@ async function retryExchanges() {
             // a new message each time: the recipient drops one it has seen before
             const msg = await addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay })
             const result = await deliver(exchange.inviter, exchange.peer, msg)
+            invitationDelivery.update((all) => ({
+                ...all,
+                [exchange.inviter]: { tries: (all[exchange.inviter]?.tries ?? 0) + 1, delivered: Boolean(result.delivered) }
+            }))
             if (result.delivered) {
                 console.log(`sent the request of the invitation link to ${exchange.inviter}${needs.twoWay ? ', asking for an invitation' : ''}`)
             } else {

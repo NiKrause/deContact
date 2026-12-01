@@ -90,6 +90,13 @@ export const followList = writable([] )
  */
 export const exchangesWaiting = writable([])
 /**
+ * How the request of each invitation link we opened went (#86), for the line under "on its
+ * way" in the onboarding view: `{ tries, delivered }` by inviter DID. delivered: the last try
+ * reached their app (a receipt came); tries: how many rounds tried so far.
+ * @type {Writable<Record<string, { tries: number, delivered: boolean }>>}
+ */
+export const invitationDelivery = writable({})
+/**
  * The other side (link-outcomes.js): whoever opened a code of ours with a two-way exchange
  * has our card, and theirs may still come: `{ token, did, name?: from their request }`,
  * newest first

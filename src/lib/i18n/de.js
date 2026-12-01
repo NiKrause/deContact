@@ -541,6 +541,17 @@ export default {
 		saveAndShare: 'Speichern und mit {name} teilen',
 		saveAndShareNameless: 'Speichern und teilen',
 		onTheWay: 'Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …',
+		net: {
+			startTyping: 'Sie wird angefragt, sobald du mit dem Formular beginnst.',
+			connecting: 'Verbinde mit dem Netz …',
+			noRelay: 'Suche ein Relay …',
+			asking: { one: 'Mit {count} Relay verbunden. Frage das andere Telefon an …', other: 'Mit {count} Relays verbunden. Frage das andere Telefon an …' },
+			delivered: 'Das andere Telefon hat die Anfrage erhalten. Seine Karte kommt über das Relay …',
+			noAnswer: {
+				one: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?',
+				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?'
+			}
+		},
 		inviter: 'Die Person, die dich eingeladen hat',
 		saving: 'Deine Visitenkarte wird gespeichert …',
 		savingAndSharing: 'Deine Visitenkarte wird gespeichert und verschickt …',

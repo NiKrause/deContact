@@ -125,3 +125,29 @@ test('the places at every device width: navigation, column, and Contacts and Set
 		await alice.close();
 	}
 });
+
+test('a touch screen: fields have 16 px text, so iOS Safari does not zoom into the form', async ({
+	browser
+}) => {
+	// iOS Safari zooms into a field with smaller text as it gets the focus, and stays zoomed:
+	// the invitation form then reached past the screen's edge, the header's peers with it
+	const context = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		isMobile: true
+	});
+	try {
+		const page = await context.newPage();
+		await page.goto(
+			'./#/onboarding/did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK?onBoardingToken=none'
+		);
+		const email = page.locator('#onboarding-email');
+		await expect(email).toBeVisible();
+		const fontSize = await email.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));
+		expect(fontSize).toBeGreaterThanOrEqual(16);
+		const width = await page.evaluate(() => document.documentElement.scrollWidth);
+		expect(width, 'nothing reaches past the screen').toBeLessThanOrEqual(390);
+	} finally {
+		await context.close();
+	}
+});

@@ -575,6 +575,18 @@ export default {
 		saveAndShareNameless: 'Save and share',
 		// until the inviter's card is here: their name is not known yet, and the DID is no name (#110)
 		onTheWay: 'The business card of the person who invited you is on its way…',
+		// under "on its way": how far the request got, so that a long wait says why (#86)
+		net: {
+			startTyping: 'It is asked for as soon as you start on the form.',
+			connecting: 'Connecting to the network…',
+			noRelay: 'Looking for a relay…',
+			asking: { one: 'Connected to {count} relay. Asking the other phone…', other: 'Connected to {count} relays. Asking the other phone…' },
+			delivered: 'The other phone got the request. Its card is coming through the relay…',
+			noAnswer: {
+				one: 'The other phone does not answer yet (asked {count} time). Is deContact open on it, with the QR code on screen?',
+				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
+			}
+		},
 		inviter: 'The person who invited you',
 		saving: 'Saving your business card…',
 		savingAndSharing: 'Saving your business card and sending it…',
