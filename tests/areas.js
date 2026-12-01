@@ -171,6 +171,8 @@ export const SOURCE_AREAS = [
 	['scripts/readme-screens.mjs', NOTHING],
 	// Alice and Bob on two networks: a workflow of its own, started by hand
 	['.github/workflows/remote-replication.yml', NOTHING],
+	// a preview of a branch on Aleph IPFS: a workflow of its own, it runs no spec
+	['.github/workflows/aleph-preview.yml', NOTHING],
 	['playwright.remote.config.js', NOTHING],
 	['tests/remote/**', NOTHING],
 

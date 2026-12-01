@@ -1,0 +1,109 @@
+# A preview of a branch on Aleph IPFS, to try it on a phone before it reaches main
+# (docs/business-card-templates.md, "A preview on Aleph"). The same tooling as
+# Le-Space/simple-todo and Le-Space/belege publish with, but no domain is linked: the
+# preview is reached by its CID on a subdomain gateway, an origin of its own. So it shares
+# nothing with the app on GitHub Pages: not its passkeys, not its address books. Each new
+# build has a new CID, so a new origin: a new passkey and an empty address book there.
+#
+# Needs the repository secret ALEPH_PRIVATE_KEY (the account that pays for the storage;
+# the one of the other le-space.de sites will do): gh secret set ALEPH_PRIVATE_KEY -R NiKrause/deContact
+name: Preview on Aleph
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [claude/self-updating-business-cards-i2pjt9]
+  # by hand, once this file is on main: "Run workflow" on the branch to preview
+  workflow_dispatch:
+
+# one preview at a time, in push order
+concurrency:
+  group: aleph-preview-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the version counts the commits since the tag of package.json's version (scripts/app-version.js)
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: The deploy key is there before anything is built
+        env:
+          ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
+        run: |
+          n=${#ALEPH_PRIVATE_KEY}
+          echo "ALEPH_PRIVATE_KEY: $n characters"
+          if [ "$n" -lt 32 ]; then
+            echo "::error::ALEPH_PRIVATE_KEY is empty or too short ($n characters). Set it with: gh secret set ALEPH_PRIVATE_KEY -R NiKrause/deContact"
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+      # the unit tests; the end-to-end suite runs on the pull request to main
+      - name: Unit tests
+        run: pnpm exec vitest --run
+      # a production build at the root of its origin, as a subdomain gateway serves it; the
+      # app finds its relays on Aleph and needs no address; no test hook in what goes out
+      - name: Build
+        run: pnpm run check:production-build
+
+      - name: Install isolated Aleph deploy tooling
+        run: npm install --prefix /tmp/le-space-deployer @le-space/node@0.12.9 --ignore-scripts
+
+      - name: Publish to Aleph IPFS
+        id: publish
+        env:
+          ALEPH_VM_MODE: site-publish
+          ALEPH_SITE_DIRECTORY: ${{ github.workspace }}/build
+          ALEPH_SITE_PIN: 'true'
+          ALEPH_SITE_NAME: decontact-preview
+          ALEPH_SITE_CHANNEL: ALEPH-CLOUDSOLUTIONS
+          # a preview is of no use once a newer one is out: the newest three stay
+          ALEPH_SITE_RETENTION_KEEP_COUNT: '3'
+          # three API nodes for the upload, each with its gateway, as Le-Space/belege uses them
+          ALEPH_SITE_ENDPOINT_PAIRS: '[{"ipfsGateway":"https://ipfs-2.aleph.im","apiHost":"https://api2.aleph.im"},{"ipfsGateway":"https://ipfs.aleph.cloud","apiHost":"https://api.aleph.im"},{"ipfsGateway":"https://ipfs-2.aleph.im","apiHost":"https://api3.aleph.im"}]'
+          ALEPH_SITE_ALEPH_MESSAGE_WAIT_ATTEMPTS: '240'
+          ALEPH_SITE_ALEPH_MESSAGE_WAIT_DELAY_MS: '5000'
+          ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
+        run: |
+          for attempt in 1 2 3; do
+            if node --input-type=module -e "import('/tmp/le-space-deployer/node_modules/@le-space/node/index.js').then((m) => m.runSiteMode())" 2> >(tee /tmp/publish-err.txt >&2); then
+              exit 0
+            fi
+            # a STORE that stays pending, or one processed but not served yet, is not helped
+            # by uploading and paying again
+            if grep -qE 'stayed pending after the wait window|Site verification failed after the STORE was processed' /tmp/publish-err.txt; then
+              echo "::error::Aleph has the upload but did not process or serve it yet. Run this workflow again later instead of uploading now."
+              exit 1
+            fi
+            echo "::warning::publish attempt $attempt failed, retrying in 30 s"
+            sleep 30
+          done
+          exit 1
+
+      - name: Where to open it
+        env:
+          CID: ${{ steps.publish.outputs.ipfs_cid }}
+        run: |
+          # a subdomain gateway wants a CIDv1 in base32: each CID is an origin of its own there
+          v1=$(node --input-type=module -e "import('multiformats/cid').then(({ CID }) => console.log(CID.parse(process.argv[1]).toV1().toString()))" "$CID")
+          {
+            echo "### Preview of \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7})"
+            echo
+            echo "- https://${v1}.ipfs.dweb.link/"
+            echo "- https://${v1}.ipfs.inbrowser.link/"
+            echo
+            echo "CID: \`${v1}\`. An origin of its own: a new passkey and an empty address book there."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview: https://${v1}.ipfs.dweb.link/"

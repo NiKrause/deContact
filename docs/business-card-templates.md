@@ -412,6 +412,19 @@ Either way the old address stays up with a notice and keeps answering its invita
 links; `VITE_SITE_URL` makes new links and previews name the new domain. DNS and the Pages
 setting for the domain are set by Nico.
 
+## A preview on Aleph
+
+Before a pull request reaches main, a build of this branch can be tried on a phone:
+`.github/workflows/aleph-preview.yml` publishes it to Aleph IPFS on every push, with the
+tooling of Le-Space/simple-todo and Le-Space/belege (`@le-space/node`, `site-publish`), and
+links no domain. The run's summary names the preview on subdomain gateways
+(`https://<cid>.ipfs.dweb.link/`, `https://<cid>.ipfs.inbrowser.link/`). A subdomain gateway
+gives each CID an origin of its own: the preview shares nothing with the app on GitHub Pages,
+neither its passkeys nor its address books, so nothing of the preview can reach the books
+of real contacts through the app there. Each new build is a new origin: a new passkey and an
+empty address book. The newest three previews stay on Aleph. It needs the repository secret
+`ALEPH_PRIVATE_KEY`.
+
 ## Phases and the 0.6 release
 
 | Phase | Content                                                                                                                              | In 0.6       |
