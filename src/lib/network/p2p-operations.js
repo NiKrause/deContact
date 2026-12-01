@@ -60,6 +60,7 @@ import { createArrivals } from "./arrivals.js";
 import { liftRevocation, removedUs, revoke, revokedDids, withoutRevoked } from "./revocations.js";
 import { copiesToForget, deleteCopy, localBooks } from "./removed-books.js";
 import { catchUp, relayHolding } from "./relay-heads.js";
+import { createOwedCards, owedStep } from "./card-owed.js";
 import { vaultLogs } from "#lib/identity/session.js";
 import { answeredBefore } from "./answered.js";
 import { answerContactRequests, deliverContactRequest } from "./contact-protocol.js";
@@ -293,6 +294,9 @@ export async function startAddressBook(signer, keys) {
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
+        // a change of our card that an earlier start could not write into a book (card-owed.js);
+        // naming this device just tried every book
+        .then((named) => named || writeOwedCards())
         // the copies of books whose owner we removed, left by an earlier start (removed-books.js)
         .then(() => forgetCopiesOfRemoved())
         .catch((error) => console.log('could not look for copies of removed contacts\' books:', error?.message))
@@ -439,6 +443,8 @@ function devicesFor(did, peer) {
  * This device in our own card (devices.js): written, and passed on to every book we keep
  * our card in, only when the card does not name it recently enough. Contacts then reach
  * this device with their requests.
+ *
+ * @returns {Promise<true | undefined>} true: the card was written, into our book and the others
  */
 export async function ensureOwnDevice() {
     const me = _orbitdb?.identity?.id
@@ -457,6 +463,7 @@ export async function ensureOwnDevice() {
     await getAddressRecords()
     await writeMyCardIntoFollowedBooks(next)
     console.log(`our card names this device now: ${peer}`)
+    return true
 }
 
 /**
@@ -920,16 +927,7 @@ async function countingRecords() {
  */
 async function initReplicationBackup(ourDID) {
 
-    const addressRecords = await countingRecords();
-    const addresses = new Set()
-    _followList = addressRecords.filter((addr)=> {
-        //sharedAddress undefined for all not decentralized addresses
-        if (addr.value.owner === ourDID || addr.value.sharedAddress === undefined) return false
-        // a card and the record of the same book (rememberTheirBook): one is enough
-        if (addresses.has(addr.value.sharedAddress)) return false
-        addresses.add(addr.value.sharedAddress)
-        return true
-    })
+    _followList = await booksToFollow(ourDID)
 
     followList.set(_followList)
     for (const s in _followList) {
@@ -943,6 +941,7 @@ async function initReplicationBackup(ourDID) {
             }
             _followList[s].db = followed
             logSyncErrors(_followList[s].db)
+            retryOnNews(followed)
             _followList[s].db.all().then((records)=> { //replicate the addresses of Bob, Peter etc.
                 console.log(`we follow and backup dbAddress: ${dbAddress} records`,records)
             })
@@ -950,6 +949,22 @@ async function initReplicationBackup(ourDID) {
             // one book we cannot open (a contact may name any address) must not stop the others
             console.log(`error while loading ${dbAddress}:`, e?.message)}
     }
+}
+
+/**
+ * The records of our address book that name somebody else's book, one per book: the books
+ * to follow, before any of them is opened (initReplicationBackup).
+ */
+async function booksToFollow(ourDID) {
+    const addresses = new Set()
+    return (await countingRecords()).filter((addr)=> {
+        //sharedAddress undefined for all not decentralized addresses
+        if (addr.value.owner === ourDID || addr.value.sharedAddress === undefined) return false
+        // a card and the record of the same book (rememberTheirBook): one is enough
+        if (addresses.has(addr.value.sharedAddress)) return false
+        addresses.add(addr.value.sharedAddress)
+        return true
+    })
 }
 
 /** the vault's identity: the key of our did:key, the DID of our OrbitDB identity */
@@ -1412,6 +1427,13 @@ export async function saveOwnCard(card) {
 /** the followed books whose copy took a relay's state before a change of our card, by address (writeMyCardIntoFollowedBooks) */
 const _caughtUp = new Set()
 
+let _owedCards
+/** the books this device still owes a change of our card (card-owed.js) */
+function owedCards() {
+    _owedCards ??= createOwedCards(deviceStorage)
+    return _owedCards
+}
+
 /**
  * Our contact data changed: replace our card in every address book we were invited into.
  *
@@ -1423,45 +1445,139 @@ const _caughtUp = new Set()
  * (opened where nothing was kept: an installed app on an iPhone, a restored browser, a
  * second device) takes what a relay holds first, once per book (relay-heads.js catchUp).
  *
+ * Every book is noted as owed the change before any of them is opened (card-owed.js): one
+ * that was never opened here takes its time where no relay answers, and the app may be
+ * closed by then. A book that cannot be written now - no relay answered, it could not be
+ * opened, the write failed - is written when it has news (retryOnNews) or at the next start
+ * (writeOwedCards).
+ *
  * @param ownCard our card as shown in our own address book
  * @param {{ only?: string }} options only: the DID of the one contact whose book is written
  *   (their circle changed, #100)
  */
 export async function writeMyCardIntoFollowedBooks(ownCard, { only } = {}) {
     const me = _orbitdb?.identity?.id
-    if (me) await initReplicationBackup(me)
-    for (const followed of _followList ?? []) {
+    if (!me) return
+    const meant = (followed) => only === undefined || followed.value?.owner === only
+    const change = owedCards().owe((await booksToFollow(me)).filter(meant).map((followed) => followed.value.sharedAddress))
+    await initReplicationBackup(me)
+    for (const followed of (_followList ?? []).filter(meant)) {
+        // not open: it stays owed
         if (!followed.db) continue
-        if (only !== undefined && followed.db.bookOwner !== only) continue
-        try {
-            // its owner removed us (#82): our card stays out, the one we have of theirs stays here
-            if (await removedUs(followed.db, me)) {
-                console.log(`not updating our card in ${followed.db.address}: its owner removed us`)
-                continue
-            }
-            // we stopped sharing with them (stopSharing): their book is followed for their card only
-            if (isWithheld(_aboutContact?.get(followed.db.bookOwner))) continue
-            let ours = await followed.db.get(contactKey(me))
-            if (!ours && !_caughtUp.has(followed.db.address)) {
+        await afterCardWrites(followed.db.address, () => writeMyCardInto(followed.db, ownCard, change))
+    }
+}
+
+/**
+ * Our card into one followed book: written, left alone, or still owed (card-owed.js
+ * owedStep). Never throws.
+ *
+ * @param {any} book a followed book (bookOf)
+ * @param ownCard our card as shown in our own address book
+ * @param {number} change what the book was owed before the card was read: all this try settles
+ */
+async function writeMyCardInto(book, ownCard, change) {
+    const me = _orbitdb?.identity?.id
+    const address = book.address
+    try {
+        // its owner removed us (#82): our card stays out, the one we have of theirs stays here
+        const removed = await removedUs(book, me)
+        // we stopped sharing with them (stopSharing): their book is followed for their card only
+        const withheld = isWithheld(_aboutContact?.get(book.bookOwner))
+        let ours
+        if (!removed && !withheld) {
+            ours = await book.get(contactKey(me))
+            if (!ours && !_caughtUp.has(address)) {
                 // A copy opened where nothing was kept (the app on an iPhone's Home Screen, a browser
                 // restored with the passkey, a second device) may not hold our card yet. Without it
                 // we would take ourselves for never invited, and the change would go nowhere, for good.
-                console.log(`our card is not in our copy of ${followed.db.address} yet: taking what a relay holds`)
-                const relay = await catchUp(followed.db, { libp2p: _libp2p, helia: _helia, relays: relayPeerIds }).catch((error) => console.log(`could not catch up with ${followed.db.address}:`, error?.message))
+                console.log(`our card is not in our copy of ${address} yet: taking what a relay holds`)
+                const relay = await catchUp(book, { libp2p: _libp2p, helia: _helia, relays: relayPeerIds }).catch((error) => console.log(`could not catch up with ${address}:`, error?.message))
                 // once is enough: a book we were never invited into is not asked for at every change
-                if (relay) _caughtUp.add(followed.db.address)
-                ours = await followed.db.get(contactKey(me))
+                if (relay) _caughtUp.add(address)
+                ours = await book.get(contactKey(me))
             }
-            const invitation = ours?.value?.invitation
-            if (!invitation) {
-                console.log(`not updating our card in ${followed.db.address}: we have no invitation into it`)
-                continue
-            }
-            await followed.db.put(cardFor(ownCard, invitation, followed.db.bookOwner))
-            console.log("updated our card in", followed.db.address)
-        } catch (error) {
-            console.log(`could not update our card in ${followed.db.address}:`, error?.message)
         }
+        const invitation = ours?.value?.invitation
+        const step = owedStep({ removed, withheld, invitation, relayAnswered: _caughtUp.has(address) })
+        if (step === 'write') {
+            await book.put(cardFor(ownCard, invitation, book.bookOwner))
+            console.log("updated our card in", address)
+        } else if (removed) {
+            console.log(`not updating our card in ${address}: its owner removed us`)
+        } else if (!withheld) {
+            console.log(`not updating our card in ${address}: we have no invitation into it${step === 'wait' ? ' yet' : ''}`)
+        }
+        // written, or not to go there: nothing is owed of this change. Else the book stays owed
+        if (step !== 'wait') owedCards().settle(address, change)
+    } catch (error) {
+        console.log(`could not update our card in ${address}:`, error?.message)
+    }
+}
+
+/** the write of our card under way in each book, by address: one at a time */
+const _cardWrites = new Map()
+
+/** runs `write` once the write of our card under way in the book at `address` is done */
+function afterCardWrites(address, write) {
+    const turn = (_cardWrites.get(address) ?? Promise.resolve()).then(write)
+    const done = turn.catch(() => {})
+    _cardWrites.set(address, done)
+    void done.then(() => {
+        if (_cardWrites.get(address) === done) _cardWrites.delete(address)
+    })
+    return turn
+}
+
+/** the books whose retry waits for its turn, by address: one is enough */
+const _retryWaiting = new Set()
+
+/**
+ * A followed book that this device still owes a change of our card gets it now, if it can be
+ * written now (writeMyCardInto): our card as it is at that moment, once.
+ */
+function retryOwedCard(book) {
+    const address = book.address
+    if (owedCards().of(address) === undefined || _retryWaiting.has(address)) return
+    _retryWaiting.add(address)
+    void afterCardWrites(address, async () => {
+        _retryWaiting.delete(address)
+        // the change first, the card after it: a later change is not settled with an earlier card
+        const change = owedCards().of(address)
+        const card = ownCard()
+        if (change === undefined || !card) return
+        console.log(`our card in ${address} is owed a change: trying again`)
+        await writeMyCardInto(book, card, change)
+    })
+}
+
+/** the followed books that tell us of their news, each once */
+const _newsWatched = new WeakSet()
+
+/**
+ * News in a followed book - entries its copy did not have ('update'), a peer that holds it
+ * ('join') - is when a change of our card that could not be written may go in: the copy may
+ * hold our invitation now. One try per event, and none unless the book is owed a change, so
+ * our own write, which is news too, starts nothing.
+ */
+function retryOnNews(book) {
+    if (_newsWatched.has(book)) return
+    _newsWatched.add(book)
+    const news = () => retryOwedCard(book)
+    book.events.on('update', news)
+    book.events.on('join', news)
+}
+
+/**
+ * The start of the app, once the books are followed: what an earlier start owes them
+ * (card-owed.js). A book we follow no more is owed nothing.
+ */
+async function writeOwedCards() {
+    const me = _orbitdb?.identity?.id
+    if (!me) return
+    owedCards().keep((await booksToFollow(me)).map((followed) => followed.value.sharedAddress))
+    for (const followed of _followList ?? []) {
+        if (followed.db) retryOwedCard(followed.db)
     }
 }
 
