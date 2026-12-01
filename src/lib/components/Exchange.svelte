@@ -115,8 +115,13 @@
         if (quietAfter) quietTimer = setTimeout(quiet, quietAfter);
     }
     function quiet() {
-        // not while something is typed or chosen in it
+        // not while something is typed or chosen in it, nor while its code or camera is open:
+        // they fade out only once the screen is the card's again
         if (pasting || section?.contains(document.activeElement)) return;
+        if ($qrCodeOpen || document.querySelector(".bx--modal.is-visible")) {
+            quietTimer = setTimeout(quiet, QUIET_AFTER_LEAVING_MS);
+            return;
+        }
         revealed = false;
     }
     $effect(() => () => clearTimeout(quietTimer));
