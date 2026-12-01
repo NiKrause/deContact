@@ -28,7 +28,9 @@ const SCREENS = {
 	'11-request-dialog': 'request',
 	'09-invitee-card-arrived': 'invitation',
 	'12-contacts': 'contacts',
-	'04c-my-card-saved': 'my-card'
+	'04c-my-card-saved': 'my-card',
+	'06-exchange': 'start',
+	'13-contact-page': 'contact-card'
 };
 
 mkdirSync(TO, { recursive: true });

@@ -178,6 +178,8 @@ test('the start screen: our business card fills the room, the controls come in o
 			expect(Math.max(box.width / room.width, box.height / room.height)).toBeGreaterThan(0.97);
 			// the navigation stays
 			await expect(page.getByRole('link', { name: 'Contacts' })).toBeVisible();
+			// a monitor is not turned in the hand: the card is never laid on its side
+			await expect(stage).toHaveAttribute('data-turned', 'false');
 		}
 		// the mouse over the card brings them in, leaving takes them out again
 		await card.hover();

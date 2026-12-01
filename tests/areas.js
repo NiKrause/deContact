@@ -175,6 +175,9 @@ export const SOURCE_AREAS = [
 	// a preview of a branch on Aleph IPFS: a workflow of its own, it runs no spec
 	['.github/workflows/aleph-preview.yml', NOTHING],
 	['scripts/check-preview.mjs', NOTHING],
+	['.github/workflows/readme-screens.yml', NOTHING],
+	// the templates' check: its unit test runs every template, as the templates' own area does
+	['scripts/check-template.mjs', ['card']],
 	['playwright.remote.config.js', NOTHING],
 	['tests/remote/**', NOTHING],
 

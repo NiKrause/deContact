@@ -1,0 +1,65 @@
+# The README's screens (docs/screens/) and the install dialog's (static/screenshots), taken
+# again for every release: the screen tour (tests/Screens.spec.js) runs against the release's
+# code, scripts/readme-screens.mjs copies its pictures, and a pull request brings them to main
+# when they changed. A release is a tag v*; "Run workflow" takes them for main at any time.
+name: README screens
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: readme-screens
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the version line in the pictures counts the commits since the release's tag
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - name: The screen tour
+        run: pnpm exec playwright test tests/Screens.spec.js --trace off
+      - name: Copy the README's pictures
+        run: node scripts/readme-screens.mjs
+
+      - name: A pull request with the new pictures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || 'main' }}
+        run: |
+          if git diff --quiet -- docs/screens static/screenshots; then
+            echo "The pictures are as they were: nothing to bring." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="readme-screens/${RELEASE}-${GITHUB_RUN_ID}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add docs/screens static/screenshots
+          git commit -m "docs: the README's screens of ${RELEASE}"
+          git push origin "$branch"
+          body="The screen tour (tests/Screens.spec.js) of ${RELEASE}, copied by scripts/readme-screens.mjs. Made by the workflow README screens."
+          if url=$(gh api "repos/${GITHUB_REPOSITORY}/pulls" -f title="docs: the README's screens of ${RELEASE}" \
+              -f head="$branch" -f base=main -f body="$body" --jq .html_url); then
+            echo "Pull request: $url" >> "$GITHUB_STEP_SUMMARY"
+          else
+            # the repository may not let workflows open pull requests (Settings → Actions → General)
+            echo "The pictures are on the branch \`$branch\`: https://github.com/${GITHUB_REPOSITORY}/compare/main...$branch" >> "$GITHUB_STEP_SUMMARY"
+          fi

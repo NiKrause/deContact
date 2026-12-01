@@ -51,7 +51,10 @@ test('a business card on the whole screen, turning with the phone, with its shee
 
 		const viewer = () => bob.page.getByTestId('card-viewer');
 		await test.step('Bob opens her link: her card on the whole screen, by itself, as his phone is held', async () => {
-			bob = await openLink(browser, await invitationLink(alice.page));
+			// a phone: a touch screen, which the view may turn for a card (a monitor never)
+			bob = await openLink(browser, await invitationLink(alice.page), {
+				context: { hasTouch: true, isMobile: true, viewport: PHONE }
+			});
 			await keepCardViewer(bob.page);
 			await bob.page.setViewportSize(PHONE);
 			await expect(viewer()).toBeVisible({ timeout: 120000 });

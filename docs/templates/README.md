@@ -3,6 +3,10 @@
 Designs to import into deContact (_My card → Edit → Design → Import your own design (SVG)_),
 as described in [Business card templates](../business-card-templates.md).
 
+**Made a design?** Add it here by pull request: [Contributing a business card design](CONTRIBUTING.md)
+says how, for people and for AI agents, with the do's and don'ts, and
+`node scripts/check-template.mjs <file>` checks it.
+
 | File                                                       | Design                                                                                                                                                                                                              |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`le-space-business-card.svg`](le-space-business-card.svg) | The front of the Le-Space business cards: Deep Space with stars, mark and wordmark (as paths), the name in Starlight, the title in Signal Coral, the contacts in mono with Sync Cyan labels. 85 × 55 mm, landscape. |

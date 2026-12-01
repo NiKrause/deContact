@@ -87,11 +87,12 @@ export async function invitationLink(page, { twoWay = true, circle, businessCard
 /**
  * a browser of its own with a virtual authenticator, its console collected
  *
- * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] }, setup?: (context: import('@playwright/test').BrowserContext) => Promise<void> }} [settings]
+ * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] }, setup?: (context: import('@playwright/test').BrowserContext) => Promise<void>, context?: import('@playwright/test').BrowserContextOptions }} [settings]
  *   as newPerson's; setup: runs before the app loads, e.g. to pose as an iPhone (asIphone)
  */
 export async function newBrowser(browser, settings) {
-	const context = await browser.newContext();
+	// context: Playwright's options, e.g. a touch screen ({ hasTouch: true, isMobile: true })
+	const context = await browser.newContext(settings?.context ?? {});
 	await browserSettings(context, settings);
 	if (settings?.setup) await settings.setup(context);
 	const page = await context.newPage();
