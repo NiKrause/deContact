@@ -484,6 +484,12 @@ for the new domain (phase 7) only after a word with #184. It stays out of
 `SecureOffer.svelte`, `InstallApp.svelte`, `PasskeyGate.svelte`, `session.js` and the
 invitation form's fields, and merges `main` again before its pull request.
 
+## Designers' catalogues and commissions
+
+How a designer offers designs from their own deContact (free, with licence and fonts, served by
+their browser and pinned by the relays) and takes orders paid on delivery through an escrow
+with an on-chain reputation: [Business card designs from designers](design-marketplace.md).
+
 ## Open questions
 
 - **Open**: how users move to the new domain (above), and which domain.
