@@ -97,7 +97,7 @@
 </div>
 
 <style>
-    /* below the header, at the right; under a dialog, which a notice must not cover */
+    /* below the header, at the right (on a desktop at the bottom); under a dialog, which a notice must not cover */
     .exchange-notices {
         position: fixed;
         top: 3.5rem;
@@ -114,6 +114,15 @@
     .open {
         display: inline-block;
         margin-bottom: 1rem;
+    }
+    /* a desktop: at the bottom right, where no control lies under them (the tabs and buttons of
+       a contact's page sit at the top) */
+    @media (min-width: 66rem) {
+        .exchange-notices {
+            top: auto;
+            bottom: 1rem;
+            flex-direction: column-reverse;
+        }
     }
     /* a phone: across the screen, 16 px in from its edges */
     @media (max-width: 41.98rem) {

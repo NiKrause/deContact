@@ -2,6 +2,7 @@
 // simple-todo passkey01 and Le-Space/belege's e2e), the steps between two prompts, and
 // what a browser keeps on disk. The storage scan follows Belege's e2e/storage-scan.js.
 import { expect } from '@playwright/test';
+import { termsAcceptedIn } from './policy.js';
 
 /**
  * A platform-style authenticator with PRF, resident keys and user verification, for this
@@ -137,6 +138,8 @@ export async function newPerson(browser, person, { webRTC = true, relays, setup 
 
 /** what a browser is set to before the app loads: WebRTC off, the relays it may use */
 export async function browserSettings(context, { webRTC = true, relays } = {}) {
+	// the terms accepted, also for a spec that does not take its test from helpers/policy.js
+	await termsAcceptedIn(context);
 	if (!webRTC) await context.addInitScript(() => localStorage.setItem('useWebRTC', 'false'));
 	if (relays) await context.addInitScript((relays) => localStorage.setItem('decontact.e2e.relays', JSON.stringify(relays)), relays);
 }

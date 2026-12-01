@@ -211,7 +211,8 @@
         border-bottom: 1px solid var(--cds-border-subtle, #393939);
     }
     .tabs button {
-        flex: 1 1 0;
+        flex: 0 0 auto;
+        min-width: 7rem;
         min-height: 3rem;
         padding: 0.75rem 1rem;
         border: 0;

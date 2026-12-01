@@ -69,7 +69,7 @@ export async function watchPolicy(context, refused) {
  *
  * @param {import('@playwright/test').BrowserContext} context
  */
-async function termsAcceptedIn(context) {
+export async function termsAcceptedIn(context) {
 	await context.addInitScript(
 		([key, value]) => {
 			try {

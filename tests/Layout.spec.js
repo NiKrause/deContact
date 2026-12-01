@@ -54,10 +54,12 @@ test('the places at every device width: navigation, column, and Contacts and Set
 				expect(nav.width, `${what}: across the screen`).toBe(device.width);
 			}
 
-			// Contacts: two panes from the open Fold on
+			// Contacts: two panes from the open Fold on; the navigation's Contacts is the list, so
+			// Bob is opened from it again
 			await openPlace(page, 'Contacts');
 			const list = page.getByTestId('contacts-list-pane');
 			const pane = page.getByTestId('contacts-contact-pane');
+			await page.getByTestId('contact-row').filter({ hasText: 'Stromwerk' }).click();
 			await expect(pane).toBeVisible();
 			if (kind(device) === 'phone') {
 				await expect(list, `${what}: one pane`).toBeHidden();
