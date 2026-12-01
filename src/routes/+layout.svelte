@@ -8,7 +8,7 @@
     import "#lib/accent.css";
     import { Header, HeaderUtilities } from "carbon-components-svelte";
     import { connectPasskeyStepDialog } from "@le-space/orbitdb-identity-provider-webauthn-did/elements";
-    import { did, hash, query } from './router.js'
+    import { hash, query } from './router.js'
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
     import LegalPage from "#lib/components/LegalPage.svelte";
@@ -133,12 +133,18 @@
         '/onboarding': OnBoarding
     }
     const View = $derived(routes[$hash] ?? Home)
-    /** #/legal/terms, #/legal/privacy, #/legal/imprint: shown over everything, with or without an identity */
-    const legalDocument = $derived(documentOf($hash, $did))
+    /**
+     * #/legal/terms, #/legal/privacy, #/legal/imprint: shown over everything, with or without an
+     * identity. Read from the address as `hash` changes, not through router.js's `did`: a store
+     * the layout keeps open is read stale by a view that opens on the same change (a scanned
+     * invitation link would find no inviter).
+     */
+    let address = $state(typeof location === 'undefined' ? '' : location.hash)
+    const legalDocument = $derived($hash === '/legal' ? documentOf($hash, address.replace(/^#/, '').split('/')[2]) : undefined)
 
         //    const urlParams = new URLSearchParams(window.location.search); //TODO url params we need when we "onboard" a new user via scanning a URL
 </script>
-<svelte:window onbeforeinstallprompt={ keepInstallPrompt } onbeforeunload={ warnBeforeLeaving } />
+<svelte:window onbeforeinstallprompt={ keepInstallPrompt } onbeforeunload={ warnBeforeLeaving } onhashchange={ () => (address = location.hash) } />
 
     <!-- the name only (#110): the start screen says what deContact is -->
     <Header
