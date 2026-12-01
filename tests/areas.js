@@ -31,6 +31,7 @@ export const SPEC_AREAS = {
 	'Accessibility.spec.js': ['screens'],
 	'AddressArrives.spec.js': ['exchange', 'network'],
 	'BasicAddressExchange.spec.js': ['exchange', 'card'],
+	'CardChangeOffline.spec.js': ['exchange', 'network'],
 	'CardEntries.spec.js': ['card'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
