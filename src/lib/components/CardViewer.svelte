@@ -87,16 +87,27 @@
     /**
      * Full screen, locked to the card's format: only where the browser allows it, after a tap
      * (an Android phone). Anything else turns the view in CSS.
+     *
+     * A viewer that opened by itself (the inviter's card as it arrives) asks for nothing: full
+     * screen needs a tap. And full screen that we asked for stays only with the lock: where the
+     * lock fails (a desktop), the window is left as it was. It stayed full screen there before,
+     * and a window full screen cannot be resized (GitHub's Chromium in the end-to-end tests).
      */
     async function lockToFormat() {
         const format = formats.length === 1 && formats[0] !== "square" ? formats[0] : undefined;
         if (!format || typeof screen === "undefined" || typeof screen.orientation?.lock !== "function") return;
+        if (navigator.userActivation && !navigator.userActivation.isActive) return;
+        let enteredFullscreen = false;
         try {
-            if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen?.({ navigationUI: "hide" });
+                enteredFullscreen = Boolean(document.fullscreenElement);
+            }
             await screen.orientation.lock(format);
             locked = true;
         } catch {
             locked = false;
+            if (enteredFullscreen && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
         }
     }
     function unlock() {
