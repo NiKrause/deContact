@@ -182,7 +182,7 @@ sequenceDiagram
 - **The exchange as always**, under that DID: Alice invites it, Bob's card goes to `contact:<DID>` in her book, and his book is the book of that DID.
 - **The passkey afterwards.** Once a contact's card has arrived, the app offers: "Keep this contact? Secure it with a passkey." *Not now* puts the offer away until another contact arrives or three minutes pass; **Settings** offers it all the time. A passkey made without a typed name is called after the card and the time, *deContact · Bob Stromwerk · 30 Nov, 14:05* ([`passkey-label.js`](../src/lib/identity/passkey-label.js)): a phone that holds two deContact passkeys shows which is which. Creating the passkey (two prompts) seals the temporary root into a new vault (`rootPayload(root)` in that passkey's slot), publishes the vault record as after every change, and turns the session into a vault session without opening anything again. The DID stays, so Alice's invitation, Bob's book and his card in hers stay valid.
 - **Two more ways back in**, offered right after and skippable: recovery words, should the passkey be lost, and the vault file, should the network not have the record. The passkey's PRF output is not this vault's root, so restoring it on an empty device needs the record ([below](#a-device-that-has-nothing-yet)).
-- **Nothing kept while temporary.** No vault is written, and what the app otherwise keeps in `localStorage` (the links opened, `decontact.exchanges.v1`, and the links issued) is held in memory too ([`held-storage.js`](../src/lib/identity/held-storage.js)), and written once the identity is secured. IndexedDB holds what OrbitDB and Helia write for any identity: the public identity document and the book's entries, whose cards are sealed. The E2E test scans `localStorage`, `sessionStorage` and IndexedDB during the temporary phase, and checks that scan against the root once the passkey has sealed it.
+- **Nothing kept while temporary.** No vault is written, and what the app otherwise keeps in `localStorage` (the links opened, `decontact.exchanges.v1`, the links issued, and the books still owed a change of our card, `decontact.card-owed.v1`) is held in memory too ([`held-storage.js`](../src/lib/identity/held-storage.js)), and written once the identity is secured. IndexedDB holds what OrbitDB and Helia write for any identity: the public identity document and the book's entries, whose cards are sealed. The E2E test scans `localStorage`, `sessionStorage` and IndexedDB during the temporary phase, and checks that scan against the root once the passkey has sealed it.
 - **Closing the tab** before the passkey loses Bob's side of the exchange; Alice keeps his card. Once his book holds something, the app warns before the tab closes (`beforeunload`), until the identity is secured.
 - **A browser that keeps a vault** opens an invitation link with the passkey screen, as before.
 
@@ -198,7 +198,7 @@ A new device finds the vault record in one of three places, and the keeper's `fi
 
 - With the **first passkey**: its PRF output is the root, so the identity comes back even if no record is found - except for an identity that [began without a passkey](#starting-without-a-passkey), whose record must be found as for any other slot.
 - With a **second passkey** or the **recovery words**: the record must be found, then it opens. A device whose passkey does not sync opens it with the words and adds its own passkey under **Settings**.
-- **A change of the own card from such a device.** Its copies of the contacts' books are new and empty at first. Our card in a contact's book carries the invitation that lets us write there; a copy that does not hold it yet looked like a book we were never invited into, and the change went nowhere. So before a change is written, a copy without our card takes what a relay holds of that book, once ([`relay-heads.js`](../src/lib/network/relay-heads.js) `catchUp`, in `writeMyCardIntoFollowedBooks`). If no relay answers, the change is not written into that book, and the console says so.
+- **A change of the own card from such a device.** Its copies of the contacts' books are new and empty at first. Our card in a contact's book carries the invitation that lets us write there; a copy that does not hold it yet looked like a book we were never invited into, and the change went nowhere. So before a change is written, a copy without our card takes what a relay holds of that book, once ([`relay-heads.js`](../src/lib/network/relay-heads.js) `catchUp`, in `writeMyCardIntoFollowedBooks`). If no relay answers, the change is not lost: the book stays owed it, and gets it once the copy holds our card or at the next start ([a change that cannot be written yet](#a-change-that-cannot-be-written-yet)).
 - A passkey that opens nothing gets no new address book without the person saying so.
 
 ### Moving from the seed phrase
@@ -325,6 +325,28 @@ sequenceDiagram
 
     Note over AB,BB: Later: Bob changes his address → BB rewrites contact:did(Bob)<br/>in every book he was invited into, using the stored invitation
 ```
+
+### A change that cannot be written yet
+
+When Bob changes his card, his app writes it once into the book of every contact. The write goes into his copy of the book; from there it reaches the owner as every entry does, directly or through a relay, now or when somebody is reachable again. So a change made without a connection needs nothing more, as long as his copy holds his card.
+
+It cannot always be written at that moment:
+
+- his copy of the book does not hold his card yet, with the invitation that lets him write there, and no relay answers ([a device that has nothing yet](#a-device-that-has-nothing-yet));
+- the book cannot be opened: it was never opened in this browser, and nobody who holds it is reachable;
+- the write fails, or the app is closed before it comes to that book.
+
+Nothing used to remember that, and the contact kept the old card until Bob changed his again. So his app notes every book the change is to go into before it opens any of them, and takes a book off the list once his card is in his copy of it ([`card-owed.js`](../src/lib/network/card-owed.js)). A book that is still owed the change gets it
+
+- when its copy has news, OrbitDB's `update` (entries the copy did not hold) and `join` (a peer that holds the book): the copy may hold his invitation now;
+- at the next start of the app, once the books are followed.
+
+One try per event, with his card as it is at that moment, and only for a book on the list: his own write is news too, and starts nothing. Each change has a number, and a try settles only the change it saw, so a card written while he changed it again leaves the book owed.
+
+- **Why a list.** Whether a book holds his card as it is now cannot be read from the book. His card there is [sealed to the book's owner](#encryption-sealed-to-the-reader), with a fresh key each time: his app can neither open it nor compare it with what it would write.
+- **What is kept.** `decontact.card-owed.v1` in `localStorage` (in memory while the identity is [temporary](#starting-without-a-passkey)): the addresses of the contacts' books and the number of the change, nothing of the card. The names of the browser's IndexedDB databases say the same addresses.
+- **Who is owed nothing.** Somebody who [removed him](#removing-a-contact-revokes-their-invitation), somebody he no longer shares with, and a book a relay holds without his card, into which he was never invited. A book he follows no more leaves the list at the next start.
+- **What it does not do.** The list is the memory of the device that made the change: another device of his does not know what this one owes, and a browser that forgets everything forgets the list. A book that could not be opened gets no try until it opens, and the app opens the books again at its next start and when the card changes again, not in between. A relay that answers for a book before it holds his card makes the app take the book for one he was never invited into, as before.
 
 ### Requests
 
