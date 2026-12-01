@@ -2,20 +2,23 @@
     /**
      * @component The checkbox for the terms of use, before an address book starts: on the first
      * screen (PasskeyGate.svelte) and on an invitation's form (OnBoarding.svelte). The privacy
-     * policy is linked beside it: it is information, not something to agree to. Once the terms as
-     * they are now were accepted on this device, nothing shows.
+     * policy is linked beside it: it is information, not something to agree to. Ticked, it stays
+     * ticked on this screen; once the terms as they are now were accepted on this device, the
+     * next screen shows nothing.
      */
     import { termsAccepted } from '#lib/legal/accepted.js'
     import { _ } from '#lib/i18n/index.js'
 
     let { testid = 'accept-terms' } = $props()
+    /** asked on this screen: the box stays, ticked, until the screen goes; next time nothing shows */
+    const asked = !$termsAccepted
     let checked = $state(false)
 </script>
 
-{#if !$termsAccepted}
+{#if asked}
     <div class="accept" data-testid={testid}>
         <label class="bx--checkbox-label">
-            <input type="checkbox" class="box" bind:checked onchange={() => checked && termsAccepted.accept()} data-testid="{testid}-box" />
+            <input type="checkbox" class="box" bind:checked disabled={$termsAccepted} onchange={() => checked && termsAccepted.accept()} data-testid="{testid}-box" />
             <span>
                 {$_('legal.accept.before')}<a href="./#/legal/terms">{$_('legal.terms')}</a>{$_('legal.accept.after')}
             </span>

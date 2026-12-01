@@ -8,7 +8,7 @@
     import "#lib/accent.css";
     import { Header, HeaderUtilities } from "carbon-components-svelte";
     import { connectPasskeyStepDialog } from "@le-space/orbitdb-identity-provider-webauthn-did/elements";
-    import { hash, query } from './router.js'
+    import { did, hash, query } from './router.js'
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
     import LegalPage from "#lib/components/LegalPage.svelte";
@@ -134,7 +134,7 @@
     }
     const View = $derived(routes[$hash] ?? Home)
     /** #/legal/terms, #/legal/privacy, #/legal/imprint: shown over everything, with or without an identity */
-    const legalDocument = $derived(documentOf($hash))
+    const legalDocument = $derived(documentOf($hash, $did))
 
         //    const urlParams = new URLSearchParams(window.location.search); //TODO url params we need when we "onboard" a new user via scanning a URL
 </script>

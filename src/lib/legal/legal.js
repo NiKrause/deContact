@@ -55,10 +55,18 @@ export function acceptTerms(storage, now = new Date()) {
 	storage.setItem(TERMS_KEY, JSON.stringify({ version: TERMS_VERSION, at: now.toISOString() }))
 }
 
-/** the document an address shows: `/legal/privacy` → 'privacy', anything else undefined */
-export function documentOf(hash) {
-	const match = /^\/legal\/([a-z]+)$/.exec(hash ?? '')
-	return match && DOCUMENTS.includes(match[1]) ? match[1] : undefined
+/**
+ * The document an address shows: `#/legal/privacy` → 'privacy', anything else undefined. The
+ * router hands the address over in two parts, `/legal` and `privacy` (routes/router.js `hash`
+ * and `did`), as it does for `#/settings/circles`.
+ *
+ * @param {string | undefined} place the first part, e.g. '/legal'
+ * @param {string | undefined} rest what follows it, e.g. 'privacy'
+ */
+export function documentOf(place, rest) {
+	if (place !== '/legal') return undefined
+	const id = (rest ?? '').split('?')[0]
+	return DOCUMENTS.includes(id) ? id : undefined
 }
 
 /** whether the terms are accepted on this device, for the views; `accept` says so and keeps it */

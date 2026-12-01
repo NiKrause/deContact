@@ -94,6 +94,27 @@ export async function withoutTerms(context) {
 }
 
 export const test = base.extend({
+	/**
+	 * The terms accepted in every context of this worker, also in one a spec opens in
+	 * `beforeAll`, before the test's own fixtures are there (termsAcceptedIn).
+	 */
+	termsInEveryContext: [
+		async ({ browser }, use) => {
+			const Browser = Object.getPrototypeOf(browser);
+			const newContext = Browser.newContext;
+			Browser.newContext = async function (/** @type {any[]} */ ...args) {
+				const opened = await newContext.apply(this, args);
+				await termsAcceptedIn(opened);
+				return opened;
+			};
+			try {
+				await use(undefined);
+			} finally {
+				Browser.newContext = newContext;
+			}
+		},
+		{ scope: 'worker', auto: true }
+	],
 	/** what the policy and Trusted Types refused in this test; it must stay empty */
 	policyRefusals: [
 		async ({ browser, context }, use) => {
@@ -107,7 +128,6 @@ export const test = base.extend({
 			Browser.newContext = async function (/** @type {any[]} */ ...args) {
 				const opened = await newContext.apply(this, args);
 				await watchPolicy(opened, refused);
-				await termsAcceptedIn(opened);
 				return opened;
 			};
 			try {

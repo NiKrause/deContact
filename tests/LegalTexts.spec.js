@@ -24,7 +24,7 @@ test('the terms of use before the first address book; privacy and imprint always
 			await expect(page.getByTestId('gate-accept-terms')).toContainText('I accept the Terms of use.');
 			await expect(page.getByTestId('gate-accept-terms')).toContainText('How deContact handles data: Privacy.');
 			await expect(create).toBeDisabled();
-			await expect(page.getByRole('button', { name: 'Sign in with a passkey' })).toBeDisabled();
+			await expect(page.getByRole('button', { name: 'Sign in with an existing passkey' })).toBeDisabled();
 		});
 
 		await test.step('the texts open without an identity', async () => {
@@ -41,9 +41,9 @@ test('the terms of use before the first address book; privacy and imprint always
 			await expect(create).toBeDisabled();
 		});
 
-		await test.step('ticked: the box goes, the address book opens', async () => {
+		await test.step('ticked: the address book opens; next time nothing is asked', async () => {
 			await box.check();
-			await expect(page.getByTestId('gate-accept-terms')).toHaveCount(0);
+			await expect(box).toBeDisabled();
 			await expect(create).toBeEnabled();
 			const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('decontact.terms-accepted.v1') ?? 'null'));
 			expect(kept).toMatchObject({ version: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
@@ -78,7 +78,8 @@ test('an invitation asks for the terms before the card is saved', async ({ brows
 		const accept = page.getByTestId('onboarding-accept-terms');
 		await expect(accept).toContainText('I accept the Terms of use.');
 		await page.getByTestId('onboarding-accept-terms-box').check();
-		await expect(accept).toHaveCount(0);
+		await expect(page.getByTestId('onboarding-accept-terms-box')).toBeDisabled();
+
 	} finally {
 		await context.close();
 	}

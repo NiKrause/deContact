@@ -33,11 +33,12 @@ describe('the terms of use, accepted on this device', () => {
 
 describe('the legal texts', () => {
     it('are at #/legal/<id>, and nothing else is', () => {
-        expect(documentOf('/legal/terms')).toBe('terms')
-        expect(documentOf('/legal/privacy')).toBe('privacy')
-        expect(documentOf('/legal/imprint')).toBe('imprint')
-        expect(documentOf('/legal/other')).toBeUndefined()
-        expect(documentOf('/contacts')).toBeUndefined()
+        expect(documentOf('/legal', 'terms')).toBe('terms')
+        expect(documentOf('/legal', 'privacy')).toBe('privacy')
+        expect(documentOf('/legal', 'imprint')).toBe('imprint')
+        expect(documentOf('/legal', 'other')).toBeUndefined()
+        expect(documentOf('/legal', undefined)).toBeUndefined()
+        expect(documentOf('/contacts', 'terms')).toBeUndefined()
     })
 
     it('exist in German and English, with the same sections', () => {
