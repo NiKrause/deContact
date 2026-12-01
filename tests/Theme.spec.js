@@ -46,13 +46,19 @@ async function expectAccent(page, accent, look) {
 		'background-color',
 		ACCENTS[accent].button
 	);
-	const link = await page.evaluate(() =>
-		getComputedStyle(document.documentElement)
-			.getPropertyValue('--cds-link-primary')
-			.trim()
-			.toLowerCase()
-	);
-	expect(link, `the links of ${accent}, ${look}`).toBe(ACCENTS[accent].link[look]);
+	// the look follows the system through a media query's change event: waited for, not read once
+	await expect
+		.poll(
+			() =>
+				page.evaluate(() =>
+					getComputedStyle(document.documentElement)
+						.getPropertyValue('--cds-link-primary')
+						.trim()
+						.toLowerCase()
+				),
+			{ message: `the links of ${accent}, ${look}` }
+		)
+		.toBe(ACCENTS[accent].link[look]);
 }
 
 /** the look on screen: Carbon's theme on <html>, and the page's background */
