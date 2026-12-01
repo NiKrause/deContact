@@ -48,6 +48,7 @@ export const SPEC_AREAS = {
 	'InvitationTwice.spec.js': ['exchange', 'card'],
 	'Language.spec.js': ['shell'],
 	'Layout.spec.js': ['shell', 'screens'],
+	'LegalTexts.spec.js': ['shell', 'identity'],
 	'MyDevicesAutoSync.spec.js': ['identity', 'network'],
 	'Notes.spec.js': ['card'],
 	'OfflineInvitation.spec.js': ['exchange', 'network'],

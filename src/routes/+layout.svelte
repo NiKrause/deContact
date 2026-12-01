@@ -11,6 +11,8 @@
     import { hash, query } from './router.js'
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
+    import LegalPage from "#lib/components/LegalPage.svelte";
+    import { documentOf } from "#lib/legal/legal.js";
     import { keepInstallPrompt } from "#lib/pwa/install.js";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
@@ -131,6 +133,8 @@
         '/onboarding': OnBoarding
     }
     const View = $derived(routes[$hash] ?? Home)
+    /** #/legal/terms, #/legal/privacy, #/legal/imprint: shown over everything, with or without an identity */
+    const legalDocument = $derived(documentOf($hash))
 
         //    const urlParams = new URLSearchParams(window.location.search); //TODO url params we need when we "onboard" a new user via scanning a URL
 </script>
@@ -152,7 +156,11 @@
         bind:qrCodeOpen={ $qrCodeOpen }
         qrCodeData={ $qrCodeData } />
 <!--<slot></slot>-->
-{#if $movedToOtherTab}
+{#if legalDocument}
+    <!-- the terms, the privacy policy, the imprint: readable before any identity (lib/legal/) -->
+    <LegalPage id={ legalDocument } />
+    <AppInfo />
+{:else if $movedToOtherTab}
     <!-- the invitation goes on in another tab of this browser, under the same identity (tab-handover.js) -->
     <div class="start-screen" data-testid="moved-to-other-tab">
         <h2>{$_('moved.title')}</h2>

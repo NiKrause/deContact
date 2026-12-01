@@ -596,6 +596,17 @@ export default {
 		save: 'Save',
 		problem: 'Your business card could not be saved. Please try again.'
 	},
+	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
+	legal: {
+		back: 'Back',
+		updated: 'As of {date}',
+		others: 'Other legal texts',
+		terms: 'Terms of use',
+		privacy: 'Privacy',
+		imprint: 'Imprint',
+		// the checkbox before an address book starts; the privacy policy is linked, not agreed to
+		accept: { before: 'I accept the ', after: '.', privacyBefore: 'How deContact handles data: ', privacyAfter: '.' }
+	},
 	gate: {
 		title: 'Your deContact address book',
 		// the start screen says what deContact is, what it is good for, and why it asks for a

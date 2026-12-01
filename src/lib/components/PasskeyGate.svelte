@@ -28,6 +28,8 @@
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
+    import AcceptTerms from './AcceptTerms.svelte'
+    import { termsAccepted } from '#lib/legal/accepted.js'
     import { newPasskeyLabel } from './passkey-name.js'
     import { installed, isIos } from '#lib/pwa/install.js'
     import { Disclosure, FileUploaderButton } from 'carbon-components-svelte'
@@ -41,6 +43,8 @@
     /** the app installed on an iPhone or iPad, at its first start: nothing is kept here, and nothing of Safari's came along (#181) */
     const fresh = $derived(!kept && $installed && isIos())
     let busy = $state(false)
+    /** nothing opens before the terms of use are accepted here, or while something is opening */
+    const locked = $derived(busy || !$termsAccepted)
     /** what went wrong, read in the language on screen @type {(() => string) | undefined} */
     let problem = $state()
     /** a passkey opened nothing here or on the network: ask before making an address book */
@@ -151,21 +155,24 @@
             <p class="handed-over" data-testid="vault-handed-over">{$_('gate.handedOver')}</p>
         {/if}
 
+        <!-- the terms of use, accepted once per version on this device, before an address book opens (lib/legal/) -->
+        <AcceptTerms testid="gate-accept-terms" />
+
         <!-- the one primary action: unlock what this browser keeps, or a first address book -->
         {#if kept}
-            <button class="bx--btn bx--btn--primary main" disabled={busy} onclick={() => unlock(false)}>{$_('gate.unlock')}</button>
+            <button class="bx--btn bx--btn--primary main" disabled={locked} onclick={() => unlock(false)}>{$_('gate.unlock')}</button>
         {:else}
             {#if fresh}
                 <!-- installed on an iPhone: a storage of its own, empty; the address book opens with a passkey made in Safari (#181) -->
                 <p class="fresh" data-testid="installed-hint">{$_('gate.installedHint')}</p>
-                <button class="bx--btn bx--btn--primary main" disabled={busy} onclick={() => unlock(true)}>{$_('gate.signIn')}</button>
+                <button class="bx--btn bx--btn--primary main" disabled={locked} onclick={() => unlock(true)}>{$_('gate.signIn')}</button>
                 <!-- installed past our button, before securing: no passkey yet, and a new address book here would be a second identity -->
                 <p class="fresh" data-testid="installed-not-secured">{$_('gate.installedNotSecured')}</p>
             {/if}
             <div class="new">
                 <label class="bx--label" for="passkey-label">{$_('gate.passkeyName')}</label>
                 <input id="passkey-label" class="bx--text-input" placeholder={$_('gate.passkeyNamePlaceholder')} bind:value={label} />
-                <button class="bx--btn main" class:bx--btn--primary={!fresh} class:bx--btn--tertiary={fresh} disabled={busy} onclick={create}>{$_('gate.create')}</button>
+                <button class="bx--btn main" class:bx--btn--primary={!fresh} class:bx--btn--tertiary={fresh} disabled={locked} onclick={create}>{$_('gate.create')}</button>
             </div>
         {/if}
 
@@ -173,14 +180,14 @@
         <div class="other" role="group" aria-labelledby="other-ways">
             <p class="bx--label" id="other-ways">{$_('gate.otherWays')}</p>
             {#if !fresh}
-                <button class="bx--btn bx--btn--ghost" disabled={busy} onclick={() => unlock(true)}>{$_(kept ? 'gate.anotherPasskey' : 'gate.signIn')}</button>
+                <button class="bx--btn bx--btn--ghost" disabled={locked} onclick={() => unlock(true)}>{$_(kept ? 'gate.anotherPasskey' : 'gate.signIn')}</button>
             {/if}
-            <button class="bx--btn bx--btn--ghost" disabled={busy} aria-expanded={showWords} onclick={() => (showWords = !showWords)}>{$_('gate.restoreWords')}</button>
+            <button class="bx--btn bx--btn--ghost" disabled={locked} aria-expanded={showWords} onclick={() => (showWords = !showWords)}>{$_('gate.restoreWords')}</button>
             {#if showWords}
                 <div class="words">
                     <label class="bx--label" for="recovery-words">{$_('gate.wordsLabel')}</label>
                     <textarea id="recovery-words" class="bx--text-area" rows="4" autocomplete="off" spellcheck="false" bind:value={wordsText}></textarea>
-                    <button class="bx--btn bx--btn--primary" disabled={busy || !wordsText.trim()} onclick={restoreWords}>{$_('gate.openWithWords')}</button>
+                    <button class="bx--btn bx--btn--primary" disabled={locked || !wordsText.trim()} onclick={restoreWords}>{$_('gate.openWithWords')}</button>
                 </div>
             {/if}
             <FileUploaderButton
@@ -189,7 +196,7 @@
                 accept={['application/json', '.json']}
                 labelText={$_('gate.chooseFile')}
                 disableLabelChanges
-                disabled={busy}
+                disabled={locked}
                 on:change={importFile} />
         </div>
     {/if}

@@ -34,6 +34,8 @@
     import CardViewer from './CardViewer.svelte'
     import { vCardExtraOf } from '#lib/card/vcard-link.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
+    import AcceptTerms from './AcceptTerms.svelte'
+    import { termsAccepted } from '#lib/legal/accepted.js'
     import { _, t, language } from '#lib/i18n/index.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
@@ -141,7 +143,7 @@
     let savingAs = $state()
     // a name, an email, a phone number or a profile: any one of them is a card (#183)
     const filledIn = $derived([...NAME_FIELDS, 'phone'].some((field) => card[field].trim() !== '') || profiles.some((profile) => profile.handle.trim() !== ''))
-    const canSave = $derived(linkChecked && filledIn && Boolean(me && $dbMyAddressBook?.address) && !saving)
+    const canSave = $derived(linkChecked && filledIn && Boolean(me && $dbMyAddressBook?.address) && !saving && $termsAccepted)
 
     $effect(() => {
         if (prefilled || !ownCard) return
@@ -306,6 +308,8 @@
             {/if}
         </div>
 
+        <!-- the terms of use, before the card is saved (lib/legal/) -->
+        <AcceptTerms testid="onboarding-accept-terms" />
         {#if linkChecked}
             <div class="buttons">
                 {#if twoWay}
