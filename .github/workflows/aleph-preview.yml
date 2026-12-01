@@ -93,11 +93,13 @@ jobs:
           exit 1
 
       - name: Where to open it
+        id: where
         env:
           CID: ${{ steps.publish.outputs.ipfs_cid }}
         run: |
           # a subdomain gateway wants a CIDv1 in base32: each CID is an origin of its own there
           v1=$(node --input-type=module -e "import('multiformats/cid').then(({ CID }) => console.log(CID.parse(process.argv[1]).toV1().toString()))" "$CID")
+          echo "cid=$v1" >> "$GITHUB_OUTPUT"
           {
             echo "### Preview of \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7})"
             echo
@@ -107,3 +109,8 @@ jobs:
             echo "CID: \`${v1}\`. An origin of its own: a new passkey and an empty address book there."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Preview: https://${v1}.ipfs.dweb.link/"
+
+      # every file of the build, fetched from public gateways and compared byte for byte:
+      # whether the preview opens completely, not only its first page
+      - name: Do the gateways serve the whole preview
+        run: node scripts/check-preview.mjs "${{ steps.where.outputs.cid }}" build

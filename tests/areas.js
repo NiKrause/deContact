@@ -173,6 +173,7 @@ export const SOURCE_AREAS = [
 	['.github/workflows/remote-replication.yml', NOTHING],
 	// a preview of a branch on Aleph IPFS: a workflow of its own, it runs no spec
 	['.github/workflows/aleph-preview.yml', NOTHING],
+	['scripts/check-preview.mjs', NOTHING],
 	['playwright.remote.config.js', NOTHING],
 	['tests/remote/**', NOTHING],
 
