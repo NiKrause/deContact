@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	HANDLE_HINTS,
 	MAX_ENTRIES,
 	MAX_LENGTH,
+	NETWORKS,
 	addressLines,
 	editable,
 	emailLink,
 	entriesOf,
+	handleHintKey,
 	newEntry,
 	phoneLink,
 	problemsOf,
@@ -14,6 +17,8 @@ import {
 	subtitleOf,
 	withEntries
 } from './entries.js';
+import de from '../i18n/de.js';
+import en from '../i18n/en.js';
 
 const alice = {
 	firstName: 'Alice',
@@ -170,6 +175,12 @@ describe('links (#109)', () => {
 		expect(profileLink({ network: 'github', handle: '@bob-s' })).toBe('https://github.com/bob-s');
 		expect(profileLink({ network: 'instagram', handle: 'bob.stromwerk' })).toBe('https://www.instagram.com/bob.stromwerk/');
 		expect(profileLink({ network: 'x', handle: '@bob_s' })).toBe('https://x.com/bob_s');
+		// the messengers (#183): by their own name, or by a phone number with its country
+		expect(profileLink({ network: 'telegram', handle: '@bob_stromwerk' })).toBe('https://t.me/bob_stromwerk');
+		expect(profileLink({ network: 'telegram', handle: '+49 170 0000000' })).toBe('https://t.me/+491700000000');
+		expect(profileLink({ network: 'whatsapp', handle: '+49 (170) 000-0000' })).toBe('https://wa.me/491700000000');
+		expect(profileLink({ network: 'signal', handle: 'bob.01' })).toBe('https://signal.me/#eu/bob.01');
+		expect(profileLink({ network: 'signal', handle: '+49 170 0000000' })).toBe('https://signal.me/#p/+491700000000');
 		expect(profileLink({ network: 'website', handle: 'https://stromwerk.example/about' })).toBe('https://stromwerk.example/about');
 	});
 
@@ -186,6 +197,15 @@ describe('links (#109)', () => {
 			{ network: 'github', handle: 'bob/../../evil' },
 			{ network: 'github', handle: '-bob' },
 			{ network: 'x', handle: 'a_name_that_is_too_long' },
+			{ network: 'telegram', handle: 'bob' },
+			{ network: 'telegram', handle: 'bob/../evil' },
+			{ network: 'telegram', handle: '0170 0000000' },
+			{ network: 'whatsapp', handle: 'bob_stromwerk' },
+			{ network: 'whatsapp', handle: '0170 0000000' },
+			{ network: 'whatsapp', handle: '+49 170 0000000?text=hi' },
+			{ network: 'whatsapp', handle: '+12' },
+			{ network: 'signal', handle: 'bob' },
+			{ network: 'signal', handle: 'bob.01/x' },
 			{ network: 'instagram', handle: 'bob?x=1' },
 			{ network: 'linkedin', handle: 'bob/../x' },
 			{ network: 'bluesky', handle: 'bob' },
@@ -228,6 +248,15 @@ describe('the form (#109)', () => {
 		expect(newEntry('emails', 0)).toEqual({ label: 'work', value: '' });
 		expect(newEntry('addresses', 0)).toEqual({ label: 'home', street: '', postalCode: '', city: '', countryRegion: '' });
 		expect(newEntry('social', 0)).toEqual({ network: 'mastodon', handle: '' });
+	});
+
+	it("says how a name is written for the networks that have a way of their own, in both languages; for the others, the general hint", () => {
+		expect(handleHintKey('telegram')).toBe('form.handles.telegram');
+		expect(handleHintKey('github')).toBe('form.handles.other');
+		expect(handleHintKey('unknown')).toBe('form.handles.other');
+		for (const network of HANDLE_HINTS) expect(NETWORKS).toContain(network);
+		// the catalogues hold a hint for each of them and for nothing else
+		for (const catalogue of [en, de]) expect(Object.keys(catalogue.form.handles).sort()).toEqual([...HANDLE_HINTS, 'other'].sort());
 	});
 
 	it('edits a copy: typing into the form changes nothing in the card the book holds', () => {

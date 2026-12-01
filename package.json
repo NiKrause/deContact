@@ -15,6 +15,7 @@
 		"test": "npm run test:unit && npm run test:e2e",
 		"test:e2e": "playwright test",
 		"test:e2e:manual": "playwright test --headed --debug --trace on",
+		"test:changed": "node scripts/tests-for-changes.mjs --run",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test:unit": "vitest --run && playwright test -c playwright.unit.config.js"

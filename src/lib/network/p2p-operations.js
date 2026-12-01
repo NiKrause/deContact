@@ -1413,12 +1413,19 @@ export async function saveOwnCard(card) {
         console.log('could not write our card into the books we follow:', error?.message))
 }
 
+/** the followed books whose copy took a relay's state before a change of our card, by address (writeMyCardIntoFollowedBooks) */
+const _caughtUp = new Set()
+
 /**
  * Our contact data changed: replace our card in every address book we were invited into.
  *
  * The books are looked up again first. The list was made when we last answered or opened
  * a request; a contact's card that arrived since (with the address of their book) was not
  * in it, so a change of ours did not reach them until the app was opened again.
+ *
+ * Our card in a book carries the invitation into it. A copy that does not hold our card yet
+ * (opened where nothing was kept: an installed app on an iPhone, a restored browser, a
+ * second device) takes what a relay holds first, once per book (relay-heads.js catchUp).
  *
  * @param ownCard our card as shown in our own address book
  * @param {{ only?: string }} options only: the DID of the one contact whose book is written
@@ -1438,9 +1445,22 @@ export async function writeMyCardIntoFollowedBooks(ownCard, { only } = {}) {
             }
             // we stopped sharing with them (stopSharing): their book is followed for their card only
             if (isWithheld(_aboutContact?.get(followed.db.bookOwner))) continue
-            const ours = await followed.db.get(contactKey(me))
+            let ours = await followed.db.get(contactKey(me))
+            if (!ours && !_caughtUp.has(followed.db.address)) {
+                // A copy opened where nothing was kept (the app on an iPhone's Home Screen, a browser
+                // restored with the passkey, a second device) may not hold our card yet. Without it
+                // we would take ourselves for never invited, and the change would go nowhere, for good.
+                console.log(`our card is not in our copy of ${followed.db.address} yet: taking what a relay holds`)
+                const relay = await catchUp(followed.db, { libp2p: _libp2p, helia: _helia, relays: relayPeerIds }).catch((error) => console.log(`could not catch up with ${followed.db.address}:`, error?.message))
+                // once is enough: a book we were never invited into is not asked for at every change
+                if (relay) _caughtUp.add(followed.db.address)
+                ours = await followed.db.get(contactKey(me))
+            }
             const invitation = ours?.value?.invitation
-            if (!invitation) continue // never invited into this book
+            if (!invitation) {
+                console.log(`not updating our card in ${followed.db.address}: we have no invitation into it`)
+                continue
+            }
             await followed.db.put(cardFor(ownCard, invitation, followed.db.bookOwner))
             console.log("updated our card in", followed.db.address)
         } catch (error) {

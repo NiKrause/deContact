@@ -25,7 +25,17 @@ export const MAX_ENTRIES = 5
 export const PHONE_LABELS = Object.freeze(['mobile', 'home', 'work', 'other'])
 export const EMAIL_LABELS = Object.freeze(['private', 'work', 'other'])
 export const ADDRESS_LABELS = Object.freeze(['home', 'work', 'other'])
-export const NETWORKS = Object.freeze(['mastodon', 'bluesky', 'linkedin', 'github', 'instagram', 'x', 'website', 'other'])
+export const NETWORKS = Object.freeze(['mastodon', 'bluesky', 'linkedin', 'github', 'instagram', 'x', 'telegram', 'whatsapp', 'signal', 'website', 'other'])
+/** the messengers among them (#183): what the invitation form offers first, as many would rather give one than an email */
+export const MESSENGERS = Object.freeze(['telegram', 'whatsapp', 'signal'])
+/**
+ * The networks whose field says how a name there is written (`form.handles.<network>` in the
+ * catalogue); every other one gets the hint of `other`. One list for the card form and the
+ * invitation form.
+ */
+export const HANDLE_HINTS = Object.freeze(['mastodon', 'bluesky', 'telegram', 'whatsapp', 'signal', 'website'])
+/** the key of the hint for a network's field */
+export const handleHintKey = (network) => `form.handles.${HANDLE_HINTS.includes(network) ? network : 'other'}`
 
 /** the fields of one address, in the order they are written */
 export const ADDRESS_FIELDS = Object.freeze(['street', 'postalCode', 'city', 'countryRegion'])
@@ -169,6 +179,17 @@ export function addressLines(address) {
 const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
 const bare = (handle) => handle.replace(/^@/, '')
 
+/**
+ * The digits of a phone number written in its international form, with the + and the
+ * separators people type taken out; undefined for anything else. A number without its
+ * country cannot be linked: the messenger would not know whose it is.
+ */
+function internationalNumber(value) {
+    if (!/^\+[\d\s\-./()]{6,30}$/.test(value)) return undefined
+    const digits = value.replace(/[^\d]/g, '')
+    return digits.length >= 7 && digits.length <= 15 ? digits : undefined
+}
+
 /** each known network: the link to a profile, built from a handle only if it has the network's form */
 const PROFILE_LINKS = {
     mastodon: (handle) => {
@@ -180,6 +201,21 @@ const PROFILE_LINKS = {
     github: (handle) => (/^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/i.test(bare(handle)) ? `https://github.com/${bare(handle)}` : undefined),
     instagram: (handle) => (/^[a-z0-9._]{1,30}$/i.test(bare(handle)) ? `https://www.instagram.com/${bare(handle)}/` : undefined),
     x: (handle) => (/^[a-z0-9_]{1,15}$/i.test(bare(handle)) ? `https://x.com/${bare(handle)}` : undefined),
+    // a messenger is reached by a name of its own, or by a phone number in its international form
+    telegram: (handle) => {
+        if (/^[a-z][a-z0-9_]{3,31}$/i.test(bare(handle))) return `https://t.me/${bare(handle)}`
+        const number = internationalNumber(handle)
+        return number ? `https://t.me/+${number}` : undefined
+    },
+    whatsapp: (handle) => {
+        const number = internationalNumber(handle)
+        return number ? `https://wa.me/${number}` : undefined
+    },
+    signal: (handle) => {
+        if (/^[a-z_][a-z0-9_]{2,31}\.\d{2,9}$/i.test(bare(handle))) return `https://signal.me/#eu/${bare(handle)}`
+        const number = internationalNumber(handle)
+        return number ? `https://signal.me/#p/+${number}` : undefined
+    },
     website: (handle) => {
         let url
         try {

@@ -11,6 +11,7 @@ import {
 	continuePasskeyStep,
 	createAddressBook,
 	didOf,
+	forgetThisDevice,
 	prfOutputs,
 	recordCeremonies,
 	takeCeremonies
@@ -219,3 +220,65 @@ export const asIphone =
 			if (installed) Object.defineProperty(navigator, 'standalone', { get: () => true });
 		}, installed);
 	};
+
+/**
+ * The browser says it is Chrome on an Android phone. Nothing in the app asks for it: what
+ * counts there is Chrome's offer to install (chromeOffersToInstall). It is for the reader.
+ */
+export const asAndroid = () => async (context) => {
+	await context.addInitScript(() => {
+		Object.defineProperty(navigator, 'userAgent', {
+			get: () => 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+		});
+	});
+};
+
+/**
+ * Chrome says the app can be installed: its `beforeinstallprompt`, which the layout keeps
+ * for our button (lib/pwa/install.js). The prompt counts how often it was opened
+ * (installPrompts). A page load forgets it, as in Chrome: call this again after one.
+ */
+export async function chromeOffersToInstall(page) {
+	await page.evaluate(() => {
+		const event = new Event('beforeinstallprompt', { cancelable: true });
+		event.prompt = async () => {
+			window.__installPrompted = (window.__installPrompted ?? 0) + 1;
+		};
+		event.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+		window.dispatchEvent(event);
+	});
+}
+
+/** how often this page opened Chrome's install dialog */
+export const installPrompts = (page) => page.evaluate(() => window.__installPrompted ?? 0);
+
+/**
+ * The app on an iPhone's Home Screen, as far as one browser can pose as it (#181): Safari's
+ * passkeys (the same authenticator), a storage of its own (this browser forgets everything
+ * it kept) and `navigator.standalone`. After it, Safari's side is gone here; on a phone it
+ * stays.
+ */
+export async function openFromIphoneHomeScreen(page) {
+	await forgetThisDevice(page);
+	await page.context().addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+	await page.goto(process.env.PAGE_URL);
+}
+
+/**
+ * The app installed from Chrome, opened from the home screen: Chrome's storage, a new start,
+ * a window of its own. Chromium opens no such window for a test, and takes no override of
+ * the display mode, so the page is told that it runs in one (`display-mode: standalone`).
+ */
+export async function openInstalledFromChrome(page) {
+	await page.context().addInitScript(() => {
+		const original = window.matchMedia.bind(window);
+		window.matchMedia = (query) => {
+			const list = original(query);
+			if (!/display-mode:\s*standalone/.test(query)) return list;
+			return new Proxy(list, {
+				get: (target, key) => (key === 'matches' ? true : typeof target[key] === 'function' ? target[key].bind(target) : target[key])
+			});
+		};
+	});
+	await page.goto(process.env.PAGE_URL);
+}

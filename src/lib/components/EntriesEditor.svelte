@@ -16,7 +16,7 @@
     import { Button, Select, SelectItem, TextInput } from "carbon-components-svelte";
     import Add from "carbon-icons-svelte/lib/Add.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
-    import { ADDRESS_FIELDS, ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, newEntry, profileLink } from "#lib/card/entries.js";
+    import { ADDRESS_FIELDS, ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, handleHintKey, newEntry, profileLink } from "#lib/card/entries.js";
     import { lengthOf } from "#lib/card/text.js";
     import { _ } from "#lib/i18n/index.js";
 
@@ -78,8 +78,7 @@
     const labelText = (tr, label) => tr(`card.labels.${label}`);
     const networkText = (tr, network) => tr(`card.networks.${network}`);
     /** what a handle of the network looks like, as the field's placeholder */
-    const HANDLES = ["mastodon", "bluesky", "website"];
-    const handleHint = (tr, network) => tr(`form.handles.${HANDLES.includes(network) ? network : "other"}`);
+    const handleHint = (tr, network) => tr(handleHintKey(network));
     /** a handle that is no profile of its network: it shows as text, and the form says so */
     const notALink = (profile) => profile.network !== "other" && profile.handle.trim() !== "" && !profileLink(profile);
     /** the label of an address field, and its key in MAX_LENGTH */

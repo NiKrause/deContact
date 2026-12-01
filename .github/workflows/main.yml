@@ -4,27 +4,70 @@ on:
     branches: [ develop, main ]
   pull_request:
     branches: [ develop, main ]
+    # labeled: the label full-tests, put on later, starts a run of every test
+    types: [ opened, synchronize, reopened, labeled ]
 jobs:
   test:
+    # any other label put on a pull request starts nothing
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-tests'
     timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+      with:
+        # a pull request is checked out as its merge into the base branch: the commit before
+        # it is the base, and the difference between the two is what the pull request changes
+        fetch-depth: 2
+    # A pull request runs the end-to-end specs of the areas it touches (tests/areas.js,
+    # docs/development.md "Tests by area"). A push to main or develop runs every test, as
+    # does a pull request with the label full-tests. The job summary says which and why.
+    # The script needs Node's own modules only, so the runner's Node does, before any setup:
+    # a change no test reads (docs) ends here.
+    - name: Which tests this change needs
+      id: tests
+      env:
+        EVENT: ${{ github.event_name }}
+        BRANCH: ${{ github.ref_name }}
+        FULL_TESTS: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
+      run: |
+        if [ "$EVENT" != pull_request ]; then
+          node scripts/tests-for-changes.mjs --github --everything "a push to \`$BRANCH\`, where every test always runs"
+        elif [ "$FULL_TESTS" = true ]; then
+          node scripts/tests-for-changes.mjs --github --everything 'the label `full-tests` on the pull request'
+        else
+          git diff --name-only --no-renames HEAD^1 HEAD | node scripts/tests-for-changes.mjs --github --stdin
+        fi
     - uses: pnpm/action-setup@v4
+      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
     - uses: actions/setup-node@v4
+      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       with:
         node-version: 22
         cache: pnpm
     - name: Install dependencies
+      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm install --frozen-lockfile
     - name: Install Playwright Chromium
+      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm exec playwright install --with-deps chromium
     # the build users get has no test hook (#81); the end-to-end tests build their own
     - name: Production build without test hook
+      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm run check:production-build
-    # unit tests, then the end-to-end tests against their own relay and build
-    - name: Test
-      run: pnpm test
+    # Vitest, then the unit tests that need a browser
+    - name: Unit tests
+      if: steps.tests.outputs.unit == 'true'
+      run: pnpm run test:unit
+    # the end-to-end tests against their own relay and build: all of them …
+    - name: End-to-end tests
+      if: steps.tests.outputs.e2e == 'all'
+      run: pnpm run test:e2e
+    # … or the specs of the areas the pull request touches
+    - name: End-to-end tests of the areas this change touches
+      if: steps.tests.outputs.e2e == 'some'
+      env:
+        SPECS: ${{ steps.tests.outputs.specs }}
+      run: pnpm exec playwright test $SPECS
     - uses: actions/upload-artifact@v4
       if: failure()
       with:

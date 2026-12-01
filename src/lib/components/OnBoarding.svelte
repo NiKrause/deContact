@@ -23,7 +23,7 @@
         sendInvitationLinkRequest
     } from '#lib/network/p2p-operations.js'
     import { sha256 } from '../../utils/utils.js'
-    import { entriesOf, newEntry, withEntries } from '#lib/card/entries.js'
+    import { MAX_ENTRIES, MAX_LENGTH, MESSENGERS, NETWORKS, entriesOf, handleHintKey, newEntry, profileLink, withEntries } from '#lib/card/entries.js'
     import { ownCardOf } from '#lib/card/own.js'
     import { session, startTemporary, temporaryAhead } from '#lib/identity/session.js'
     import { withSignIn } from '#lib/identity/temporary.js'
@@ -48,6 +48,16 @@
     let card = $state(Object.fromEntries([...NAME_FIELDS, 'phone', ...ADDRESS_FIELDS].map((field) => [field, ''])))
     let showAddress = $state(false)
     let showPhone = $state(false)
+    /** the profiles on the form (#183): a messenger or a network each, and the name or number there */
+    let profiles = $state(/** @type {{ network: string, handle: string }[]} */ ([]))
+    /** the networks to choose from: the messengers first, as many would rather give one than an email */
+    const PROFILE_NETWORKS = [...MESSENGERS, ...NETWORKS.filter((network) => !MESSENGERS.includes(network))]
+    const addProfile = () => {
+        // a row added is the form begun: the inviter's card no longer opens over it by itself
+        touched = true
+        profiles.push({ network: PROFILE_NETWORKS.find((network) => !profiles.some((it) => it.network === network)) ?? PROFILE_NETWORKS[0], handle: '' })
+    }
+    const handleHint = (tr, network) => tr(handleHintKey(network))
     /** whether the link lets us share back, once it is checked (locally, against the DID) */
     let twoWay = $state(false)
     let linkChecked = $state(false)
@@ -116,7 +126,8 @@
     const inviterName = $derived(inviterCard?.firstName || inviterCard?.lastName || inviterCard?.email || '')
     /** what is being done after a click on save: shown while it lasts @type {'share' | 'only' | 'save' | undefined} */
     let savingAs = $state()
-    const filledIn = $derived(NAME_FIELDS.some((field) => card[field].trim() !== ''))
+    // a name, an email, a phone number or a profile: any one of them is a card (#183)
+    const filledIn = $derived([...NAME_FIELDS, 'phone'].some((field) => card[field].trim() !== '') || profiles.some((profile) => profile.handle.trim() !== ''))
     const canSave = $derived(linkChecked && filledIn && Boolean(me && $dbMyAddressBook?.address) && !saving)
 
     $effect(() => {
@@ -133,12 +144,13 @@
         if (card.lastName === me) card.lastName = ''
         showAddress = ADDRESS_FIELDS.some((field) => card[field] !== '')
         showPhone = card.phone !== ''
+        profiles = entries.social.map((profile) => ({ ...profile }))
     })
 
     /**
-     * Our card with what the form shows: the name, and the first phone, email and address
-     * (#109). A field emptied takes its entry off; the other entries of a card we already
-     * have stay as they are.
+     * Our card with what the form shows: the name, the first phone, email and address
+     * (#109), and the profiles, all of them (#183). A field emptied takes its entry off; the
+     * other phones, emails and addresses of a card we already have stay as they are.
      */
     function cardWith(ours, fields) {
         const entries = entriesOf(ours ?? {})
@@ -155,7 +167,8 @@
             lastName: fields.lastName,
             phones: first('phones', fields.phone ? { value: fields.phone } : undefined),
             emails: first('emails', fields.email ? { value: fields.email } : undefined),
-            addresses: first('addresses', ADDRESS_FIELDS.some((field) => address[field]) ? address : undefined)
+            addresses: first('addresses', ADDRESS_FIELDS.some((field) => address[field]) ? address : undefined),
+            social: profiles.map((profile) => ({ network: profile.network, handle: profile.handle.trim() })).filter((profile) => profile.handle !== '')
         }
     }
 
@@ -245,17 +258,37 @@
                 </div>
             </div>
         {/if}
-        {#if !showPhone || !showAddress}
-            <!-- what the stand does not need: behind a button each (#109) -->
-            <div class="more">
-                {#if !showPhone}
-                    <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => (showPhone = true)}>{$_('onboarding.addPhone')}</button>
-                {/if}
-                {#if !showAddress}
-                    <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => (showAddress = true)}>{$_('onboarding.addAddress')}</button>
+        {#each profiles as profile, i (i)}
+            <!-- a messenger or a network, and the name or number there (#183) -->
+            <div class="profile" data-testid="onboarding-profile">
+                <div>
+                    <label class="bx--label" for="onboarding-network-{i}">{$_('form.networkOf', { n: i + 1 })}</label>
+                    <select id="onboarding-network-{i}" class="bx--select-input" bind:value={profile.network}>
+                        {#each PROFILE_NETWORKS as network (network)}<option value={network}>{$_(`card.networks.${network}`)}</option>{/each}
+                    </select>
+                </div>
+                <div>
+                    <label class="bx--label" for="onboarding-handle-{i}">{$_('form.entryOf.profile', { n: i + 1 })}</label>
+                    <input id="onboarding-handle-{i}" class="bx--text-input" autocomplete="off" autocapitalize="none" maxlength={MAX_LENGTH.handle} placeholder={handleHint($_, profile.network)} bind:value={profile.handle} />
+                </div>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm remove" onclick={() => profiles.splice(i, 1)}>{$_('form.removeEntry.profile', { n: i + 1 })}</button>
+                {#if profile.handle.trim() !== '' && profile.network !== 'other' && !profileLink({ network: profile.network, handle: profile.handle })}
+                    <p class="hint" role="status">{$_('form.notALink', { network: $_(`card.networks.${profile.network}`) })}</p>
                 {/if}
             </div>
-        {/if}
+        {/each}
+        <!-- what the stand does not need: behind a button each (#109); a profile may be added several times (#183) -->
+        <div class="more">
+            {#if !showPhone}
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => { touched = true; showPhone = true }}>{$_('onboarding.addPhone')}</button>
+            {/if}
+            {#if profiles.length < MAX_ENTRIES}
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={addProfile}>{$_('form.more.profile')}</button>
+            {/if}
+            {#if !showAddress}
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => { touched = true; showAddress = true }}>{$_('onboarding.addAddress')}</button>
+            {/if}
+        </div>
 
         {#if linkChecked}
             <div class="buttons">
@@ -355,6 +388,22 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
+    }
+    /* a profile: its network, the name there, and the button that takes it off again */
+    .profile {
+        display: grid;
+        grid-template-columns: minmax(8rem, 12rem) 1fr;
+        gap: 0.25rem 1rem;
+        align-items: end;
+    }
+    .profile .remove,
+    .profile .hint {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+    .profile .hint {
+        color: var(--cds-text-secondary);
+        font-size: 0.75rem;
     }
     .buttons {
         display: flex;

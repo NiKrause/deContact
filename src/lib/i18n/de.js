@@ -226,6 +226,9 @@ export default {
 			github: 'GitHub',
 			instagram: 'Instagram',
 			x: 'X',
+			telegram: 'Telegram',
+			whatsapp: 'WhatsApp',
+			signal: 'Signal',
 			website: 'Website',
 			other: 'Sonstiges'
 		},
@@ -446,6 +449,9 @@ export default {
 		handles: {
 			mastodon: '@name@server.example',
 			bluesky: 'name.bsky.social',
+			telegram: '@name oder +49 …',
+			whatsapp: '+49 …',
+			signal: 'name.01 oder +49 …',
 			website: 'https://…',
 			other: 'Dein Name dort'
 		},
@@ -564,6 +570,9 @@ export default {
 		lookAgain: 'Noch einmal nachsehen',
 		installedHint:
 			'Hier startet deContact leer: Die App auf dem Home-Bildschirm übernimmt nichts aus Safari. Melde dich mit dem Passkey an, mit dem du dein Adressbuch gesichert hast, dem zuletzt angelegten; dein Adressbuch kommt aus dem Netzwerk zurück.',
+		// installed before the address book was secured: there is no passkey to sign in with yet
+		installedNotSecured:
+			'Noch nicht gesichert? Geh zurück zu Safari, wo dein Adressbuch noch offen ist, sichere es dort mit einem Passkey und öffne dann diese App wieder.',
 		onboardingHint:
 			'Leg einen Passkey an, um dein eigenes Adressbuch zu öffnen. Dann kommen die Kontaktdaten an.',
 		handedOver:
@@ -791,6 +800,8 @@ export default {
 		button: 'deContact installieren',
 		why: 'Dann erreichen dich die Änderungen deiner Kontakte, auch wenn dieser Tab geschlossen ist.',
 		secureFirst: 'Sichere dein Adressbuch zuerst mit einem Passkey. Auf dem iPhone startet die installierte App leer und öffnet sich mit diesem Passkey.',
+		// where the installed app shares the browser's storage (Chrome, Android)
+		secureFirstHere: 'Sichere dein Adressbuch zuerst mit einem Passkey: Bis dahin lebt es nur in diesem Tab, und die installierte App würde sich ohne es öffnen.',
 		wait: 'Dein Adressbuch ist unterwegs zu einem Relay. Die installierte App holt es von dort; installieren kannst du, sobald es angekommen ist.',
 		iosAfter: 'Die App auf dem Home-Bildschirm startet leer. Öffne sie mit dem Passkey „{passkey}“: Dein Adressbuch kommt aus dem Netzwerk zurück.',
 		iosAfterNameless: 'Die App auf dem Home-Bildschirm startet leer. Öffne sie mit dem Passkey, mit dem du dein Adressbuch gesichert hast: Es kommt aus dem Netzwerk zurück.',
