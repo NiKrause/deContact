@@ -197,8 +197,11 @@ export async function openContact(page, lastName) {
 	await listedContacts(page);
 	await page.getByTestId('contact-row').filter({ hasText: lastName }).first().click();
 	await expect(page.getByTestId('contact-page')).toBeVisible();
-	await showDetails(page);
-	await expect(page.getByTestId('contact-name')).toContainText(lastName);
+	// a card still on its way shows no tabs yet; once it is there the page has them, on Card
+	await expect(async () => {
+		await showDetails(page);
+		await expect(page.getByTestId('contact-name')).toContainText(lastName, { timeout: 1000 });
+	}).toPass({ timeout: 60000 });
 }
 
 /**

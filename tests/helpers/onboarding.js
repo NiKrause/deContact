@@ -64,11 +64,13 @@ export async function invitationLink(page, { twoWay = true, circle, businessCard
 		await circles.selectOption(circle);
 		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
 	}
-	// the business card the code gives (business-cards.js), by the name its owner gave it
-	if (businessCard !== undefined) {
+	// the business card the code gives (business-cards.js), by the name its owner gave it; the
+	// dialog starts with the one chosen last (active-business-card.js): a new token only for a change
+	const businessCards = page.getByLabel('Business card for this code');
+	if (businessCard !== undefined && (await businessCards.locator('option:checked').textContent())?.trim() !== businessCard) {
 		await expect(page.locator('img.qrcode')).toHaveAttribute('alt', /onBoardingToken=/);
 		const before = await page.locator('img.qrcode').getAttribute('alt');
-		await page.getByLabel('Business card for this code').selectOption({ label: businessCard });
+		await businessCards.selectOption({ label: businessCard });
 		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
 	}
 	// a token of 1.<nonce>.<expiry>.<two-way>.<signature>, issued again for the new choice
