@@ -63,6 +63,7 @@ describe('the legal texts', () => {
                 expect(all).toContain(OPERATOR.name)
                 expect(all).toContain(OPERATOR.street)
                 expect(all).toContain(OPERATOR.place)
+                expect(all).toContain(OPERATOR.email)
             }
         }
     })

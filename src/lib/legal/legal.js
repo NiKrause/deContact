@@ -19,7 +19,7 @@ export const OPERATOR = Object.freeze({
 	place: '84307 Eggenfelden',
 	country: { de: 'Deutschland', en: 'Germany' },
 	// the address for the imprint and for requests under the GDPR
-	email: ''
+	email: 'post@nicokrause.com'
 })
 
 /** the date of the terms and of the privacy policy as they are now: a new one asks again */
