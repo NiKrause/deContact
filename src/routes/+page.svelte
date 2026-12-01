@@ -80,9 +80,10 @@
         touchedAt = undefined;
         if (step) leaf(step);
     }
+    /** an open dialog (Carbon keeps its closed ones in the page, so: the visible one) or the card on the whole screen keeps the keys */
     function keydown(event) {
         if (place !== "contacts" || $selectedRowIds.length === 0 || event.altKey || event.ctrlKey || event.metaKey) return;
-        if (ownGesture(event.target) || document.querySelector(".bx--modal.is-visible, [aria-modal='true']")) return;
+        if (ownGesture(event.target) || document.querySelector(".bx--modal.is-visible, [data-testid='card-viewer']")) return;
         if (event.key === "ArrowRight") leaf(1);
         else if (event.key === "ArrowLeft") leaf(-1);
     }
