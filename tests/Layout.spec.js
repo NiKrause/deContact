@@ -151,3 +151,44 @@ test('a touch screen: fields have 16 px text, so iOS Safari does not zoom into t
 		await context.close();
 	}
 });
+
+test('the start screen: our business card fills the room, the controls come in on the mouse and go again', async ({
+	browser
+}) => {
+	test.setTimeout(180000);
+	const alice = await newPerson(browser, { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' });
+	const { page } = alice;
+	try {
+		await page.getByRole('link', { name: 'Exchange' }).click();
+		const stage = page.getByTestId('exchange-card-stage');
+		const card = page.getByTestId('exchange-card');
+		const controls = page.getByTestId('exchange-controls');
+		await expect(card).toBeVisible();
+		await page.mouse.move(1, 1);
+		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 10000 });
+		for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+			await page.setViewportSize(viewport);
+			await page.waitForTimeout(300);
+			const room = await stage.boundingBox();
+			const box = await card.boundingBox();
+			// inside the room, and as wide or as tall as it
+			expect(box.x).toBeGreaterThanOrEqual(room.x - 1);
+			expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width + 1);
+			expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
+			expect(Math.max(box.width / room.width, box.height / room.height)).toBeGreaterThan(0.97);
+			// the navigation stays
+			await expect(page.getByRole('link', { name: 'Contacts' })).toBeVisible();
+		}
+		// the mouse over the card brings them in, leaving takes them out again
+		await card.hover();
+		await expect(controls).toHaveAttribute('data-shown', 'true');
+		await page.mouse.move(1, 1);
+		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 5000 });
+		// a button is one click away, hidden or not
+		await page.getByRole('button', { name: 'Show my code' }).click();
+		await expect(page.locator('img.qrcode')).toBeVisible({ timeout: 60000 });
+	} finally {
+		await alice.close?.();
+		await page.context().close();
+	}
+});
