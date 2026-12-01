@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { newPerson } from './helpers/passkeys.js';
+import { newPerson, showDetails } from './helpers/passkeys.js';
 import { invitationLink, openLink } from './helpers/onboarding.js';
 
 // More than an email on the invitation form (#183): somebody who opens a link may give a
@@ -59,7 +59,8 @@ test('the invitation form takes a messenger instead of an email', async ({ brows
 			// he gave no name: the list shows him all the same
 			await alice.page.getByRole('link', { name: 'Contacts' }).click();
 			await alice.page.getByTestId('contact-row').first().click();
-			await alice.page.getByTestId('contact-tab-details').click();
+			// a card without a name has no tabs: its page is the details
+			await showDetails(alice.page);
 			const details = alice.page.getByTestId('contact-details');
 			await expect(details.getByRole('link', { name: '@bob_stromwerk' })).toHaveAttribute('href', 'https://t.me/bob_stromwerk');
 			await expect(details.getByRole('link', { name: '+49 170 0000000' })).toHaveAttribute('href', 'https://wa.me/491700000000');
