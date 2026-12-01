@@ -11,6 +11,8 @@
     import { hash, query } from './router.js'
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
+    import LegalPage from "#lib/components/LegalPage.svelte";
+    import { documentOf } from "#lib/legal/legal.js";
     import { keepInstallPrompt } from "#lib/pwa/install.js";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
@@ -131,10 +133,18 @@
         '/onboarding': OnBoarding
     }
     const View = $derived(routes[$hash] ?? Home)
+    /**
+     * #/legal/terms, #/legal/privacy, #/legal/imprint: shown over everything, with or without an
+     * identity. Read from the address as `hash` changes, not through router.js's `did`: a store
+     * the layout keeps open is read stale by a view that opens on the same change (a scanned
+     * invitation link would find no inviter).
+     */
+    let address = $state(typeof location === 'undefined' ? '' : location.hash)
+    const legalDocument = $derived($hash === '/legal' ? documentOf($hash, address.replace(/^#/, '').split('/')[2]) : undefined)
 
         //    const urlParams = new URLSearchParams(window.location.search); //TODO url params we need when we "onboard" a new user via scanning a URL
 </script>
-<svelte:window onbeforeinstallprompt={ keepInstallPrompt } onbeforeunload={ warnBeforeLeaving } />
+<svelte:window onbeforeinstallprompt={ keepInstallPrompt } onbeforeunload={ warnBeforeLeaving } onhashchange={ () => (address = location.hash) } />
 
     <!-- the name only (#110): the start screen says what deContact is -->
     <Header
@@ -152,7 +162,11 @@
         bind:qrCodeOpen={ $qrCodeOpen }
         qrCodeData={ $qrCodeData } />
 <!--<slot></slot>-->
-{#if $movedToOtherTab}
+{#if legalDocument}
+    <!-- the terms, the privacy policy, the imprint: readable before any identity (lib/legal/) -->
+    <LegalPage id={ legalDocument } />
+    <AppInfo />
+{:else if $movedToOtherTab}
     <!-- the invitation goes on in another tab of this browser, under the same identity (tab-handover.js) -->
     <div class="start-screen" data-testid="moved-to-other-tab">
         <h2>{$_('moved.title')}</h2>

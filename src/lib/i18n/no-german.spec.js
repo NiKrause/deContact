@@ -34,7 +34,9 @@ function germanIn(code, filename) {
 
 describe('no German outside de.js (#89)', () => {
 	it('src/ has German only in the German catalogue', () => {
-		const files = Object.keys(sources).filter((file) => file !== '/src/lib/i18n/de.js');
+		// the legal texts (lib/legal/texts.js) are German and English side by side: German is
+		// their binding version, kept next to its translation so the two stay alike
+		const files = Object.keys(sources).filter((file) => file !== '/src/lib/i18n/de.js' && file !== '/src/lib/legal/texts.js');
 		expect(files.length).toBeGreaterThan(30);
 		expect(files).toContain('/src/lib/i18n/en.js');
 		const found = files.flatMap((file) =>

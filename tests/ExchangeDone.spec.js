@@ -176,7 +176,8 @@ test("the code closes by itself once Bob has Alice's card, names him, and his ca
 			await page.emulateMedia({ colorScheme: 'light' });
 			await page.setViewportSize(size(CLICK_AT));
 			await complete.getByRole('link', { name: 'Open their card' }).click();
-			await expect(page.getByTestId('contact-name')).toContainText(fullName(people.bob));
+			// their page opens on their business card (the Card tab)
+			await expect(page.getByTestId('contact-business-card-image')).toHaveAttribute('alt', `Business card of ${fullName(people.bob)}`);
 			await expect(complete).toHaveCount(0);
 		});
 	} finally {

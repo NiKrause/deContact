@@ -290,6 +290,8 @@ export default {
 		close: 'Meldung schließen'
 	},
 	contacts: {
+		// a contact's page: their business card, or everything else (ContactPage.svelte)
+		tabs: { label: 'Karte und Details von {name}', card: 'Karte', details: 'Details', cardHint: 'Tippe auf die Karte, um sie im Vollbild zu sehen.' },
 		search: 'Suchen …',
 		searchLabel: 'Kontakte durchsuchen',
 		add: 'Kontakt hinzufügen',
@@ -558,6 +560,17 @@ export default {
 		saveOnly: 'Nur speichern',
 		save: 'Speichern',
 		problem: 'Deine Visitenkarte konnte nicht gespeichert werden. Bitte versuch es noch einmal.'
+	},
+	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
+	legal: {
+		back: 'Zurück',
+		updated: 'Stand: {date}',
+		others: 'Weitere rechtliche Texte',
+		terms: 'Nutzungsbedingungen',
+		privacy: 'Datenschutz',
+		imprint: 'Impressum',
+		// the checkbox before an address book starts; the privacy policy is linked, not agreed to
+		accept: { before: 'Ich akzeptiere die ', after: '.', privacyBefore: 'Wie deContact mit Daten umgeht: ', privacyAfter: '.' }
 	},
 	gate: {
 		title: 'Dein deContact-Adressbuch',

@@ -9,6 +9,7 @@
  * (`browser.newContext()`, `browser.newPage()`, a second browser from `chromium.launch()`).
  */
 import { test as base, expect, chromium } from '@playwright/test';
+import { TERMS_KEY, TERMS_VERSION } from '../../src/lib/legal/legal.js';
 
 export { expect, chromium };
 
@@ -61,13 +62,66 @@ export async function watchPolicy(context, refused) {
 	context.on('page', listen);
 }
 
+/**
+ * The terms of use are accepted in every context a test opens, as a person who ticked the box
+ * on an earlier visit (lib/legal/): the specs are about everything after it.
+ * tests/LegalTexts.spec.js is about the box: it takes the acceptance away again (`withoutTerms`).
+ *
+ * @param {import('@playwright/test').BrowserContext} context
+ */
+export async function termsAcceptedIn(context) {
+	await context.addInitScript(
+		([key, value]) => {
+			try {
+				if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+			} catch {
+				// a page without storage asks, as a person's would
+			}
+		},
+		[TERMS_KEY, JSON.stringify({ version: TERMS_VERSION, at: '2026-12-01T00:00:00.000Z' })]
+	);
+}
+
+/** a context in which the terms were never accepted: they are asked for */
+export async function withoutTerms(context) {
+	await context.addInitScript((key) => {
+		try {
+			localStorage.setItem(key, 'null');
+		} catch {
+			// nothing kept: asked anyway
+		}
+	}, TERMS_KEY);
+}
+
 export const test = base.extend({
+	/**
+	 * The terms accepted in every context of this worker, also in one a spec opens in
+	 * `beforeAll`, before the test's own fixtures are there (termsAcceptedIn).
+	 */
+	termsInEveryContext: [
+		async ({ browser }, use) => {
+			const Browser = Object.getPrototypeOf(browser);
+			const newContext = Browser.newContext;
+			Browser.newContext = async function (/** @type {any[]} */ ...args) {
+				const opened = await newContext.apply(this, args);
+				await termsAcceptedIn(opened);
+				return opened;
+			};
+			try {
+				await use(undefined);
+			} finally {
+				Browser.newContext = newContext;
+			}
+		},
+		{ scope: 'worker', auto: true }
+	],
 	/** what the policy and Trusted Types refused in this test; it must stay empty */
 	policyRefusals: [
 		async ({ browser, context }, use) => {
 			/** @type {string[]} */
 			const refused = [];
 			await watchPolicy(context, refused);
+			await termsAcceptedIn(context);
 			// every Browser, this worker's and one a test launches itself, opens its contexts here
 			const Browser = Object.getPrototypeOf(browser);
 			const newContext = Browser.newContext;

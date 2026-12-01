@@ -62,7 +62,12 @@
     }
 
     const formats = $derived(formatsOf(card));
-    const view = $derived(viewOf(formats, device, { locked }));
+    /**
+     * Only a screen one can turn in the hand is turned for the card: on a monitor a portrait
+     * card stands upright and a landscape card lies, as they are, never on their side.
+     */
+    const turnable = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+    const view = $derived(viewOf(formats, device, { locked: locked || !turnable }));
     const rendered = $derived.by(() => {
         void fontsAdded;
         return renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure });

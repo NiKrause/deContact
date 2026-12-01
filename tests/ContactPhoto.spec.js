@@ -69,6 +69,7 @@ test("Bob sees Alice's photo after the onboarding; a third peer sees no image by
 			await expect(row.getByTestId('contact-photo')).toHaveAttribute('src', photo, { timeout: 60000 });
 			// her contact page
 			await row.click();
+			await bob.page.getByTestId('contact-tab-details').click();
 			await expect(bob.page.getByTestId('contact-details-photo')).toHaveAttribute('src', photo);
 			// the details list the other fields in words, not the data URL
 			const details = bob.page.getByTestId('contact-details');

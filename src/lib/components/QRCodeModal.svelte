@@ -3,10 +3,11 @@
     import { Modal, Checkbox, RadioButtonGroup, RadioButton, Select, SelectItem } from 'carbon-components-svelte';
     import QrCodeImage from "./QrCodeImage.svelte"
     import { circles, dbMyAddressBook, libp2p, myAddressBook, networkState, orbitdb } from "../../stores.js";
-    import { circleName, fieldsOf } from "#lib/card/circles.js";
+    import { circleName } from "#lib/card/circles.js";
     import { ownCardOf } from "#lib/card/own.js";
-    import { cardForContact, businessCardsOf } from "#lib/card/business-cards.js";
-    import BusinessCard from "./BusinessCard.svelte";
+    import { businessCardsOf } from "#lib/card/business-cards.js";
+    import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
+    import { deviceStorage } from "#lib/identity/held-storage.js";
     import ReadinessList from "./ReadinessList.svelte";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
     import { notify } from "../../utils/utils.js";
@@ -39,17 +40,24 @@
     let circle = $state($circles.defaultCircle)
     /**
      * with 'now': the business card whoever opens the link gets (business-cards.js), '' our default
-     * one. It stays on this device, not in the link.
+     * one. It stays on this device, not in the link. The one chosen last is the one this device
+     * shows (active-business-card.js): the start screen shows it, and the dialog starts with it.
      */
     let businessCard = $state('')
-    // each time the dialog opens: the default, as Settings has it now, and our default card
+    // each time the dialog opens: the default circle, as Settings has it now, and the business
+    // card this device shows
     let wasOpen = false
     $effect(() => {
         if (qrCodeOpen && !wasOpen) {
             circle = untrack(() => $circles.defaultCircle)
-            businessCard = ''
+            businessCard = untrack(() => activeBusinessCardOf(deviceStorage, me, businessCards))
         }
         wasOpen = qrCodeOpen
+    })
+    // a business card chosen here is the one this device shows from now on
+    $effect(() => {
+        const chosen = businessCard
+        if (qrCodeOpen) untrack(() => keepActiveBusinessCard(deviceStorage, me, chosen))
     })
     const shareNow = $derived(mode === 'now')
     /** one sentence that says what happens when somebody scans the code */
@@ -96,15 +104,6 @@
     const me = $derived($orbitdb?.identity?.id)
     /** our other business cards, to choose one for the code */
     const businessCards = $derived(businessCardsOf(ownCardOf($myAddressBook, me)))
-    /**
-     * Behind the code, our business card as whoever scans it will see it: the business card
-     * and the circle chosen for the code (docs/business-card-templates.md, Screens)
-     */
-    const shownCard = $derived.by(() => {
-        const own = ownCardOf($myAddressBook, me)
-        if (!own) return undefined
-        return shareNow ? cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard || undefined }) : cardForContact(own)
-    })
     /** the checklist (readiness.js): the code shows once book, network, link and card are there */
     const readiness = $derived(readinessOf({
         bookOpen: Boolean(me && $dbMyAddressBook?.address),
@@ -146,9 +145,8 @@
                     onclose()
                     notify($_(shareNow ? 'notify.invitationCopied' : 'notify.addressCopied'));
                 }}>
-                <!-- our business card behind the code, the code on its white tile in front -->
+                <!-- the code alone, on its white tile: the business card is on the start screen -->
                 <span class="qr-stage" data-testid="qr-stage">
-                    {#if shownCard}<BusinessCard card={shownCard} size="cover" testid="qr-card" />{/if}
                     <span class="qr-tile"><QrCodeImage value={linkUrl} /></span>
                 </span>
             </button>
@@ -200,16 +198,10 @@
         background: none;
         cursor: pointer;
     }
-    /* our card fills the stage behind the code; the code keeps its size and its white tile */
     .qr-stage {
-        position: relative;
         display: flex;
         align-items: center;
         justify-content: center;
-        min-height: 16rem;
-        padding: 1.5rem;
-        border-radius: 0.75rem;
-        overflow: hidden;
     }
     .qr-tile {
         position: relative;

@@ -21,6 +21,21 @@
 
 ---
 
+> **Your business card that keeps itself up to date.** You hand it over once, by QR code. When
+> your number, your job or your address changes, it changes on the phones of everybody who
+> has it, by itself.
+>
+> **Peer to peer, with nobody in between.** No company runs deContact, and there is no account
+> and no cloud that holds or sells your contacts: the phones talk to each other directly, and
+> what they send is sealed so that only the two of you can read it.
+>
+> <sub>**For the technically minded:** every person keeps an [OrbitDB](https://orbitdb.org) address book in their own
+> browser; your card is written into the book of each person you exchanged with, over
+> [libp2p](https://libp2p.io) (WebRTC, or a circuit relay), sealed to that person. Your identity is a `did:key`
+> opened with a passkey. Relays only connect phones and keep encrypted copies for when you are
+> offline; anybody can run one. No backend, no operator, MIT-licensed
+> ([how it works](docs/how-it-works.md)).</sub>
+
 ## Why deContact
 - **Address books go stale.** People move, change their phone number or their email. Whoever has your card keeps the old one until you tell everybody, one by one.
 - **Contacts don't belong in someone else's cloud.** They shouldn't live on a platform's servers, tied to its account.
@@ -33,6 +48,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - ⭕ **Circles.** Put contacts into circles (Family, Friends, Acquaintances, Business, or your own) and choose in **Settings** which fields of your card each circle sees: your card is written separately into each contact's book, so a business contact gets only your work email and profiles, your family everything. A new code gives your whole card unless you choose a circle for it, or one as the default. Moving someone to a smaller circle takes nothing back: what they already received stays with them ([how](docs/how-it-works.md#what-a-card-holds)).
 - 🤝 **Exchange cards, peer to peer.** Scan a QR code with the camera, or paste its text: a tap on your own code copies it, to send by messenger. The request goes straight to the other person's device over libp2p, with no topic a relay or a third peer could listen on ([how](docs/how-it-works.md#requests)). The other person confirms, and each side writes their card into the other's book. Whoever opens an invitation link from a QR code first gets the card without a confirmation and decides whether to share theirs; the code then closes by itself and says who has the card, and who sent theirs back ([how](docs/how-it-works.md#invitation-links)). On a phone without deContact the form shows at once; the passkey comes after the exchange ([how](docs/how-it-works.md#starting-without-a-passkey)).
 - 📲 **An app to install, with link previews.** deContact installs as a PWA and starts without a network; a long press on its icon offers *Show my code* and *Scan a code*. Right after an invitation, the inviter's card can be saved as a vCard for the phone's own address book, with a link back into deContact, and Chrome's install dialog is one button away ([how](docs/how-it-works.md#pwa-and-link-previews)). Its link previews and search results are in English at the app's address and in German below `de/`; an invitation link points to the page of the inviter's language ([how](docs/how-it-works.md#pwa-and-link-previews)).
+- 🪪 **Business card designs.** Your card is shown as a business card, in a design of your choice: one of the app's own (Classic, Bold, Minimal), or your own SVG from any design tool, filled with your data on the reader's phone. Several business cards for your projects and companies, each with its own organisation, job title, photo and design; you choose which one a contact gets. Optional second languages, your own fonts (cut to the card's letters), and the card on the whole screen, turning with the phone, to share as an image or save as a vCard ([how](docs/business-card-templates.md)). [Make a design](docs/templates/CONTRIBUTING.md) and share it with everyone.
 - 🖼️ **A photo on your business card.** Tap the photo or your initials under **My business card**, take or pick one, then move and zoom it under a round section: it is cut to that square, scaled to 256 × 256 and stored as a small WebP (at most 30 KB) inside the sealed card, without the original's EXIF data or location. Your contacts see it in their list and right after scanning your code ([how](docs/how-it-works.md#what-a-card-holds)).
 - 🔄 **Updates follow you.** A changed card is rewritten in every book you were invited into.
 - 🛡️ **Signed invitations.** Only invited contacts may write, and only their own card (see [who may write](docs/how-it-works.md#who-may-write-into-an-address-book)).
@@ -51,7 +67,14 @@ deContact gives every person a self-owned address book. It lives in the browser 
 <tr><td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screens/request-dark.png"><img src="docs/screens/request.png" width="200" alt="A request: Carol's photo and name, with Share and ask for theirs, Only share mine and Decline"></picture><br><sub><b>A request</b><br>with the asker's photo; the choice is yours</sub></td><td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screens/contacts-dark.png"><img src="docs/screens/contacts.png" width="200" alt="Contacts: Bob with his initials, Carol with her photo and city"></picture><br><sub><b>Contacts</b><br>photo or initials, name, city</sub></td><td align="center" valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screens/my-card-dark.png"><img src="docs/screens/my-card.png" width="200" alt="My card: Alice's photo, name and city, as her contacts see it, with Edit"></picture><br><sub><b>My card</b><br>as your contacts see it</sub></td></tr>
 </table>
 
-<sub>On a phone 412 px wide, light or dark as your system is set, from the screen tour (`tests/Screens.spec.js`); the people and their portraits are made up. `node scripts/readme-screens.mjs` copies them again after a tour.</sub>
+<sub>On a phone 412 px wide, light or dark as your system is set, from the screen tour (`tests/Screens.spec.js`); the people and their portraits are made up. They are taken again for every release (`.github/workflows/readme-screens.yml`); `node scripts/readme-screens.mjs` copies them after a tour of your own.</sub>
+
+> 🎨 **Design a business card for everyone.** deContact comes with a few designs, and one of a
+> company ([Le-Space](docs/templates/le-space-business-card.svg)). More are welcome, by pull
+> request: one SVG file with its contact fields named `dc-fn`, `dc-title`, `dc-email` …, made in
+> any design tool or with an AI agent. [Contributing a business card design](docs/templates/CONTRIBUTING.md)
+> explains it, with the do's and don'ts, and `node scripts/check-template.mjs` checks a design
+> before you send it. The designs so far: [docs/templates](docs/templates/README.md).
 
 ## How it works
 1. Bob scans Alice's QR code (her DID and her device) and sends her a request over libp2p, peer to peer. The request carries the address of his book and a signed invitation.

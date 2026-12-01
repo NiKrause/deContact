@@ -8,8 +8,8 @@ import { DEVICES, size } from './helpers/devices.js';
 // "All contacts" above it.
 // 1. Alice adds Bob and Carol by hand. On a desktop the pane beside the list says to choose
 //    one; a tap opens Bob beside the list, marked in it, then Carol instead.
-// 2. My card and back: Carol is still open, not Alice's own card (My card puts it into the
-//    same form meanwhile).
+// 2. Contacts in the navigation goes back to the list: from My card, and from Carol's page
+//    itself. Carol is opened again from the list.
 // 3. On the open Fold the two panes too; on a phone only Carol's page, "All contacts" goes
 //    back to the list.
 // 4. axe at every width, in English and German, with a contact open and without.
@@ -18,6 +18,21 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const DESKTOP = DEVICES.at(-1);
 /** where the list is beside the page: from the open Fold on, 52.5rem */
 const twoPanes = (device) => device.width >= 840;
+
+/** a finger on the contact's page, moved `dx` to the side and `dy` down, quickly */
+async function swipe(page, dx, dy = 0) {
+	await page.getByTestId('contacts-contact-pane').evaluate(
+		(pane, [dx, dy]) => {
+			const box = pane.getBoundingClientRect();
+			const at = (x, y) => ({ bubbles: true, isPrimary: true, pointerType: 'touch', clientX: x, clientY: y });
+			const x = box.left + box.width / 2;
+			const y = box.top + 120;
+			pane.dispatchEvent(new PointerEvent('pointerdown', at(x, y)));
+			pane.dispatchEvent(new PointerEvent('pointerup', at(x + dx, y + dy)));
+		},
+		[dx, dy]
+	);
+}
 
 /** a contact added by hand: Contacts → Add contact → Save */
 async function addByHand(page, first, last) {
@@ -91,12 +106,41 @@ test('Contacts: the list and a contact side by side on the open Fold and a deskt
 			await checkEveryWidth(page, 'Contacts with Carol open (en)');
 		});
 
-		await test.step('My card and back: still Carol, not our own card', async () => {
+		await test.step('Contacts in the navigation: the list, from My card and from a contact', async () => {
 			await page.getByRole('link', { name: 'My business card' }).click();
 			await expect(page.getByTestId('my-card-name')).toHaveText('Alice Wolkenfabrik');
 			await page.getByRole('link', { name: 'Contacts' }).click();
+			await expect(page.getByTestId('contacts-choose')).toBeVisible();
+			await expect(row('Beispiel')).not.toHaveAttribute('aria-current', 'true');
+			// Carol again, then Contacts while her page is open: the list
+			await row('Beispiel').click();
+			await expect(page.getByPlaceholder('Enter firstname...')).toHaveValue('Carol');
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await expect(page.getByTestId('contacts-choose')).toBeVisible();
+			// open for the steps below; never our own card in her place (My card shares the form)
+			await row('Beispiel').click();
 			await expect(page.getByPlaceholder('Enter firstname...')).toHaveValue('Carol');
 			await expect(page.getByPlaceholder('Enter lastname...')).toHaveValue('Beispiel');
+		});
+
+		await test.step('leafing through: the arrow keys and a swipe go to the contact beside in the list', async () => {
+			const first = page.getByPlaceholder('Enter firstname...');
+			await page.keyboard.press('ArrowLeft');
+			await expect(first).toHaveValue('Bob');
+			await expect(row('Stromwerk')).toHaveAttribute('aria-current', 'true');
+			// before Bob there is nobody: he stays
+			await page.keyboard.press('ArrowLeft');
+			await expect(first).toHaveValue('Bob');
+			// a finger to the left: the next one, Carol; to the right: Bob again
+			await swipe(page, -150);
+			await expect(first).toHaveValue('Carol');
+			await swipe(page, 150);
+			await expect(first).toHaveValue('Bob');
+			// up and down is a scroll, not a swipe
+			await swipe(page, -80, 200);
+			await expect(first).toHaveValue('Bob');
+			await page.keyboard.press('ArrowRight');
+			await expect(first).toHaveValue('Carol');
 		});
 
 		await test.step('the open Fold: side by side too; a phone: one at a time', async () => {

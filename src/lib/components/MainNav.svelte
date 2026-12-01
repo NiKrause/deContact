@@ -4,6 +4,9 @@
      * At the bottom of the screen, under the thumb, on a phone and on the open Fold; a rail
      * on the left on a desktop. Links to the places' addresses (#/, #/contacts, #/card,
      * #/settings), so the browser's back button and a reload keep the place.
+     *
+     * A tap on a place says so (`onchoose`), also on the place on screen: Contacts goes back to
+     * its list from a contact's page, from wherever it is tapped.
      */
     import Renew from "carbon-icons-svelte/lib/Renew.svelte";
     import UserMultiple from "carbon-icons-svelte/lib/UserMultiple.svelte";
@@ -11,8 +14,8 @@
     import SettingsIcon from "carbon-icons-svelte/lib/Settings.svelte";
     import { _ } from "#lib/i18n/index.js";
 
-    /** @type {{ place: string }} the place on screen */
-    let { place } = $props();
+    /** @type {{ place: string, onchoose?: (place: string) => void }} the place on screen */
+    let { place, onchoose } = $props();
 
     const items = [
         { place: "exchange", href: "#/", label: "nav.exchange", icon: Renew },
@@ -26,7 +29,7 @@
     <ul>
         {#each items as item (item.place)}
             <li>
-                <a href={item.href} aria-current={place === item.place ? "page" : undefined} class:current={place === item.place}>
+                <a href={item.href} onclick={() => onchoose?.(item.place)} aria-current={place === item.place ? "page" : undefined} class:current={place === item.place}>
                     <item.icon size={24} aria-hidden="true" />
                     <span>{$_(item.label)}</span>
                 </a>

@@ -64,11 +64,13 @@ export async function invitationLink(page, { twoWay = true, circle, businessCard
 		await circles.selectOption(circle);
 		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
 	}
-	// the business card the code gives (business-cards.js), by the name its owner gave it
-	if (businessCard !== undefined) {
+	// the business card the code gives (business-cards.js), by the name its owner gave it; the
+	// dialog starts with the one chosen last (active-business-card.js): a new token only for a change
+	const businessCards = page.getByLabel('Business card for this code');
+	if (businessCard !== undefined && (await businessCards.locator('option:checked').textContent())?.trim() !== businessCard) {
 		await expect(page.locator('img.qrcode')).toHaveAttribute('alt', /onBoardingToken=/);
 		const before = await page.locator('img.qrcode').getAttribute('alt');
-		await page.getByLabel('Business card for this code').selectOption({ label: businessCard });
+		await businessCards.selectOption({ label: businessCard });
 		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
 	}
 	// a token of 1.<nonce>.<expiry>.<two-way>.<signature>, issued again for the new choice
@@ -87,11 +89,12 @@ export async function invitationLink(page, { twoWay = true, circle, businessCard
 /**
  * a browser of its own with a virtual authenticator, its console collected
  *
- * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] }, setup?: (context: import('@playwright/test').BrowserContext) => Promise<void> }} [settings]
+ * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] }, setup?: (context: import('@playwright/test').BrowserContext) => Promise<void>, context?: import('@playwright/test').BrowserContextOptions }} [settings]
  *   as newPerson's; setup: runs before the app loads, e.g. to pose as an iPhone (asIphone)
  */
 export async function newBrowser(browser, settings) {
-	const context = await browser.newContext();
+	// context: Playwright's options, e.g. a touch screen ({ hasTouch: true, isMobile: true })
+	const context = await browser.newContext(settings?.context ?? {});
 	await browserSettings(context, settings);
 	if (settings?.setup) await settings.setup(context);
 	const page = await context.newPage();

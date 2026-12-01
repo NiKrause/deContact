@@ -1,5 +1,5 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showCard } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A job title, a second language and another business card (docs/business-card-templates.md,
@@ -282,6 +282,7 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 				.toContain('#0B0E15');
 			await keepCardViewer(bob.page);
 			await openContact(bob.page, people.alice.last);
+			await showCard(bob.page);
 			await bob.page.getByTestId('contact-business-card').click();
 			const viewer = bob.page.getByTestId('card-viewer');
 			const image = viewer.getByTestId('card-viewer-image');

@@ -5,8 +5,9 @@
      * - "Bob Stromwerk has your business card" once their app took the code (until the name
      *   is known: "Your business card was received"); it goes after GIVEN_MS;
      * - for a two-way code, a second one, "Bob Stromwerk's business card is in your contacts",
-     *   once theirs arrived, with a link to it. It stays until it is closed or followed: a
-     *   notice with something to do has no timer (WCAG 2.2.1).
+     *   once theirs arrived, with a link to it. It stays until it is closed or followed (the
+     *   link, or their page opened from the list): a notice with something to do has no timer
+     *   (WCAG 2.2.1).
      * - the same notice for any other contact whose card arrived (arrivals.js, #99): their
      *   answer to our request, their card from a relay.
      * A phone with a vibration motor gives a short buzz. A screen reader hears them through
@@ -56,6 +57,13 @@
 
     const remove = (key) => (notices = notices.filter((notice) => notice.key !== key));
 
+    // a contact opened from the list is the notice followed too: it would lie over their page
+    $effect(() => {
+        const opened = $selectedRowIds[0];
+        if (opened && notices.some((notice) => notice.kind === "complete" && notice.id === opened)) {
+            notices = notices.filter((notice) => !(notice.kind === "complete" && notice.id === opened));
+        }
+    });
     /** the link: their card, on Contacts */
     function open(notice) {
         if (notice.id) selectedRowIds.set([notice.id]);
@@ -89,7 +97,7 @@
 </div>
 
 <style>
-    /* below the header, at the right; under a dialog, which a notice must not cover */
+    /* below the header, at the right (on a desktop at the bottom); under a dialog, which a notice must not cover */
     .exchange-notices {
         position: fixed;
         top: 3.5rem;
@@ -106,6 +114,15 @@
     .open {
         display: inline-block;
         margin-bottom: 1rem;
+    }
+    /* a desktop: at the bottom right, where no control lies under them (the tabs and buttons of
+       a contact's page sit at the top) */
+    @media (min-width: 66rem) {
+        .exchange-notices {
+            top: auto;
+            bottom: 1rem;
+            flex-direction: column-reverse;
+        }
     }
     /* a phone: across the screen, 16 px in from its edges */
     @media (max-width: 41.98rem) {

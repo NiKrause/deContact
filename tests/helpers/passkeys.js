@@ -2,6 +2,7 @@
 // simple-todo passkey01 and Le-Space/belege's e2e), the steps between two prompts, and
 // what a browser keeps on disk. The storage scan follows Belege's e2e/storage-scan.js.
 import { expect } from '@playwright/test';
+import { termsAcceptedIn } from './policy.js';
 
 /**
  * A platform-style authenticator with PRF, resident keys and user verification, for this
@@ -137,6 +138,8 @@ export async function newPerson(browser, person, { webRTC = true, relays, setup 
 
 /** what a browser is set to before the app loads: WebRTC off, the relays it may use */
 export async function browserSettings(context, { webRTC = true, relays } = {}) {
+	// the terms accepted, also for a spec that does not take its test from helpers/policy.js
+	await termsAcceptedIn(context);
 	if (!webRTC) await context.addInitScript(() => localStorage.setItem('useWebRTC', 'false'));
 	if (relays) await context.addInitScript((relays) => localStorage.setItem('decontact.e2e.relays', JSON.stringify(relays)), relays);
 }
@@ -197,7 +200,25 @@ export async function openContact(page, lastName) {
 	await listedContacts(page);
 	await page.getByTestId('contact-row').filter({ hasText: lastName }).first().click();
 	await expect(page.getByTestId('contact-page')).toBeVisible();
-	await expect(page.getByTestId('contact-name')).toContainText(lastName);
+	// a card still on its way shows no tabs yet; once it is there the page has them, on Card
+	await expect(async () => {
+		await showDetails(page);
+		await expect(page.getByTestId('contact-name')).toContainText(lastName, { timeout: 1000 });
+	}).toPass({ timeout: 60000 });
+}
+
+/**
+ * A contact's page opens on their business card ("Card"); "Details" shows everything else.
+ * A contact without a card yet has no tabs and shows the details at once.
+ */
+export async function showDetails(page) {
+	const details = page.getByTestId('contact-tab-details');
+	if ((await details.count()) > 0) await details.click();
+}
+
+/** "Card" on a contact's page: their business card */
+export async function showCard(page) {
+	await page.getByTestId('contact-tab-card').click();
 }
 
 /** names in this browser's own address book */

@@ -20,6 +20,17 @@ export async function checkEveryWidth(page, screen) {
 			await page.setViewportSize(size(device));
 			// some parts lay out again after a resize (the navigation moves to the bottom on a phone)
 			await page.waitForTimeout(300);
+			// and what fades in or out is looked at once it has: half faded, any text is too pale
+			await page
+				.waitForFunction(
+					() =>
+						document
+							.getAnimations()
+							.every((animation) => animation.playState !== 'running' || animation.effect?.getTiming().iterations === Infinity),
+					null,
+					{ timeout: 5000 }
+				)
+				.catch(() => {});
 			const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
 			const found = violations.map(
 				(violation) =>

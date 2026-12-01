@@ -26,10 +26,13 @@
         notificationKind,
         selectedRowIds,
         selectedAddr,
-        orbitdb
+        orbitdb,
+        contactOrder
     } from "../stores.js";
     import { closeContact, loadContact, newContact, showMyCard } from "../operations.js";
     import { untrack } from "svelte";
+    import { fly } from "svelte/transition";
+    import { neighbourOf, swipeOf } from "#lib/contacts/browse.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** the place on screen, from the address */
@@ -52,12 +55,49 @@
     const contactOpen = $derived($selectedRowIds.length > 0 || $addingContact);
     /** how many contacts the list shows: with none, the pane beside it has nothing to offer */
     let contactCount = $state(0);
+    /**
+     * Leafing through the address book on a contact's page (lib/contacts/browse.js): a swipe
+     * to the left is the next contact, one to the right the one before; the arrow keys too,
+     * outside a field. The page slides in from the side it comes from.
+     */
+    let leafedBy = $state(0);
+    function leaf(step) {
+        const next = neighbourOf($contactOrder, $selectedRowIds[0], step);
+        if (!next) return;
+        leafedBy = step;
+        selectedRowIds.set([next]);
+    }
+    /** where a finger touched the contact's page, and when @type {{ x: number, y: number, at: number } | undefined} */
+    let touchedAt;
+    /** a field, a button or a link keeps its own gestures */
+    const ownGesture = (target) => target instanceof Element && Boolean(target.closest("input, textarea, select, [contenteditable], [role='tab'], .bx--modal"));
+    function pointerDown(event) {
+        touchedAt = event.pointerType !== "mouse" && !ownGesture(event.target) ? { x: event.clientX, y: event.clientY, at: Date.now() } : undefined;
+    }
+    function pointerUp(event) {
+        if (!touchedAt) return;
+        const step = swipeOf({ dx: event.clientX - touchedAt.x, dy: event.clientY - touchedAt.y, ms: Date.now() - touchedAt.at });
+        touchedAt = undefined;
+        if (step) leaf(step);
+    }
+    /** an open dialog (Carbon keeps its closed ones in the page, so: the visible one) or the card on the whole screen keeps the keys */
+    function keydown(event) {
+        if (place !== "contacts" || $selectedRowIds.length === 0 || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (ownGesture(event.target) || document.querySelector(".bx--modal.is-visible, [data-testid='card-viewer']")) return;
+        if (event.key === "ArrowRight") leaf(1);
+        else if (event.key === "ArrowLeft") leaf(-1);
+    }
+    const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     /** a contact we keep by hand is ours to edit; anybody else's card is theirs, read-only */
     const editable = $derived($addingContact || ($selectedAddr?.owner && $selectedAddr.owner === $orbitdb?.identity?.id));
 </script>
 
+<svelte:window onkeydown={keydown} />
+
 <div class="shell">
-    <MainNav {place} />
+    <!-- Contacts in the navigation: its list, also from a contact's page -->
+    <MainNav {place} onchoose={(chosen) => chosen === "contacts" && closeContact()} />
     <main class="content place" class:wide={place === "contacts" || place === "settings"} data-testid="place-{place}">
         <!-- a temporary identity with a contact: the offer to secure it, at the top of every place.
              Inside the column: before it, it lay under Carbon's fixed header -->
@@ -75,11 +115,18 @@
                     </div>
                     <ContactList bind:count={contactCount} />
                 </div>
-                <div class="contact-pane" data-testid="contacts-contact-pane">
+                <!-- a swipe leafs through the contacts; every contact is also on the list -->
+                <!-- svelte-ignore a11y_no_static_element_interactions -->
+                <div class="contact-pane" data-testid="contacts-contact-pane"
+                     onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={() => (touchedAt = undefined)}>
                     {#if contactOpen}
                         <!-- back to the list, where it is not beside the page -->
                         <div class="back"><Button kind="ghost" size="sm" icon={ArrowLeft} on:click={closeContact}>{$_("contacts.back")}</Button></div>
-                        {#if editable}<ContactForm />{:else}<ContactPage />{/if}
+                        {#key $selectedRowIds[0]}
+                            <div in:fly={{ x: leafedBy * 48, duration: leafedBy && !reducedMotion ? 220 : 0 }} onintroend={() => (leafedBy = 0)} data-testid="contact-leaf">
+                                {#if editable}<ContactForm />{:else}<ContactPage />{/if}
+                            </div>
+                        {/key}
                     {:else if contactCount > 0}
                         <p class="choose" data-testid="contacts-choose">{$_("contacts.choose")}</p>
                     {/if}
@@ -108,6 +155,10 @@
 </div>
 
 <style>
+    /* a finger moving sideways on a contact's page is a swipe through the contacts, not a scroll */
+    .contact-pane {
+        touch-action: pan-y;
+    }
     /* below Carbon's fixed header, 3rem tall */
     .shell {
         display: flex;

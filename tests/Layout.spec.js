@@ -54,10 +54,12 @@ test('the places at every device width: navigation, column, and Contacts and Set
 				expect(nav.width, `${what}: across the screen`).toBe(device.width);
 			}
 
-			// Contacts: two panes from the open Fold on
+			// Contacts: two panes from the open Fold on; the navigation's Contacts is the list, so
+			// Bob is opened from it again
 			await openPlace(page, 'Contacts');
 			const list = page.getByTestId('contacts-list-pane');
 			const pane = page.getByTestId('contacts-contact-pane');
+			await page.getByTestId('contact-row').filter({ hasText: 'Stromwerk' }).click();
 			await expect(pane).toBeVisible();
 			if (kind(device) === 'phone') {
 				await expect(list, `${what}: one pane`).toBeHidden();
@@ -149,5 +151,48 @@ test('a touch screen: fields have 16 px text, so iOS Safari does not zoom into t
 		expect(width, 'nothing reaches past the screen').toBeLessThanOrEqual(390);
 	} finally {
 		await context.close();
+	}
+});
+
+test('the start screen: our business card fills the room, the controls come in on the mouse and go again', async ({
+	browser
+}) => {
+	test.setTimeout(180000);
+	const alice = await newPerson(browser, { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' });
+	const { page } = alice;
+	try {
+		await page.getByRole('link', { name: 'Exchange' }).click();
+		const stage = page.getByTestId('exchange-card-stage');
+		const card = page.getByTestId('exchange-card');
+		const controls = page.getByTestId('exchange-controls');
+		await expect(card).toBeVisible();
+		await page.mouse.move(1, 1);
+		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 10000 });
+		for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+			await page.setViewportSize(viewport);
+			await page.waitForTimeout(300);
+			const room = await stage.boundingBox();
+			const box = await card.boundingBox();
+			// inside the room, and as wide or as tall as it
+			expect(box.x).toBeGreaterThanOrEqual(room.x - 1);
+			expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width + 1);
+			expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
+			expect(Math.max(box.width / room.width, box.height / room.height)).toBeGreaterThan(0.97);
+			// the navigation stays
+			await expect(page.getByRole('link', { name: 'Contacts' })).toBeVisible();
+			// a monitor is not turned in the hand: the card is never laid on its side
+			await expect(stage).toHaveAttribute('data-turned', 'false');
+		}
+		// the mouse over the card brings them in, leaving takes them out again
+		await card.hover();
+		await expect(controls).toHaveAttribute('data-shown', 'true');
+		await page.mouse.move(1, 1);
+		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 5000 });
+		// a button is one click away, hidden or not
+		await page.getByRole('button', { name: 'Show my code' }).click();
+		await expect(page.locator('img.qrcode')).toBeVisible({ timeout: 60000 });
+	} finally {
+		await alice.close?.();
+		await page.context().close();
 	}
 });

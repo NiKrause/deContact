@@ -1,5 +1,5 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showCard } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A business card on the whole screen (docs/business-card-templates.md, phase 3).
@@ -51,7 +51,10 @@ test('a business card on the whole screen, turning with the phone, with its shee
 
 		const viewer = () => bob.page.getByTestId('card-viewer');
 		await test.step('Bob opens her link: her card on the whole screen, by itself, as his phone is held', async () => {
-			bob = await openLink(browser, await invitationLink(alice.page));
+			// a phone: a touch screen, which the view may turn for a card (a monitor never)
+			bob = await openLink(browser, await invitationLink(alice.page), {
+				context: { hasTouch: true, isMobile: true, viewport: PHONE }
+			});
 			await keepCardViewer(bob.page);
 			await bob.page.setViewportSize(PHONE);
 			await expect(viewer()).toBeVisible({ timeout: 120000 });
@@ -156,6 +159,7 @@ test('a business card on the whole screen, turning with the phone, with its shee
 				.toBe('classic');
 			await openContact(bob.page, people.alice.last);
 			await expect(bob.page.getByTestId('contact-sub')).toContainText('Wolkenfabrik GmbH');
+			await showCard(bob.page);
 			await bob.page.getByTestId('contact-business-card').click();
 			const stage = viewer().locator('.stage');
 			await expect(stage).toHaveAttribute('data-shown', 'landscape');
@@ -196,23 +200,32 @@ test('show my code: the business card behind it, and a business card chosen for 
 			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
 		});
 
-		await test.step('her code has her card behind it; the business card chosen for it shows', async () => {
+		await test.step('the start screen shows the business card chosen last for a code; the code has no card behind it', async () => {
 			const { page } = alice;
 			await page.getByRole('link', { name: 'Exchange' }).click();
-			await page.getByRole('button', { name: 'Show my code' }).click();
-			const card = page.getByTestId('qr-stage').getByTestId('qr-card');
-			await expect(card).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
 			const shown = async () =>
 				decodeURIComponent(
-					(await card.getAttribute('src')).replace('data:image/svg+xml;charset=utf-8,', '')
+					(await page.getByTestId('exchange-card').getAttribute('src')).replace(
+						'data:image/svg+xml;charset=utf-8,',
+						''
+					)
 				);
+			// her card, large: her default business card
+			await expect(page.getByTestId('exchange-card')).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
 			expect(await shown()).toContain('Wolkenfabrik GmbH');
+			await page.getByRole('button', { name: 'Show my code' }).click();
+			await expect(page.getByTestId('qr-stage').locator('img.qrcode')).toBeVisible();
+			await expect(page.getByTestId('qr-stage').getByTestId('qr-card')).toHaveCount(0);
 			await page.getByLabel('Business card for this code').selectOption({ label: 'Le Space' });
+			await page.keyboard.press('Escape');
+			await expect(page.locator('img.qrcode')).toHaveCount(0);
+			// the one chosen for the code is the one the start screen shows now
 			await expect.poll(shown).toContain('Le Space UG');
 			expect(await shown()).toContain('CTO');
 			expect(await shown()).not.toContain('Wolkenfabrik GmbH');
-			// the code stays on its white tile, in front
-			await expect(page.getByTestId('qr-stage').locator('img.qrcode')).toBeVisible();
+			// and the code starts with it next time
+			await page.getByRole('button', { name: 'Show my code' }).click();
+			await expect(page.getByLabel('Business card for this code').locator('option:checked')).toHaveText('Le Space');
 			await page.keyboard.press('Escape');
 		});
 

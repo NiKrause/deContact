@@ -5,6 +5,13 @@
      * "Show my code" and "Scan a code", each one tap from opening the app. The text of a code
      * can still be pasted ("Paste a copied code instead"), as somebody sends it who tapped their
      * own code to copy it: the camera's dialog belongs to <qr-scanner> and has no room for it.
+     *
+     * Once our card is ready, the screen is our business card: the one this device shows
+     * (active-business-card.js), as large as the room between the header and the navigation
+     * allows. On a phone it turns with the device as the full-screen view does (viewOf): a
+     * template with both formats follows the device, one with a single format is turned 90° to
+     * fill the screen. A tap, the mouse over it or the keyboard's focus brings the status line
+     * and the buttons in, softly; they go again after a while.
      */
     import { Button, TextInput } from "carbon-components-svelte";
     import QrCode from "carbon-icons-svelte/lib/QrCode.svelte";
@@ -17,6 +24,15 @@
     import { notify } from "../../utils/utils.js";
     import { SHORTCUTS } from "#lib/web-manifest.js";
     import { ownCardOf } from "#lib/card/own.js";
+    import { businessCardsOf, cardForContact } from "#lib/card/business-cards.js";
+    import { activeBusinessCardChanged, activeBusinessCardOf } from "#lib/card/active-business-card.js";
+    import { deviceStorage } from "#lib/identity/held-storage.js";
+    import { formatsOf, renderBusinessCard, viewOf } from "#lib/card-template/builtins.js";
+    import { canvasMeasure } from "#lib/card-template/render.js";
+    import { fullNameOf } from "#lib/card-template/fields.js";
+    import { entriesOf } from "#lib/card/entries.js";
+    import { templateOf } from "#lib/card/template.js";
+    import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** @type {any} */
@@ -46,6 +62,88 @@
             : readiness.steps.network === "done" && late ? "exchange.notReachable"
             : "exchange.connecting"
     );
+
+    /** our card as the people we exchange with get it: the business card this device shows */
+    const own = $derived(ownCardOf($myAddressBook, me));
+    const shownCard = $derived.by(() => {
+        void $activeBusinessCardChanged;
+        if (!own || status === "exchange.fillCard") return undefined;
+        const active = activeBusinessCardOf(deviceStorage, me, businessCardsOf(own));
+        return cardForContact(own, { businessCard: active || undefined });
+    });
+
+    const matches = (query) => typeof matchMedia === "function" && matchMedia(query).matches;
+    /** the device, as it is held now; only a touch screen is turned, a monitor is not */
+    let device = $state(matches("(orientation: portrait)") ? "portrait" : "landscape");
+    const turnable = matches("(pointer: coarse)");
+    $effect(() => {
+        if (typeof matchMedia !== "function") return;
+        const media = matchMedia("(orientation: portrait)");
+        const turned = () => (device = media.matches ? "portrait" : "landscape");
+        media.addEventListener("change", turned);
+        return () => media.removeEventListener("change", turned);
+    });
+    const measure = canvasMeasure();
+    /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
+    let fontsAdded = $state(0);
+    $effect(() => {
+        const fonts = templateOf(shownCard?.template)?.fonts;
+        if (fonts?.length) addDocumentFonts(fonts).then((changed) => changed && fontsAdded++);
+    });
+    const view = $derived(viewOf(shownCard ? formatsOf(shownCard) : [], device, { locked: !turnable }));
+    const rendered = $derived.by(() => {
+        void fontsAdded;
+        if (!shownCard) return undefined;
+        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, measure });
+    });
+    const shownName = $derived(shownCard ? fullNameOf(entriesOf(shownCard)) : "");
+
+    /**
+     * The status line and the buttons over the card: in on a tap, the mouse over it or the
+     * focus; out again a while after the last touch, or once the mouse left.
+     */
+    const QUIET_AFTER_MS = 8000;
+    const QUIET_AFTER_LEAVING_MS = 1500;
+    let revealed = $state(false);
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let quietTimer;
+    /** @type {HTMLElement | undefined} */
+    let section = $state();
+    function reveal(quietAfter = QUIET_AFTER_MS) {
+        revealed = true;
+        clearTimeout(quietTimer);
+        if (quietAfter) quietTimer = setTimeout(quiet, quietAfter);
+    }
+    function quiet() {
+        // not while something is typed or chosen in it, nor while its code or camera is open:
+        // they fade out only once the screen is the card's again
+        if (pasting || section?.contains(document.activeElement)) return;
+        if ($qrCodeOpen || document.querySelector(".bx--modal.is-visible")) {
+            quietTimer = setTimeout(quiet, QUIET_AFTER_LEAVING_MS);
+            return;
+        }
+        revealed = false;
+    }
+    $effect(() => () => clearTimeout(quietTimer));
+    /** a tap: brings them in; a tap on the card while they are in takes them out again */
+    function pointerDown(event) {
+        if (event.pointerType === "mouse") return;
+        const onCard = event.target instanceof Element && event.target.closest(".stage");
+        if (revealed && onCard) {
+            clearTimeout(quietTimer);
+            revealed = false;
+        } else reveal();
+    }
+    function pointerMove(event) {
+        if (event.pointerType === "mouse") reveal(0);
+    }
+    function pointerLeave(event) {
+        if (event.pointerType === "mouse") {
+            clearTimeout(quietTimer);
+            quietTimer = setTimeout(quiet, QUIET_AFTER_LEAVING_MS);
+        }
+    }
+    const controlsShown = $derived(!rendered || revealed || pasting);
 
     function showCode() {
         $qrCodeData = $orbitdb?.identity?.id;
@@ -101,14 +199,16 @@
     }
 </script>
 
-<section class="exchange" data-testid="exchange">
+<!-- the pointer and focus only bring the controls in; every control is a button of its own -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange"
+         onpointerdown={pointerDown} onpointermove={pointerMove} onpointerleave={pointerLeave} onfocusin={() => reveal(0)} onfocusout={() => reveal()}>
     <h2 class="bx--visually-hidden">{$_("nav.exchange")}</h2>
-    <p class="status" class:ready role="status" data-testid="exchange-status">
-        <span class="dot" aria-hidden="true"></span>
-        {$_(status)}
-    </p>
-    {#if status === "exchange.fillCard"}
-        <a class="fill-card" href="#/card" data-testid="fill-card">{$_("exchange.fillCardNow")}</a>
+    {#if rendered}
+        <div class="stage" class:turned={view.turned} data-shown={view.shown} data-turned={view.turned} data-testid="exchange-card-stage">
+            <img src={rendered.url} width={rendered.width} height={rendered.height} style:--ratio={rendered.width / rendered.height}
+                 alt={shownName ? $_("card.businessCardOf", { name: shownName }) : $_("card.businessCard")} data-testid="exchange-card" />
+        </div>
     {/if}
 
     <!-- an invitation link we opened: its inviter's phone has not answered yet (#86) -->
@@ -120,6 +220,15 @@
     {#each $exchangesGiven as given (given.token)}
         <p class="waiting" role="status" data-testid="card-given">{given.name ? $_("home.given", { name: given.name }) : $_("home.givenNameless")}</p>
     {/each}
+
+    <div class="controls" class:shown={controlsShown} data-shown={controlsShown} data-testid="exchange-controls">
+    <p class="status" class:ready role="status" data-testid="exchange-status">
+        <span class="dot" aria-hidden="true"></span>
+        {$_(status)}
+    </p>
+    {#if status === "exchange.fillCard"}
+        <a class="fill-card" href="#/card" data-testid="fill-card">{$_("exchange.fillCardNow")}</a>
+    {/if}
 
     <div class="spacer"></div>
 
@@ -146,6 +255,7 @@
     {#if !pasting}
         <Button kind="ghost" size="sm" class="paste-instead" on:click={() => (pasting = true)}>{$_("exchange.paste")}</Button>
     {/if}
+    </div>
     <QrScanner bind:this={scanner} onscan={scanned} />
 </section>
 
@@ -237,5 +347,88 @@
     }
     :global(.bx--btn.paste-instead) {
         align-self: center;
+    }
+    /* what is under the card once it shows; without a card, the screen as before */
+    .controls {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        flex: 1 1 auto;
+        transition:
+            opacity 300ms ease,
+            transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    /* our card: the room between the header and the navigation, the controls over it */
+    .exchange.with-card {
+        position: relative;
+        height: calc(100dvh - 14rem);
+        min-height: 16rem;
+    }
+    @media (min-width: 66rem) {
+        .exchange.with-card {
+            height: calc(100dvh - 11rem);
+        }
+    }
+    .stage {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        container-type: size;
+    }
+    /* as large as the room allows, in the card's proportions (--ratio: width / height) */
+    .stage img {
+        width: min(100cqw, 100cqh * var(--ratio));
+        height: auto;
+        border-radius: 0.75rem;
+        background: #fff;
+        box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.35);
+    }
+    /* a phone held the other way than the card's only format: the card turned to fill it */
+    .stage.turned img {
+        width: min(100cqh, 100cqw * var(--ratio));
+        transform: rotate(90deg);
+    }
+    .with-card .waiting {
+        position: relative;
+        z-index: 1;
+        align-self: flex-start;
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        border-radius: 0.5rem;
+        background: var(--cds-layer-01, var(--cds-ui-01, #262626));
+    }
+    .with-card .controls {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1;
+        flex: none;
+        padding-top: 2rem;
+        background: linear-gradient(to top, var(--cds-background, #161616) 65%, transparent);
+    }
+    .with-card .spacer {
+        display: none;
+    }
+    .with-card .controls:not(.shown) {
+        opacity: 0;
+        transform: translateY(1.5rem);
+    }
+    /* a touch screen: the first tap brings them in, it does not press a button it cannot see.
+       A mouse brings them in as it moves over them, before it can click */
+    @media (hover: none) {
+        .with-card .controls:not(.shown) {
+            pointer-events: none;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .controls {
+            transition: opacity 150ms linear;
+        }
+        .with-card .controls:not(.shown) {
+            transform: none;
+        }
     }
 </style>

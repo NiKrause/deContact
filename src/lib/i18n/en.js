@@ -311,6 +311,8 @@ export default {
 		close: 'Close notification'
 	},
 	contacts: {
+		// a contact's page: their business card, or everything else (ContactPage.svelte)
+		tabs: { label: 'Card and details of {name}', card: 'Card', details: 'Details', cardHint: 'Tap the card to see it on the whole screen.' },
 		search: 'Search...',
 		searchLabel: 'Search contacts',
 		add: 'Add contact',
@@ -593,6 +595,17 @@ export default {
 		saveOnly: 'Save only',
 		save: 'Save',
 		problem: 'Your business card could not be saved. Please try again.'
+	},
+	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
+	legal: {
+		back: 'Back',
+		updated: 'As of {date}',
+		others: 'Other legal texts',
+		terms: 'Terms of use',
+		privacy: 'Privacy',
+		imprint: 'Imprint',
+		// the checkbox before an address book starts; the privacy policy is linked, not agreed to
+		accept: { before: 'I accept the ', after: '.', privacyBefore: 'How deContact handles data: ', privacyAfter: '.' }
 	},
 	gate: {
 		title: 'Your deContact address book',

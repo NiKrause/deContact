@@ -25,6 +25,10 @@
         <span>· <a href="{REPOSITORY}/commit/{commit}" target="_blank" rel="noopener noreferrer" data-testid="app-commit">{$_('about.commit', { commit: commit.slice(0, 7) })}</a></span>
     {/if}
     <span>· <a href={REPOSITORY} target="_blank" rel="noopener noreferrer">{$_('about.source')}</a></span>
+    <!-- the legal texts, under every screen (lib/legal/) -->
+    <span class="legal" data-testid="legal-links">
+        <a href="./#/legal/terms">{$_('legal.terms')}</a> · <a href="./#/legal/privacy">{$_('legal.privacy')}</a> · <a href="./#/legal/imprint">{$_('legal.imprint')}</a>
+    </span>
 </footer>
 
 <style>
@@ -38,5 +42,9 @@
     }
     .app-info a {
         color: inherit;
+    }
+    /* on a line of its own */
+    .legal {
+        flex-basis: 100%;
     }
 </style>
