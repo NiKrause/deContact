@@ -334,7 +334,8 @@
 </div>
 
 {#if viewing && inviterCard}
-    <CardViewer card={inviterCard} vcard={vCardExtraOf(inviterCard, { peer: inviterPeer, language: $language, tr: $_ })} onclose={closeViewer}>
+    <!-- opened by itself as the card arrives: no full screen over the form (CardViewer `tapped`) -->
+    <CardViewer card={inviterCard} vcard={vCardExtraOf(inviterCard, { peer: inviterPeer, language: $language, tr: $_ })} onclose={closeViewer} tapped={viewerOpened}>
         {#snippet actions(close)}
             <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-to-form">
                 {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
