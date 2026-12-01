@@ -98,11 +98,6 @@
 
     <CardEntries {card} reach testid="contact-details" />
 
-    {#if !placeholder && name}
-        <!-- a copy for the phone's own address book (#146) -->
-        <VCardButton {card} label={$_("vcard.export")} testid="export-vcard" />
-    {/if}
-
     {#if withheld}
         <div class="withheld" data-testid="contact-withheld">
             <p>{name ? $_("contacts.withheld", { name }) : $_("contacts.withheldNameless")}</p>
@@ -131,6 +126,10 @@
     {/if}
 
     <div class="actions">
+        {#if !placeholder && name}
+            <!-- a copy for the phone's own address book (#146): the first of what can be done with the contact -->
+            <div class="export"><VCardButton {card} label={$_("vcard.export")} testid="export-vcard" /></div>
+        {/if}
         {#if shares}
             <Button kind="tertiary" on:click={() => (confirmStop = true)}>{$_("contacts.stopSharing")}</Button>
         {/if}
@@ -248,6 +247,10 @@
     }
     .actions :global(.bx--btn) {
         margin: 0;
+    }
+    /* its line of help under it, the other buttons below */
+    .export {
+        flex: 1 1 100%;
     }
     .withdraw {
         margin-top: 1rem;
