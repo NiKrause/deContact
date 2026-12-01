@@ -5,7 +5,7 @@
  * A contact's card is written by the contact, so a note cannot live in it: their next update
  * would overwrite it, and it would travel back to them. It is a document of its own in our
  * own book, sealed to us like every document there (cards.js): `{ _id, about, note,
- * changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
+ * circle, business card, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
  * them; a contact cannot write it, the access controller lets them write only
  * `contact:<their DID>`.
  *
@@ -14,6 +14,7 @@
  * documents exist and how big they are, not whom they are about.
  */
 import { base64url } from 'multiformats/bases/base64'
+import { cut } from './text.js'
 
 const ABOUT = 'about:'
 /** the longest a note may be, in characters */
@@ -55,6 +56,18 @@ export function withCircle(about, did, circle, { now = Date.now(), key = newAbou
     return next
 }
 
+/**
+ * The document about `did` with the business card of our card they get (business-cards.js); undefined:
+ * the default card.
+ */
+export function withBusinessCard(about, did, businessCard, { now = Date.now(), key = newAboutKey } = {}) {
+    if (typeof did !== 'string' || did === '') throw new TypeError('A businessCard is for a DID')
+    const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
+    if (businessCard) next.businessCard = businessCard
+    else delete next.businessCard
+    return next
+}
+
 /** our note about a contact, as the page shows it */
 export const noteOf = (about) => (typeof about?.note === 'string' ? about.note : '')
 
@@ -68,7 +81,7 @@ export const noteOf = (about) => (typeof about?.note === 'string' ? about.note :
  */
 export function withNote(about, did, note, { now = Date.now(), key = newAboutKey } = {}) {
     if (typeof did !== 'string' || did === '') throw new TypeError('A note is about a DID')
-    return { ...about, _id: about?._id ?? key(), about: did, note: String(note ?? '').trim().slice(0, MAX_NOTE_LENGTH), changedAt: now }
+    return { ...about, _id: about?._id ?? key(), about: did, note: cut(String(note ?? ''), MAX_NOTE_LENGTH), changedAt: now }
 }
 
 /** whether our card is withheld from them: we stopped sharing it (p2p-operations.js stopSharing) */
@@ -94,13 +107,16 @@ export function withWithheld(about, did, withheld, { now = Date.now(), key = new
 
 /**
  * What stays of the document about a contact we removed while they keep our card: their
- * circle, which says what of our card still goes to them. The note goes with the contact.
- * Undefined when they are in no circle: nothing to keep.
+ * circle and the business card they get (business-cards.js), which say what of our card still goes
+ * to them. The note goes with the contact. Undefined when they are in no circle and get the
+ * default card: nothing to keep.
  *
  * @param {object | undefined} about
  * @param {{ now?: number }} options
  */
 export function circleOnly(about, { now = Date.now() } = {}) {
-    if (typeof about?.circle !== 'string' || about.circle === '') return undefined
-    return { _id: about._id, about: about.about, circle: about.circle, changedAt: now }
+    const circle = typeof about?.circle === 'string' && about.circle !== '' ? about.circle : undefined
+    const businessCard = typeof about?.businessCard === 'string' && about.businessCard !== '' ? about.businessCard : undefined
+    if (!circle && !businessCard) return undefined
+    return { _id: about._id, about: about.about, ...(circle ? { circle } : {}), ...(businessCard ? { businessCard } : {}), changedAt: now }
 }

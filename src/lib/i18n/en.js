@@ -173,7 +173,8 @@ export default {
 		field: 'Field',
 		name: 'Name',
 		photo: 'Photo',
-		organization: 'Organization',
+		// the job title goes with the organisation (circles.js cardForCircle)
+		organization: 'Organization and job title',
 		shows: '{circle} sees {field}',
 		defaultCircle: 'A new code is for',
 		defaultCircleHelp: 'Who opens your code joins this circle. The code dialog lets you choose another.',
@@ -249,7 +250,12 @@ export default {
 			website: 'Website',
 			other: 'Other'
 		},
-		copyAddress: 'Copy address'
+		copyAddress: 'Copy address',
+		// our other business cards on My card (business-cards.js)
+		otherCards: 'Other business cards: {names}',
+		// the card as a picture (BusinessCard.svelte)
+		businessCard: 'Business card',
+		businessCardOf: 'Business card of {name}'
 	},
 	exchange: {
 		ready: 'Ready to exchange',
@@ -340,6 +346,13 @@ export default {
 		withheld: '{name} does not get your business card.',
 		withheldNameless: 'This contact does not get your business card.',
 		withheldHelp: 'To share again, exchange codes once more.',
+		// which of our business cards they get (ContactBusinessCard.svelte, business-cards.js)
+		businessCard: {
+			label: 'Business card they get',
+			help: 'Your circle for them still decides which of its details they see.',
+			default: 'Your main business card',
+			gone: 'A business card you no longer have'
+		},
 		duplicate: '{name} is in your contacts twice.',
 		duplicateNameless: 'This contact is here twice.',
 		merge: 'Merge …',
@@ -364,6 +377,73 @@ export default {
 		lastName: 'Last name',
 		lastNamePlaceholder: 'Enter lastname...',
 		organization: 'Organization (optional)',
+		title: 'Job title (optional)',
+		// the design of a business card (DesignPicker.svelte)
+		design: {
+			legend: 'Design',
+			templates: {
+				classic: 'Classic',
+				bold: 'Bold',
+				minimal: 'Minimal'
+			},
+			own: 'Your own design',
+			// a design of one's own (card-template/import.js)
+			import: 'Import your own design (SVG)',
+			addPortrait: 'Add a portrait version',
+			addLandscape: 'Add a landscape version',
+			removeOwn: 'Remove your own design',
+			problem: 'This file is no SVG design deContact can show.',
+			bound: '{count} texts of your design show your card now. Check below what each text shows.',
+			noneBound: 'Choose below what each text of your design shows.',
+			bindings: 'What each text of your design shows',
+			fixedText: 'Fixed text',
+			fields: {
+				fn: 'Name',
+				phone: 'Phone (the first)',
+				email: 'Email (the first)',
+				address: 'Address in one line'
+			},
+			landscape: 'Landscape',
+			portrait: 'Portrait',
+			turns: 'Turns with the phone'
+		},
+		// the font of a business card (DesignPicker.svelte, lib/fonts)
+		font: {
+			label: 'Font',
+			help: 'Only the letters your card shows go with it.',
+			system: "The phone's own font",
+			elsewhere: '{family} (added on another device)',
+			add: 'Add a font (TTF or OTF)',
+			woff: 'This is a WOFF file: please choose the TTF or OTF file of this font.',
+			notAFont: 'This file is no font.',
+			problem: 'This font could not be used.',
+			licenceTitle: 'May you embed this font?',
+			licence: 'The letters of {family} that your card shows go with your card to every contact. Many fonts allow that, the SIL Open Font License does, as most Google Fonts; many bought fonts do not.',
+			licenceConfirm: 'Its licence allows me to embed it in my business card',
+			addFont: 'Add font'
+		},
+		// a field in one of the card's other languages (languages.js): "In Arabic"
+		inLanguage: 'In {language}',
+		// a bilingual card (docs/business-card-templates.md, decision 4)
+		languages: {
+			legend: 'Your card in other languages',
+			help: 'For a bilingual business card. A field left empty shows what you entered above.',
+			default: 'Language of what you entered above',
+			notSet: 'Not set',
+			another: 'Another language',
+			add: 'Add language',
+			remove: 'Remove {language}'
+		},
+		// other business cards: one per company or project (business-cards.js)
+		businessCards: {
+			legend: 'Other business cards',
+			help: 'One for each company or project, with its own organization, job title, photo and work contacts. Your contacts get the card above unless you choose another one for them.',
+			name: 'Name of this card (only you see it)',
+			namePlaceholder: 'e.g. the company',
+			untitled: 'Business card {n}',
+			add: 'Add business card',
+			remove: 'Remove this business card'
+		},
 		// the entries of #109: each kind with its entries, "Add …" for more
 		kinds: {
 			phones: 'Phone',
@@ -429,6 +509,8 @@ export default {
 		deleteText: 'The business card leaves your address book.'
 	},
 	qr: {
+		// which of our business cards whoever opens the code gets (business-cards.js)
+		businessCardFor: 'Business card for this code',
 		heading: 'Share your contact',
 		summaryBoth:
 			'The first person to scan gets your contact details right away and can send you theirs. The code works for 24 hours.',
@@ -493,6 +575,18 @@ export default {
 		saveAndShareNameless: 'Save and share',
 		// until the inviter's card is here: their name is not known yet, and the DID is no name (#110)
 		onTheWay: 'The business card of the person who invited you is on its way…',
+		// under "on its way": how far the request got, so that a long wait says why (#86)
+		net: {
+			startTyping: 'It is asked for as soon as you start on the form.',
+			connecting: 'Connecting to the network…',
+			noRelay: 'Looking for a relay…',
+			asking: { one: 'Connected to {count} relay. Asking the other phone…', other: 'Connected to {count} relays. Asking the other phone…' },
+			delivered: 'The other phone got the request. Its card is coming through the relay…',
+			noAnswer: {
+				one: 'The other phone does not answer yet (asked {count} time). Is deContact open on it, with the QR code on screen?',
+				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
+			}
+		},
 		inviter: 'The person who invited you',
 		saving: 'Saving your business card…',
 		savingAndSharing: 'Saving your business card and sending it…',
@@ -692,6 +786,9 @@ export default {
 		cardTooLong: 'Not saved: a field is too long. It is marked in the form.',
 		noteSaved: 'Note saved.',
 		circleChanged: 'Saved. They get what this circle shows.',
+		fontTooLarge: 'Not saved: the font {name} is too large for your card, even with only its letters. Please choose another one.',
+		fontProblem: 'Not saved: a font of your card could not be used.',
+		businessCardChanged: 'Saved. They get this business card from now on.',
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
 		requestNotDelivered: 'Not reached yet. The app keeps trying while it is open.',
@@ -737,6 +834,18 @@ export default {
 		help: "A copy for your phone's address book. It does not update itself: deContact does.",
 		note: 'Saved from deContact. Always up to date there: {link}',
 		noteNoLink: 'Saved from deContact. It is always up to date there.'
+	},
+	// a business card on the whole screen (CardViewer.svelte)
+	viewer: {
+		open: "Show {name}'s business card on the whole screen",
+		showOptions: 'Show the options: save and share',
+		hideOptions: 'Hide the options',
+		close: 'Close',
+		share: 'Share',
+		languages: 'Languages of this card',
+		defaultLanguage: 'As written',
+		yourCardFor: 'Your card for {name}',
+		yourCard: 'Your card'
 	},
 	// installing the app (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

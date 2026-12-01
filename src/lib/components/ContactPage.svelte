@@ -13,6 +13,10 @@
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactCircle from "./ContactCircle.svelte";
+    import ContactBusinessCard from "./ContactBusinessCard.svelte";
+    import BusinessCard from "./BusinessCard.svelte";
+    import CardViewer from "./CardViewer.svelte";
+    import { vCardExtraOf } from "#lib/card/vcard-link.js";
     import ContactNotes from "./ContactNotes.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
     import MergeDialog from "./MergeDialog.svelte";
@@ -25,7 +29,7 @@
     import { aboutContact, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
     import { deleteContact } from "../../operations.js";
     import { notify } from "../../utils/utils.js";
-    import { _, t } from "#lib/i18n/index.js";
+    import { _, t, language } from "#lib/i18n/index.js";
 
     /** the card as the book has it now: a change of theirs shows while the page is open */
     const card = $derived(($myAddressBook ?? []).find((row) => row.id === $selectedRowIds[0]) ?? $selectedAddr ?? {});
@@ -36,7 +40,7 @@
     const initials = $derived(placeholder ? "?" : [text(card.firstName)[0] ?? "", text(card.lastName)[0] ?? ""].join("").toUpperCase() || "?");
     /** under the name: their organisation and the city of their first address */
     const entries = $derived(entriesOf(card));
-    const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+    const sub = $derived([entries.title, entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
 
     let confirmRemove = $state(false);
     /** we stopped sharing our card with them: they are a contact, and get nothing of ours */
@@ -59,6 +63,8 @@
     /** the same person under another DID, likely (duplicates.js): an email in common or the same name */
     const duplicates = $derived(placeholder ? [] : duplicatesOf($myAddressBook, card.owner, $orbitdb?.identity?.id));
     let merging = $state(false);
+    /** their business card on the whole screen (CardViewer.svelte) */
+    let viewing = $state(false);
 </script>
 
 <article class="contact-page" data-testid="contact-page">
@@ -73,6 +79,13 @@
             {#if sub}<p class="sub" data-testid="contact-sub">{sub}</p>{/if}
         </div>
     </header>
+
+    {#if !placeholder && name}
+        <!-- their business card, as their template shows it (docs/business-card-templates.md); a tap: the whole screen -->
+        <button type="button" class="business-card" onclick={() => (viewing = true)} aria-label={$_("viewer.open", { name })} data-testid="contact-business-card">
+            <BusinessCard {card} testid="contact-business-card-image" />
+        </button>
+    {/if}
 
     {#if duplicates.length > 0}
         <div class="duplicate" data-testid="contact-duplicate">
@@ -98,7 +111,8 @@
     {/if}
     {#if text(card.owner)}
         {#if !withheld}
-            <!-- which fields of our card they get (#100) -->
+            <!-- which of our business cards they get (business-cards.js), and which fields of it (#100) -->
+            <ContactBusinessCard did={text(card.owner)} />
             <ContactCircle did={text(card.owner)} name={placeholder ? "" : text(card.firstName) || name} />
         {/if}
         <!-- ours alone, never part of their card (#109) -->
@@ -123,6 +137,10 @@
         <Button kind="danger-tertiary" icon={TrashCan} on:click={askToRemove}>{$_("contacts.remove")}</Button>
     </div>
 </article>
+
+{#if viewing}
+    <CardViewer {card} vcard={vCardExtraOf(card, { language: $language, tr: $_ })} onclose={() => (viewing = false)} />
+{/if}
 
 <ConfirmModal
         bind:open={confirmRemove}
@@ -155,6 +173,20 @@
 </ConfirmModal>
 
 <style>
+    .business-card {
+        align-self: flex-start;
+        width: 100%;
+        max-width: 34rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-in;
+    }
+    .business-card:focus-visible {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 4px;
+        border-radius: 0.75rem;
+    }
     .contact-page {
         display: flex;
         flex-direction: column;

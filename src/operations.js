@@ -1,7 +1,9 @@
 import {notify, sha256} from "./utils/utils.js";
 import { ensureOwnDevice, removeContact, writeMyCardIntoFollowedBooks } from "./lib/network/p2p-operations.js";
 import { t } from "#lib/i18n/index.js";
-import { editable, entriesOf, problemsOf, withEntries } from "#lib/card/entries.js";
+import { entriesOf } from "#lib/card/entries.js";
+import { cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
+import { FontTooLarge, cardWithFonts } from "#lib/fonts/embed.js";
 import { ownCardOf } from "#lib/card/own.js";
 import {
     myAddressBook,
@@ -27,7 +29,7 @@ export async function loadContact(id) {
     const address = _myAddressBook.find(obj => obj.id === id)
     if(!address) return //do not set undefined here
     // a copy: the form never edits the card the book holds
-    selectedAddr.set(editable(address))
+    selectedAddr.set(editableCard(address))
 }
 
 /**
@@ -44,7 +46,7 @@ export function showMyCard(deleted) {
     const shown = _selectedAddr ?? {}
     if (mine && shown._id === mine._id) return
     if (!shown._id && (shown.own ? !mine : shown.own === false && typedIn(shown))) return
-    selectedAddr.set(mine ? editable(mine) : blankCard(true))
+    selectedAddr.set(mine ? editableCard(mine) : blankCard(true))
 }
 
 /** Edit on My card: the form, with our card as saved (#110) */
@@ -63,7 +65,7 @@ export function editMyCard() {
 export async function saveMyPhoto(photo) {
     const mine = ownCardOf(_myAddressBook, _orbitdb?.identity?.id)
     if (!mine) return
-    const card = editable(mine)
+    const card = editableCard(mine)
     if (photo) card.photo = photo
     else delete card.photo
     selectedAddr.set(card)
@@ -95,12 +97,22 @@ function typedIn(card) {
 }
 
 /**
- * The form's card as it is saved (entries.js withEntries), or undefined: a field is too long
- * or a kind has too many entries. The form marks the field; a notice says why (#109).
+ * The form's card as it is saved (business-cards.js cardToStore: entries.js withEntries and the
+ * business cards), its fonts cut for it (fonts/embed.js), or undefined: a field is too long, a
+ * kind has too many entries, or a font is too large even cut. The form marks the field; a
+ * notice says why (#109).
  */
-function cardToSave() {
-    const card = withEntries(_selectedAddr)
-    const problems = problemsOf(card)
+async function cardToSave() {
+    let withFonts
+    try {
+        withFonts = await cardWithFonts(_selectedAddr)
+    } catch (error) {
+        console.log('not saved, a font:', error?.message)
+        notify(error instanceof FontTooLarge ? t('notify.fontTooLarge', { name: error.family }) : t('notify.fontProblem'), 'error')
+        return undefined
+    }
+    const card = cardToStore(withFonts)
+    const problems = problemsOfCard(card)
     if (problems.length === 0) return card
     console.log('not saved, over the limits:', problems.join(', '))
     notify(t('notify.cardTooLong'), 'error')
@@ -114,7 +126,7 @@ function cardToSave() {
  * @returns {Promise<void>}
  */
 export async function addContact() {
-    const card = cardToSave()
+    const card = await cardToSave()
     if (!card) return
     card.owner = _orbitdb?.identity?.id
     card.sharedAddress = _dbMyAddressBook?.address
@@ -123,7 +135,7 @@ export async function addContact() {
     console.log('saved a card:', hash)
     notify(t('notify.contactAdded'));
     // our first card stays on My card, saved; a contact added by hand goes into the list
-    if (card.own) selectedAddr.set(editable(card))
+    if (card.own) selectedAddr.set(editableCard(card))
     else closeForm()
     // our first card: it names this device, so that contacts reach it (devices.js)
     await ensureOwnDevice()
@@ -135,7 +147,7 @@ export async function addContact() {
  * @returns {Promise<void>}
  */
 export async function updateContact() {
-    const card = cardToSave()
+    const card = await cardToSave()
     if (!card) return
     const newAddrBook = _myAddressBook.filter( el => el._id !== card._id )
     card.owner = _orbitdb?.identity?.id

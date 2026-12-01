@@ -1,0 +1,98 @@
+/**
+ * The app's own business card templates (docs/business-card-templates.md, Making a
+ * template): SVG files as a designer would export them, with `dc-…` placeholders and sample
+ * text. A card names one by its id (card/template.js); a card without a template, or with
+ * an id this app does not know, is shown with DEFAULT_TEMPLATE.
+ *
+ * The fonts are the system's (`system-ui` and its relatives): an SVG shown as an image loads
+ * no font of the page. Fonts of their own come with phase 5.
+ */
+import classic from './builtin/classic.svg?raw'
+import boldLandscape from './builtin/bold-landscape.svg?raw'
+import boldPortrait from './builtin/bold-portrait.svg?raw'
+import minimal from './builtin/minimal.svg?raw'
+import { templateOf } from '../card/template.js'
+import { renderCard, variantFor } from './render.js'
+
+/** the templates by their ids, each with one or two variants */
+export const BUILTINS = Object.freeze({
+    classic: Object.freeze([classic]),
+    bold: Object.freeze([boldLandscape, boldPortrait]),
+    minimal: Object.freeze([minimal])
+})
+
+/** the template of a card without one */
+export const DEFAULT_TEMPLATE = 'classic'
+
+/** the ids, in the order the form offers them */
+export const BUILTIN_IDS = Object.freeze(Object.keys(BUILTINS))
+
+/**
+ * The SVG texts to render a card's template with: the variants of its own template, those of
+ * the built-in one it names, or the default's.
+ *
+ * @param {unknown} template a card's or a profile's `template`
+ * @returns {readonly string[]}
+ */
+export function variantsOf(template) {
+    const checked = templateOf(template)
+    if (checked && 'variants' in checked) return checked.variants
+    if (checked && Object.hasOwn(BUILTINS, checked.builtin)) return BUILTINS[checked.builtin]
+    return BUILTINS[DEFAULT_TEMPLATE]
+}
+
+/**
+ * The id of the built-in template a card is shown with: the one it names, the default for
+ * none or an unknown one; undefined for a template of the owner's own.
+ */
+export function builtinOf(template) {
+    const checked = templateOf(template)
+    if (checked && 'variants' in checked) return undefined
+    return checked && Object.hasOwn(BUILTINS, checked.builtin) ? checked.builtin : DEFAULT_TEMPLATE
+}
+
+/**
+ * A card rendered with its template (render.js renderCard), or with the default one when
+ * its own cannot be rendered (from a newer app, broken): a card always shows.
+ *
+ * @param {any} card
+ * @param {{ variants?: readonly string[], orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure }} [options]
+ *   variants: a template other than the card's (the form's preview of a design)
+ */
+export function renderBusinessCard(card, { variants, ...options } = {}) {
+    const template = templateOf(card?.template)
+    const fonts = template?.fonts ?? []
+    // the card's own font leads on the app's own templates; one of its own names its fonts itself
+    const ownDesign = !variants && Boolean(template && 'variants' in template)
+    try {
+        return renderCard(variants ?? variantsOf(card?.template), card ?? {}, { ...options, fonts, primaryFont: !ownDesign })
+    } catch (error) {
+        console.log('could not render the business card, showing the default:', error?.message)
+        return renderCard(BUILTINS[DEFAULT_TEMPLATE], card ?? {}, { ...options, fonts, primaryFont: true })
+    }
+}
+
+/** the orientations a card's template is shown in: one, or two when it turns with the device */
+export function formatsOf(card, variants = variantsOf(card?.template)) {
+    try {
+        return variants.map((text) => variantFor([text]).orientation)
+    } catch {
+        return BUILTINS[DEFAULT_TEMPLATE].map((text) => variantFor([text]).orientation)
+    }
+}
+
+/**
+ * How a card fills the screen (decision 8): in its template's format; with a variant for
+ * each, in the device's. When the format is not the device's, the view is turned 90°, unless
+ * the browser could lock the screen to the format (`locked`).
+ *
+ * @param {import('./render.js').Orientation[]} formats the template's (formatsOf)
+ * @param {'landscape' | 'portrait'} device
+ * @param {{ locked?: boolean }} [options]
+ * @returns {{ shown: import('./render.js').Orientation, turned: boolean }}
+ */
+export function viewOf(formats, device, { locked = false } = {}) {
+    if (formats.includes(device) || formats.includes('square')) return { shown: formats.includes(device) ? device : 'square', turned: false }
+    const shown = formats[0] ?? 'landscape'
+    return { shown, turned: !locked && shown !== device }
+}

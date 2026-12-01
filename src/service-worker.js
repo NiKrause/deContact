@@ -12,7 +12,9 @@ const CACHE = `cache-${version}`;
 const SHELL = new URL(self.registration.scope).pathname;
 
 const ASSETS = [
-    ...immutable.map(({ path }) => resolve(`/${path}`)), // the app itself
+    // the app itself, but HarfBuzz's WebAssembly (0.7 MB): only who adds a font to their
+    // business card needs it, and it is fetched then (lib/fonts/subset.worker.js)
+    ...immutable.filter(({ path }) => !path.endsWith('.wasm')).map(({ path }) => resolve(`/${path}`)),
     // everything in `static`, but the pictures of the link previews and the install dialog's
     // screenshots, which the app never shows
     ...assets.filter(({ path }) => !path.startsWith('og-image') && !path.startsWith('screenshots/')).map(({ path }) => asset(path))

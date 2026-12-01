@@ -54,6 +54,11 @@ unguarded('the browser holds the page to it', async ({ page }) => {
 			new Promise((resolve) => setTimeout(() => resolve(outcome(attempt)), 0));
 		out.eval = await later(() => (0, eval)('1'));
 		out.newFunction = await later(() => new Function('return 1')());
+		// WebAssembly compiles (the font subsetter, lib/fonts): the smallest module there is
+		out.wasm = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])).then(
+			() => 'compiled',
+			(error) => error.name
+		);
 		// markup handed to the DOM as a string: Trusted Types refuse it
 		out.innerHTML = await later(() => {
 			document.createElement('div').innerHTML = '<img src=x onerror=alert(1)>';
@@ -120,6 +125,7 @@ unguarded('the browser holds the page to it', async ({ page }) => {
 	expect(tried).toEqual({
 		eval: 'EvalError',
 		newFunction: 'EvalError',
+		wasm: 'compiled',
 		innerHTML: 'TypeError',
 		ownPolicy: 'TypeError',
 		sveltePolicy: 'TypeError',

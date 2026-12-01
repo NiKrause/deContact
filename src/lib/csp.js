@@ -16,12 +16,15 @@ export const ALEPH_API = 'https://api.aleph.im';
  * - `svelte-trusted-html`: Svelte's own, for the markup of its compiled templates
  *   (svelte/src/internal/client/dom/reconciler.js);
  * - `sveltekit-trusted-url`: SvelteKit's, for the address of the service worker its start
- *   script registers.
+ *   script registers;
+ * - `decontact-font-worker`: ours, for the address of the Web Worker that cuts the font of a
+ *   business card (lib/fonts/subset.js); it lets that one file of the app's own origin
+ *   through, nothing else.
  * No `default` policy: a string handed to any other sink (`innerHTML`, a script's `src`,
  * `eval`) is refused. `<passkey-step-dialog>` set its markup as a string; deContact's patch
  * builds it with DOM calls (patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch).
  */
-export const TRUSTED_TYPES_POLICIES = ['svelte-trusted-html', 'sveltekit-trusted-url'];
+export const TRUSTED_TYPES_POLICIES = ['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker'];
 
 /**
  * The inline styles the policy lets through, by the hash of their exact text: these and no
@@ -52,9 +55,12 @@ export function cspDirectives({ localRelay = false } = {}) {
 		// Anything not named below: the app's own files only.
 		'default-src': ['self'],
 		// The app's own scripts, and SvelteKit's start script by its hash (SvelteKit adds it).
-		// No `unsafe-inline`, no `unsafe-eval`, no `wasm-unsafe-eval` (no dependency compiles
-		// WebAssembly in the browser), nothing from another host.
-		'script-src': ['self'],
+		// `wasm-unsafe-eval` lets the page compile WebAssembly, and nothing else: HarfBuzz's
+		// subsetter, from the app's own files, which cuts a font of a business card to the letters
+		// it shows (lib/fonts, docs/business-card-templates.md, Fonts; decided with Nico,
+		// 2026-11-30). JavaScript is still never made from text: no `unsafe-eval`, no
+		// `unsafe-inline`, nothing from another host.
+		'script-src': ['self', 'wasm-unsafe-eval'],
 		// The app's own stylesheets (Carbon's and the components', bundled by Vite), and the
 		// one `<style>` a dependency writes, by its hash. No `unsafe-inline`: an injected
 		// `<style>` does not apply.

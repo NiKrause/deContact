@@ -30,19 +30,35 @@ async function jpegOf(photo) {
 }
 
 /**
+ * A card as a vCard file, `<name>.vcf`, to download or to share (share-card.js).
+ *
  * @param {object} card the card as the book has it
- * @param {{ link?: string, note?: string }} extra see toVCard
+ * @param {{ link?: string, note?: string, language?: string }} extra see toVCard
+ * @returns {Promise<File>}
  */
-export async function saveVCard(card, { link, note } = {}) {
-    const text = toVCard(card, { link, note, photo: await jpegOf(card.photo) })
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/vcard;charset=utf-8' }))
+export async function vCardFileOf(card, { link, note, language } = {}) {
+    const text = toVCard(card, { link, note, language, photo: await jpegOf(card.photo) })
+    return new File([text], vCardFileName(card), { type: 'text/vcard;charset=utf-8' })
+}
+
+/** a file the browser downloads, under its name */
+export function download(file) {
+    const url = URL.createObjectURL(file)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = vCardFileName(card)
+    anchor.download = file.name
     anchor.rel = 'noopener'
     document.body.append(anchor)
     anchor.click()
     anchor.remove()
     // the download has its own copy; give the browser a moment before the URL goes
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/**
+ * @param {object} card the card as the book has it
+ * @param {{ link?: string, note?: string, language?: string }} extra see toVCard
+ */
+export async function saveVCard(card, extra = {}) {
+    download(await vCardFileOf(card, extra))
 }

@@ -165,7 +165,7 @@ export default {
 		field: 'Feld',
 		name: 'Name',
 		photo: 'Foto',
-		organization: 'Organisation',
+		organization: 'Organisation und Position',
 		shows: '{circle} sieht {field}',
 		defaultCircle: 'Ein neuer Code ist für',
 		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Im Code-Dialog kannst du einen anderen wählen.',
@@ -232,7 +232,10 @@ export default {
 			website: 'Website',
 			other: 'Sonstiges'
 		},
-		copyAddress: 'Adresse kopieren'
+		copyAddress: 'Adresse kopieren',
+		otherCards: 'Weitere Visitenkarten: {names}',
+		businessCard: 'Visitenkarte',
+		businessCardOf: 'Visitenkarte von {name}'
 	},
 	exchange: {
 		ready: 'Bereit zum Austausch',
@@ -320,6 +323,12 @@ export default {
 		withheld: '{name} bekommt deine Visitenkarte nicht.',
 		withheldNameless: 'Dieser Kontakt bekommt deine Visitenkarte nicht.',
 		withheldHelp: 'Zum Wieder-Teilen tauscht ihr noch einmal Codes.',
+		businessCard: {
+			label: 'Visitenkarte, die sie bekommen',
+			help: 'Welche Angaben darauf sie sehen, entscheidet weiter ihr Kreis.',
+			default: 'Deine Haupt-Visitenkarte',
+			gone: 'Eine Visitenkarte, die es nicht mehr gibt'
+		},
 		// dieselbe Person unter zwei DIDs (duplicates.js)
 		duplicate: '{name} gibt es zweimal in deinen Kontakten.',
 		duplicateNameless: 'Diesen Kontakt gibt es zweimal.',
@@ -345,6 +354,67 @@ export default {
 		lastName: 'Nachname',
 		lastNamePlaceholder: 'Nachname eingeben …',
 		organization: 'Organisation (optional)',
+		title: 'Position (optional)',
+		design: {
+			legend: 'Design',
+			templates: {
+				classic: 'Klassisch',
+				bold: 'Kräftig',
+				minimal: 'Schlicht'
+			},
+			own: 'Dein eigenes Design',
+			import: 'Eigenes Design importieren (SVG)',
+			addPortrait: 'Hochformat-Version hinzufügen',
+			addLandscape: 'Querformat-Version hinzufügen',
+			removeOwn: 'Eigenes Design entfernen',
+			problem: 'Diese Datei ist kein SVG-Design, das deContact zeigen kann.',
+			bound: '{count} Texte deines Designs zeigen jetzt deine Karte. Prüfe unten, was jeder Text zeigt.',
+			noneBound: 'Wähle unten, was jeder Text deines Designs zeigt.',
+			bindings: 'Was jeder Text deines Designs zeigt',
+			fixedText: 'Fester Text',
+			fields: {
+				fn: 'Name',
+				phone: 'Telefon (das erste)',
+				email: 'E-Mail (die erste)',
+				address: 'Adresse in einer Zeile'
+			},
+			landscape: 'Querformat',
+			portrait: 'Hochformat',
+			turns: 'Dreht sich mit dem Handy'
+		},
+		font: {
+			label: 'Schrift',
+			help: 'Nur die Buchstaben, die deine Karte zeigt, gehen mit ihr.',
+			system: 'Die Schrift des Handys',
+			elsewhere: '{family} (auf einem anderen Gerät hinzugefügt)',
+			add: 'Schrift hinzufügen (TTF oder OTF)',
+			woff: 'Das ist eine WOFF-Datei: Bitte wähle die TTF- oder OTF-Datei dieser Schrift.',
+			notAFont: 'Diese Datei ist keine Schrift.',
+			problem: 'Diese Schrift ließ sich nicht verwenden.',
+			licenceTitle: 'Darfst du diese Schrift einbetten?',
+			licence: 'Die Buchstaben von {family}, die deine Karte zeigt, gehen mit deiner Karte an jeden Kontakt. Viele Schriften erlauben das, die SIL Open Font License tut es, wie die meisten Google Fonts; viele gekaufte Schriften nicht.',
+			licenceConfirm: 'Ihre Lizenz erlaubt mir, sie in meine Visitenkarte einzubetten',
+			addFont: 'Schrift hinzufügen'
+		},
+		inLanguage: 'Auf {language}',
+		languages: {
+			legend: 'Deine Karte in weiteren Sprachen',
+			help: 'Für eine zweisprachige Visitenkarte. Ein leeres Feld zeigt, was du oben eingetragen hast.',
+			default: 'Sprache deiner Angaben oben',
+			notSet: 'Nicht angegeben',
+			another: 'Weitere Sprache',
+			add: 'Sprache hinzufügen',
+			remove: '{language} entfernen'
+		},
+		businessCards: {
+			legend: 'Weitere Visitenkarten',
+			help: 'Eine für jede Firma oder jedes Projekt, mit eigener Organisation, Position, Foto und dienstlichen Kontaktdaten. Deine Kontakte bekommen die Karte oben, wenn du ihnen keine andere gibst.',
+			name: 'Name dieser Karte (nur für dich)',
+			namePlaceholder: 'z. B. die Firma',
+			untitled: 'Visitenkarte {n}',
+			add: 'Visitenkarte hinzufügen',
+			remove: 'Diese Visitenkarte entfernen'
+		},
 		kinds: {
 			phones: 'Telefon',
 			emails: 'E-Mail',
@@ -407,6 +477,7 @@ export default {
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
 	},
 	qr: {
+		businessCardFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
 		summaryBoth:
 			'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.',
@@ -470,6 +541,17 @@ export default {
 		saveAndShare: 'Speichern und mit {name} teilen',
 		saveAndShareNameless: 'Speichern und teilen',
 		onTheWay: 'Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …',
+		net: {
+			startTyping: 'Sie wird angefragt, sobald du mit dem Formular beginnst.',
+			connecting: 'Verbinde mit dem Netz …',
+			noRelay: 'Suche ein Relay …',
+			asking: { one: 'Mit {count} Relay verbunden. Frage das andere Telefon an …', other: 'Mit {count} Relays verbunden. Frage das andere Telefon an …' },
+			delivered: 'Das andere Telefon hat die Anfrage erhalten. Seine Karte kommt über das Relay …',
+			noAnswer: {
+				one: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?',
+				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?'
+			}
+		},
 		inviter: 'Die Person, die dich eingeladen hat',
 		saving: 'Deine Visitenkarte wird gespeichert …',
 		savingAndSharing: 'Deine Visitenkarte wird gespeichert und verschickt …',
@@ -663,6 +745,9 @@ export default {
 		cardTooLong: 'Nicht gespeichert: Ein Feld ist zu lang. Es ist im Formular markiert.',
 		noteSaved: 'Notiz gespeichert.',
 		circleChanged: 'Gespeichert. Ab jetzt kommt an, was dieser Kreis zeigt.',
+		fontTooLarge: 'Nicht gespeichert: Die Schrift {name} ist zu groß für deine Karte, auch nur mit ihren Buchstaben. Bitte wähle eine andere.',
+		fontProblem: 'Nicht gespeichert: Eine Schrift deiner Karte ließ sich nicht verwenden.',
+		businessCardChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
 		requestNotDelivered: 'Noch nicht erreicht. Die App versucht es weiter, solange sie offen ist.',
@@ -709,6 +794,17 @@ export default {
 		help: 'Eine Kopie für das Adressbuch deines Handys. Sie aktualisiert sich nicht selbst, deContact schon.',
 		note: 'Aus deContact übernommen. Dort immer aktuell: {link}',
 		noteNoLink: 'Aus deContact übernommen. Dort ist sie immer aktuell.'
+	},
+	viewer: {
+		open: 'Visitenkarte von {name} bildschirmfüllend zeigen',
+		showOptions: 'Optionen zeigen: speichern und teilen',
+		hideOptions: 'Optionen ausblenden',
+		close: 'Schließen',
+		share: 'Teilen',
+		languages: 'Sprachen dieser Karte',
+		defaultLanguage: 'Wie geschrieben',
+		yourCardFor: 'Deine Karte für {name}',
+		yourCard: 'Deine Karte'
 	},
 	// die App installieren (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

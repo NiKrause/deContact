@@ -14,7 +14,7 @@
      */
     import { onDestroy } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, myAddressBook, orbitdb } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, myAddressBook, networkState, orbitdb } from '../../stores.js'
     import {
         chooseExchange,
         leaveInvitationLink,
@@ -30,8 +30,11 @@
     import { InlineLoading } from 'carbon-components-svelte'
     import ContactPhoto from './ContactPhoto.svelte'
     import VCardButton from './VCardButton.svelte'
+    import BusinessCard from './BusinessCard.svelte'
+    import CardViewer from './CardViewer.svelte'
+    import { vCardExtraOf } from '#lib/card/vcard-link.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
-    import { _, t } from '#lib/i18n/index.js'
+    import { _, t, language } from '#lib/i18n/index.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
     const inviter = ($did ?? '').trim()
@@ -49,7 +52,11 @@
     let profiles = $state(/** @type {{ network: string, handle: string }[]} */ ([]))
     /** the networks to choose from: the messengers first, as many would rather give one than an email */
     const PROFILE_NETWORKS = [...MESSENGERS, ...NETWORKS.filter((network) => !MESSENGERS.includes(network))]
-    const addProfile = () => profiles.push({ network: PROFILE_NETWORKS.find((network) => !profiles.some((it) => it.network === network)) ?? PROFILE_NETWORKS[0], handle: '' })
+    const addProfile = () => {
+        // a row added is the form begun: the inviter's card no longer opens over it by itself
+        touched = true
+        profiles.push({ network: PROFILE_NETWORKS.find((network) => !profiles.some((it) => it.network === network)) ?? PROFILE_NETWORKS[0], handle: '' })
+    }
     const handleHint = (tr, network) => tr(handleHintKey(network))
     /** whether the link lets us share back, once it is checked (locally, against the DID) */
     let twoWay = $state(false)
@@ -76,6 +83,27 @@
             .catch((error) => console.log('could not send the request of the invitation link:', error?.message))
     })
 
+    /**
+     * The person typed into the form: the inviter's card no longer opens on the whole screen by
+     * itself, so as not to break into what they type. A focus alone does not count: on a
+     * device without deContact the inviter is asked only once the form has the focus (#97), and
+     * their card arrives a moment later.
+     */
+    let touched = $state(false)
+    /** the inviter's card on the whole screen (CardViewer.svelte): by a tap, or by itself as it arrives */
+    let viewerOpened = $state(false)
+    let viewerClosed = $state(false)
+    const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (!touched && !viewerClosed)))
+    function closeViewer() {
+        viewerOpened = false
+        viewerClosed = true
+    }
+    /** "Your card for Alice": from the whole screen to the form */
+    function toForm(close) {
+        close()
+        document.getElementById('onboarding-email')?.focus()
+    }
+
     /** the person starts on the form: a temporary identity starts, if one is to (#97) */
     function engage() {
         if ($temporaryAhead) startTemporary().catch((error) => console.error('the temporary identity did not start:', error))
@@ -96,6 +124,19 @@
     const ownCard = $derived(ownCardOf($myAddressBook, me))
     /** the inviter's first name once their card is here; until then nobody's: the DID is no name (#110) */
     const inviterName = $derived(inviterCard?.firstName || inviterCard?.lastName || inviterCard?.email || '')
+    /**
+     * How far the request for the inviter's card got, under "on its way" (#86): a wait of a
+     * minute says why, instead of a spinner alone.
+     */
+    const reach = $derived.by(() => {
+        if (!me) return $temporaryAhead ? { key: 'onboarding.net.startTyping' } : { key: 'onboarding.net.connecting' }
+        if (!$networkState.started) return { key: 'onboarding.net.connecting' }
+        if ($networkState.relays === 0) return { key: 'onboarding.net.noRelay' }
+        const delivery = $invitationDelivery[inviter]
+        if (!delivery) return { key: 'onboarding.net.asking', values: { count: $networkState.relays } }
+        if (delivery.delivered) return { key: 'onboarding.net.delivered' }
+        return { key: 'onboarding.net.noAnswer', values: { count: delivery.tries } }
+    })
     /** what is being done after a click on save: shown while it lasts @type {'share' | 'only' | 'save' | undefined} */
     let savingAs = $state()
     // a name, an email, a phone number or a profile: any one of them is a card (#183)
@@ -175,17 +216,24 @@
                 {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
             </h3>
         </div>
+        <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
+        <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
+            <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
+        </button>
         <!-- a copy for the phone's own address book, with the way back here (#146) -->
         <VCardButton card={inviterCard} peer={inviterPeer} label={$_('vcard.save')} testid="save-inviter-vcard" />
     {:else}
         <!-- until their card is here, their name is not known: the line says whose card it is, without the DID -->
         <div class="arriving">
             <InlineLoading />
-            <h3 data-testid="waiting-for-phone">{$_('onboarding.onTheWay')}</h3>
+            <div>
+                <h3 data-testid="waiting-for-phone">{$_('onboarding.onTheWay')}</h3>
+                <p class="reach" role="status" data-testid="onboarding-reach">{$_(reach.key, reach.values)}</p>
+            </div>
         </div>
     {/if}
 
-    <form class="card" onsubmit={(event) => event.preventDefault()} onfocusin={engage} oninput={engage}>
+    <form class="card" onsubmit={(event) => event.preventDefault()} onfocusin={engage} oninput={() => { touched = true; engage() }}>
         <h4>{$_('onboarding.yourDetails')}</h4>
         <label class="bx--label" for="onboarding-email">{$_('onboarding.email')}</label>
         <input id="onboarding-email" class="bx--text-input" type="email" autocomplete="email" placeholder={$_('onboarding.emailPlaceholder')} bind:value={card.email} />
@@ -248,13 +296,13 @@
         <!-- what the stand does not need: behind a button each (#109); a profile may be added several times (#183) -->
         <div class="more">
             {#if !showPhone}
-                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => (showPhone = true)}>{$_('onboarding.addPhone')}</button>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => { touched = true; showPhone = true }}>{$_('onboarding.addPhone')}</button>
             {/if}
             {#if profiles.length < MAX_ENTRIES}
                 <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={addProfile}>{$_('form.more.profile')}</button>
             {/if}
             {#if !showAddress}
-                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => (showAddress = true)}>{$_('onboarding.addAddress')}</button>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => { touched = true; showAddress = true }}>{$_('onboarding.addAddress')}</button>
             {/if}
         </div>
 
@@ -285,6 +333,16 @@
     <LanguageSwitch testid="onboarding-language" />
 </div>
 
+{#if viewing && inviterCard}
+    <CardViewer card={inviterCard} vcard={vCardExtraOf(inviterCard, { peer: inviterPeer, language: $language, tr: $_ })} onclose={closeViewer}>
+        {#snippet actions(close)}
+            <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-to-form">
+                {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
+            </button>
+        {/snippet}
+    </CardViewer>
+{/if}
+
 <style>
     /* below Carbon's fixed header, 3rem tall: the line about the inviter's card comes first */
     .onboarding {
@@ -314,6 +372,20 @@
     .arriving h3 {
         font-size: 1.25rem;
         line-height: 1.4;
+    }
+    .reach {
+        margin-top: 0.25rem;
+        color: var(--cds-text-secondary);
+        font-size: 0.875rem;
+    }
+    .business-card {
+        align-self: flex-start;
+        width: 100%;
+        max-width: 34rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-in;
     }
     .inviter {
         display: flex;

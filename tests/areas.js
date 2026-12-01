@@ -31,8 +31,10 @@ export const SPEC_AREAS = {
 	'Accessibility.spec.js': ['screens'],
 	'AddressArrives.spec.js': ['exchange', 'network'],
 	'BasicAddressExchange.spec.js': ['exchange', 'card'],
+	'BusinessCards.spec.js': ['card', 'exchange'],
 	'CardChangeOffline.spec.js': ['exchange', 'network'],
 	'CardEntries.spec.js': ['card'],
+	'CardViewer.spec.js': ['card', 'exchange'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
 	'ContactPhoto.spec.js': ['card', 'exchange'],
@@ -147,7 +149,8 @@ export const SOURCE_AREAS = [
 	['src/lib/i18n/index.js', EVERYTHING, 'every text on every screen'],
 	['src/lib/i18n/locale.svelte.js', EVERYTHING, 'every text on every screen'],
 
-	// --- what no test reads
+	// --- what no test reads, but for the business card designs, which the card specs import
+	['docs/templates/**', ['card']],
 	['docs/**', NOTHING],
 	['*.md', NOTHING],
 	['LICENSE', NOTHING],
@@ -169,6 +172,9 @@ export const SOURCE_AREAS = [
 	['scripts/readme-screens.mjs', NOTHING],
 	// Alice and Bob on two networks: a workflow of its own, started by hand
 	['.github/workflows/remote-replication.yml', NOTHING],
+	// a preview of a branch on Aleph IPFS: a workflow of its own, it runs no spec
+	['.github/workflows/aleph-preview.yml', NOTHING],
+	['scripts/check-preview.mjs', NOTHING],
 	['playwright.remote.config.js', NOTHING],
 	['tests/remote/**', NOTHING],
 
@@ -233,14 +239,26 @@ export const SOURCE_AREAS = [
 	// --- card
 	// what a code or a request carries of the card, and the invitee's form
 	['src/lib/card/circles.js', ['card', 'exchange']],
+	// our card as a contact gets it (cardForContact), and the text of a request's name
+	['src/lib/card/business-cards.js', ['card', 'exchange']],
+	['src/lib/card/text.js', ['card', 'exchange']],
+	// business cards as pictures: on My card, a contact's page, the invitee's form, behind the code
+	['src/lib/card-template/**', ['card', 'exchange']],
+	['src/lib/fonts/**', ['card']],
+	['tests/fixtures/fonts/**', ['card']],
 	['src/lib/card/entries.js', ['card', 'exchange']],
 	['src/lib/card/own.js', ['card', 'exchange']],
 	['src/lib/card/**', ['card']],
 	['src/lib/photo/**', ['card']],
+	// the inviter's card on the whole screen, on the invitee's form too
+	...components(['card', 'exchange'], ['BusinessCard.svelte', 'CardViewer.svelte']),
 	...components(
 		['card'],
 		[
 			'CardEntries.svelte',
+			'ContactBusinessCard.svelte',
+			'DesignPicker.svelte',
+			'EntriesEditor.svelte',
 			'CardRecipients.svelte',
 			'ContactCircle.svelte',
 			'ContactForm.svelte',

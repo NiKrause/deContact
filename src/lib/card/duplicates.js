@@ -10,6 +10,7 @@
  * into our note, so that nothing is lost unseen.
  */
 import { entriesOf, addressLines } from './entries.js'
+import { cut } from './text.js'
 import { MAX_NOTE_LENGTH, newAboutKey } from './about.js'
 import { isContactCard } from '#lib/identity/temporary.js'
 import { devicesOf } from '#lib/network/devices.js'
@@ -93,9 +94,12 @@ export function onlyOn(card, other) {
 export function mergedAbout(kept, other, did, { carried = '', now = Date.now(), key = newAboutKey } = {}) {
     const notes = [kept?.note, other?.note, carried].map((note) => (typeof note === 'string' ? note.trim() : '')).filter(Boolean)
     const circle = kept?.circle ?? other?.circle
-    if (notes.length === 0 && circle === undefined) return undefined
+    // the business card they get (business-cards.js) goes along like the circle
+    const businessCard = kept?.businessCard ?? other?.businessCard
+    if (notes.length === 0 && circle === undefined && businessCard === undefined) return undefined
     const next = { ...kept, _id: kept?._id ?? key(), about: did, changedAt: now }
-    if (notes.length > 0) next.note = notes.join('\n\n').slice(0, MAX_NOTE_LENGTH)
+    if (notes.length > 0) next.note = cut(notes.join('\n\n'), MAX_NOTE_LENGTH)
     if (circle !== undefined) next.circle = circle
+    if (businessCard !== undefined) next.businessCard = businessCard
     return next
 }

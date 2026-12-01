@@ -55,6 +55,7 @@ export async function watchPolicy(context, refused) {
 			if (NAMES_THE_POLICY.test(String(error)))
 				refused.push(`page error: ${error} (on ${page.url()})`);
 		});
+		closesCardViewer(page);
 	};
 	context.pages().forEach(listen);
 	context.on('page', listen);
@@ -85,3 +86,28 @@ export const test = base.extend({
 		{ auto: true }
 	]
 });
+
+/**
+ * The inviter's business card opens on the whole screen by itself as it arrives
+ * (CardViewer.svelte, OnBoarding.svelte), over the invitee's form. A spec that goes on with
+ * the form, or with anything under it, has it closed whenever it is in the way: Playwright
+ * runs this handler before an action the view would block. A spec about the view itself
+ * turns it off for its page (keepCardViewer).
+ *
+ * @param {import('@playwright/test').Page} page
+ */
+export function closesCardViewer(page) {
+	page
+		.addLocatorHandler(cardViewerOf(page), async (viewer) => {
+			await viewer.getByTestId('card-viewer-close').click();
+		})
+		.catch(() => {});
+}
+
+/** the full-screen business card of a page */
+export const cardViewerOf = (page) => page.getByTestId('card-viewer');
+
+/** the business card on the whole screen stays open on this page: the spec looks at it */
+export async function keepCardViewer(page) {
+	await page.removeLocatorHandler(cardViewerOf(page));
+}

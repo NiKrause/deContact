@@ -42,6 +42,8 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 			await expect(bob.page.getByPlaceholder('Enter street...')).toHaveCount(0);
 			await expect.poll(() => bob.saw(`could not deliver the request of the invitation link to ${alice.did}`), { timeout: 120000 })
 				.toBe(true);
+			// the spinner says why it still turns
+			await expect(bob.page.getByTestId('onboarding-reach')).toContainText('The other phone does not answer yet');
 		});
 
 		await test.step('Bob saves and shares before Alice answers', async () => {

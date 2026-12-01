@@ -3,8 +3,10 @@
     import { Modal, Checkbox, RadioButtonGroup, RadioButton, Select, SelectItem } from 'carbon-components-svelte';
     import QrCodeImage from "./QrCodeImage.svelte"
     import { circles, dbMyAddressBook, libp2p, myAddressBook, networkState, orbitdb } from "../../stores.js";
-    import { circleName } from "#lib/card/circles.js";
+    import { circleName, fieldsOf } from "#lib/card/circles.js";
     import { ownCardOf } from "#lib/card/own.js";
+    import { cardForContact, businessCardsOf } from "#lib/card/business-cards.js";
+    import BusinessCard from "./BusinessCard.svelte";
     import ReadinessList from "./ReadinessList.svelte";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
     import { notify } from "../../utils/utils.js";
@@ -35,10 +37,18 @@
      * this device, not in the link.
      */
     let circle = $state($circles.defaultCircle)
-    // each time the dialog opens: the default, as Settings has it now
+    /**
+     * with 'now': the business card whoever opens the link gets (business-cards.js), '' our default
+     * one. It stays on this device, not in the link.
+     */
+    let businessCard = $state('')
+    // each time the dialog opens: the default, as Settings has it now, and our default card
     let wasOpen = false
     $effect(() => {
-        if (qrCodeOpen && !wasOpen) circle = untrack(() => $circles.defaultCircle)
+        if (qrCodeOpen && !wasOpen) {
+            circle = untrack(() => $circles.defaultCircle)
+            businessCard = ''
+        }
         wasOpen = qrCodeOpen
     })
     const shareNow = $derived(mode === 'now')
@@ -49,12 +59,12 @@
     // changes (it is signed in); the contact address needs none
     let issuing = 0
     $effect(() => {
-        if (qrCodeOpen && $orbitdb && shareNow) issueToken(twoWay, circle)
+        if (qrCodeOpen && $orbitdb && shareNow) issueToken(twoWay, circle, businessCard)
     })
-    function issueToken(twoWay, circle) {
+    function issueToken(twoWay, circle, businessCard) {
         const issue = ++issuing
         onBoardingToken = undefined
-        issueOnboardingToken({ twoWay, circle })
+        issueOnboardingToken({ twoWay, circle, businessCard })
             .then((token) => { if (issue === issuing) onBoardingToken = token })
             .catch((error) => console.log("could not create an invitation link:", error?.message))
     }
@@ -84,6 +94,17 @@
         return () => clearTimeout(timer)
     })
     const me = $derived($orbitdb?.identity?.id)
+    /** our other business cards, to choose one for the code */
+    const businessCards = $derived(businessCardsOf(ownCardOf($myAddressBook, me)))
+    /**
+     * Behind the code, our business card as whoever scans it will see it: the business card
+     * and the circle chosen for the code (docs/business-card-templates.md, Screens)
+     */
+    const shownCard = $derived.by(() => {
+        const own = ownCardOf($myAddressBook, me)
+        if (!own) return undefined
+        return shareNow ? cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard || undefined }) : cardForContact(own)
+    })
     /** the checklist (readiness.js): the code shows once book, network, link and card are there */
     const readiness = $derived(readinessOf({
         bookOpen: Boolean(me && $dbMyAddressBook?.address),
@@ -125,7 +146,11 @@
                     onclose()
                     notify($_(shareNow ? 'notify.invitationCopied' : 'notify.addressCopied'));
                 }}>
-                <QrCodeImage value={linkUrl} />
+                <!-- our business card behind the code, the code on its white tile in front -->
+                <span class="qr-stage" data-testid="qr-stage">
+                    {#if shownCard}<BusinessCard card={shownCard} size="cover" testid="qr-card" />{/if}
+                    <span class="qr-tile"><QrCodeImage value={linkUrl} /></span>
+                </span>
             </button>
             <p class="summary" data-testid="qr-summary">{$_(summary)}</p>
             <p class="hint">{$_(shareNow ? 'qr.copyLink' : 'qr.copyAddress')}</p>
@@ -142,6 +167,15 @@
                     <Checkbox id="two-way-exchange" labelText={$_('qr.twoWay')} bind:checked={twoWay} />
                     <div class="bx--form__helper-text">{$_('qr.twoWayHelp')}</div>
                 </div>
+                {#if businessCards.length > 0}
+                    <!-- which of our business cards they get (business-cards.js) -->
+                    <Select labelText={$_('qr.businessCardFor')} bind:selected={businessCard} data-testid="qr-business-card">
+                        <SelectItem value="" text={$_('contacts.businessCard.default')} />
+                        {#each businessCards as option, i (option.id)}
+                            <SelectItem value={option.id} text={option.name || option.organization || $_('form.businessCards.untitled', { n: i + 1 })} />
+                        {/each}
+                    </Select>
+                {/if}
                 <!-- which fields of our card they get (#100) -->
                 <Select labelText={$_('circles.codeFor')} helperText={$_('circles.codeForHelp')} bind:selected={circle}>
                     <SelectItem value="" text={$_('circles.wholeCard')} />
@@ -165,6 +199,27 @@
         border: 0;
         background: none;
         cursor: pointer;
+    }
+    /* our card fills the stage behind the code; the code keeps its size and its white tile */
+    .qr-stage {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 16rem;
+        padding: 1.5rem;
+        border-radius: 0.75rem;
+        overflow: hidden;
+    }
+    .qr-tile {
+        position: relative;
+        display: block;
+        width: 100%;
+        max-width: 18rem;
+        padding: 0.75rem;
+        border-radius: 0.75rem;
+        background: #fff;
+        box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.35);
     }
     .summary {
         text-align: center;

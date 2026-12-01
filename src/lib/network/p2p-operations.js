@@ -30,6 +30,7 @@ import {
     useWebRTC,
     webRTCRunning,
     exchangesWaiting,
+    invitationDelivery,
     exchangesGiven
 } from "../../stores.js";
 
@@ -39,10 +40,11 @@ import { t } from "#lib/i18n/index.js";
 import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOrbitDB.js";
 import AddressBookAccessController, { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { sealedBook } from "../encryption/sealed-book.js";
-import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withWithheld } from "#lib/card/about.js";
+import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withWithheld } from "#lib/card/about.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
-import { CIRCLES_KEY, cardForCircle, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
+import { CIRCLES_KEY, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
+import { cardForContact } from "#lib/card/business-cards.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
     REQUEST_ADDRESS,
@@ -541,8 +543,9 @@ async function answerRequest(request) {
                 card: cardOf(sender),
                 expiresAt: redeemed.expiresAt
             })
-            // the circle chosen for the code (#100), before our card goes to them
+            // the circle chosen for the code (#100) and the business card, before our card goes to them
             await circleForNewContact(sender, redeemed.circle)
+            await businessCardForNewContact(sender, redeemed.businessCard)
             // two-way exchange (#86): the invitation they asked for, in case they share their card
             if (twoWay) await sendInvitation(sender, request.onBoardingToken)
             // the notice is "<name> has your business card" (ExchangeNotices.svelte), once per link
@@ -1004,7 +1007,8 @@ async function signer() {
 async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, resentOf, now = Date.now() } = {}) {
     const data = { sharedAddress: _dbMyAddressBook.address, invitation: await invite(recipient) }
     const card = ownCard()
-    const from = card && cardForCircle(card, fieldsOf(_circles, _aboutContact?.get(recipient)?.circle))
+    const about = _aboutContact?.get(recipient)
+    const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), businessCard: about?.businessCard })
     const photo = await requestPhotoOf(from)
     return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, resentOf }, { now })
 }
@@ -1041,15 +1045,16 @@ function onboardingTokens() {
  * A one-time token for our invitation link (QR code): the first person who opens the link
  * gets our contact data without us confirming; later or after 24 hours we are asked.
  *
- * @param {{ twoWay?: boolean, circle?: string }} options twoWay: whether they may share
+ * @param {{ twoWay?: boolean, circle?: string, businessCard?: string }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
- *   whole card; kept on this device, not in the link
+ *   whole card; businessCard: the business card they get (business-cards.js), '' the default one; both
+ *   kept on this device, not in the link
  * @returns {Promise<string>}
  */
-export async function issueOnboardingToken({ twoWay = true, circle } = {}) {
+export async function issueOnboardingToken({ twoWay = true, circle, businessCard } = {}) {
     const token = await createOnboardingToken(await signer(), { twoWay })
-    onboardingTokens().issued({ ...token, circle })
+    onboardingTokens().issued({ ...token, circle, businessCard })
     return token.text
 }
 
@@ -1199,6 +1204,10 @@ async function retryExchanges() {
             // a new message each time: the recipient drops one it has seen before
             const msg = await addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay })
             const result = await deliver(exchange.inviter, exchange.peer, msg)
+            invitationDelivery.update((all) => ({
+                ...all,
+                [exchange.inviter]: { tries: (all[exchange.inviter]?.tries ?? 0) + 1, delivered: Boolean(result.delivered) }
+            }))
             if (result.delivered) {
                 console.log(`sent the request of the invitation link to ${exchange.inviter}${needs.twoWay ? ', asking for an invitation' : ''}`)
             } else {
@@ -1826,6 +1835,21 @@ async function circleForNewContact(did, circle) {
 }
 
 /**
+ * The business card of somebody who opened our code (business-cards.js): the one chosen for it;
+ * '' or none: the default card. One they already get stays.
+ *
+ * @param {string} did
+ * @param {string} [business card]
+ */
+async function businessCardForNewContact(did, businessCard) {
+    const about = _aboutContact?.get(did)
+    if (about?.businessCard !== undefined || !businessCard) return
+    await _dbMyAddressBook.put(withBusinessCard(about, did, businessCard))
+    await getAddressRecords()
+    console.log(`${did} gets our business card ${businessCard}`)
+}
+
+/**
  * Our circles (#100), saved in our book, sealed to us, for all our devices: then our card
  * goes into every contact's book again, with what their circle shows now.
  *
@@ -1861,14 +1885,31 @@ export async function setCircle(did, circle) {
 }
 
 /**
+ * The business card a contact gets (business-cards.js), in our document about them: our card is
+ * written into their book again at once, as that business card makes it. Undefined: our
+ * default card.
+ *
+ * @param {string} did the contact
+ * @param {string | undefined} business card the id of one of our other business cards
+ */
+export async function setBusinessCard(did, businessCard) {
+    await _dbMyAddressBook.put(withBusinessCard(_aboutContact?.get(did), did, businessCard))
+    await getAddressRecords()
+    const card = ownCard()
+    if (card) await writeMyCardIntoFollowedBooks(card, { only: did })
+    notify(t('notify.businessCardChanged'))
+}
+
+/**
  * Our card as we write it into the book of `bookOwner`: what their circle shows (#100), the
  * whole card without one.
  */
 function cardFor(ownCard, invitation, bookOwner) {
     const me = _orbitdb?.identity?.id
-    const fields = fieldsOf(_circles, _aboutContact?.get(bookOwner)?.circle)
+    const about = _aboutContact?.get(bookOwner)
+    // the business card chosen for them and what their circle shows; never our other business cards
     // eslint-disable-next-line no-unused-vars
-    const { own, id, ...card } = cardForCircle(ownCard, fields)
+    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: about?.businessCard })
     return { ...card, _id: contactKey(me), owner: me, invitation }
 }
 

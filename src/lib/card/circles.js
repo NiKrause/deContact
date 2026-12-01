@@ -16,6 +16,7 @@
  * - A contact's circle is in our document about them (about.js), never in their card.
  *   Without one they see the whole card, as before circles.
  */
+import { cut } from './text.js'
 import { ADDRESS_LABELS, EMAIL_LABELS, NETWORKS, PHONE_LABELS, entriesOf, withEntries } from './entries.js'
 
 export const CIRCLES_KEY = 'settings:circles'
@@ -81,7 +82,7 @@ export function circlesOf(doc) {
     for (const circle of Array.isArray(doc?.circles) ? doc.circles : []) {
         if (!isRecord(circle) || !ID.test(circle.id) || circles.some((it) => it.id === circle.id)) continue
         const fields = CIRCLE_FIELDS.filter((field) => Array.isArray(circle.fields) && circle.fields.includes(field))
-        const name = typeof circle.name === 'string' ? circle.name.trim().slice(0, MAX_CIRCLE_NAME) : ''
+        const name = cut(circle.name, MAX_CIRCLE_NAME)
         circles.push(name ? { id: circle.id, name, fields } : { id: circle.id, fields })
     }
     if (circles.length < MIN_CIRCLES || circles.length > MAX_CIRCLES) return structuredClone(DEFAULT_CIRCLES)
@@ -139,9 +140,10 @@ export function movedMembers(abouts, moves) {
 
 /**
  * Our card as a contact in a circle gets it: the name always, the photo, the organisation
- * and each entry only if the circle shows it, and the first email and address again for
- * older app versions (entries.js withEntries) from what is left. Whatever else the card
- * carries (our devices, the address of our book) stays: the app needs it to work.
+ * (and with it the title, in every language) and each entry only if the circle shows it,
+ * and the first email and address again for older app versions (entries.js withEntries)
+ * from what is left. Whatever else the card carries (our devices, the address of our book)
+ * stays: the app needs it to work.
  *
  * @param {object} card our card, as saved
  * @param {string[] | undefined} fields the circle's; undefined: the whole card
@@ -159,7 +161,21 @@ export function cardForCircle(card, fields) {
         social: social.filter((it) => shows(`social.${it.network}`))
     })
     if (!shows('photo')) delete next.photo
-    if (!shows('organization')) next.organization = ''
+    if (!shows('organization')) {
+        // the title goes with the organisation, in every language
+        next.organization = ''
+        next.title = ''
+        if (next.alt) {
+            const alt = {}
+            for (const [language, values] of Object.entries(next.alt)) {
+                // eslint-disable-next-line no-unused-vars
+                const { organization, title, ...name } = values
+                if (Object.keys(name).length > 0) alt[language] = name
+            }
+            if (Object.keys(alt).length > 0) next.alt = alt
+            else delete next.alt
+        }
+    }
     return next
 }
 

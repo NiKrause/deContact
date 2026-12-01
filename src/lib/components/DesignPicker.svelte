@@ -1,0 +1,314 @@
+<script>
+    /**
+     * @component The design of a business card, in the card form: the app's own templates
+     * (card-template/builtins.js), each as a small preview of the card with what the form
+     * holds now, and whether it is landscape, portrait or turns with the phone. A design of
+     * the owner's own (phase 6) stays as a choice of its own.
+     *
+     * Below, its font (docs/business-card-templates.md, Fonts): the system's, or one of the
+     * owner's own on this device (fonts/store.js). A font is added as a TTF or OTF file once its
+     * licence allows embedding it; chosen, it is cut at once to what the card shows
+     * (fonts/embed.js), so that the previews show it, and cut again when the card is saved.
+     *
+     * And a design of one's own (card-template/import.js): an SVG file from a design tool,
+     * cleaned; its texts that say what the card says are bound at once, every text can be given
+     * a field below or stay fixed text. A second file of the other format makes it turn with
+     * the phone.
+     */
+    import { BINDABLE_FIELDS, bindByValue, bindText, importDesign, textsOf } from "#lib/card-template/import.js";
+    import { EMAIL_LABELS, PHONE_LABELS, ADDRESS_LABELS } from "#lib/card/entries.js";
+    import { onMount } from "svelte";
+    import { Button, Checkbox, Modal, Select, SelectItem } from "carbon-components-svelte";
+    import Add from "carbon-icons-svelte/lib/Add.svelte";
+    import { fontsOnDevice, keepFont, refreshFonts } from "#lib/fonts/store.js";
+    import { fontKindOf } from "#lib/fonts/harfbuzz.js";
+    import { codePointsOf } from "#lib/fonts/characters.js";
+    import { templateWithFonts } from "#lib/fonts/embed.js";
+    import { isFamily } from "#lib/card/template.js";
+    import BusinessCard from "./BusinessCard.svelte";
+    import { BUILTINS, BUILTIN_IDS, builtinOf } from "#lib/card-template/builtins.js";
+    import { variantFor } from "#lib/card-template/render.js";
+    import { templateOf } from "#lib/card/template.js";
+    import { _ } from "#lib/i18n/index.js";
+
+    /**
+     * @type {{ card: any, template: any, onchange: (template: any) => void, name: string, testid?: string }}
+     *   card: the card as the preview shows it; template: the one chosen now; name: the radio
+     *   group's, one per card in the form
+     */
+    let { card, template, onchange, name, testid = "design" } = $props();
+
+    const chosen = $derived(builtinOf(template) ?? "own");
+    /** the template without its design: its fonts, kept when another design is chosen */
+    const fontsPart = $derived(Array.isArray(template?.fonts) && template.fonts.length ? { fonts: template.fonts } : {});
+
+    onMount(refreshFonts);
+    /** the font chosen now: the id of the whole font here, or the family of one added elsewhere */
+    const font = $derived(Array.isArray(template?.fonts) ? template.fonts[0] : undefined);
+    const fontChoice = $derived(font ? (font.source && $fontsOnDevice.some((it) => it.id === font.source) ? font.source : "elsewhere") : "");
+    /** what went wrong with a font: a key of the catalogue */
+    let fontProblem = $state();
+    let cutting = $state(false);
+    /** @type {HTMLInputElement | undefined} */
+    let fontInput = $state();
+    /** a font file waiting for the licence question @type {{ family: string, kind: 'ttf' | 'otf', bytes: Uint8Array } | undefined} */
+    let pending = $state();
+    let allowed = $state(false);
+
+    /** the base of the template: the design chosen now, or the default's */
+    const design = () => (template?.variants ? { v: 1, variants: template.variants } : { v: 1, builtin: builtinOf(template) ?? "classic" });
+
+    async function chooseFont(event) {
+        const id = event.currentTarget.value;
+        fontProblem = undefined;
+        if (id === "elsewhere") return;
+        if (!id) return onchange(design());
+        const kept = $fontsOnDevice.find((it) => it.id === id);
+        if (!kept) return;
+        cutting = true;
+        try {
+            onchange(await templateWithFonts({ ...design(), fonts: [{ family: kept.family, source: id }] }, codePointsOf(card)));
+        } catch (error) {
+            console.log("could not use the font:", error?.message);
+            fontProblem = "form.font.problem";
+        } finally {
+            cutting = false;
+        }
+    }
+
+    /** a family from a file's name: "Inter-Regular.ttf" is "Inter Regular" */
+    function familyOf(name) {
+        const family = name.replace(/\.[^.]*$/, "").replace(/[^\p{L}\p{N} _-]+/gu, " ").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+        return isFamily(family) ? family : "Font";
+    }
+    async function picked(event) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = "";
+        fontProblem = undefined;
+        if (!file) return;
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const kind = fontKindOf(bytes);
+        if (kind === "woff") return (fontProblem = "form.font.woff");
+        if (!kind) return (fontProblem = "form.font.notAFont");
+        allowed = false;
+        pending = { family: familyOf(file.name), kind, bytes };
+    }
+    async function addFont() {
+        const font = pending;
+        pending = undefined;
+        if (!font || !allowed) return;
+        const id = await keepFont(font);
+        await refreshFonts();
+        await chooseFont({ currentTarget: { value: id } });
+    }
+    /** what the import did or why it did not: a key of the catalogue and its values */
+    let designNote = $state();
+    /** @type {HTMLInputElement | undefined} */
+    let designInput = $state();
+    /** whether the next file is the other format of the design of one's own */
+    let addingFormat = false;
+
+    function pickDesign(otherFormat) {
+        addingFormat = otherFormat;
+        designInput?.click();
+    }
+    async function importFile(event) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = "";
+        designNote = undefined;
+        if (!file) return;
+        let design;
+        try {
+            design = importDesign(await file.text());
+        } catch (error) {
+            console.log("could not import the design:", error?.message);
+            designNote = { key: "form.design.problem" };
+            return;
+        }
+        const { svg } = bindByValue(design.svg, card);
+        // every text bound, by its id or by its value
+        const bound = textsOf(svg).filter((text) => text.field);
+        const kept = addingFormat && own ? own.variants.filter((variant) => formatOf([variant]) !== design.orientation) : [];
+        onchange({ v: 1, variants: [...kept, svg], ...fontsPart });
+        designNote = bound.length ? { key: "form.design.bound", values: { count: bound.length } } : { key: "form.design.noneBound" };
+    }
+    function bind(variant, index, field) {
+        const variants = own.variants.map((svg, i) => (i === variant ? bindText(svg, index, field) : svg));
+        onchange({ ...own, variants, ...fontsPart });
+    }
+    function removeOwn() {
+        designNote = undefined;
+        onchange({ v: 1, builtin: "classic", ...fontsPart });
+    }
+    /** a field in words, as the form names it elsewhere */
+    function fieldName(tr, field) {
+        const [kind, ...rest] = field.split("-");
+        const label = rest.join("-");
+        const entry = (kindKey, labelKey) => tr("card.entryLabel", { kind: tr(`card.kinds.${kindKey}`), label: tr(`card.labels.${labelKey}`) });
+        if (field === "fn") return tr("form.design.fields.fn");
+        if (field === "n-given") return tr("form.firstName");
+        if (field === "n-family") return tr("form.lastName");
+        if (field === "title") return tr("form.title");
+        if (field === "org") return tr("form.organization");
+        if (field === "tel") return tr("form.design.fields.phone");
+        if (field === "email") return tr("form.design.fields.email");
+        if (field === "adr") return tr("form.design.fields.address");
+        if (kind === "tel" && PHONE_LABELS.includes(label)) return entry("phone", label);
+        if (kind === "email" && EMAIL_LABELS.includes(label)) return entry("email", label);
+        if (kind === "adr" && ADDRESS_LABELS.includes(label)) return entry("address", label);
+        if (field === "adr-street") return tr("form.street");
+        if (field === "adr-postalcode") return tr("form.zipCode");
+        if (field === "adr-city") return tr("form.city");
+        if (field === "adr-country") return tr("form.country");
+        if (kind === "social") return tr(`card.networks.${label}`);
+        return field;
+    }
+    const own = $derived.by(() => {
+        const checked = templateOf(template);
+        return checked && "variants" in checked ? checked : undefined;
+    });
+    /** how a design is shown: in its one format, or turning with the phone */
+    const formatOf = (variants) => (variants.length > 1 ? "turns" : variantFor(variants).orientation === "portrait" ? "portrait" : "landscape");
+</script>
+
+<fieldset class="design" data-testid={testid}>
+    <legend class="bx--label">{$_("form.design.legend")}</legend>
+    <div class="choices">
+        {#each BUILTIN_IDS as id (id)}
+            <label class="choice" class:chosen={chosen === id}>
+                <input type="radio" {name} value={id} checked={chosen === id} onchange={() => onchange({ v: 1, builtin: id, ...fontsPart })} />
+                <BusinessCard {card} variants={BUILTINS[id]} size="small" testid="{testid}-{id}" />
+                <span class="text">
+                    <span class="name">{$_(`form.design.templates.${id}`)}</span>
+                    <span class="format">{$_(`form.design.${formatOf(BUILTINS[id])}`)}</span>
+                </span>
+            </label>
+        {/each}
+        {#if own}
+            <label class="choice" class:chosen={chosen === "own"}>
+                <input type="radio" {name} value="own" checked={chosen === "own"} onchange={() => onchange({ ...own, ...fontsPart })} />
+                <BusinessCard {card} variants={own.variants} size="small" testid="{testid}-own" />
+                <span class="text">
+                    <span class="name">{$_("form.design.own")}</span>
+                    <span class="format">{$_(`form.design.${formatOf(own.variants)}`)}</span>
+                </span>
+            </label>
+        {/if}
+    </div>
+    <!-- a design of one's own (card-template/import.js) -->
+    <div class="own-design">
+        <input bind:this={designInput} type="file" accept=".svg,image/svg+xml" hidden onchange={importFile} data-testid="{testid}-import-file" />
+        <Button kind="tertiary" size="field" on:click={() => pickDesign(false)}>{$_("form.design.import")}</Button>
+        {#if own && own.variants.length === 1}
+            <Button kind="ghost" size="field" on:click={() => pickDesign(true)}>{$_(formatOf(own.variants) === "portrait" ? "form.design.addLandscape" : "form.design.addPortrait")}</Button>
+        {/if}
+        {#if own}<Button kind="ghost" size="field" on:click={removeOwn}>{$_("form.design.removeOwn")}</Button>{/if}
+    </div>
+    {#if designNote}<p class:problem={designNote.key === "form.design.problem"} role="status" data-testid="{testid}-import-note">{$_(designNote.key, designNote.values)}</p>{/if}
+    {#if own && chosen === "own"}
+        <fieldset class="bindings" data-testid="{testid}-bindings">
+            <legend class="bx--label">{$_("form.design.bindings")}</legend>
+            {#each own.variants as variant, v (v)}
+                {#each textsOf(variant) as text (text.index)}
+                    <Select size="sm" labelText={text.text || "…"} selected={text.field} on:change={(event) => bind(v, text.index, event.currentTarget.value)}>
+                        <SelectItem value="" text={$_("form.design.fixedText")} />
+                        {#each BINDABLE_FIELDS as field (field)}<SelectItem value={field} text={fieldName($_, field)} />{/each}
+                    </Select>
+                {/each}
+            {/each}
+        </fieldset>
+    {/if}
+    <div class="font">
+        <Select labelText={$_("form.font.label")} helperText={$_("form.font.help")} selected={fontChoice} disabled={cutting} on:change={chooseFont} data-testid="{testid}-font">
+            <SelectItem value="" text={$_("form.font.system")} />
+            {#each $fontsOnDevice as kept (kept.id)}<SelectItem value={kept.id} text={kept.family} />{/each}
+            {#if fontChoice === "elsewhere"}<SelectItem value="elsewhere" text={$_("form.font.elsewhere", { family: font.family })} />{/if}
+        </Select>
+        <input bind:this={fontInput} type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden onchange={picked} data-testid="{testid}-font-file" />
+        <Button kind="ghost" icon={Add} disabled={cutting} on:click={() => fontInput?.click()}>{$_("form.font.add")}</Button>
+    </div>
+    {#if fontProblem}<p class="problem" role="alert">{$_(fontProblem)}</p>{/if}
+</fieldset>
+
+<Modal open={Boolean(pending)} modalHeading={$_("form.font.licenceTitle")} primaryButtonText={$_("form.font.addFont")} primaryButtonDisabled={!allowed}
+       secondaryButtonText={$_("common.cancel")} on:click:button--secondary={() => (pending = undefined)} on:close={() => (pending = undefined)}
+       on:submit={addFont} data-testid="{testid}-font-licence">
+    <p>{$_("form.font.licence", { family: pending?.family ?? "" })}</p>
+    <Checkbox labelText={$_("form.font.licenceConfirm")} bind:checked={allowed} />
+</Modal>
+
+<style>
+    .design {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+    }
+    .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: flex-end;
+    }
+    .choice {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.5rem;
+        border: 2px solid transparent;
+        border-radius: 1rem;
+        cursor: pointer;
+    }
+    .choice.chosen {
+        border-color: var(--cds-interactive-01, #0f62fe);
+    }
+    .choice:focus-within {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 2px;
+    }
+    /* the radio button is the whole choice; the native one is there for keyboards and screen readers */
+    .choice input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+    }
+    .text {
+        display: flex;
+        flex-direction: column;
+    }
+    .own-design {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+    .own-design :global(.bx--btn) {
+        margin: 0;
+    }
+    .bindings {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+        gap: 0.75rem 1rem;
+        margin: 1rem 0 0;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+    }
+    .font {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.5rem;
+        align-items: end;
+        margin-top: 1rem;
+    }
+    .problem {
+        color: var(--cds-text-error, #da1e28);
+    }
+    .format {
+        color: var(--cds-text-secondary, #525252);
+        font-size: 0.875rem;
+    }
+</style>

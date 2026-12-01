@@ -16,6 +16,8 @@
  * A card comes from its owner's app, which may be any app: what is read here is checked
  * (strings only, known labels, at most MAX_ENTRIES of each kind, MAX_LENGTH per field).
  */
+import { clean, cut, lengthOf } from './text.js'
+import { MAX_LANGUAGES, altOf, languageOf, withAlt } from './languages.js'
 
 /** the most entries of one kind a card holds */
 export const MAX_ENTRIES = 5
@@ -38,11 +40,12 @@ export const handleHintKey = (network) => `form.handles.${HANDLE_HINTS.includes(
 /** the fields of one address, in the order they are written */
 export const ADDRESS_FIELDS = Object.freeze(['street', 'postalCode', 'city', 'countryRegion'])
 
-/** the longest each field may be, in characters */
+/** the longest each field may be, in characters as a reader counts them (text.js) */
 export const MAX_LENGTH = Object.freeze({
     firstName: 100,
     lastName: 100,
     organization: 100,
+    title: 100,
     phone: 40,
     email: 254,
     street: 200,
@@ -52,6 +55,12 @@ export const MAX_LENGTH = Object.freeze({
     handle: 200
 })
 
+/**
+ * The fields of a card that may be kept in other languages besides its default
+ * (languages.js): the name, the organisation and the title. An address has its own `alt`.
+ */
+export const CARD_ALT_FIELDS = Object.freeze(['firstName', 'lastName', 'organization', 'title'])
+
 /** the labels of a card from before #109, after its category */
 const FROM_CATEGORY = Object.freeze({
     private: { email: 'private', address: 'home' },
@@ -59,7 +68,7 @@ const FROM_CATEGORY = Object.freeze({
     other: { email: 'other', address: 'other' }
 })
 
-const text = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+const text = (value, max) => cut(value, max)
 const oneOf = (value, list) => (list.includes(value) ? value : 'other')
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -71,10 +80,15 @@ function listOf(value, map, filled) {
 
 const phoneOf = (it) => ({ label: oneOf(it.label, PHONE_LABELS), value: text(it.value, MAX_LENGTH.phone) })
 const emailOf = (it) => ({ label: oneOf(it.label, EMAIL_LABELS), value: text(it.value, MAX_LENGTH.email) })
-const addressOf = (it) => ({
-    label: oneOf(it.label, ADDRESS_LABELS),
-    ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, text(it[field], MAX_LENGTH[field])]))
-})
+/** an address as read; its other languages under `alt`, only when it has some */
+const addressOf = (it, language = '') => {
+    const address = {
+        label: oneOf(it.label, ADDRESS_LABELS),
+        ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, text(it[field], MAX_LENGTH[field])]))
+    }
+    const alt = altOf(it.alt, ADDRESS_FIELDS, MAX_LENGTH, language)
+    return Object.keys(alt).length > 0 ? { ...address, alt } : address
+}
 const profileOf = (it) => ({ network: oneOf(it.network, NETWORKS), handle: text(it.handle, MAX_LENGTH.handle) })
 const hasAddress = (address) => ADDRESS_FIELDS.some((field) => address[field] !== '')
 
@@ -100,7 +114,11 @@ function withPrimary(entries, flat, same, merge) {
  * A card's name and entries, read and checked (see above). Never throws.
  *
  * @param {any} card as stored, a contact's or our own
- * @returns {{ firstName: string, lastName: string, organization: string,
+ * The name, the organisation and the title may have other languages besides the card's
+ * default `lang` (languages.js): `alt`, and `alt` on each address.
+ *
+ * @returns {{ firstName: string, lastName: string, organization: string, title: string,
+ *   lang: string, alt: Record<string, Record<string, string>>,
  *   phones: { label: string, value: string }[], emails: { label: string, value: string }[],
  *   addresses: { label: string, street: string, postalCode: string, city: string, countryRegion: string }[],
  *   social: { network: string, handle: string }[] }}
@@ -108,6 +126,7 @@ function withPrimary(entries, flat, same, merge) {
 export function entriesOf(card) {
     const c = isRecord(card) ? card : {}
     const labels = FROM_CATEGORY[c.category] ?? FROM_CATEGORY.other
+    const lang = languageOf(c.lang)
 
     let emails = listOf(c.emails, emailOf, (it) => it.value !== '')
     if (typeof c.email === 'string') {
@@ -120,7 +139,7 @@ export function entriesOf(card) {
         )
     }
 
-    let addresses = listOf(c.addresses, addressOf, hasAddress)
+    let addresses = listOf(c.addresses, (it) => addressOf(it, lang), hasAddress)
     if (ADDRESS_FIELDS.some((field) => typeof c[field] === 'string')) {
         const flat = addressOf({ ...c, label: labels.address })
         addresses = withPrimary(
@@ -135,6 +154,9 @@ export function entriesOf(card) {
         firstName: text(c.firstName, MAX_LENGTH.firstName),
         lastName: text(c.lastName, MAX_LENGTH.lastName),
         organization: text(c.organization, MAX_LENGTH.organization),
+        title: text(c.title, MAX_LENGTH.title),
+        lang,
+        alt: altOf(c.alt, CARD_ALT_FIELDS, MAX_LENGTH, lang),
         phones: listOf(c.phones, phoneOf, (it) => it.value !== ''),
         emails,
         addresses,
@@ -262,7 +284,7 @@ export function newEntry(kind, index) {
  */
 export const editable = (card) => ({ ...card, ...entriesOf(card) })
 
-const trimmed = (value) => (typeof value === 'string' ? value.trim() : '')
+const trimmed = clean
 const records = (value) => (Array.isArray(value) ? value.filter(isRecord) : [])
 
 /**
@@ -274,6 +296,7 @@ const records = (value) => (Array.isArray(value) ? value.filter(isRecord) : [])
  * @param {any} card the form's card
  */
 export function withEntries(card) {
+    const lang = languageOf(card.lang)
     const phones = records(card.phones)
         .map((it) => ({ label: oneOf(it.label, PHONE_LABELS), value: trimmed(it.value) }))
         .filter((it) => it.value !== '')
@@ -281,18 +304,26 @@ export function withEntries(card) {
         .map((it) => ({ label: oneOf(it.label, EMAIL_LABELS), value: trimmed(it.value) }))
         .filter((it) => it.value !== '')
     const addresses = records(card.addresses)
-        .map((it) => ({ label: oneOf(it.label, ADDRESS_LABELS), ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, trimmed(it[field])])) }))
+        .map((it) => {
+            const address = { label: oneOf(it.label, ADDRESS_LABELS), ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, trimmed(it[field])])) }
+            const alt = withAlt(it.alt, ADDRESS_FIELDS, lang)
+            return Object.keys(alt).length > 0 ? { ...address, alt } : address
+        })
         .filter(hasAddress)
     const social = records(card.social)
         .map((it) => ({ network: oneOf(it.network, NETWORKS), handle: trimmed(it.handle) }))
         .filter((it) => it.handle !== '')
     // eslint-disable-next-line no-unused-vars
-    const { category, ...rest } = card
+    const { category, lang: _lang, alt: _alt, ...rest } = card
+    const alt = withAlt(card.alt, CARD_ALT_FIELDS, lang)
     return {
         ...rest,
+        ...(lang ? { lang } : {}),
+        ...(Object.keys(alt).length > 0 ? { alt } : {}),
         firstName: trimmed(card.firstName),
         lastName: trimmed(card.lastName),
         organization: trimmed(card.organization),
+        title: trimmed(card.title),
         phones,
         emails,
         addresses,
@@ -301,6 +332,21 @@ export function withEntries(card) {
         email: emails[0]?.value ?? '',
         ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, addresses[0]?.[field] ?? '']))
     }
+}
+
+/**
+ * What is over the limits in a record's other languages: more than MAX_LANGUAGES (`path`),
+ * a field longer than its MAX_LENGTH (`path.<language>.<field>`).
+ */
+function altProblems(alt, fields, path) {
+    if (!isRecord(alt)) return []
+    const problems = Object.keys(alt).length > MAX_LANGUAGES ? [path] : []
+    for (const [language, values] of Object.entries(alt)) {
+        for (const field of fields) {
+            if (isRecord(values) && lengthOf(values[field]) > MAX_LENGTH[field]) problems.push(`${path}.${language}.${field}`)
+        }
+    }
+    return problems
 }
 
 /** the field of MAX_LENGTH each field of an entry is measured by */
@@ -320,16 +366,18 @@ const LENGTH_OF = Object.freeze({
  */
 export function problemsOf(card) {
     const problems = []
-    for (const field of ['firstName', 'lastName', 'organization']) {
-        if (trimmed(card[field]).length > MAX_LENGTH[field]) problems.push(field)
+    for (const field of ['firstName', 'lastName', 'organization', 'title']) {
+        if (lengthOf(card[field]) > MAX_LENGTH[field]) problems.push(field)
     }
+    problems.push(...altProblems(card.alt, CARD_ALT_FIELDS, 'alt'))
     for (const [kind, fields] of Object.entries(LENGTH_OF)) {
         const entries = records(card[kind])
         if (entries.length > MAX_ENTRIES) problems.push(kind)
         entries.forEach((entry, i) => {
             for (const [field, length] of Object.entries(fields)) {
-                if (trimmed(entry[field]).length > MAX_LENGTH[length]) problems.push(`${kind}.${i}.${field}`)
+                if (lengthOf(entry[field]) > MAX_LENGTH[length]) problems.push(`${kind}.${i}.${field}`)
             }
+            if (kind === 'addresses') problems.push(...altProblems(entry.alt, ADDRESS_FIELDS, `addresses.${i}.alt`))
         })
     }
     return problems

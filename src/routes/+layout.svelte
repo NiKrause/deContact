@@ -196,6 +196,14 @@
             margin: 2rem 0 1rem;
         }
     }
+    /* a touch screen: iOS Safari zooms into a field whose text is smaller than 16 px as it
+       gets the focus, and stays zoomed: the page then reaches past the screen's right edge,
+       the header's peers with it. Carbon's fields are 14 px. */
+    @media (pointer: coarse) {
+        :global(:is(input, select, textarea, .bx--text-input, .bx--select-input, .bx--text-area, .bx--search-input)) {
+            font-size: max(16px, 1em) !important;
+        }
+    }
     :global(.bx--toast-notification) {
         z-index: 1;
         margin: 5rem;

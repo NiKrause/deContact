@@ -343,3 +343,70 @@ describe('a card as it is saved (#109)', () => {
 		expect(problemsOf(withEntries({ firstName: 'A'.repeat(MAX_LENGTH.firstName) }))).toEqual([]);
 	});
 });
+
+describe('a card in any script (docs/business-card-templates.md, phase 0)', () => {
+	it('is read in NFC, and cut at a character boundary, never inside one', () => {
+		// a first name of rare CJK characters, two UTF-16 units each, one character over the limit
+		const card = entriesOf({ firstName: '𠮷'.repeat(MAX_LENGTH.firstName + 1), lastName: 'Müller' });
+		expect([...card.firstName]).toHaveLength(MAX_LENGTH.firstName);
+		expect(card.firstName.endsWith('\uD842')).toBe(false);
+		expect(card.lastName).toBe('Müller');
+		const city = entriesOf({ addresses: [{ label: 'home', city: 'क्षि'.repeat(MAX_LENGTH.city + 1) }] }).addresses[0].city;
+		expect(city).toBe('क्षि'.repeat(MAX_LENGTH.city));
+	});
+
+	it('counts the limits in characters as a reader sees them', () => {
+		const name = '王'.repeat(MAX_LENGTH.firstName);
+		const devanagari = 'क्षि'.repeat(MAX_LENGTH.city);
+		const emoji = '👨‍👩‍👧'.repeat(MAX_LENGTH.lastName);
+		expect(problemsOf(withEntries({ firstName: name, lastName: emoji, addresses: [{ label: 'home', city: devanagari }] }))).toEqual([]);
+		expect(problemsOf(withEntries({ firstName: `${name}王` }))).toEqual(['firstName']);
+	});
+
+	it('is saved in NFC: the same name typed on two devices is the same text', () => {
+		expect(withEntries({ firstName: 'Müller' }).firstName).toBe('Müller');
+		expect(withEntries({ phones: [{ label: 'work', value: ' ＋４９ ' }] }).phones[0].value).toBe('＋４９');
+	});
+});
+
+describe('the title and other languages (docs/business-card-templates.md)', () => {
+	it('a card has a title, read and cut like the organisation', () => {
+		expect(entriesOf({ title: '  CTO ' }).title).toBe('CTO');
+		expect(entriesOf({ title: 'T'.repeat(MAX_LENGTH.title + 3) }).title).toHaveLength(MAX_LENGTH.title);
+		expect(entriesOf({}).title).toBe('');
+		expect(withEntries({ title: ' CTO ' }).title).toBe('CTO');
+		expect(problemsOf(withEntries({ title: 'T'.repeat(MAX_LENGTH.title + 1) }))).toEqual(['title']);
+	});
+
+	it('the name, organisation, title and each address may have other languages; the default is the card', () => {
+		const card = withEntries({
+			lang: 'EN',
+			firstName: 'Mohammed',
+			alt: { ar: { firstName: ' محمد ', street: 'not a field of the name' }, en: { firstName: 'same as the default' } },
+			addresses: [{ label: 'work', street: 'King Fahd Road 1', city: 'Riyadh', alt: { ar: { street: 'طريق الملك فهد 1', city: 'الرياض' } } }]
+		});
+		expect(card.lang).toBe('en');
+		expect(card.alt).toEqual({ ar: { firstName: 'محمد' } });
+		expect(card.addresses[0].alt).toEqual({ ar: { street: 'طريق الملك فهد 1', city: 'الرياض' } });
+		const read = entriesOf(card);
+		expect(read.alt).toEqual({ ar: { firstName: 'محمد' } });
+		expect(read.addresses[0].alt.ar.city).toBe('الرياض');
+		// an older app version reads the default
+		expect(card).toMatchObject({ firstName: 'Mohammed', street: 'King Fahd Road 1', city: 'Riyadh' });
+	});
+
+	it('a card without other languages has no alt, and its addresses none either', () => {
+		const card = withEntries({ firstName: 'Bob', addresses: [{ label: 'home', city: 'Berlin' }] });
+		expect(card).not.toHaveProperty('alt');
+		expect(card).not.toHaveProperty('lang');
+		expect(card.addresses[0]).not.toHaveProperty('alt');
+	});
+
+	it('problemsOf says when a language is too long or there are too many', () => {
+		const card = withEntries({
+			alt: { ar: { title: 'T'.repeat(MAX_LENGTH.title + 1) }, en: { firstName: 'a' }, fr: { firstName: 'b' }, es: { firstName: 'c' } },
+			addresses: [{ label: 'home', city: 'X', alt: { ar: { city: 'C'.repeat(MAX_LENGTH.city + 1) } } }]
+		});
+		expect(problemsOf(card)).toEqual(['alt', 'alt.ar.title', 'addresses.0.alt.ar.city']);
+	});
+});

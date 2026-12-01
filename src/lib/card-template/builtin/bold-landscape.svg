@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- deContact's own template "Bold", landscape variant: with bold-portrait.svg it follows the device. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 550" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <clipPath id="round"><circle cx="140" cy="150" r="85"/></clipPath>
+  </defs>
+  <rect width="850" height="550" fill="#002d9c"/>
+  <rect y="370" width="850" height="180" fill="#001d6c"/>
+  <g id="dc-if-photo">
+    <circle cx="140" cy="150" r="91" fill="#78a9ff"/>
+    <image id="dc-photo" x="55" y="65" width="170" height="170" clip-path="url(#round)" preserveAspectRatio="xMidYMid slice" href="data:image/png;base64,iVBORw0KGgo="/>
+  </g>
+  <text id="dc-fn" x="270" y="135" font-size="48" font-weight="700" fill="#ffffff" data-dc-width="540">Max Mustermann</text>
+  <g data-dc-stack="">
+    <text id="dc-title" x="270" y="185" font-size="26" fill="#d0e2ff" data-dc-width="540">Managing director</text>
+    <text id="dc-org" x="270" y="228" font-size="26" font-weight="600" fill="#ffffff" data-dc-width="540">Example Ltd</text>
+  </g>
+  <g font-size="23" fill="#ffffff" data-dc-stack="">
+    <text id="dc-tel" x="60" y="425" data-dc-width="730">+49 30 1234567</text>
+    <text id="dc-email" x="60" y="467" data-dc-width="730">max@example.com</text>
+    <text id="dc-adr" x="60" y="509" data-dc-width="730">Example street 1, 12345 Example town</text>
+  </g>
+</svg>

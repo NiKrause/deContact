@@ -102,3 +102,11 @@ describe('mergedAbout', () => {
 		expect(mergedAbout(undefined, undefined, 'b', { now: NOW, key })).toBeUndefined();
 	});
 });
+
+describe('mergedAbout and the business card a contact gets (docs/business-card-templates.md)', () => {
+	it('keeps the one of the card kept, else takes the other one', () => {
+		const key = () => 'about:new';
+		expect(mergedAbout({ _id: 'about:k', businessCard: 'le-space' }, { businessCard: 'other' }, 'b', { now: 1, key })).toMatchObject({ businessCard: 'le-space' });
+		expect(mergedAbout(undefined, { businessCard: 'other' }, 'b', { now: 1, key })).toEqual({ _id: 'about:new', about: 'b', businessCard: 'other', changedAt: 1 });
+	});
+});

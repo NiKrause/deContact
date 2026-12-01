@@ -20,6 +20,8 @@
     import PhotoCrop from "./PhotoCrop.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { ownCardOf } from "#lib/card/own.js";
+    import { cardWithBusinessCard, businessCardsOf } from "#lib/card/business-cards.js";
+    import BusinessCard from "./BusinessCard.svelte";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
     import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
@@ -32,8 +34,10 @@
     const name = $derived([text(card?.firstName), text(card?.lastName)].filter(Boolean).join(" "));
     const initials = $derived([text(card?.firstName)[0] ?? "", text(card?.lastName)[0] ?? ""].join("").toUpperCase() || "?");
     const entries = $derived(entriesOf(card));
-    /** under the name: the organisation and the city of the first address */
-    const sub = $derived([entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+    /** under the name: the job title, the organisation and the city of the first address */
+    const sub = $derived([entries.title, entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
+    /** our other business cards (business-cards.js), by the names we gave them */
+    const others = $derived(businessCardsOf(card).map((businessCard, i) => businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })));
 
     /** @type {HTMLInputElement | undefined} */
     let photoInput = $state();
@@ -77,6 +81,7 @@
 {:else}
     <article class="my-card" data-testid="my-card">
         <p class="hint">{$_("card.asOthersSeeIt")}</p>
+        <BusinessCard {card} testid="my-business-card" />
         <header class="who">
             <!-- no capture attribute: on a phone the system then offers the camera and the gallery -->
             <input bind:this={photoInput} type="file" accept="image/*" hidden onchange={chosen} />
@@ -105,6 +110,14 @@
         </header>
         {#if photoProblem}<p class="problem" role="alert">{$_(photoProblem)}</p>{/if}
         <CardEntries {card} testid="my-card-details" />
+        {#if others.length}
+            <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
+            <div class="other-cards">
+                {#each businessCardsOf(card) as businessCard (businessCard.id)}
+                    <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
+                {/each}
+            </div>
+        {/if}
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
         </div>
@@ -136,6 +149,12 @@
         flex-direction: column;
         gap: 1.5rem;
         max-width: 40rem;
+    }
+    .other-cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: flex-start;
     }
     .hint,
     .sub {
