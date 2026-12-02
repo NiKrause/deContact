@@ -347,22 +347,21 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 		bob = await newBrowser(browser);
 		const { page } = bob;
 
-		await test.step('the form at once: no passkey prompt, no identity yet', async () => {
+		await test.step('her card on its way at once: no passkey prompt, no form', async () => {
 			await page.goto(link);
 			await expect(page.getByTestId('onboarding')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Already have a deContact passkey? Sign in' })).toBeVisible();
 			await expect(page.getByTestId('passkey-gate')).toHaveCount(0);
+			await expect(page.getByTestId('onboarding-form')).toHaveCount(0);
 			expect(await takeCeremonies(page)).toEqual([]);
-			expect(await page.evaluate(() => window.orbitdb)).toBeUndefined();
-			expect(await warnsBeforeLeaving(page)).toBe(false);
 		});
 
-		await test.step('Bob starts on the form: a temporary identity, and Alice\'s card arrives', async () => {
-			await startOnTheForm(page);
-			await page.keyboard.type('bob@');
+		await test.step('a temporary identity by itself, and Alice\'s card arrives while Bob types', async () => {
 			bob.did = await didOf(page);
 			expect(bob.saw(`temporary identity ${bob.did}`)).toBe(true);
-			// the form stayed as it was while the identity started: what he typed, and where
+			await startOnTheForm(page);
+			await page.keyboard.type('bob@');
+			// the form stays as it is while her card arrives: what he typed, and where
 			await expect(page.getByPlaceholder('Enter email...')).toHaveValue('bob@');
 			expect(await page.evaluate(() => document.activeElement?.id)).toBe('onboarding-email');
 			await expect(page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} was added to your address book`, { timeout: 120000 });

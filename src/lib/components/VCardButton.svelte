@@ -1,7 +1,7 @@
 <script>
     /**
-     * @component Saves a card as a vCard for the phone's own address book (#146): on the
-     * invitee's form once the inviter's card is here, and on a contact's page. The vCard
+     * @component Saves a card as a vCard for the phone's own address book (#146): on a
+     * contact's page. The vCard
      * carries the way back into deContact, the person's contact address on one of their
      * devices, where one is known (lib/card/vcard.js).
      */

@@ -101,17 +101,16 @@ test('a business card on the whole screen, turning with the phone, with its shee
 				sheet.getByTestId('card-viewer-share').click()
 			]);
 			expect(picture.suggestedFilename()).toBe('Alice-Wolkenfabrik.png');
-			const [vcard] = await Promise.all([
-				bob.page.waitForEvent('download'),
-				sheet.getByTestId('card-viewer-vcard').click()
-			]);
-			expect(vcard.suggestedFilename()).toBe('Alice-Wolkenfabrik.vcf');
+			// no vCard in an invitation: the copy for the phone's address book is on her page, later
+			await expect(sheet.getByTestId('card-viewer-vcard')).toHaveCount(0);
 			await bob.page.keyboard.press('Escape');
 			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
 			await expect(viewer()).toBeVisible();
 		});
 
 		await test.step('"Your card for Alice": to his form, which he fills in and shares', async () => {
+			// the way on comes in under the card by itself; the sheet has it too
+			await expect(viewer().getByTestId('card-viewer-next')).toHaveText(`Your card for ${people.alice.first}`);
 			await viewer().getByTestId('card-viewer-card').click();
 			await viewer().getByTestId('card-viewer-to-form').click();
 			await expect(viewer()).toHaveCount(0);
@@ -168,6 +167,14 @@ test('a business card on the whole screen, turning with the phone, with its shee
 				.poll(() => viewer().evaluate((element) => element.getAnimations().length))
 				.toBe(0);
 			await bob.page.screenshot({ path: test.info().outputPath('viewer-turned.png') });
+			// from her page the sheet saves her card as a vCard
+			await viewer().getByTestId('card-viewer-card').click();
+			const [vcard] = await Promise.all([
+				bob.page.waitForEvent('download'),
+				viewer().getByTestId('card-viewer-vcard').click()
+			]);
+			expect(vcard.suggestedFilename()).toBe('Alice-Wolkenfabrik.vcf');
+			await bob.page.keyboard.press('Escape');
 			// the close button, always there
 			await viewer().getByTestId('card-viewer-close').click();
 			await expect(viewer()).toHaveCount(0);

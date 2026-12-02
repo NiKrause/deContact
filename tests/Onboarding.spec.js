@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { newPerson } from './helpers/passkeys.js';
-import { QR_SUMMARY, answerRequests, everPutUnder, fillOnboardingCard, invitationLink, names, openLink, times } from './helpers/onboarding.js';
+import { QR_SUMMARY, answerRequests, everPutUnder, fillOnboardingCard, invitationLink, names, openLink, times, startOnTheForm } from './helpers/onboarding.js';
 
 // The onboarding of an invitation link (#86): Alice shows her QR code, Bob opens the link,
 // gets her card at once, types his own and chooses whether she gets it.
@@ -33,13 +33,14 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 		// Alice's app in the background: her device answers no request
 		await answerRequests(alice.page, false);
 
-		await test.step('Bob opens the link: email first, the address collapsed', async () => {
+		await test.step('Bob opens the link: her card on its way, its steps ticked off, and no form yet', async () => {
 			bob = await openLink(browser, link);
 			await expect(bob.page.getByTestId('waiting-for-phone')).toHaveText('The business card of the person who invited you is on its way…');
-			const fields = await bob.page.getByTestId('onboarding').locator('input').evaluateAll((inputs) => inputs.map((input) => input.id));
-			expect(fields).toEqual(['onboarding-email', 'onboarding-first', 'onboarding-last']);
-			await expect(bob.page.getByRole('button', { name: 'Add address' })).toBeVisible();
-			await expect(bob.page.getByPlaceholder('Enter street...')).toHaveCount(0);
+			await expect(bob.page.getByTestId('card-arriving')).toBeVisible();
+			await expect(bob.page.getByTestId('onboarding-form')).toHaveCount(0);
+			await expect(bob.page.getByTestId('onboarding').locator('input')).toHaveCount(0);
+			// it takes its time: he may fill in his own card meanwhile
+			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText('Fill in my card');
 			await expect.poll(() => bob.saw(`could not deliver the request of the invitation link to ${alice.did}`), { timeout: 120000 })
 				.toBe(true);
 			// the spinner says why it still turns
@@ -56,7 +57,14 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 		});
 
 		await test.step('Bob saves and shares before Alice answers', async () => {
+			// the form in steps: email and name first, three fields, nothing else
+			await startOnTheForm(bob.page);
+			const fields = await bob.page.getByTestId('onboarding').locator('input').evaluateAll((inputs) => inputs.map((input) => input.id));
+			expect(fields).toEqual(['onboarding-email', 'onboarding-first', 'onboarding-last']);
+			await expect(bob.page.getByTestId('onboarding-enough')).toHaveCount(0);
 			await fillOnboardingCard(bob.page, people.bob);
+			// the last step: what she will get, before he chooses
+			await expect(bob.page.getByTestId('onboarding-preview')).toHaveAttribute('alt', `Business card of ${fullName(people.bob)}`);
 			// Alice's name is not known yet: no DID on the button
 			const share = bob.page.getByRole('button', { name: 'Save and share', exact: true });
 			await expect(share).toBeEnabled();
@@ -107,7 +115,9 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 			bob = await openLink(browser, link);
 			await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} was added to your address book`, { timeout: 120000 });
 			await expect.poll(() => bob.saw(`holding the request of ${alice.did} until we chose`), { timeout: 60000 }).toBe(true);
-			await expect(bob.page.getByRole('button', { name: `Save and share with ${people.alice.first}` })).toBeVisible();
+			// his own card is asked for, not put before him: no form until he wants it
+			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText(`Your card for ${people.alice.first}`);
+			await expect(bob.page.getByTestId('onboarding-form')).toHaveCount(0);
 			await expect(dialog(bob)).toHaveCount(0);
 		});
 

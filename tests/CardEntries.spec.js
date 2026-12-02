@@ -1,12 +1,12 @@
 import { test, expect } from './helpers/policy.js';
 import { allContacts, editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink, times } from './helpers/onboarding.js';
+import { fillOnboardingCard, invitationLink, openLink, times, onboardingStep } from './helpers/onboarding.js';
 
 // The card's entries (#109).
 // 1. Alice fills in her card: an organisation, two phones, an email, two profiles. Saved,
 //    the card holds them in their order, and the first email and address again in the flat
 //    fields that older app versions read.
-// 2. Bob opens her invitation link and adds a phone behind "Add phone" on the onboarding form.
+// 2. Bob opens her invitation link and adds a phone at the second step of the onboarding form.
 // 3. Bob sees every entry of hers on her contact page: the phone calls, the email writes, the
 //    Mastodon profile is a link the app built, the other profile is text.
 // 4. Alice sees Bob's phone on his page.
@@ -89,9 +89,10 @@ test("a card's entries: filled in, sent, shown with their labels and links", asy
 			const link = await invitationLink(alice.page);
 			bob = await openLink(browser, link);
 			await fillOnboardingCard(bob.page, people.bob);
-			await expect(bob.page.getByPlaceholder('Phone number')).toHaveCount(0);
-			await bob.page.getByRole('button', { name: 'Add phone' }).click();
+			// the phone has a step of its own, after the name
+			await onboardingStep(bob.page, 'contact');
 			await bob.page.getByPlaceholder('Phone number').fill(people.bob.phone);
+			await onboardingStep(bob.page, 'save');
 			await bob.page.getByRole('button', { name: `Save and share with ${people.alice.first}` }).click({ timeout: 120000 });
 		});
 

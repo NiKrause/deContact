@@ -577,7 +577,6 @@ export default {
 	onboarding: {
 		shared: 'Contact data have been shared with you',
 		added: '{name} was added to your address book',
-		yourDetails: 'Your contact details',
 		email: 'Email',
 		emailPlaceholder: 'Enter email...',
 		firstName: 'First name',
@@ -592,8 +591,6 @@ export default {
 		cityPlaceholder: 'Enter city...',
 		country: 'Country',
 		countryPlaceholder: 'Enter country...',
-		addAddress: 'Add address',
-		addPhone: 'Add phone',
 		phone: 'Phone',
 		phonePlaceholder: 'Phone number',
 		saveAndShare: 'Save and share with {name}',
@@ -602,7 +599,6 @@ export default {
 		onTheWay: 'The business card of the person who invited you is on its way…',
 		// under "on its way": how far the request got, so that a long wait says why (#86)
 		net: {
-			startTyping: 'It is asked for as soon as you start on the form.',
 			connecting: 'Connecting to the network…',
 			noRelay: 'Looking for a relay…',
 			asking: { one: 'Connected to {count} relay. Asking the other phone…', other: 'Connected to {count} relays. Asking the other phone…' },
@@ -612,19 +608,40 @@ export default {
 				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
 			}
 		},
-		// where an invitation link waits, after 20 s without a step (onboarding-steps.js)
+		// the person's own card, in steps (OnBoarding.svelte)
+		wizard: {
+			steps: 'The steps of your card',
+			next: 'Next',
+			back: 'Back',
+			enough: "That's enough: save",
+			yourTurn: 'Would you like to give {name} your contact details in return? A few short steps, as much as you like.',
+			yourTurnNameless: 'Would you like to give your contact details in return? A few short steps, as much as you like.',
+			meanwhile: 'This can take a moment. You can fill in your own card meanwhile.',
+			fillMine: 'Fill in my card',
+			name: { short: 'Name', title: 'Who are you?', lead: 'All of it is up to you: a name or an email is enough.' },
+			contact: { short: 'Contact', title: 'How can you be reached?', lead: 'A phone, a messenger or a profile, if you like.' },
+			address: { short: 'Address', title: 'An address with it?', lead: 'Your business address, for example. You can leave it out.' },
+			save: {
+				short: 'Finish',
+				lead: 'This is what they get. You can change it at any time, and the change arrives by itself.',
+				nothingYet: 'Nothing on your card yet: a name, an email, a phone or a profile makes it one.'
+			}
+		},
+		// the steps the inviter's card takes, and where it waits after 20 s without one (onboarding-steps.js)
 		stall: {
-			title: 'Where it waits',
+			title: 'The steps the business card takes',
 			identity: 'The address book on this phone',
 			node: 'This phone joins the network',
 			relay: 'A relay is reached',
 			request: 'The other phone gets the request',
+			card: 'The business card arrives',
 			since: '(since {time})',
 			hint: {
 				identity: 'If it stays here: reload the page, or open the link in Safari or Chrome itself rather than inside another app.',
 				node: 'If it stays here: reload the page, or open the link in Safari or Chrome itself rather than inside another app.',
 				relay: 'The relays are reached like a website, over port 443. If none answers, try another network: Wi-Fi instead of mobile data, or the other way round. On an iPhone, Private Relay or "Limit IP Address Tracking" may be in the way.',
-				request: 'The request goes through the relay to the other phone. deContact has to be open there, with the QR code on screen.'
+				request: 'The request goes through the relay to the other phone. deContact has to be open there, with the QR code on screen.',
+				card: 'The other phone has the request and writes its business card. If it stays here: deContact has to stay open there until the card is through.'
 			}
 		},
 		inviter: 'The person who invited you',
@@ -718,6 +735,8 @@ export default {
 	},
 	// the passkey after the exchange (#97): a temporary identity until it is secured
 	secure: {
+		// where the person is after the invitation: the card saved, the passkey, installing (SecureOffer.svelte)
+		way: { label: 'Your next steps', saved: 'Card saved', secure: 'Secure with a passkey', install: 'Install the app' },
 		title: {
 			one: 'Keep this contact?',
 			other: 'Keep these contacts?'
@@ -904,7 +923,9 @@ export default {
 		languages: 'Languages of this card',
 		defaultLanguage: 'As written',
 		yourCardFor: 'Your card for {name}',
-		yourCard: 'Your card'
+		yourCard: 'Your card',
+		// under the card, with the way on (CardViewer.svelte cta)
+		tapForMore: 'Tap the card for more'
 	},
 	// installing the app (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

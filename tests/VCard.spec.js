@@ -1,12 +1,13 @@
 import { test, expect } from './helpers/policy.js';
 import { readFileSync } from 'node:fs';
-import { contactAddressOf, newPerson } from './helpers/passkeys.js';
-import { invitationLink, openLink } from './helpers/onboarding.js';
+import { contactAddressOf, newPerson, openContact, showDetails } from './helpers/passkeys.js';
+import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
-// Right after an invitation (#146):
-// 1. Bob opens Alice's invitation link on a phone without deContact. Once her card is
-//    there, "Save to my contacts (vCard)" gives a .vcf with her name, city and the way back
-//    into deContact: her contact address on her device. Nothing else of her card goes in.
+// A copy for the phone's own address book (#146):
+// 1. Bob opens Alice's invitation link on a phone without deContact and saves his card. The
+//    invitation itself offers no vCard; on her page, "Export as vCard" gives a .vcf with her
+//    name, city and the way back into deContact: her contact address on her device. Nothing
+//    else of her card goes in.
 // 2. That link, opened later in deContact, puts Alice's contact address into Exchange's
 //    paste field; nothing is sent until the person chooses Ask.
 // 3. "Install deContact" opens Chrome's own install dialog where Chrome offered one, and is
@@ -15,6 +16,7 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
+	bob: { first: 'Bob', last: 'Stromwerk', email: 'bob@example.com' },
 	carol: { first: 'Carol', last: 'Beispiel', city: 'Beispielstadt' }
 };
 
@@ -26,7 +28,7 @@ const parse = (text) =>
 		.filter(Boolean)
 		.map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1)]);
 
-test("Bob saves Alice's card as a vCard from the invitation, with the way back into deContact", async ({ browser }) => {
+test("Bob saves Alice's card as a vCard from her page, with the way back into deContact", async ({ browser }) => {
 	test.setTimeout(300000);
 	const alice = await newPerson(browser, people.alice);
 	let bob;
@@ -34,8 +36,14 @@ test("Bob saves Alice's card as a vCard from the invitation, with the way back i
 		const link = await invitationLink(alice.page);
 		bob = await openLink(browser, link);
 		await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${people.alice.first} ${people.alice.last} was added to your address book`, { timeout: 120000 });
+		// the invitation offers no vCard: he came for her card, and has it
+		await expect(bob.page.getByTestId('save-inviter-vcard')).toHaveCount(0);
+		await fillOnboardingCard(bob.page, people.bob);
+		await bob.page.getByRole('button', { name: `Save and share with ${people.alice.first}` }).click();
+		await openContact(bob.page, people.alice.last);
+		await showDetails(bob.page);
 
-		const [download] = await Promise.all([bob.page.waitForEvent('download'), bob.page.getByTestId('save-inviter-vcard').click()]);
+		const [download] = await Promise.all([bob.page.waitForEvent('download'), bob.page.getByTestId('export-vcard').click()]);
 		expect(download.suggestedFilename()).toBe('Alice-Wolkenfabrik.vcf');
 		const text = readFileSync(await download.path(), 'utf8');
 		const lines = parse(text);

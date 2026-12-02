@@ -1,18 +1,28 @@
 <script>
     /**
-     * @component Somebody opened an invitation link (#86). The inviter's card arrives by
-     * itself (the view then shows their name and photo, #87), while the person types their own: email, first and last name, a phone
-     * number behind "Add phone" and the address behind "Add address" (#109). Then they choose whether the inviter gets it: "Save and share
-     * with Alice" or "Save only"; a link without a two-way exchange offers only "Save". A
-     * request of the inviter waits for that choice, and no request dialog appears here
-     * (p2p-operations.js openInvitationLink, exchanges.js).
+     * @component Somebody opened an invitation link (#86). First what they came for: the
+     * inviter's card. Then, gently, their own.
      *
-     * On a device without deContact the form shows without a passkey (#97): a temporary
-     * identity starts once the person starts on the form, and only then is the inviter
-     * asked, so "Already have a deContact passkey? Sign in" before that leaves the link's
-     * one-time token unused. The passkey is offered after the exchange (SecureOffer).
+     * 1. The card on its way (CardArriving.svelte): the shape of a card and the steps it takes,
+     *    ticked off as they are done. No form yet. If it takes long, the person may start on
+     *    their own card meanwhile.
+     * 2. The card is here: it opens on the whole screen (CardViewer.svelte, the view then shows
+     *    their name and photo, #87), and a moment later "Your card for Alice" comes in under it.
+     * 3. Their own card, in steps of at most four fields: email and name; a phone and profiles
+     *    (#183); an address (#109); then what the inviter will get, the terms, and the choice:
+     *    "Save and share with Alice" or "Save only"; a link without a two-way exchange offers
+     *    only "Save". Every step can be skipped, and "That's enough" goes straight to saving.
+     *    A request of the inviter waits for that choice, and no request dialog appears here
+     *    (p2p-operations.js openInvitationLink, exchanges.js).
+     * 4. After saving, the start screen takes over: the passkey, then installing (SecureOffer).
+     *
+     * On a device without deContact all of this shows without a passkey (#97): a temporary
+     * identity starts as the link opens (once the page is seen), and the inviter is asked at
+     * once. Somebody who has a deContact passkey and chooses "Sign in" after that has used the
+     * link's one-time token with the temporary identity: the inviter is then asked once, and
+     * offered to merge the two (duplicates.js).
      */
-    import { onDestroy } from 'svelte'
+    import { onDestroy, tick } from 'svelte'
     import { did, query } from '../../routes/router.js'
     import { connectedPeers, dbMyAddressBook, invitationDelivery, myAddressBook, networkState, orbitdb } from '../../stores.js'
     import {
@@ -31,16 +41,14 @@
     import ContactPhoto from './ContactPhoto.svelte'
     import CardViewSwitch from './CardViewSwitch.svelte'
     import { cardView } from '#lib/card/card-view.js'
-    import VCardButton from './VCardButton.svelte'
     import BusinessCard from './BusinessCard.svelte'
     import CardViewer from './CardViewer.svelte'
-    import { vCardExtraOf } from '#lib/card/vcard-link.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
-    import RelaySearch from './RelaySearch.svelte'
+    import CardArriving from './CardArriving.svelte'
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
-    import { _, t, language, formatTime } from '#lib/i18n/index.js'
+    import { _, t } from '#lib/i18n/index.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
     const inviter = ($did ?? '').trim()
@@ -52,8 +60,6 @@
     const ADDRESS_FIELDS = ['street', 'postalCode', 'city', 'countryRegion']
 
     let card = $state(Object.fromEntries([...NAME_FIELDS, 'phone', ...ADDRESS_FIELDS].map((field) => [field, ''])))
-    let showAddress = $state(false)
-    let showPhone = $state(false)
     /** the profiles on the form (#183): a messenger or a network each, and the name or number there */
     let profiles = $state(/** @type {{ network: string, handle: string }[]} */ ([]))
     /** the networks to choose from: the messengers first, as many would rather give one than an email */
@@ -104,16 +110,50 @@
         viewerOpened = false
         viewerClosed = true
     }
+    /**
+     * The person's own card, in steps (see above). The form shows once they ask for it ("Your
+     * card for Alice", or "Fill in my card" while the inviter's is still on its way), or at
+     * once, at its last step, when they already have a card: it is shown to be checked.
+     */
+    const STEPS = /** @type {const} */ (['name', 'contact', 'address', 'save'])
+    let formOpen = $state(false)
+    /** @type {typeof STEPS[number]} */
+    let step = $state('name')
+    const stepIndex = $derived(STEPS.indexOf(step))
+    /** @type {HTMLElement | undefined} */
+    let panel = $state()
+    /** to a step: its first field gets the focus, the last step its title */
+    async function go(to, { byPerson = true } = {}) {
+        // moving through the steps is being at the form: the inviter's card no longer opens over it
+        if (byPerson) touched = true
+        formOpen = true
+        step = to
+        await tick()
+        const first = /** @type {HTMLElement | null | undefined} */ (panel?.querySelector(to === 'save' ? 'h4' : 'input, select'))
+        first?.focus()
+    }
+    const next = () => go(STEPS[Math.min(stepIndex + 1, STEPS.length - 1)])
+    const back = () => go(STEPS[Math.max(stepIndex - 1, 0)])
     /** "Your card for Alice": from the whole screen to the form */
     function toForm(close) {
         close()
-        document.getElementById('onboarding-email')?.focus()
+        go(step, { byPerson: false })
     }
 
-    /** the person starts on the form: a temporary identity starts, if one is to (#97) */
+    /** a temporary identity starts, if one is to (#97) */
     function engage() {
         if ($temporaryAhead) startTemporary().catch((error) => console.error('the temporary identity did not start:', error))
     }
+    // as the link opens: what the person came for is the inviter's card, and it is asked for at
+    // once. Only on a page that is seen: a page loaded in the background, or for a preview of
+    // the link, uses no one-time token
+    $effect(() => {
+        if (!$temporaryAhead) return
+        if (document.visibilityState === 'visible') return void engage()
+        const whenSeen = () => document.visibilityState === 'visible' && engage()
+        document.addEventListener('visibilitychange', whenSeen)
+        return () => document.removeEventListener('visibilitychange', whenSeen)
+    })
     /** the passkey screen instead (today's flow): the page opens this link again with a passkey first */
     function signIn() {
         history.replaceState(null, '', withSignIn(window.location.href))
@@ -135,8 +175,7 @@
      * minute says why, instead of a spinner alone.
      */
     const reach = $derived.by(() => {
-        if (!me) return $temporaryAhead ? { key: 'onboarding.net.startTyping' } : { key: 'onboarding.net.connecting' }
-        if (!$networkState.started) return { key: 'onboarding.net.connecting' }
+        if (!me || !$networkState.started) return { key: 'onboarding.net.connecting' }
         if ($networkState.relays === 0) return { key: 'onboarding.net.noRelay' }
         const delivery = $invitationDelivery[inviter]
         if (!delivery) return { key: 'onboarding.net.asking', values: { count: $networkState.relays } }
@@ -145,15 +184,16 @@
     })
 
     /**
-     * Where it waits (onboarding-steps.js): once the step has not moved on for STALL_AFTER_MS,
-     * the steps are listed under the line, the one it waits at marked, with the relay search
-     * below. Not while the identity waits for the person to start on the form.
+     * The steps the inviter's card takes (onboarding-steps.js, CardArriving.svelte), and
+     * whether the one it is at has not moved on for STALL_AFTER_MS: then a hint for it shows,
+     * with the relay search. Not while the identity waits for the page to be seen.
      */
     const steps = $derived(onboardingSteps({
         me,
         started: $networkState.started,
         relays: $networkState.relays,
-        delivered: $invitationDelivery[inviter]?.delivered
+        delivered: $invitationDelivery[inviter]?.delivered,
+        cardArrived: Boolean(inviterCard)
     }))
     const stuck = $derived(steps.stuck)
     let stalled = $state(false)
@@ -184,10 +224,18 @@
         for (const field of ADDRESS_FIELDS) card[field] = entries.addresses[0]?.[field] ?? ''
         // a card of an older version had our DID as its last name: never show or send that
         if (card.lastName === me) card.lastName = ''
-        showAddress = ADDRESS_FIELDS.some((field) => card[field] !== '')
-        showPhone = card.phone !== ''
         profiles = entries.social.map((profile) => ({ ...profile }))
+        // a card of our own is there to be checked, not typed again: the last step
+        if (!touched) {
+            formOpen = true
+            step = 'save'
+        }
     })
+
+    /** what the form holds, trimmed */
+    const typed = () => Object.fromEntries(Object.entries(card).map(([field, value]) => [field, value.trim()]))
+    /** our card as the inviter will get it, for the last step; nothing typed yet: none */
+    const preview = $derived(filledIn ? withEntries({ ...cardWith(ownCard, typed()), owner: me ?? 'did:preview' }) : undefined)
 
     /**
      * Our card with what the form shows: the name, the first phone, email and address
@@ -220,13 +268,14 @@
         savingAs = choice
         problem = undefined
         try {
-            const fields = Object.fromEntries(Object.entries(card).map(([field, value]) => [field, value.trim()]))
-            const next = withEntries({ ...cardWith(ownCard, fields), owner: me, own: true, sharedAddress: $dbMyAddressBook.address })
+            const next = withEntries({ ...cardWith(ownCard, typed()), owner: me, own: true, sharedAddress: $dbMyAddressBook.address })
             delete next.id
             next._id = ownCard?._id ?? (await sha256(JSON.stringify(next)))
             await saveOwnCard(next)
             await chooseExchange(inviter, choice)
             window.location.hash = '/'
+            // the start screen from its top: what comes next (the passkey) is offered there
+            window.scrollTo(0, 0)
         } catch (error) {
             console.error('could not save the card:', error)
             problem = () => t('onboarding.problem')
@@ -240,74 +289,103 @@
 <div class="content onboarding" data-testid="onboarding">
     {#if inviterCard}
         <!-- the line who was added, and either their business card or their photo (card-view.js) -->
-        <div class="inviter">
-            {#if $cardView === 'profile'}
-                <ContactPhoto photo={inviterCard.photo} size={96} testid="inviter-photo" />
+        {#if formOpen}
+            <!-- beside the person's own card: theirs small, a tap away, so the step's fields have the screen -->
+            <div class="inviter beside">
+                <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
+                    <BusinessCard card={inviterCard} size="small" testid="inviter-business-card-image" />
+                </button>
+                <h3 data-testid="inviter-card">
+                    {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
+                </h3>
+            </div>
+        {:else}
+            <div class="inviter">
+                {#if $cardView === 'profile'}
+                    <ContactPhoto photo={inviterCard.photo} size={96} testid="inviter-photo" />
+                {/if}
+                <h3 data-testid="inviter-card">
+                    {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
+                </h3>
+                <CardViewSwitch />
+            </div>
+            {#if $cardView === 'card'}
+                <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
+                <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
+                    <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
+                </button>
             {/if}
-            <h3 data-testid="inviter-card">
-                {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
-            </h3>
-            <CardViewSwitch />
-        </div>
-        {#if $cardView === 'card'}
-            <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
-            <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
-                <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
-            </button>
         {/if}
-        <!-- a copy for the phone's own address book, with the way back here (#146) -->
-        <VCardButton card={inviterCard} peer={inviterPeer} label={$_('vcard.save')} testid="save-inviter-vcard" />
     {:else}
         <!-- until their card is here, their name is not known: the line says whose card it is, without the DID -->
-        <div class="arriving">
-            <InlineLoading />
-            <div>
-                <h3 data-testid="waiting-for-phone">{$_('onboarding.onTheWay')}</h3>
-                <p class="reach" role="status" data-testid="onboarding-reach">{$_(reach.key, reach.values)}</p>
-            </div>
-        </div>
-        {#if stalled}
-            <div class="stall" data-testid="onboarding-stall" data-stuck={stuck}>
-                <p class="stall-title">{$_('onboarding.stall.title')}</p>
-                <ol>
-                    {#each steps.steps as { step, done } (step)}
-                        <li class:done class:stuck={step === stuck} data-testid="onboarding-step-{step}" data-done={done}>
-                            <span class="mark" aria-hidden="true">{done ? '✓' : step === stuck ? '…' : '·'}</span>
-                            <span>
-                                {$_(`onboarding.stall.${step}`)}
-                                {#if step === stuck}<span class="since">{$_('onboarding.stall.since', { time: formatTime(stuckSince) })}</span>{/if}
-                            </span>
-                        </li>
-                    {/each}
-                </ol>
-                <p class="stall-hint">{$_(`onboarding.stall.hint.${stuck}`)}</p>
-                {#if stuck === 'relay' || stuck === 'request'}
-                    <RelaySearch />
-                {/if}
-            </div>
-        {/if}
+        <CardArriving steps={steps.steps} {stuck} {stalled} {stuckSince} {reach} />
     {/if}
 
-    <form class="card" onsubmit={(event) => event.preventDefault()} onfocusin={engage} oninput={() => { touched = true; engage() }}>
-        <h4>{$_('onboarding.yourDetails')}</h4>
-        <label class="bx--label" for="onboarding-email">{$_('onboarding.email')}</label>
-        <input id="onboarding-email" class="bx--text-input" type="email" autocomplete="email" placeholder={$_('onboarding.emailPlaceholder')} bind:value={card.email} />
-        <div class="names">
-            <div>
-                <label class="bx--label" for="onboarding-first">{$_('onboarding.firstName')}</label>
-                <input id="onboarding-first" class="bx--text-input" autocomplete="given-name" placeholder={$_('onboarding.firstNamePlaceholder')} bind:value={card.firstName} />
-            </div>
-            <div>
-                <label class="bx--label" for="onboarding-last">{$_('onboarding.lastName')}</label>
-                <input id="onboarding-last" class="bx--text-input" autocomplete="family-name" placeholder={$_('onboarding.lastNamePlaceholder')} bind:value={card.lastName} />
-            </div>
-        </div>
+    {#if formOpen}
+    <form class="card" aria-labelledby="onboarding-step-title" onsubmit={(event) => { event.preventDefault(); if (step !== 'save') next() }} oninput={() => (touched = true)} data-testid="onboarding-form" data-step={step}>
+        <!-- where the person is, and the way to any step -->
+        <ol class="progress" aria-label={$_('onboarding.wizard.steps')}>
+            {#each STEPS as id, i (id)}
+                <li>
+                    <button type="button" class:current={id === step} class:done={i < stepIndex} aria-current={id === step ? 'step' : undefined}
+                            onclick={() => go(id)} data-testid="onboarding-to-{id}">
+                        <span class="number" aria-hidden="true">{i + 1}</span>
+                        <span class="short">{$_(`onboarding.wizard.${id}.short`)}</span>
+                    </button>
+                </li>
+            {/each}
+        </ol>
 
-        {#if showPhone}
+        {#key step}
+        <div class="panel" bind:this={panel} data-testid="onboarding-panel">
+        {#if step === 'name'}
+            <h4 id="onboarding-step-title">{$_('onboarding.wizard.name.title')}</h4>
+            <p class="lead">{$_('onboarding.wizard.name.lead')}</p>
+            <label class="bx--label" for="onboarding-email">{$_('onboarding.email')}</label>
+            <input id="onboarding-email" class="bx--text-input" type="email" autocomplete="email" placeholder={$_('onboarding.emailPlaceholder')} bind:value={card.email} />
+            <div class="names">
+                <div>
+                    <label class="bx--label" for="onboarding-first">{$_('onboarding.firstName')}</label>
+                    <input id="onboarding-first" class="bx--text-input" autocomplete="given-name" placeholder={$_('onboarding.firstNamePlaceholder')} bind:value={card.firstName} />
+                </div>
+                <div>
+                    <label class="bx--label" for="onboarding-last">{$_('onboarding.lastName')}</label>
+                    <input id="onboarding-last" class="bx--text-input" autocomplete="family-name" placeholder={$_('onboarding.lastNamePlaceholder')} bind:value={card.lastName} />
+                </div>
+            </div>
+        {:else if step === 'contact'}
+            <h4 id="onboarding-step-title">{$_('onboarding.wizard.contact.title')}</h4>
+            <p class="lead">{$_('onboarding.wizard.contact.lead')}</p>
             <label class="bx--label" for="onboarding-phone">{$_('onboarding.phone')}</label>
             <input id="onboarding-phone" class="bx--text-input" type="tel" inputmode="tel" autocomplete="tel" placeholder={$_('onboarding.phonePlaceholder')} bind:value={card.phone} />
-        {/if}
-        {#if showAddress}
+            {#each profiles as profile, i (i)}
+                <!-- a messenger or a network, and the name or number there (#183) -->
+                <div class="profile" data-testid="onboarding-profile">
+                    <div>
+                        <label class="bx--label" for="onboarding-network-{i}">{$_('form.networkOf', { n: i + 1 })}</label>
+                        <select id="onboarding-network-{i}" class="bx--select-input" bind:value={profile.network}>
+                            {#each PROFILE_NETWORKS as network (network)}<option value={network}>{$_(`card.networks.${network}`)}</option>{/each}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="bx--label" for="onboarding-handle-{i}">{$_('form.entryOf.profile', { n: i + 1 })}</label>
+                        <input id="onboarding-handle-{i}" class="bx--text-input" autocomplete="off" autocapitalize="none" maxlength={MAX_LENGTH.handle} placeholder={handleHint($_, profile.network)} bind:value={profile.handle} />
+                    </div>
+                    <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm remove" onclick={() => profiles.splice(i, 1)}>{$_('form.removeEntry.profile', { n: i + 1 })}</button>
+                    {#if profile.handle.trim() !== '' && profile.network !== 'other' && !profileLink({ network: profile.network, handle: profile.handle })}
+                        <p class="hint" role="status">{$_('form.notALink', { network: $_(`card.networks.${profile.network}`) })}</p>
+                    {/if}
+                </div>
+            {/each}
+            <!-- a profile may be added several times (#183): one at a time -->
+            {#if profiles.length < MAX_ENTRIES}
+                <div class="more">
+                    <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={addProfile}>{$_('form.more.profile')}</button>
+                </div>
+            {/if}
+        {:else if step === 'address'}
+            <h4 id="onboarding-step-title">{$_('onboarding.wizard.address.title')}</h4>
+            <p class="lead">{$_('onboarding.wizard.address.lead')}</p>
             <div class="names">
                 <div>
                     <label class="bx--label" for="onboarding-street">{$_('onboarding.street')}</label>
@@ -328,60 +406,65 @@
                     <input id="onboarding-country" class="bx--text-input" autocomplete="country-name" placeholder={$_('onboarding.countryPlaceholder')} bind:value={card.countryRegion} />
                 </div>
             </div>
+        {:else}
+            <h4 id="onboarding-step-title" tabindex="-1">{inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}</h4>
+            {#if preview}
+                <p class="lead">{$_('onboarding.wizard.save.lead')}</p>
+                <div class="preview"><BusinessCard card={preview} testid="onboarding-preview" /></div>
+            {:else}
+                <p class="lead" role="status" data-testid="onboarding-nothing-yet">{$_('onboarding.wizard.save.nothingYet')}</p>
+            {/if}
+            <!-- the terms of use, before the card is saved (lib/legal/) -->
+            <AcceptTerms testid="onboarding-accept-terms" />
+            {#if linkChecked}
+                <div class="buttons">
+                    {#if twoWay}
+                        <button type="button" class="bx--btn bx--btn--primary" disabled={!canSave} onclick={() => save('share')}>
+                            {inviterName ? $_('onboarding.saveAndShare', { name: inviterName }) : $_('onboarding.saveAndShareNameless')}
+                        </button>
+                        <button type="button" class="bx--btn bx--btn--secondary" disabled={!canSave} onclick={() => save('only')}>{$_('onboarding.saveOnly')}</button>
+                    {:else}
+                        <button type="button" class="bx--btn bx--btn--primary" disabled={!canSave} onclick={() => save('save')}>{$_('onboarding.save')}</button>
+                    {/if}
+                </div>
+            {/if}
+            {#if savingAs}
+                <div class="saving" role="status" data-testid="onboarding-saving">
+                    <InlineLoading description={$_(savingAs === 'share' ? 'onboarding.savingAndSharing' : 'onboarding.saving')} />
+                </div>
+            {/if}
+            {#if problem}<p class="problem" role="alert">{problem()}</p>{/if}
         {/if}
-        {#each profiles as profile, i (i)}
-            <!-- a messenger or a network, and the name or number there (#183) -->
-            <div class="profile" data-testid="onboarding-profile">
-                <div>
-                    <label class="bx--label" for="onboarding-network-{i}">{$_('form.networkOf', { n: i + 1 })}</label>
-                    <select id="onboarding-network-{i}" class="bx--select-input" bind:value={profile.network}>
-                        {#each PROFILE_NETWORKS as network (network)}<option value={network}>{$_(`card.networks.${network}`)}</option>{/each}
-                    </select>
-                </div>
-                <div>
-                    <label class="bx--label" for="onboarding-handle-{i}">{$_('form.entryOf.profile', { n: i + 1 })}</label>
-                    <input id="onboarding-handle-{i}" class="bx--text-input" autocomplete="off" autocapitalize="none" maxlength={MAX_LENGTH.handle} placeholder={handleHint($_, profile.network)} bind:value={profile.handle} />
-                </div>
-                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm remove" onclick={() => profiles.splice(i, 1)}>{$_('form.removeEntry.profile', { n: i + 1 })}</button>
-                {#if profile.handle.trim() !== '' && profile.network !== 'other' && !profileLink({ network: profile.network, handle: profile.handle })}
-                    <p class="hint" role="status">{$_('form.notALink', { network: $_(`card.networks.${profile.network}`) })}</p>
+        </div>
+        {/key}
+
+        <!-- on: the next step; enough: straight to saving; back -->
+        <div class="buttons way">
+            {#if step !== 'save'}
+                <button type="submit" class="bx--btn bx--btn--primary" data-testid="onboarding-next">{$_('onboarding.wizard.next')}</button>
+                {#if filledIn && step !== 'address'}
+                    <button type="button" class="bx--btn bx--btn--tertiary" onclick={() => go('save')} data-testid="onboarding-enough">{$_('onboarding.wizard.enough')}</button>
                 {/if}
-            </div>
-        {/each}
-        <!-- what the stand does not need: behind a button each (#109); a profile may be added several times (#183) -->
-        <div class="more">
-            {#if !showPhone}
-                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => { touched = true; showPhone = true }}>{$_('onboarding.addPhone')}</button>
             {/if}
-            {#if profiles.length < MAX_ENTRIES}
-                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={addProfile}>{$_('form.more.profile')}</button>
-            {/if}
-            {#if !showAddress}
-                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => { touched = true; showAddress = true }}>{$_('onboarding.addAddress')}</button>
+            {#if stepIndex > 0}
+                <button type="button" class="bx--btn bx--btn--ghost" onclick={back} data-testid="onboarding-back">{$_('onboarding.wizard.back')}</button>
             {/if}
         </div>
-
-        <!-- the terms of use, before the card is saved (lib/legal/) -->
-        <AcceptTerms testid="onboarding-accept-terms" />
-        {#if linkChecked}
-            <div class="buttons">
-                {#if twoWay}
-                    <button type="button" class="bx--btn bx--btn--primary" disabled={!canSave} onclick={() => save('share')}>
-                        {inviterName ? $_('onboarding.saveAndShare', { name: inviterName }) : $_('onboarding.saveAndShareNameless')}
-                    </button>
-                    <button type="button" class="bx--btn bx--btn--secondary" disabled={!canSave} onclick={() => save('only')}>{$_('onboarding.saveOnly')}</button>
-                {:else}
-                    <button type="button" class="bx--btn bx--btn--primary" disabled={!canSave} onclick={() => save('save')}>{$_('onboarding.save')}</button>
-                {/if}
-            </div>
-        {/if}
-        {#if savingAs}
-            <div class="saving" role="status" data-testid="onboarding-saving">
-                <InlineLoading description={$_(savingAs === 'share' ? 'onboarding.savingAndSharing' : 'onboarding.saving')} />
-            </div>
-        {/if}
-        {#if problem}<p class="problem" role="alert">{problem()}</p>{/if}
     </form>
+    {:else}
+        <!-- their own card: asked for gently, once they want to; meanwhile, when the inviter's takes long -->
+        <div class="your-turn" data-testid="onboarding-your-turn">
+            {#if inviterCard}
+                <p>{inviterName ? $_('onboarding.wizard.yourTurn', { name: inviterName }) : $_('onboarding.wizard.yourTurnNameless')}</p>
+                <button type="button" class="bx--btn bx--btn--primary" onclick={() => go(step, { byPerson: false })} data-testid="onboarding-start-form">
+                    {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
+                </button>
+            {:else}
+                <p>{$_('onboarding.wizard.meanwhile')}</p>
+                <button type="button" class="bx--btn bx--btn--tertiary" onclick={() => go(step, { byPerson: false })} data-testid="onboarding-start-form">{$_('onboarding.wizard.fillMine')}</button>
+            {/if}
+        </div>
+    {/if}
 
     {#if temporary}
         <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm sign-in" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signIn')}</button>
@@ -392,9 +475,15 @@
 
 {#if viewing && inviterCard}
     <!-- opened by itself as the card arrives: no full screen over the form (CardViewer `tapped`) -->
-    <CardViewer card={inviterCard} vcard={vCardExtraOf(inviterCard, { peer: inviterPeer, language: $language, tr: $_ })} onclose={closeViewer} tapped={viewerOpened}>
+    <!-- no vCard here: a copy for the phone's own address book is offered on the contact's page (#146) -->
+    <CardViewer card={inviterCard} saveable={false} onclose={closeViewer} tapped={viewerOpened}>
         {#snippet actions(close)}
             <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-to-form">
+                {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
+            </button>
+        {/snippet}
+        {#snippet cta(close)}
+            <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-next">
                 {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
             </button>
         {/snippet}
@@ -417,68 +506,6 @@
             padding-inline: 1rem;
         }
     }
-    .arriving {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-    .arriving :global(.bx--inline-loading) {
-        width: auto;
-        flex: none;
-    }
-    /* a status line, not a title: it gives way to the inviter's card */
-    .arriving h3 {
-        font-size: 1.25rem;
-        line-height: 1.4;
-    }
-    .reach {
-        margin-top: 0.25rem;
-        color: var(--cds-text-secondary);
-        font-size: 0.875rem;
-    }
-    /* where it waits: quiet, under the line, as long as it waits */
-    .stall {
-        padding: 0.75rem 1rem;
-        border-left: 3px solid var(--cds-support-warning, #f1c21b);
-        background: var(--cds-layer-01, var(--cds-ui-01, #262626));
-        font-size: 0.875rem;
-    }
-    .stall-title {
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-    }
-    .stall ol {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: grid;
-        gap: 0.25rem;
-    }
-    .stall li {
-        display: flex;
-        gap: 0.5rem;
-        color: var(--cds-text-secondary);
-    }
-    .stall li.done .mark {
-        color: var(--cds-support-success, #42be65);
-    }
-    .stall li.stuck {
-        color: var(--cds-text-primary);
-        font-weight: 600;
-    }
-    .mark {
-        flex: none;
-        width: 1rem;
-        text-align: center;
-    }
-    .since {
-        font-weight: 400;
-        color: var(--cds-text-secondary);
-    }
-    .stall-hint {
-        margin-top: 0.5rem;
-        color: var(--cds-text-secondary);
-    }
     .business-card {
         align-self: flex-start;
         width: 100%;
@@ -492,6 +519,135 @@
         display: flex;
         align-items: center;
         gap: 1rem;
+        animation: arrive 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .business-card {
+        animation: arrive 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    @keyframes arrive {
+        from {
+            opacity: 0;
+            transform: translateY(0.5rem) scale(0.98);
+        }
+    }
+    /* beside the form: their card small, the line about it in the size of text */
+    .inviter.beside .business-card {
+        flex: none;
+        width: auto;
+        max-width: 40%;
+    }
+    .inviter.beside .business-card :global(img) {
+        max-width: 100%;
+        height: auto;
+    }
+    .inviter.beside h3 {
+        font-size: 1rem;
+        line-height: 1.4;
+        color: var(--cds-text-secondary);
+    }
+    /* their own card, asked for: a quiet panel under the inviter's */
+    .your-turn {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        padding: 1rem;
+        background: var(--cds-layer-01, var(--cds-ui-01, #f4f4f4));
+    }
+    /* the steps of the form: numbers in a row, the one the person is at with its name */
+    .progress {
+        display: flex;
+        gap: 0.25rem;
+        margin: 0 0 0.5rem;
+        padding: 0;
+        list-style: none;
+    }
+    .progress li {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+    .progress button {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 2.75rem;
+        padding: 0 0.5rem 0 0;
+        border: 0;
+        background: none;
+        color: var(--cds-text-secondary);
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .progress .number {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        transition:
+            background-color 200ms ease,
+            color 200ms ease;
+    }
+    .progress button.done .number {
+        border-color: var(--cds-support-success, #24a148);
+        background: var(--cds-support-success, #24a148);
+        color: #fff;
+    }
+    .progress button.current {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+    }
+    .progress button.current .number {
+        border-color: var(--cds-interactive-01, #0f62fe);
+        background: var(--cds-interactive-01, #0f62fe);
+        color: #fff;
+    }
+    .progress button:focus-visible {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 2px;
+    }
+    /* a phone: only the step the person is at says its name; the others keep theirs for a screen reader */
+    @media (max-width: 41.98rem) {
+        .progress button:not(.current) .short {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+    }
+    /* a step coming in */
+    .panel {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        animation: step-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    .panel h4:focus {
+        outline: none;
+    }
+    .lead {
+        color: var(--cds-text-secondary);
+        margin-bottom: 0.5rem;
+    }
+    .preview {
+        max-width: 26rem;
+    }
+    @keyframes step-in {
+        from {
+            opacity: 0;
+            transform: translateX(1rem);
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .inviter,
+        .business-card,
+        .panel {
+            animation: none;
+        }
     }
     /* the switch at the end of the line */
     .inviter h3 {

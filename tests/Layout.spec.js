@@ -143,6 +143,8 @@ test('a touch screen: fields have 16 px text, so iOS Safari does not zoom into t
 		await page.goto(
 			'./#/onboarding/did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK?onBoardingToken=none'
 		);
+		// the form opens when asked for: "Fill in my card", while the inviter's is on its way
+		await page.getByTestId('onboarding-start-form').click();
 		const email = page.locator('#onboarding-email');
 		await expect(email).toBeVisible();
 		const fontSize = await email.evaluate((input) => parseFloat(getComputedStyle(input).fontSize));

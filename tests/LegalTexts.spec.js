@@ -1,4 +1,5 @@
 import { test, expect, withoutTerms } from './helpers/policy.js';
+import { onboardingStep } from './helpers/onboarding.js';
 import { addVirtualAuthenticator, createAddressBook, recordCeremonies } from './helpers/passkeys.js';
 
 // The terms of use, the privacy policy and the imprint (src/lib/legal/):
@@ -75,6 +76,8 @@ test('an invitation asks for the terms before the card is saved', async ({ brows
 	try {
 		const page = await context.newPage();
 		await page.goto(`${process.env.PAGE_URL}#/onboarding/did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK?onBoardingToken=none`);
+		// the terms are asked for where the card is saved: the last step of the form
+		await onboardingStep(page, 'save');
 		const accept = page.getByTestId('onboarding-accept-terms');
 		await expect(accept).toContainText('I accept the Terms of use.');
 		await page.getByTestId('onboarding-accept-terms-box').check();

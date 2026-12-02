@@ -544,7 +544,6 @@ export default {
 	onboarding: {
 		shared: 'Kontaktdaten wurden mit dir geteilt',
 		added: '{name} ist jetzt in deinem Adressbuch',
-		yourDetails: 'Deine Kontaktdaten',
 		email: 'E-Mail',
 		emailPlaceholder: 'E-Mail eingeben …',
 		firstName: 'Vorname',
@@ -559,15 +558,12 @@ export default {
 		cityPlaceholder: 'Ort eingeben …',
 		country: 'Land',
 		countryPlaceholder: 'Land eingeben …',
-		addAddress: 'Adresse hinzufügen',
-		addPhone: 'Telefon hinzufügen',
 		phone: 'Telefon',
 		phonePlaceholder: 'Telefonnummer',
 		saveAndShare: 'Speichern und mit {name} teilen',
 		saveAndShareNameless: 'Speichern und teilen',
 		onTheWay: 'Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …',
 		net: {
-			startTyping: 'Sie wird angefragt, sobald du mit dem Formular beginnst.',
 			connecting: 'Verbinde mit dem Netz …',
 			noRelay: 'Suche ein Relay …',
 			asking: { one: 'Mit {count} Relay verbunden. Frage das andere Telefon an …', other: 'Mit {count} Relays verbunden. Frage das andere Telefon an …' },
@@ -577,19 +573,40 @@ export default {
 				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?'
 			}
 		},
-		// wo ein Einladungslink wartet, nach 20 s ohne Fortschritt (onboarding-steps.js)
+		// die eigene Karte, in Schritten (OnBoarding.svelte)
+		wizard: {
+			steps: 'Die Schritte deiner Karte',
+			next: 'Weiter',
+			back: 'Zurück',
+			enough: 'Das reicht: speichern',
+			yourTurn: 'Magst du {name} deine Kontaktdaten zurückgeben? Ein paar kurze Schritte, so viel du willst.',
+			yourTurnNameless: 'Magst du deine Kontaktdaten zurückgeben? Ein paar kurze Schritte, so viel du willst.',
+			meanwhile: 'Das kann einen Moment dauern. Du kannst inzwischen deine eigene Karte ausfüllen.',
+			fillMine: 'Meine Karte ausfüllen',
+			name: { short: 'Name', title: 'Wer bist du?', lead: 'Alles ist freiwillig: Ein Name oder eine E-Mail genügt.' },
+			contact: { short: 'Kontakt', title: 'Wie erreicht man dich?', lead: 'Ein Telefon, ein Messenger oder ein Profil, wenn du magst.' },
+			address: { short: 'Adresse', title: 'Eine Adresse dazu?', lead: 'Zum Beispiel die geschäftliche. Du kannst sie auch weglassen.' },
+			save: {
+				short: 'Fertig',
+				lead: 'Das kommt an. Du kannst es jederzeit ändern, und die Änderung kommt von selbst an.',
+				nothingYet: 'Auf deiner Karte steht noch nichts: Ein Name, eine E-Mail, ein Telefon oder ein Profil macht sie zur Karte.'
+			}
+		},
+		// die Schritte, die die Karte der einladenden Person nimmt, und wo sie nach 20 s wartet (onboarding-steps.js)
 		stall: {
-			title: 'Wo es gerade wartet',
+			title: 'Die Schritte, die die Visitenkarte nimmt',
 			identity: 'Das Adressbuch auf diesem Handy',
 			node: 'Dieses Handy tritt dem Netz bei',
 			relay: 'Ein Relay wird erreicht',
 			request: 'Das andere Telefon bekommt die Anfrage',
+			card: 'Die Visitenkarte kommt an',
 			since: '(seit {time})',
 			hint: {
 				identity: 'Bleibt es hier stehen: Lade die Seite neu, oder öffne den Link direkt in Safari oder Chrome statt in einer anderen App.',
 				node: 'Bleibt es hier stehen: Lade die Seite neu, oder öffne den Link direkt in Safari oder Chrome statt in einer anderen App.',
 				relay: 'Die Relays werden wie eine Webseite erreicht, über Port 443. Antwortet keines, versuche ein anderes Netz: WLAN statt Mobilfunk oder umgekehrt. Auf dem iPhone können Private Relay oder „IP-Adressen-Tracking begrenzen“ im Weg sein.',
-				request: 'Die Anfrage geht über das Relay zum anderen Telefon. Dort muss deContact offen sein, mit dem QR-Code auf dem Bildschirm.'
+				request: 'Die Anfrage geht über das Relay zum anderen Telefon. Dort muss deContact offen sein, mit dem QR-Code auf dem Bildschirm.',
+				card: 'Das andere Telefon hat die Anfrage und schreibt seine Visitenkarte. Bleibt es hier stehen: Dort muss deContact offen bleiben, bis die Karte durch ist.'
 			}
 		},
 		inviter: 'Die Person, die dich eingeladen hat',
@@ -682,6 +699,8 @@ export default {
 	},
 	// der Passkey nach dem Austausch (#97): bis dahin eine vorläufige Identität
 	secure: {
+		// wo man nach der Einladung steht: Karte gespeichert, Passkey, Installieren (SecureOffer.svelte)
+		way: { label: 'Deine nächsten Schritte', saved: 'Karte gespeichert', secure: 'Mit Passkey sichern', install: 'App installieren' },
 		title: {
 			one: 'Diesen Kontakt behalten?',
 			other: 'Diese Kontakte behalten?'
@@ -863,7 +882,9 @@ export default {
 		languages: 'Sprachen dieser Karte',
 		defaultLanguage: 'Wie geschrieben',
 		yourCardFor: 'Deine Karte für {name}',
-		yourCard: 'Deine Karte'
+		yourCard: 'Deine Karte',
+		// unter der Karte, mit dem Weg weiter (CardViewer.svelte cta)
+		tapForMore: 'Tippe auf die Karte für mehr'
 	},
 	// die App installieren (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {
