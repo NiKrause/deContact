@@ -369,9 +369,11 @@
             height: calc(100dvh - 11rem);
         }
     }
+    /* the room under the waiting lines, if any: they do not cover the card */
     .stage {
-        position: absolute;
-        inset: 0;
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
         display: grid;
         place-items: center;
         overflow: hidden;
@@ -386,13 +388,18 @@
         box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.35);
     }
     /* a phone held the other way than the card's only format: the card turned to fill it */
+    /* out of the grid's flow and centred by hand: wider than the room before it is turned, the
+       image would widen the grid's column and sit to the right of the middle, half off the screen */
     .stage.turned img {
+        position: absolute;
+        left: 50%;
+        top: 50%;
         width: min(100cqh, 100cqw * var(--ratio));
-        transform: rotate(90deg);
+        transform: translate(-50%, -50%) rotate(90deg);
     }
     .with-card .waiting {
-        position: relative;
-        z-index: 1;
+        order: -1;
+        flex: none;
         align-self: flex-start;
         margin: 0;
         padding: 0.5rem 0.75rem;

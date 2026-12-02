@@ -49,6 +49,8 @@ test('on an iPhone, installing comes after securing, once a relay holds the addr
 			await step.getByRole('button', { name: 'Install deContact' }).click();
 			const guide = step.getByTestId('secure-install-offer-guide');
 			await expect(guide).toContainText('Add to Home Screen');
+			// Safari 18 (asIphone): Share is in the bar; from Safari 26 it is in a menu (install.spec.js)
+			await expect(guide).toContainText('Share (the square with the arrow) in the bar');
 			await expect(guide).toContainText(/Open it with the passkey “deContact · Bob Stromwerk · [^”]+”/);
 			await step.getByRole('button', { name: 'Not now' }).click();
 			await expect(step).toHaveCount(0);
