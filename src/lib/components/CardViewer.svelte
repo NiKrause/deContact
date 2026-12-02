@@ -32,8 +32,11 @@
     /**
      * @type {{ card: any, onclose: () => void, vcard?: { link?: string, note?: string },
      *   actions?: import('svelte').Snippet<[() => void]>, cta?: import('svelte').Snippet<[() => void]>,
-     *   testid?: string, tapped?: boolean }}
+     *   testid?: string, tapped?: boolean, saveable?: boolean }}
      *   vcard: the way back into deContact for the vCard (VCardButton.svelte);
+     *   saveable: whether the sheet offers the vCard. Not in an invitation: there the person
+     *   came for the card itself, and a copy for the phone's address book is offered later, on
+     *   the contact's page;
      *   actions: more buttons for the sheet, given a function that closes the view;
      *   cta: the one thing to do next, under the card, given the same function. It comes in by
      *   itself a moment after the card, so somebody here for the first time sees a way on
@@ -43,7 +46,7 @@
      *   arrives, OnBoarding.svelte) asks for no full screen: it would take the screen from
      *   whatever the person is doing, the form they type in
      */
-    let { card, onclose, vcard = {}, actions, cta, testid = "card-viewer", tapped = true } = $props();
+    let { card, onclose, vcard = {}, actions, cta, testid = "card-viewer", tapped = true, saveable = true } = $props();
 
     const measure = canvasMeasure();
     /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
@@ -192,9 +195,11 @@
                 <button type="button" class="bx--btn bx--btn--secondary" disabled={working} onclick={share} data-testid="{testid}-share">
                     {$_("viewer.share")}<Share class="bx--btn__icon" size={16} />
                 </button>
-                <button type="button" class="bx--btn bx--btn--tertiary" disabled={working} onclick={saveVCard} data-testid="{testid}-vcard">
-                    {$_("vcard.save")}<Download class="bx--btn__icon" size={16} />
-                </button>
+                {#if saveable}
+                    <button type="button" class="bx--btn bx--btn--tertiary" disabled={working} onclick={saveVCard} data-testid="{testid}-vcard">
+                        {$_("vcard.save")}<Download class="bx--btn__icon" size={16} />
+                    </button>
+                {/if}
                 <button type="button" class="bx--btn bx--btn--ghost" onclick={close}>{$_("viewer.close")}</button>
             </div>
         </div>

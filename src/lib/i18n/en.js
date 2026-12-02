@@ -925,7 +925,7 @@ export default {
 		yourCardFor: 'Your card for {name}',
 		yourCard: 'Your card',
 		// under the card, with the way on (CardViewer.svelte cta)
-		tapForMore: 'Tap the card to save or share it'
+		tapForMore: 'Tap the card for more'
 	},
 	// installing the app (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

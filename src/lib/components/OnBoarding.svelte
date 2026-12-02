@@ -41,16 +41,14 @@
     import ContactPhoto from './ContactPhoto.svelte'
     import CardViewSwitch from './CardViewSwitch.svelte'
     import { cardView } from '#lib/card/card-view.js'
-    import VCardButton from './VCardButton.svelte'
     import BusinessCard from './BusinessCard.svelte'
     import CardViewer from './CardViewer.svelte'
-    import { vCardExtraOf } from '#lib/card/vcard-link.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
     import CardArriving from './CardArriving.svelte'
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
-    import { _, t, language } from '#lib/i18n/index.js'
+    import { _, t } from '#lib/i18n/index.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
     const inviter = ($did ?? '').trim()
@@ -317,8 +315,6 @@
                     <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
                 </button>
             {/if}
-            <!-- a copy for the phone's own address book, with the way back here (#146) -->
-            <VCardButton card={inviterCard} peer={inviterPeer} label={$_('vcard.save')} testid="save-inviter-vcard" />
         {/if}
     {:else}
         <!-- until their card is here, their name is not known: the line says whose card it is, without the DID -->
@@ -479,7 +475,8 @@
 
 {#if viewing && inviterCard}
     <!-- opened by itself as the card arrives: no full screen over the form (CardViewer `tapped`) -->
-    <CardViewer card={inviterCard} vcard={vCardExtraOf(inviterCard, { peer: inviterPeer, language: $language, tr: $_ })} onclose={closeViewer} tapped={viewerOpened}>
+    <!-- no vCard here: a copy for the phone's own address book is offered on the contact's page (#146) -->
+    <CardViewer card={inviterCard} saveable={false} onclose={closeViewer} tapped={viewerOpened}>
         {#snippet actions(close)}
             <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-to-form">
                 {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}

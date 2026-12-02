@@ -884,7 +884,7 @@ export default {
 		yourCardFor: 'Deine Karte für {name}',
 		yourCard: 'Deine Karte',
 		// unter der Karte, mit dem Weg weiter (CardViewer.svelte cta)
-		tapForMore: 'Tippe auf die Karte, um sie zu speichern oder zu teilen'
+		tapForMore: 'Tippe auf die Karte für mehr'
 	},
 	// die App installieren (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {
