@@ -143,7 +143,7 @@ test('a job title, a second language and another business card', async ({ browse
 			const { page } = alice;
 			await openSettings(page, 'circles');
 			const settings = page.getByTestId('settings-circles');
-			await settings.getByTestId('circle-business-cards').getByLabel('Business card for Business').selectOption('le-space');
+			await settings.getByTestId('circle-business-cards').getByLabel('Business card for Business').selectOption({ label: 'Le Space' });
 			await settings.getByRole('button', { name: 'Save circles' }).click();
 			await expect(settings.getByRole('button', { name: 'Save circles' })).toHaveCount(0);
 			await openContact(page, people.bob.last);
