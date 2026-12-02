@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { newPerson, showDetails } from './helpers/passkeys.js';
-import { invitationLink, openLink } from './helpers/onboarding.js';
+import { invitationLink, openLink, onboardingStep } from './helpers/onboarding.js';
 
 // More than an email on the invitation form (#183): somebody who opens a link may give a
 // messenger or a network instead.
@@ -27,15 +27,20 @@ test('the invitation form takes a messenger instead of an email', async ({ brows
 
 		await test.step('with nothing filled in, Bob cannot save', async () => {
 			await expect(page.getByTestId('inviter-card')).toContainText(people.alice.first, { timeout: 120000 });
+			await onboardingStep(page, 'save');
 			await expect(share).toBeDisabled();
+			await expect(page.getByTestId('onboarding-nothing-yet')).toContainText('Nothing on your card yet');
 		});
 
 		await test.step('he adds Telegram, WhatsApp and Signal, and nothing else', async () => {
+			// the step after the name: a phone and profiles
+			await onboardingStep(page, 'contact');
 			const add = page.getByRole('button', { name: 'Add profile' });
 			await add.click();
 			await expect(page.getByLabel('Network of profile 1')).toHaveValue('telegram');
 			await page.getByLabel('Profile 1', { exact: true }).fill('@bob_stromwerk');
-			await expect(share).toBeEnabled();
+			// a profile is a card: "That's enough" offers to save now
+			await expect(page.getByTestId('onboarding-enough')).toBeVisible();
 			await add.click();
 			await expect(page.getByLabel('Network of profile 2')).toHaveValue('whatsapp');
 			await page.getByLabel('Profile 2', { exact: true }).fill('+49 170 0000000');
@@ -45,6 +50,8 @@ test('the invitation form takes a messenger instead of an email', async ({ brows
 			// no name there, so no link: said before it is saved
 			await expect(page.getByTestId('onboarding-profile').nth(2)).toContainText('Shown as text: this is not a Signal profile name.');
 			await expect(page.getByTestId('onboarding-profile').nth(0)).not.toContainText('Shown as text');
+			await page.getByTestId('onboarding-enough').click();
+			await expect(page.getByTestId('onboarding-preview')).toBeVisible();
 			await share.click({ timeout: 120000 });
 		});
 

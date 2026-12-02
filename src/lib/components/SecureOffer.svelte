@@ -11,6 +11,10 @@
      * have the vault record). Then, as the last step, it offers to install the app
      * (InstallApp.svelte): securing comes first, as on an iPhone the installed app starts
      * empty and opens with the passkey (#181).
+     *
+     * The banner shows where the person is on the way that began with the invitation: the
+     * card saved, then the passkey, then installing (where this browser can), so that each
+     * step reads as the next one and not as a new question.
      */
     import { keepRecoveryWords, draftRecoveryWords, secureWithPasskey, securedNow, session } from '#lib/identity/session.js'
     import { passkeyProblem } from '#lib/identity/passkeys.js'
@@ -46,6 +50,14 @@
     let installStep = $state(false)
     const ios = isIos()
     const installing = $derived(!inSettings && installStep && !temporary && installOffer({ installed: $installed, prompt: $installPrompt, ios, temporary, onRelay: true }) !== 'none')
+    /** whether this browser can install at all, once secured: then the way has a third step */
+    const canInstall = $derived(installOffer({ installed: $installed, prompt: $installPrompt, ios, temporary: false, onRelay: true }) !== 'none')
+    /** the way, for the banner: what is done, and the step the person is at */
+    const way = $derived([
+        { id: 'saved', done: true },
+        { id: 'secure', done: !temporary, current: temporary || safeguards },
+        ...(canInstall ? [{ id: 'install', done: false, current: installing }] : [])
+    ])
     function waysBackDone() {
         securedNow.set(false)
         installStep = true
@@ -97,12 +109,23 @@
     }
 </script>
 
+{#snippet path()}
+    <ol class="way" aria-label={$_('secure.way.label')} data-testid="secure-way">
+        {#each way as { id, done, current } (id)}
+            <li class:done class:current aria-current={current ? 'step' : undefined} data-testid="secure-way-{id}" data-done={done}>
+                <span class="mark" aria-hidden="true">{done ? '✓' : ''}</span>{$_(`secure.way.${id}`)}
+            </li>
+        {/each}
+    </ol>
+{/snippet}
+
 {#if offered}
     <section class="secure" class:banner={!inSettings} aria-labelledby="secure-title" data-testid={inSettings ? 'secure-settings' : 'secure-offer'}>
         {#if inSettings}
             <h4 id="secure-title">{$_('secure.settingsTitle')}</h4>
             <p class="hint">{$_('secure.settingsText')}</p>
         {:else}
+            {@render path()}
             <h4 id="secure-title">{$_('secure.title', { count: contacts })}</h4>
             <p>{$_('secure.text')}</p>
         {/if}
@@ -117,6 +140,7 @@
     </section>
 {:else if safeguards}
     <section class="secure banner" aria-labelledby="secured-title" data-testid="secure-safeguards">
+        {@render path()}
         <h4 id="secured-title">{$_('secure.securedTitle')}</h4>
         <p>{$_('secure.safeguards')}</p>
         {#if draft}
@@ -138,6 +162,7 @@
     </section>
 {:else if installing}
     <section class="secure banner" aria-labelledby="install-title" data-testid="secure-install">
+        {@render path()}
         <h4 id="install-title">{$_('secure.installTitle')}</h4>
         <InstallApp testid="secure-install-offer" />
         <div class="buttons">
@@ -164,6 +189,45 @@
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
+    }
+    /* the way: the card saved, the passkey, installing; the step the person is at stands out */
+    .way {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        margin: 0 0 0.25rem;
+        padding: 0;
+        list-style: none;
+        font-size: 0.75rem;
+        color: var(--cds-text-secondary);
+    }
+    .way li {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+    }
+    .way .mark {
+        display: grid;
+        place-items: center;
+        width: 1rem;
+        height: 1rem;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        font-size: 0.625rem;
+        line-height: 1;
+    }
+    .way li.done .mark {
+        border-color: var(--cds-support-success, #24a148);
+        background: var(--cds-support-success, #24a148);
+        color: #fff;
+    }
+    .way li.current {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+    }
+    .way li.current .mark {
+        border-color: var(--cds-interactive-01, #0f62fe);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--cds-interactive-01, #0f62fe) 30%, transparent);
     }
     .hint {
         opacity: 0.75;

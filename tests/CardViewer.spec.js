@@ -112,6 +112,8 @@ test('a business card on the whole screen, turning with the phone, with its shee
 		});
 
 		await test.step('"Your card for Alice": to his form, which he fills in and shares', async () => {
+			// the way on comes in under the card by itself; the sheet has it too
+			await expect(viewer().getByTestId('card-viewer-next')).toHaveText(`Your card for ${people.alice.first}`);
 			await viewer().getByTestId('card-viewer-card').click();
 			await viewer().getByTestId('card-viewer-to-form').click();
 			await expect(viewer()).toHaveCount(0);

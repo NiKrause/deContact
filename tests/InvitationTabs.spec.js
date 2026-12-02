@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { didOf, newPerson } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink, startOnTheForm } from './helpers/onboarding.js';
+import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // One invitation link opened twice in one browser (src/lib/identity/tab-handover.js): the
 // second tab takes over the temporary identity of the first, instead of making a second DID.
@@ -32,7 +32,7 @@ test('a link opened in a second tab goes on under the same temporary identity', 
 			second.on('console', (message) => lines.push(message.text()));
 			await second.goto(link);
 			await expect(second.getByTestId('onboarding')).toBeVisible();
-			await startOnTheForm(second);
+			// its identity starts by itself, as the page opens
 			expect(await didOf(second)).toBe(bob.did);
 			await expect.poll(() => lines.some((line) => line.includes('taken over from another tab'))).toBe(true);
 			await expect(bob.page.getByTestId('moved-to-other-tab')).toContainText('The invitation goes on in another tab');

@@ -31,14 +31,19 @@
 
     /**
      * @type {{ card: any, onclose: () => void, vcard?: { link?: string, note?: string },
-     *   actions?: import('svelte').Snippet<[() => void]>, testid?: string, tapped?: boolean }}
+     *   actions?: import('svelte').Snippet<[() => void]>, cta?: import('svelte').Snippet<[() => void]>,
+     *   testid?: string, tapped?: boolean }}
      *   vcard: the way back into deContact for the vCard (VCardButton.svelte);
      *   actions: more buttons for the sheet, given a function that closes the view;
+     *   cta: the one thing to do next, under the card, given the same function. It comes in by
+     *   itself a moment after the card, so somebody here for the first time sees a way on
+     *   without knowing that a tap brings the sheet (OnBoarding.svelte); it goes while the
+     *   sheet is up;
      *   tapped: opened by a tap. A view that opened by itself (the inviter's card as it
      *   arrives, OnBoarding.svelte) asks for no full screen: it would take the screen from
      *   whatever the person is doing, the form they type in
      */
-    let { card, onclose, vcard = {}, actions, testid = "card-viewer", tapped = true } = $props();
+    let { card, onclose, vcard = {}, actions, cta, testid = "card-viewer", tapped = true } = $props();
 
     const measure = canvasMeasure();
     /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
@@ -160,7 +165,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="viewer" role="dialog" aria-modal="true" aria-label={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")} data-testid={testid}>
+<div class="viewer" class:with-cta={Boolean(cta)} role="dialog" aria-modal="true" aria-label={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")} data-testid={testid}>
     <div class="stage" class:turned={view.turned} class:with-sheet={sheet} data-shown={view.shown} data-turned={view.turned}>
         <button type="button" class="card" bind:this={cardButton} onclick={() => (sheet = !sheet)}
                 aria-expanded={sheet} aria-label={$_(sheet ? "viewer.hideOptions" : "viewer.showOptions")} data-testid="{testid}-card">
@@ -194,6 +199,13 @@
             </div>
         </div>
     </div>
+    {#if cta}
+        <!-- outside the stage: upright at the bottom of the screen, also when the view is turned -->
+        <div class="cta" class:away={sheet} inert={sheet} data-testid="{testid}-cta">
+            {@render cta(close)}
+            <p>{$_("viewer.tapForMore")}</p>
+        </div>
+    {/if}
 </div>
 
 <style>
@@ -272,6 +284,53 @@
     .close:focus-visible {
         outline: 2px solid #fff;
     }
+    /* room under the card for the way on: at the bottom of the screen, which is the right end of a turned stage */
+    .with-cta .card {
+        padding-bottom: calc(4% + 5rem);
+    }
+    .with-cta .turned .card {
+        padding-bottom: 4%;
+        padding-right: calc(4% + 5rem);
+    }
+    /* the one thing to do next: under the card, in by itself a moment after it */
+    .cta {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: max(1.25rem, env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        /* beside it, where the view is turned, is the close button: the row itself takes no taps */
+        padding-inline: 4rem;
+        pointer-events: none;
+        animation: cta-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 1200ms both;
+        transition: opacity 200ms ease;
+    }
+    .cta :global(.bx--btn) {
+        pointer-events: auto;
+    }
+    .cta.away {
+        opacity: 0;
+    }
+    .cta :global(.bx--btn) {
+        margin: 0;
+        max-width: none;
+        box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.45);
+    }
+    .cta p {
+        margin: 0;
+        color: rgba(255, 255, 255, 0.75);
+        font-size: 0.75rem;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    }
+    @keyframes cta-in {
+        from {
+            opacity: 0;
+            transform: translateY(1rem);
+        }
+    }
     /* the sheet: from below, softly */
     .sheet {
         position: absolute;
@@ -329,6 +388,11 @@
     .actions :global(.bx--btn) {
         margin: 0;
     }
+    @keyframes cta-fade {
+        from {
+            opacity: 0;
+        }
+    }
     @keyframes appear {
         from {
             opacity: 0;
@@ -337,6 +401,9 @@
     @media (prefers-reduced-motion: reduce) {
         .viewer {
             animation-duration: 1ms;
+        }
+        .cta {
+            animation: cta-fade 200ms linear 1200ms both;
         }
         .sheet {
             transform: none;

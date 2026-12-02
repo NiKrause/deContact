@@ -111,9 +111,9 @@ export async function newBrowser(browser, settings) {
 }
 
 /**
- * Somebody new opens an invitation link (#97): the form at once, without a passkey. They
- * start on it, and their temporary identity starts; the passkey comes after the exchange
- * (`secure`). `settings`: as newPerson's.
+ * Somebody new opens an invitation link (#97): the inviter's card on its way at once, without
+ * a passkey and without a form. Their temporary identity starts as the page opens; the passkey
+ * comes after the exchange (`secure`). `settings`: as newPerson's.
  */
 export async function openLink(browser, link, settings) {
 	const person = await newBrowser(browser, settings);
@@ -121,14 +121,32 @@ export async function openLink(browser, link, settings) {
 	await page.goto(link);
 	await expect(page.getByTestId('onboarding')).toBeVisible();
 	await expect(page.getByTestId('sign-in-instead')).toBeVisible();
-	expect(await takeCeremonies(page), 'a passkey prompt before the form').toEqual([]);
-	await startOnTheForm(page);
+	expect(await takeCeremonies(page), 'a passkey prompt before the card').toEqual([]);
 	person.did = await didOf(page);
 	return person;
 }
 
-/** the person starts on the form (the email field): a temporary identity starts, and the inviter is asked */
+/**
+ * The person's own card in the onboarding: the form, opened if it is not ("Your card for
+ * Alice", or "Fill in my card" while hers is on its way), at the step named: 'name' (email,
+ * first and last name), 'contact' (phone and profiles), 'address' or 'save'.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {'name' | 'contact' | 'address' | 'save'} [step]
+ */
+export async function onboardingStep(page, step = 'name') {
+	const form = page.getByTestId('onboarding-form');
+	const start = page.getByTestId('onboarding-start-form');
+	await expect(form.or(start).first()).toBeVisible({ timeout: 30000 });
+	if (!(await form.isVisible())) await start.click();
+	await expect(form).toBeVisible();
+	if ((await form.getAttribute('data-step')) !== step) await page.getByTestId(`onboarding-to-${step}`).click();
+	await expect(form).toHaveAttribute('data-step', step);
+}
+
+/** the person starts on the form: its first step, the email field */
 export async function startOnTheForm(page) {
+	await onboardingStep(page, 'name');
 	await page.getByPlaceholder('Enter email...').focus();
 }
 
@@ -174,9 +192,12 @@ export const times = (person, text) => person.lines.filter((line) => line.includ
 
 /** the onboarding form: email first, the names, the address only on request */
 export async function fillOnboardingCard(page, { email, first, last }) {
+	await onboardingStep(page, 'name');
 	await page.getByPlaceholder('Enter email...').fill(email);
 	if (first) await page.getByPlaceholder('Enter firstname...').fill(first);
 	if (last) await page.getByPlaceholder('Enter lastname...').fill(last);
+	// "That's enough: save": the last step, with what the inviter gets and the choice
+	await onboardingStep(page, 'save');
 }
 
 /** the names in this browser's own address book, first name and last name */

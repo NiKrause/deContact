@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { fillOnboardingCard, invitationLink, openLink, onboardingStep } from './helpers/onboarding.js';
 
 // One person, one invitation link, two DIDs (src/lib/card/duplicates.js): the link opened a
 // second time, in another browser or tab, before a passkey secured the first identity.
@@ -135,8 +135,9 @@ async function joinThroughLink(browser, link, who, others, { phone } = {}) {
 	others.push(person);
 	await fillOnboardingCard(person.page, who);
 	if (phone) {
-		await person.page.getByRole('button', { name: 'Add phone' }).click();
+		await onboardingStep(person.page, 'contact');
 		await person.page.getByPlaceholder('Phone number').fill(phone);
+		await onboardingStep(person.page, 'save');
 	}
 	// "Save and share with Alice" once her card is there; a second DID gets it only after she answered
 	await person.page.getByRole('button', { name: /^Save and share/ }).click({ timeout: 120000 });
