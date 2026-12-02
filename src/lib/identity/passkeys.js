@@ -83,7 +83,11 @@ export async function discoverPasskeyPrf({ allow = [] } = {}) {
 
 /** what to tell the person when a passkey prompt failed, in the language on screen (#89) */
 export function passkeyProblem(error) {
-    if (error?.name === 'NotAllowedError') return t('passkeyProblem.cancelledOrTimedOut')
+    // the browser's refusal, also when the identity provider wrapped it in an error of its own
+    // (its English "Biometric authentication was cancelled or failed", its `cause` the browser's)
+    const browserError = error?.cause?.name ? error.cause : error
+    if (browserError?.name === 'NotAllowedError') return t('passkeyProblem.cancelledOrTimedOut')
+    if (browserError?.name === 'InvalidStateError') return t('passkeyProblem.alreadyThere')
     if (error?.name === 'PasskeyStepCancelled') return t('passkeyProblem.cancelled')
     if (error instanceof PrfUnavailableError || error?.code === 'PRF_UNAVAILABLE') return t('passkeyProblem.noPrf')
     switch (error?.code) {

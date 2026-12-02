@@ -704,7 +704,8 @@ export default {
 		signIn: 'Already have a deContact passkey? Sign in'
 	},
 	passkeyProblem: {
-		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',
+		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out. If it happens again: check that passkeys can be saved on this device (on an iPhone: Settings → Passwords, or iCloud Keychain), and open deContact in the browser itself rather than inside another app.',
+		alreadyThere: 'This device already has a passkey for this address book: use it to sign in.',
 		cancelled: 'Cancelled.',
 		noPrf:
 			'This passkey cannot derive a secret (no PRF support). Use another passkey, a password manager or a security key with PRF.',

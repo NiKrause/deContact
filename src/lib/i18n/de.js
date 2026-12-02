@@ -668,7 +668,8 @@ export default {
 		signIn: 'Du hast schon einen deContact-Passkey? Anmelden'
 	},
 	passkeyProblem: {
-		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen.',
+		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen. Passiert das wieder: Prüfe, ob dieses Gerät Passkeys speichern kann (auf dem iPhone: Einstellungen → Passwörter bzw. iCloud-Schlüsselbund), und öffne deContact im Browser selbst statt in einer anderen App.',
+		alreadyThere: 'Auf diesem Gerät gibt es schon einen Passkey für dieses Adressbuch: Melde dich damit an.',
 		cancelled: 'Abgebrochen.',
 		noPrf:
 			'Dieser Passkey kann kein Secret ableiten (keine PRF-Unterstützung). Nimm einen anderen Passkey, einen Passwortmanager oder einen Sicherheitsschlüssel mit PRF.',
