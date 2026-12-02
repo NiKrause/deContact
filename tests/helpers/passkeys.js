@@ -113,8 +113,8 @@ export async function createAddressBook(page, label = 'E2E') {
  *   tests/TwoRelays.spec.js, tests/RelaySearch.spec.js); setup: runs before the app loads, e.g.
  *   to answer in Aleph's place
  */
-export async function newPerson(browser, person, { webRTC = true, relays, setup } = {}) {
-	const context = await browser.newContext();
+export async function newPerson(browser, person, { webRTC = true, relays, setup, contextOptions } = {}) {
+	const context = await browser.newContext(contextOptions);
 	await browserSettings(context, { webRTC, relays });
 	if (setup) await setup(context);
 	const page = await context.newPage();

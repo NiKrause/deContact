@@ -154,6 +154,38 @@ test('a touch screen: fields have 16 px text, so iOS Safari does not zoom into t
 	}
 });
 
+test('the start screen on an upright phone: a landscape card is turned, in the middle and whole', async ({ browser }) => {
+	test.setTimeout(180000);
+	// a touch screen held upright: the card's only format is landscape, so it is laid on its side
+	const alice = await newPerson(
+		browser,
+		{ first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
+		{ contextOptions: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
+	);
+	const { page } = alice;
+	try {
+		await page.getByRole('link', { name: 'Exchange' }).click();
+		const stage = page.getByTestId('exchange-card-stage');
+		await expect(stage).toHaveAttribute('data-turned', 'true');
+		await page.waitForTimeout(300);
+		const room = await stage.boundingBox();
+		const box = await page.getByTestId('exchange-card').boundingBox();
+		// turned, it is taller than wide; inside the room, as tall or as wide as it, in its middle
+		expect(box.height).toBeGreaterThan(box.width);
+		expect(box.x).toBeGreaterThanOrEqual(room.x - 1);
+		expect(box.x + box.width).toBeLessThanOrEqual(room.x + room.width + 1);
+		expect(box.y).toBeGreaterThanOrEqual(room.y - 1);
+		expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
+		expect(Math.max(box.width / room.width, box.height / room.height)).toBeGreaterThan(0.97);
+		expect(Math.abs(box.x + box.width / 2 - (room.x + room.width / 2))).toBeLessThan(2);
+		expect(Math.abs(box.y + box.height / 2 - (room.y + room.height / 2))).toBeLessThan(2);
+		const width = await page.evaluate(() => document.documentElement.scrollWidth);
+		expect(width, 'nothing reaches past the screen').toBeLessThanOrEqual(390);
+	} finally {
+		await alice.close?.();
+	}
+});
+
 test('the start screen: our business card fills the room, the controls come in on the mouse and go again', async ({
 	browser
 }) => {

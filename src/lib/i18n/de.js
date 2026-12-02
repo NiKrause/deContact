@@ -838,7 +838,8 @@ export default {
 		wait: 'Dein Adressbuch ist unterwegs zu einem Relay. Die installierte App holt es von dort; installieren kannst du, sobald es angekommen ist.',
 		iosAfter: 'Die App auf dem Home-Bildschirm startet leer. Öffne sie mit dem Passkey „{passkey}“: Dein Adressbuch kommt aus dem Netzwerk zurück.',
 		iosAfterNameless: 'Die App auf dem Home-Bildschirm startet leer. Öffne sie mit dem Passkey, mit dem du dein Adressbuch gesichert hast: Es kommt aus dem Netzwerk zurück.',
-		ios: 'Tippe in Safari auf „Teilen“ (das Quadrat mit dem Pfeil) und dann auf „Zum Home-Bildschirm“.'
+		// neuere iOS-Versionen (26) haben „Teilen“ in einem Menü: der Knopf mit drei Strichen oder drei Punkten neben der Adresse
+		ios: 'Tippe in Safari auf „Teilen“: das Quadrat mit dem Pfeil, oder zuerst auf den Knopf mit drei Strichen oder drei Punkten neben der Adresse und dann auf „Teilen“. Scrolle in der Liste nach unten und tippe auf „Zum Home-Bildschirm“.'
 	},
 	// eine neue Version ist da, während die App läuft (#121, UpdateBanner.svelte)
 	update: {
