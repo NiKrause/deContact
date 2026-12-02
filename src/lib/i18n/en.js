@@ -591,6 +591,21 @@ export default {
 				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
 			}
 		},
+		// where an invitation link waits, after 20 s without a step (onboarding-steps.js)
+		stall: {
+			title: 'Where it waits',
+			identity: 'The address book on this phone',
+			node: 'This phone joins the network',
+			relay: 'A relay is reached',
+			request: 'The other phone gets the request',
+			since: '(since {time})',
+			hint: {
+				identity: 'If it stays here: reload the page, or open the link in Safari or Chrome itself rather than inside another app.',
+				node: 'If it stays here: reload the page, or open the link in Safari or Chrome itself rather than inside another app.',
+				relay: 'The relays are reached like a website, over port 443. If none answers, try another network: Wi-Fi instead of mobile data, or the other way round. On an iPhone, Private Relay or "Limit IP Address Tracking" may be in the way.',
+				request: 'The request goes through the relay to the other phone. deContact has to be open there, with the QR code on screen.'
+			}
+		},
 		inviter: 'The person who invited you',
 		saving: 'Saving your business card…',
 		savingAndSharing: 'Saving your business card and sending it…',

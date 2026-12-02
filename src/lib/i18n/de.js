@@ -556,6 +556,21 @@ export default {
 				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?'
 			}
 		},
+		// wo ein Einladungslink wartet, nach 20 s ohne Fortschritt (onboarding-steps.js)
+		stall: {
+			title: 'Wo es gerade wartet',
+			identity: 'Das Adressbuch auf diesem Handy',
+			node: 'Dieses Handy tritt dem Netz bei',
+			relay: 'Ein Relay wird erreicht',
+			request: 'Das andere Telefon bekommt die Anfrage',
+			since: '(seit {time})',
+			hint: {
+				identity: 'Bleibt es hier stehen: Lade die Seite neu, oder öffne den Link direkt in Safari oder Chrome statt in einer anderen App.',
+				node: 'Bleibt es hier stehen: Lade die Seite neu, oder öffne den Link direkt in Safari oder Chrome statt in einer anderen App.',
+				relay: 'Die Relays werden wie eine Webseite erreicht, über Port 443. Antwortet keines, versuche ein anderes Netz: WLAN statt Mobilfunk oder umgekehrt. Auf dem iPhone können Private Relay oder „IP-Adressen-Tracking begrenzen“ im Weg sein.',
+				request: 'Die Anfrage geht über das Relay zum anderen Telefon. Dort muss deContact offen sein, mit dem QR-Code auf dem Bildschirm.'
+			}
+		},
 		inviter: 'Die Person, die dich eingeladen hat',
 		saving: 'Deine Visitenkarte wird gespeichert …',
 		savingAndSharing: 'Deine Visitenkarte wird gespeichert und verschickt …',

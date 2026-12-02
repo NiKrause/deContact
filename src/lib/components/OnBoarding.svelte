@@ -34,9 +34,11 @@
     import CardViewer from './CardViewer.svelte'
     import { vCardExtraOf } from '#lib/card/vcard-link.js'
     import LanguageSwitch from './LanguageSwitch.svelte'
+    import RelaySearch from './RelaySearch.svelte'
+    import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
-    import { _, t, language } from '#lib/i18n/index.js'
+    import { _, t, language, formatTime } from '#lib/i18n/index.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
     const inviter = ($did ?? '').trim()
@@ -139,6 +141,29 @@
         if (delivery.delivered) return { key: 'onboarding.net.delivered' }
         return { key: 'onboarding.net.noAnswer', values: { count: delivery.tries } }
     })
+
+    /**
+     * Where it waits (onboarding-steps.js): once the step has not moved on for STALL_AFTER_MS,
+     * the steps are listed under the line, the one it waits at marked, with the relay search
+     * below. Not while the identity waits for the person to start on the form.
+     */
+    const steps = $derived(onboardingSteps({
+        me,
+        started: $networkState.started,
+        relays: $networkState.relays,
+        delivered: $invitationDelivery[inviter]?.delivered
+    }))
+    const stuck = $derived(steps.stuck)
+    let stalled = $state(false)
+    let stuckSince = $state(Date.now())
+    $effect(() => {
+        const waitingAt = stuck
+        stalled = false
+        stuckSince = Date.now()
+        if (!waitingAt || (waitingAt === 'identity' && $temporaryAhead)) return
+        const timer = setTimeout(() => (stalled = true), STALL_AFTER_MS)
+        return () => clearTimeout(timer)
+    })
     /** what is being done after a click on save: shown while it lasts @type {'share' | 'only' | 'save' | undefined} */
     let savingAs = $state()
     // a name, an email, a phone number or a profile: any one of them is a card (#183)
@@ -233,6 +258,26 @@
                 <p class="reach" role="status" data-testid="onboarding-reach">{$_(reach.key, reach.values)}</p>
             </div>
         </div>
+        {#if stalled}
+            <div class="stall" data-testid="onboarding-stall" data-stuck={stuck}>
+                <p class="stall-title">{$_('onboarding.stall.title')}</p>
+                <ol>
+                    {#each steps.steps as { step, done } (step)}
+                        <li class:done class:stuck={step === stuck} data-testid="onboarding-step-{step}" data-done={done}>
+                            <span class="mark" aria-hidden="true">{done ? '✓' : step === stuck ? '…' : '·'}</span>
+                            <span>
+                                {$_(`onboarding.stall.${step}`)}
+                                {#if step === stuck}<span class="since">{$_('onboarding.stall.since', { time: formatTime(stuckSince) })}</span>{/if}
+                            </span>
+                        </li>
+                    {/each}
+                </ol>
+                <p class="stall-hint">{$_(`onboarding.stall.hint.${stuck}`)}</p>
+                {#if stuck === 'relay' || stuck === 'request'}
+                    <RelaySearch />
+                {/if}
+            </div>
+        {/if}
     {/if}
 
     <form class="card" onsubmit={(event) => event.preventDefault()} onfocusin={engage} oninput={() => { touched = true; engage() }}>
@@ -382,6 +427,49 @@
         margin-top: 0.25rem;
         color: var(--cds-text-secondary);
         font-size: 0.875rem;
+    }
+    /* where it waits: quiet, under the line, as long as it waits */
+    .stall {
+        padding: 0.75rem 1rem;
+        border-left: 3px solid var(--cds-support-warning, #f1c21b);
+        background: var(--cds-layer-01, var(--cds-ui-01, #262626));
+        font-size: 0.875rem;
+    }
+    .stall-title {
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+    .stall ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 0.25rem;
+    }
+    .stall li {
+        display: flex;
+        gap: 0.5rem;
+        color: var(--cds-text-secondary);
+    }
+    .stall li.done .mark {
+        color: var(--cds-support-success, #42be65);
+    }
+    .stall li.stuck {
+        color: var(--cds-text-primary);
+        font-weight: 600;
+    }
+    .mark {
+        flex: none;
+        width: 1rem;
+        text-align: center;
+    }
+    .since {
+        font-weight: 400;
+        color: var(--cds-text-secondary);
+    }
+    .stall-hint {
+        margin-top: 0.5rem;
+        color: var(--cds-text-secondary);
     }
     .business-card {
         align-self: flex-start;
