@@ -25,7 +25,7 @@ const hersAtBob = (bob, did) =>
 	);
 
 test('a job title, a second language and another business card', async ({ browser }) => {
-	test.setTimeout(900000);
+	test.setTimeout(480000);
 	const alice = await newPerson(browser, people.alice);
 	let bob;
 	try {
