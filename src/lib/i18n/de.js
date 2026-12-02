@@ -668,11 +668,17 @@ export default {
 		signIn: 'Du hast schon einen deContact-Passkey? Anmelden'
 	},
 	passkeyProblem: {
-		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen. Passiert das wieder: Prüfe, ob dieses Gerät Passkeys speichern kann (auf dem iPhone: Einstellungen → Passwörter bzw. iCloud-Schlüsselbund), und öffne deContact im Browser selbst statt in einer anderen App.',
+		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen.',
+		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)
+		hintIos: 'Passiert das wieder: Prüfe unter Einstellungen → Passwörter, ob der iCloud-Schlüsselbund Passkeys speichern darf, und öffne deContact in Safari selbst statt in einer anderen App.',
+		hintAndroid: 'Passiert das wieder: Prüfe, ob das Handy eine Displaysperre hat und der Google Passwortmanager Passkeys speichern darf, und öffne deContact in Chrome selbst statt in einer anderen App.',
 		alreadyThere: 'Auf diesem Gerät gibt es schon einen Passkey für dieses Adressbuch: Melde dich damit an.',
 		cancelled: 'Abgebrochen.',
 		noPrf:
 			'Dieser Passkey kann kein Secret ableiten (keine PRF-Unterstützung). Nimm einen anderen Passkey, einen Passwortmanager oder einen Sicherheitsschlüssel mit PRF.',
+		// on an iPhone or iPad instead of noPrf (identity/passkeys.js passkeyProblem)
+		noPrfIos:
+			'Dieser Passkey kann kein Secret ableiten (keine PRF-Unterstützung). Auf dem iPhone und iPad geht das nur mit einem Passkey im iCloud-Schlüsselbund (ab iOS 18): Einen Sicherheitsschlüssel wie einen YubiKey kann deContact dort nicht nutzen, weil iOS ihm diese Abfrage nicht weitergibt.',
 		slotRemoved: 'Dieser Passkey wurde aus dem hier gespeicherten Adressbuch entfernt.',
 		locked: 'Dieser Schlüssel öffnet das Adressbuch nicht.',
 		slotExists: 'Dieser Passkey öffnet hier schon ein Adressbuch.',
