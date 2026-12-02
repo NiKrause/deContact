@@ -77,7 +77,7 @@
 		"@libp2p/websockets": "10.1.26",
 		"@multiformats/multiaddr": "13.0.3",
 		"@noble/curves": "2.4.0",
-		"@orbitdb/core": "4.0.0",
+		"@orbitdb/core": "4.0.2",
 		"bip39": "^3.1.0",
 		"blockstore-level": "4.0.1",
 		"carbon-icons-svelte": "^13.18.2",
@@ -93,6 +93,7 @@
 	},
 	"pnpm": {
 		"overrides": {
+			"@orbitdb/core": "4.0.2",
 			"react-native-webrtc": "-",
 			"axe-core": "4.14.0",
 			"@libp2p/gossipsub@<17.0.0": "17.2.2",
@@ -114,7 +115,7 @@
 			"ws@>=8.0.0 <8.21.0": "^8.21.0"
 		},
 		"patchedDependencies": {
-			"@orbitdb/core@4.0.0": "patches/@orbitdb__core@4.0.0.patch",
+			"@orbitdb/core@4.0.2": "patches/@orbitdb__core@4.0.2.patch",
 			"@le-space/orbitdb-identity-provider-webauthn-did@0.14.0": "patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch"
 		}
 	}
