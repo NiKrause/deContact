@@ -547,6 +547,10 @@ export default {
 		shareAndAsk: 'Share and ask for theirs',
 		onlyShare: 'Only share mine',
 		shareMine: 'Share mine',
+		// a request with a code of ours whose choice is known (AddressModal.svelte askedBack)
+		share: 'Share',
+		codeAskedBack: 'Your code asked for theirs as well: if you share, they can send you their business card.',
+		codeOnlyMine: 'Your code shares yours only: they get your business card, and are not asked for theirs.',
 		decline: 'Decline',
 		details: 'Details',
 		asked: 'Asked on {value}',

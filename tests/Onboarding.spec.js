@@ -133,8 +133,11 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 		await test.step('Carol opens the same link: Alice is asked, once', async () => {
 			carol = await openLink(browser, link);
 			await expect.poll(() => alice.saw(`rejected the invitation link of ${carol.did}: it was already used`), { timeout: 120000 }).toBe(true);
-			const send = alice.page.getByRole('button', { name: 'Share and ask for theirs' });
+			// her code asked for theirs already: Share, without asking that again
+			const send = alice.page.getByRole('button', { name: 'Share', exact: true });
 			await expect(send).toBeVisible({ timeout: 30000 });
+			await expect(alice.page.getByTestId('request-code-choice')).toContainText('Your code asked for theirs as well');
+			await expect(alice.page.getByRole('button', { name: 'Share and ask for theirs' })).toHaveCount(0);
 			await send.click();
 			await expect.poll(() => names(carol.page), { timeout: 90000, message: "Alice's card in Carol's book" }).toContain(fullName(people.alice));
 			// Alice's dialog asked back; on Carol's side that request waits for her choice

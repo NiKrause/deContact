@@ -8,6 +8,7 @@ import {
 	MAX_CLOCK_SKEW_MS,
 	ONBOARDING_TOKEN_TTL_MS,
 	REQUEST_ADDRESS,
+	codeChoiceOf,
 	createOnboardingToken,
 	createOnboardingTokenStore,
 	createReplayGuard,
@@ -370,6 +371,16 @@ describe('invitation link tokens', () => {
 			ok: false,
 			reason: 'has expired'
 		});
+	});
+
+	it('tells what the code chose, also once it expired, for our tokens only', async () => {
+		const both = await createOnboardingToken(alice.signer, { twoWay: true, now });
+		const only = await createOnboardingToken(alice.signer, { twoWay: false, now });
+		expect(await codeChoiceOf(both.text, { inviter: alice.did })).toBe(true);
+		expect(await codeChoiceOf(only.text, { inviter: alice.did })).toBe(false);
+		// somebody else's token, or none
+		expect(await codeChoiceOf(both.text, { inviter: carol.did })).toBeUndefined();
+		expect(await codeChoiceOf('not a token', { inviter: alice.did })).toBeUndefined();
 	});
 
 	it("rejects somebody else's token and changed tokens", async () => {

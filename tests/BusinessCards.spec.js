@@ -1,5 +1,5 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact, showCard } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showBusinessCard, showCard, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A job title, a second language and another business card (docs/business-card-templates.md,
@@ -62,9 +62,12 @@ test('a job title, a second language and another business card', async ({ browse
 			await expect(design.getByRole('radio', { name: /Bold/ })).toBeChecked();
 			await page.getByRole('button', { name: 'Update' }).click();
 
+			// the title under her name, on the profile side; then the business cards again
+			await showProfile(page);
 			await expect(page.getByTestId('my-card')).toContainText(
 				'Managing director · Wolkenfabrik GmbH · Musterstadt'
 			);
+			await showBusinessCard(page);
 			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
 			// her business card, rendered: an image the browser could draw, with her name in it
 			const card = page.getByTestId('my-business-card');

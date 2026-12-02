@@ -303,6 +303,23 @@ export async function verifyOnboardingToken(text, { inviter, now = Date.now() })
 }
 
 /**
+ * What we chose when we showed the code a token belongs to: whether its owner may share their
+ * card back (twoWay). Read from the token itself, signed by us, also once it has expired or
+ * when another of our devices issued it: the request dialog then does not ask again what the
+ * code already said (AddressModal.svelte). undefined for a token that is not ours.
+ *
+ * @param {string} text the token as the link carries it
+ * @param {{ inviter: string }} options inviter: our DID
+ * @returns {Promise<boolean | undefined>}
+ */
+export async function codeChoiceOf(text, { inviter }) {
+    const token = parseOnboardingToken(text)
+    if (!token) return undefined
+    if (!(await verifySignature(publicKeyFromDid(inviter), tokenBytes(inviter, token), token.sig))) return undefined
+    return Boolean(token.twoWay)
+}
+
+/**
  * The tokens this device issued, and who used them.
  *
  * @param {{ getItem: (key: string) => string | null, setItem: (key: string, value: string) => void }} storage e.g. localStorage

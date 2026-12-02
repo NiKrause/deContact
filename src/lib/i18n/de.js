@@ -513,6 +513,10 @@ export default {
 		shareAndAsk: 'Teilen und um ihre bitten',
 		onlyShare: 'Nur meine teilen',
 		shareMine: 'Meine teilen',
+		// eine Anfrage mit einem unserer Codes, dessen Wahl bekannt ist (AddressModal.svelte askedBack)
+		share: 'Teilen',
+		codeAskedBack: 'Dein Code hat auch nach ihren Kontaktdaten gefragt: Teilst du, können sie dir ihre Visitenkarte schicken.',
+		codeOnlyMine: 'Dein Code teilt nur deine: Sie bekommen deine Visitenkarte und werden nicht nach ihrer gefragt.',
 		decline: 'Ablehnen',
 		details: 'Details',
 		asked: 'Angefragt am {value}',
