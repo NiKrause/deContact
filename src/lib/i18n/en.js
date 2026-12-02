@@ -705,9 +705,16 @@ export default {
 	},
 	passkeyProblem: {
 		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',
+		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)
+		hintIos: 'If it happens again: check under Settings → Passwords that iCloud Keychain may keep passkeys, and open deContact in Safari itself rather than inside another app.',
+		hintAndroid: 'If it happens again: check that the phone has a screen lock and that Google Password Manager may keep passkeys, and open deContact in Chrome itself rather than inside another app.',
+		alreadyThere: 'This device already has a passkey for this address book: use it to sign in.',
 		cancelled: 'Cancelled.',
 		noPrf:
 			'This passkey cannot derive a secret (no PRF support). Use another passkey, a password manager or a security key with PRF.',
+		// on an iPhone or iPad instead of noPrf (identity/passkeys.js passkeyProblem)
+		noPrfIos:
+			'This passkey cannot derive a secret (no PRF support). On an iPhone or iPad only a passkey in iCloud Keychain can (iOS 18 or later): deContact cannot use a security key such as a YubiKey there, because iOS does not pass this request on to it.',
 		slotRemoved: 'This passkey was removed from the address book kept here.',
 		locked: 'This key does not open the address book.',
 		slotExists: 'This passkey already opens an address book here.',
