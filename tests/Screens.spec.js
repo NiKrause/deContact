@@ -13,7 +13,7 @@ import {
 	names,
 	strayPasskey
 } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { answerRequests, fillOnboardingCard, invitationLink, onboardingStep, openLink } from './helpers/onboarding.js';
 import { madeUpPortrait, usePhoto } from './helpers/portrait.js';
 import { qrVideo } from './helpers/qr-video.js';
 import { SCREENSHOTS, SCREENSHOT_SIZES, screenshotFile } from '../src/lib/web-manifest.js';
@@ -209,17 +209,26 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 		});
 
 		await test.step("the invitee's form: Bob opens Alice's invitation link", async () => {
-			bob = await openLink(browser, await invitationLink(page));
+			// Alice's phone answers a moment later: the picture shows her card on its way, its steps ticked off
+			const link = await invitationLink(page);
+			await answerRequests(page, false);
+			bob = await openLink(browser, link);
 			await bob.page.setViewportSize(size(CLICK_AT));
-			await shoot(bob.page, '08-invitee-form', "The invitee's form, as it opens");
+			await expect(bob.page.getByTestId('onboarding-step-relay')).toHaveAttribute('data-done', 'true', { timeout: 60000 });
+			await shoot(bob.page, '08-invitee-form', "The invitation as it opens: the inviter's card on its way");
+			await answerRequests(page, true);
 			await expect(bob.page.getByTestId('inviter-card')).toBeVisible({ timeout: 120000 });
 			// her photo and the line about her card, not under the fixed header at any width
-			await clearOfHeader(bob.page, bob.page.getByTestId('onboarding'), 'the invitee form');
+			await clearOfHeader(bob.page, bob.page.getByTestId('onboarding'), 'the invitation');
+			await shoot(bob.page, '09a-invitee-card-here', "The invitation: the inviter's card is here, the invitee's own is asked for");
 			await fillOnboardingCard(bob.page, people.bob);
+			await onboardingStep(bob.page, 'name');
+			await shoot(bob.page, '09b-invitee-step', "The invitee's own card, in steps: email and name");
+			await onboardingStep(bob.page, 'save');
 			await shoot(
 				bob.page,
 				'09-invitee-card-arrived',
-				"The invitee's form: the inviter's card arrived, the form filled in"
+				"The invitee's own card, the last step: what the inviter gets, and the choice"
 			);
 			await bob.page
 				.getByRole('button', { name: `Save and share with ${people.alice.first}` })
