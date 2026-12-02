@@ -43,8 +43,8 @@ import { sealedBook } from "../encryption/sealed-book.js";
 import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withWithheld } from "#lib/card/about.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
-import { CIRCLES_KEY, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
-import { cardForContact } from "#lib/card/business-cards.js";
+import { CIRCLES_KEY, businessCardOfContact, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
+import { cardForContact, withMainBusinessCard } from "#lib/card/business-cards.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
     REQUEST_ADDRESS,
@@ -71,6 +71,7 @@ import { devicesOf, withDevice } from "./devices.js";
 import { addressBookOwner } from "./book-owner.js";
 // localStorage, held in memory while the identity is temporary (#97)
 import { deviceStorage } from "#lib/identity/held-storage.js";
+import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
 import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
 
@@ -548,7 +549,7 @@ async function answerRequest(request) {
             })
             // the circle chosen for the code (#100) and the business card, before our card goes to them
             await circleForNewContact(sender, redeemed.circle)
-            await businessCardForNewContact(sender, redeemed.businessCard)
+            await businessCardForNewContact(sender, redeemed.businessCard, redeemed.circle)
             // two-way exchange (#86): the invitation they asked for, in case they share their card
             if (twoWay) await sendInvitation(sender, request.onBoardingToken)
             // the notice is "<name> has your business card" (ExchangeNotices.svelte), once per link
@@ -1045,7 +1046,7 @@ async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, 
     const data = { sharedAddress: _dbMyAddressBook.address, invitation: await invite(recipient) }
     const card = ownCard()
     const about = _aboutContact?.get(recipient)
-    const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), businessCard: about?.businessCard })
+    const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles) })
     const photo = await requestPhotoOf(from)
     return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, resentOf }, { now })
 }
@@ -1874,15 +1875,19 @@ async function circleForNewContact(did, circle) {
 }
 
 /**
- * The business card of somebody who opened our code (business-cards.js): the one chosen for it;
- * '' or none: the default card. One they already get stays.
+ * The business card of somebody who opened our code (business-cards.js): the one chosen for it.
+ * '' is our main card, kept only where their circle names another; none: their circle's, else
+ * the main one (circles.js businessCardOfContact). One they already get stays.
  *
  * @param {string} did
- * @param {string} [business card]
+ * @param {string} [businessCard]
+ * @param {string} [circle] the circle of the code
  */
-async function businessCardForNewContact(did, businessCard) {
+async function businessCardForNewContact(did, businessCard, circle) {
     const about = _aboutContact?.get(did)
-    if (about?.businessCard !== undefined || !businessCard) return
+    if (about?.businessCard !== undefined || typeof businessCard !== 'string') return
+    // '' is our main card: kept for them only where their circle would give another (circles.js)
+    if (businessCard === '' && !(_circles?.circles ?? []).find((it) => it.id === circle)?.businessCard) return
     await _dbMyAddressBook.put(withBusinessCard(about, did, businessCard))
     await getAddressRecords()
     console.log(`${did} gets our business card ${businessCard}`)
@@ -1940,6 +1945,36 @@ export async function setBusinessCard(did, businessCard) {
 }
 
 /**
+ * Another business card made our main one (business-cards.js withMainBusinessCard): who got the
+ * main card gets it from now on. Who had it chosen keeps it (now as the main card, ''); who had
+ * the main card chosen keeps that one (now another business card, under the name given). A
+ * circle that named it names none now, and this device shows it. Then our card goes into
+ * every book again (saveOwnCard).
+ *
+ * @param {string} id the business card
+ * @param {{ name?: string }} [options] name: what the former main card is called now (for us)
+ * @returns {Promise<boolean>} whether it was done
+ */
+export async function makeMainBusinessCard(id, { name } = {}) {
+    const me = _orbitdb?.identity?.id
+    const card = ownCard()
+    const swapped = card && withMainBusinessCard(card, id, { name })
+    if (!swapped) return false
+    for (const [did, about] of _aboutContact ?? new Map()) {
+        if (about?.businessCard === id) await _dbMyAddressBook.put(withBusinessCard(about, did, ''))
+        else if (about?.businessCard === '') await _dbMyAddressBook.put(withBusinessCard(about, did, swapped.previous))
+    }
+    if ((_circles?.circles ?? []).some((circle) => circle.businessCard === id)) {
+        const circles = { ..._circles, circles: _circles.circles.map(({ businessCard, ...circle }) => (businessCard === id ? circle : { ...circle, ...(businessCard ? { businessCard } : {}) })) }
+        await _dbMyAddressBook.put({ _id: CIRCLES_KEY, ...circlesOf(circles), changedAt: Date.now() })
+    }
+    if (activeBusinessCardOf(deviceStorage, me) === id) keepActiveBusinessCard(deviceStorage, me, '')
+    await saveOwnCard(swapped.card)
+    notify(t('notify.mainBusinessCard'))
+    return true
+}
+
+/**
  * Our card as we write it into the book of `bookOwner`: what their circle shows (#100), the
  * whole card without one.
  */
@@ -1948,7 +1983,7 @@ function cardFor(ownCard, invitation, bookOwner) {
     const about = _aboutContact?.get(bookOwner)
     // the business card chosen for them and what their circle shows; never our other business cards
     // eslint-disable-next-line no-unused-vars
-    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: about?.businessCard })
+    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles) })
     return { ...card, _id: contactKey(me), owner: me, invitation }
 }
 

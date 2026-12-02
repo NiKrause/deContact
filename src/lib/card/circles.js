@@ -15,6 +15,8 @@
  *   always there, so that the card can be recognised.
  * - A contact's circle is in our document about them (about.js), never in their card.
  *   Without one they see the whole card, as before circles.
+ * - A circle may name one of our other business cards (business-cards.js, `businessCard`): its
+ *   members get that one, unless one was chosen for them (businessCardOfContact).
  */
 import { cut } from './text.js'
 import { ADDRESS_LABELS, EMAIL_LABELS, NETWORKS, PHONE_LABELS, entriesOf, withEntries } from './entries.js'
@@ -83,7 +85,8 @@ export function circlesOf(doc) {
         if (!isRecord(circle) || !ID.test(circle.id) || circles.some((it) => it.id === circle.id)) continue
         const fields = CIRCLE_FIELDS.filter((field) => Array.isArray(circle.fields) && circle.fields.includes(field))
         const name = cut(circle.name, MAX_CIRCLE_NAME)
-        circles.push(name ? { id: circle.id, name, fields } : { id: circle.id, fields })
+        const businessCard = typeof circle.businessCard === 'string' && ID.test(circle.businessCard) ? circle.businessCard : undefined
+        circles.push({ id: circle.id, ...(name ? { name } : {}), fields, ...(businessCard ? { businessCard } : {}) })
     }
     if (circles.length < MIN_CIRCLES || circles.length > MAX_CIRCLES) return structuredClone(DEFAULT_CIRCLES)
     // '' is the whole card; so is a default that is gone (Settings moves the default along with the members)
@@ -108,6 +111,21 @@ export function hasCircle(circles, circleId) {
 export function fieldsOf(circles, circleId) {
     if (circleId === undefined || circleId === '') return undefined
     return (circles?.circles ?? []).find((circle) => circle.id === circleId)?.fields ?? NAME_ONLY
+}
+
+/**
+ * The business card a contact gets (business-cards.js): the one chosen for them ('' our main
+ * business card), else the one of their circle, else the main one. An id we no longer have
+ * makes the main card (cardForContact).
+ *
+ * @param {{ circle?: string, businessCard?: string } | undefined} about our document about them (about.js)
+ * @param {{ circles: { id: string, businessCard?: string }[] } | undefined} circles
+ * @returns {string} an id, or '' for the main business card
+ */
+export function businessCardOfContact(about, circles) {
+    if (typeof about?.businessCard === 'string') return about.businessCard
+    if (!about?.circle) return ''
+    return (circles?.circles ?? []).find((circle) => circle.id === about.circle)?.businessCard ?? ''
 }
 
 /** how many of our contacts are in `circleId` (about.js aboutContacts) */
@@ -240,6 +258,7 @@ export function changesOf(saved, draft) {
             continue
         }
         if ((old.name ?? '') !== (circle.name ?? '')) count++
+        if ((old.businessCard ?? '') !== (circle.businessCard ?? '')) count++
         count += circle.fields.filter((field) => !old.fields.includes(field)).length
         count += old.fields.filter((field) => !circle.fields.includes(field)).length
     }

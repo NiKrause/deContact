@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_BUSINESS_CARDS, cardForContact, cardToStore, cardWithBusinessCard, editableCard, newBusinessCard, problemsOfCard, businessCardOf, businessCardsOf } from './business-cards.js';
+import { MAX_BUSINESS_CARDS, withMainBusinessCard, cardForContact, cardToStore, cardWithBusinessCard, editableCard, newBusinessCard, problemsOfCard, businessCardOf, businessCardsOf } from './business-cards.js';
 import { DEFAULT_CIRCLES, fieldsOf } from './circles.js';
 import { MAX_LENGTH, entriesOf } from './entries.js';
 
@@ -228,5 +228,37 @@ describe('the fonts of a card as a contact gets it', () => {
 		const card = cardToStore({ firstName: 'Alice', template: { v: 1, builtin: 'classic', fonts: [{ family: 'Inter', data, source: 'a'.repeat(64) }] } });
 		expect(card.template.fonts[0].source).toBe('a'.repeat(64));
 		expect(cardForContact(card).template.fonts).toEqual([{ family: 'Inter', data }]);
+	});
+});
+
+describe('another business card made the main one', () => {
+	const { card, previous } = withMainBusinessCard(alice, 'le-space', { name: 'Wolkenfabrik' });
+
+	it('is the default card now: whoever gets the default gets Le Space, the person and personal entries stay', () => {
+		expect(cardForContact(card)).toEqual(cardForContact(alice, { businessCard: 'le-space' }));
+		expect(card).toMatchObject({ firstName: 'Alice', organization: 'Le Space UG', title: 'CTO', photo: COMPANY_PORTRAIT, own: true, _id: 'abc' });
+	});
+
+	it('keeps the former default card as another business card, which makes the card as it was', () => {
+		expect(previous).toBe('wolkenfabrik');
+		expect(businessCardsOf(card).map((it) => [it.id, it.name])).toEqual([['wolkenfabrik', 'Wolkenfabrik']]);
+		const before = cardForContact(alice);
+		const after = cardForContact(card, { businessCard: previous });
+		for (const field of ['organization', 'title', 'photo', 'alt']) expect(after[field]).toEqual(before[field]);
+		for (const kind of ['phones', 'emails', 'addresses', 'social']) {
+			expect(new Set(after[kind].map((it) => JSON.stringify(it)))).toEqual(new Set(before[kind].map((it) => JSON.stringify(it))));
+		}
+	});
+
+	it('is named after the former organisation without a name, and answers undefined for a business card it does not have', () => {
+		expect(businessCardsOf(withMainBusinessCard(alice, 'le-space').card)[0].name).toBe('Wolkenfabrik GmbH');
+		expect(withMainBusinessCard(alice, 'gone')).toBeUndefined();
+	});
+
+	it('leaves the photo with the main card when the chosen business card has none', () => {
+		const plain = cardToStore({ ...alice, businessCards: [{ ...alice.businessCards[0], photo: undefined }] });
+		const swapped = withMainBusinessCard(plain, 'le-space');
+		expect(swapped.card.photo).toBe(PORTRAIT);
+		expect(businessCardsOf(swapped.card)[0].photo).toBeUndefined();
 	});
 });

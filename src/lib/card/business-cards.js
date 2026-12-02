@@ -213,3 +213,48 @@ export function cardForContact(card, { fields, businessCard } = {}) {
     }
     return out
 }
+
+/**
+ * Our card with the business card `id` as its default one, and the default card as it was kept
+ * as another business card ("Make it the main business card", MyCard.svelte): who gets our
+ * default card gets the chosen one from now on. The two swap what a business card holds: the
+ * organisation and title (in every language), the photo and the design when the chosen one has
+ * its own, the work entries, and the social profiles of the networks it names. The name, the
+ * personal entries and everything else of the card stay.
+ *
+ * @param {object} card our card, as saved
+ * @param {string} id the business card to make the default
+ * @param {{ name?: string }} [options] name: what the default card is called among the others
+ *   (for us only); its organisation when none is given
+ * @returns {{ card: object, previous: string } | undefined} the new card and the id the former
+ *   default card has now; undefined when there is no such business card
+ */
+export function withMainBusinessCard(card, id, { name = '' } = {}) {
+    const chosen = businessCardOf(card, id)
+    if (!chosen) return undefined
+    const all = businessCardsOf(card)
+    const { organization, title, phones, emails, addresses, social, alt, lang } = entriesOf(card)
+    const work = (entry) => entry.label === 'work'
+    const networks = new Set(chosen.social.map((it) => it.network))
+    const previousAlt = {}
+    for (const [language, values] of Object.entries(alt)) {
+        const kept = Object.fromEntries(BUSINESS_CARD_ALT_FIELDS.filter((field) => values?.[field]).map((field) => [field, values[field]]))
+        if (Object.keys(kept).length > 0) previousAlt[language] = kept
+    }
+    const previous = {
+        ...newBusinessCard(all.filter((it) => it.id !== id), clean(name) || organization),
+        organization,
+        title,
+        // the photo and the design go with it only when the chosen card brings its own
+        ...(chosen.photo && isPhoto(card.photo) ? { photo: card.photo } : {}),
+        ...(chosen.template && templateOf(card.template) ? { template: templateOf(card.template) } : {}),
+        phones: phones.filter(work),
+        emails: emails.filter(work),
+        addresses: addresses.filter(work),
+        social: social.filter((it) => networks.has(it.network)),
+        ...withSome('alt', previousAlt)
+    }
+    const main = cardWithBusinessCard(card, chosen)
+    const businessCards = all.map((it) => (it.id === id ? previous : it)).map((it) => businessCardToSave(it, lang))
+    return { card: { ...main, businessCards }, previous: previous.id }
+}

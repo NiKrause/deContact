@@ -184,6 +184,10 @@ export default {
 		shows: '{circle} sees {field}',
 		defaultCircle: 'A new code is for',
 		defaultCircleHelp: 'Who opens your code joins this circle. The code dialog lets you choose another.',
+		// a business card per circle (circles.js businessCard), when there are other business cards
+		businessCards: 'Business card per circle',
+		businessCardsHelp: 'Its members get this one, unless you chose another for them on their page.',
+		businessCardFor: 'Business card for {circle}',
 		save: 'Save circles',
 		// how many changes "Save circles" would save, in the bar that stays in view meanwhile
 		unsaved: { one: '{count} change, not saved yet', other: '{count} changes, not saved yet' },
@@ -219,6 +223,11 @@ export default {
 		whyUpdates: 'When something changes, they get the new version by themselves.',
 		later: 'Later',
 		asOthersSeeIt: 'This is how your contacts see your business card.',
+		// another business card made the main one (business-cards.js withMainBusinessCard)
+		makeMain: 'Make it the main business card',
+		makeMainConfirm: 'Everybody who gets your main business card, and has no other chosen for them, gets “{name}” from now on. Your current main card stays as another business card.',
+		makeMainYes: 'Make it the main card',
+		previousMain: 'Former main card',
 		recipients: 'Also have your business card',
 		recipientsHelp: 'People who are not in your contacts: you shared only your business card, or removed the contact.',
 		recipientNameless: 'Somebody without a name ({id})',
@@ -359,7 +368,9 @@ export default {
 		// which of our business cards they get (ContactBusinessCard.svelte, business-cards.js)
 		businessCard: {
 			label: 'Business card they get',
-			help: 'Your circle for them still decides which of its details they see.',
+			help: 'Standard: the one of their circle, else your main business card. Their circle still decides which of its details they see.',
+			// none chosen for them: the one of their circle, else the main one (circles.js businessCardOfContact)
+			follow: 'Standard ({name})',
 			default: 'Your main business card',
 			gone: 'A business card you no longer have'
 		},
@@ -837,6 +848,7 @@ export default {
 		fontProblem: 'Not saved: a font of your card could not be used.',
 		businessCardChanged: 'Saved. They get this business card from now on.',
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
+		mainBusinessCard: 'Saved. Whoever got your main business card gets this one from now on.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
 		requestNotDelivered: 'Not reached yet. The app keeps trying while it is open.',
 		noDevice: 'This code names no device. Scan the QR code of the person you want to ask.',

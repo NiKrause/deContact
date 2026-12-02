@@ -54,6 +54,16 @@
         }
         wasOpen = qrCodeOpen
     })
+    // a circle with a business card of its own (circles.js): the code gives that one, unless
+    // another is chosen here after
+    let circleBefore
+    $effect(() => {
+        const chosenCircle = circle
+        if (chosenCircle === circleBefore) return
+        circleBefore = chosenCircle
+        const ofCircle = untrack(() => $circles.circles.find((it) => it.id === chosenCircle)?.businessCard)
+        if (ofCircle && untrack(() => businessCards).some((it) => it.id === ofCircle)) businessCard = ofCircle
+    })
     // a business card chosen here is the one this device shows from now on
     $effect(() => {
         const chosen = businessCard
