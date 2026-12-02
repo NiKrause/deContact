@@ -85,6 +85,12 @@ test('no longer sharing with a contact we keep, and sharing again', async ({ bro
 		await test.step("Carol's changes still reach Alice; Alice's go to Carol no more", async () => {
 			await changeCity(carol.page, 'Altstadt am Beispiel');
 			await expect.poll(() => cities(alice.page), { timeout: 90000, message: "Carol's new city in Alice's book" }).toContain('Altstadt am Beispiel');
+			// Carol's page says when she changed her card, and when the change arrived here
+			await openContact(alice.page, people.carol.last);
+			const year = String(new Date().getFullYear());
+			await expect(alice.page.getByTestId('contact-changed')).toContainText(/^Changed on .+/);
+			await expect(alice.page.getByTestId('contact-changed')).toContainText(year);
+			await expect(alice.page.getByTestId('contact-arrived')).toContainText(/^Arrived here on .+/);
 			await changeCity(alice.page, 'Neustadt am Beispiel');
 			expect(alice.lines.filter((line) => line.includes('updated our card in') && line.includes(carolsBook))).toEqual([]);
 			expect(await names(carol.page)).not.toContain(fullName(people.alice));
