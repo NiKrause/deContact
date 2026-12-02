@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, newPerson } from './helpers/passkeys.js';
+import { editMyCard, newPerson, showProfile } from './helpers/passkeys.js';
 import { checkEveryWidth } from './helpers/axe.js';
 import { DEVICES, size } from './helpers/devices.js';
 import { usePhoto } from './helpers/portrait.js';
@@ -28,6 +28,8 @@ test('a tap on the photo on My card chooses one, its section, and saves it at on
 		const dialog = page.getByTestId('photo-crop');
 		const zoom = dialog.getByRole('slider', { name: 'Zoom' });
 		await page.getByRole('link', { name: 'My business card' }).click();
+		// the photo is on the profile side of My business card
+		await showProfile(page);
 		await expect(page.getByTestId('my-card')).toBeVisible();
 
 		await test.step('no photo yet: a tap on the initials chooses one; the dialog shows it', async () => {

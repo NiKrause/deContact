@@ -127,6 +127,12 @@ export default {
 		}
 	},
 	// the four places (#110), at the bottom on a phone, a rail on a desktop
+	// the business card or the photo, name and details (CardViewSwitch.svelte, lib/card/card-view.js)
+	cardView: {
+		label: 'Show as',
+		card: 'Business card',
+		profile: 'Photo, name and details'
+	},
 	nav: {
 		label: 'Main',
 		exchange: 'Exchange',

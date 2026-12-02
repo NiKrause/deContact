@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { askByAddress, contactAddressOf, editMyCard, exchangeCards, listedContacts, names, newPerson, openContact } from './helpers/passkeys.js';
+import { askByAddress, contactAddressOf, editMyCard, exchangeCards, listedContacts, names, newPerson, openContact, showProfile } from './helpers/passkeys.js';
 
 // Two wishes that were one button: "I do not want to see Bob any more" and "Bob should no
 // longer have my card" (p2p-operations.js removeContact, stopSharing).
@@ -117,6 +117,7 @@ async function changeCity(page, city) {
 	await editMyCard(page);
 	await page.getByPlaceholder('Enter city...').fill(city);
 	await page.getByRole('button', { name: 'Update' }).click();
+	await showProfile(page);
 	await expect(page.getByTestId('my-card-details')).toContainText(city);
 }
 

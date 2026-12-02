@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import AxeBuilder from '@axe-core/playwright';
-import { newPerson } from './helpers/passkeys.js';
+import { newPerson, showProfile } from './helpers/passkeys.js';
 import { DEVICES, size } from './helpers/devices.js';
 
 // Contacts on the open Fold and a desktop (#110): the list on the left, the contact's page
@@ -108,6 +108,7 @@ test('Contacts: the list and a contact side by side on the open Fold and a deskt
 
 		await test.step('Contacts in the navigation: the list, from My card and from a contact', async () => {
 			await page.getByRole('link', { name: 'My business card' }).click();
+			await showProfile(page);
 			await expect(page.getByTestId('my-card-name')).toHaveText('Alice Wolkenfabrik');
 			await page.getByRole('link', { name: 'Contacts' }).click();
 			await expect(page.getByTestId('contacts-choose')).toBeVisible();

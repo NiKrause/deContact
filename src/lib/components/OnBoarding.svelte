@@ -29,6 +29,8 @@
     import { withSignIn } from '#lib/identity/temporary.js'
     import { InlineLoading } from 'carbon-components-svelte'
     import ContactPhoto from './ContactPhoto.svelte'
+    import CardViewSwitch from './CardViewSwitch.svelte'
+    import { cardView } from '#lib/card/card-view.js'
     import VCardButton from './VCardButton.svelte'
     import BusinessCard from './BusinessCard.svelte'
     import CardViewer from './CardViewer.svelte'
@@ -237,16 +239,22 @@
 
 <div class="content onboarding" data-testid="onboarding">
     {#if inviterCard}
+        <!-- the line who was added, and either their business card or their photo (card-view.js) -->
         <div class="inviter">
-            <ContactPhoto photo={inviterCard.photo} size={96} testid="inviter-photo" />
+            {#if $cardView === 'profile'}
+                <ContactPhoto photo={inviterCard.photo} size={96} testid="inviter-photo" />
+            {/if}
             <h3 data-testid="inviter-card">
                 {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
             </h3>
+            <CardViewSwitch />
         </div>
-        <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
-        <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
-            <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
-        </button>
+        {#if $cardView === 'card'}
+            <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
+            <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
+                <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
+            </button>
+        {/if}
         <!-- a copy for the phone's own address book, with the way back here (#146) -->
         <VCardButton card={inviterCard} peer={inviterPeer} label={$_('vcard.save')} testid="save-inviter-vcard" />
     {:else}
@@ -484,6 +492,11 @@
         display: flex;
         align-items: center;
         gap: 1rem;
+    }
+    /* the switch at the end of the line */
+    .inviter h3 {
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .card {
         display: flex;

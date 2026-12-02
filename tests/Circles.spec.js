@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
 import { DEVICES, size } from './helpers/devices.js';
@@ -38,6 +38,7 @@ test('a contact gets what their circle shows', async ({ browser }) => {
 			await expect(page.getByLabel('Label of email 2')).toHaveValue('private');
 			await expect(page.getByLabel('Label of address 1')).toHaveValue('home');
 			await page.getByRole('button', { name: 'Update' }).click();
+			await showProfile(page);
 			await expect(page.getByTestId('my-card-details')).toContainText('alice@home.example');
 		});
 
@@ -133,6 +134,7 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 			await page.getByRole('button', { name: 'Add email' }).click();
 			await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 			await page.getByRole('button', { name: 'Update' }).click();
+			await showProfile(page);
 			await expect(page.getByTestId('my-card-details')).toContainText('alice@example.com');
 			await openSettings(page, 'circles');
 			const settings = page.getByTestId('circle-settings');

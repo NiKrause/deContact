@@ -380,7 +380,7 @@ async function choosePortrait(page, colours) {
 	await usePhoto(page);
 	await expect(page.getByTestId('form-photo')).toBeVisible();
 	await page.getByRole('button', { name: 'Update' }).click();
-	await expect(page.getByTestId('my-card-photo')).toBeVisible();
+	await expect(page.getByTestId('my-business-card')).toBeVisible();
 	// the notice goes after two seconds; the pictures show the card without it
 	await expect(page.locator('.bx--toast-notification')).toHaveCount(0, { timeout: 10000 });
 }

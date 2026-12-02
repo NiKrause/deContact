@@ -122,6 +122,12 @@ export default {
 			closed: 'getrennt'
 		}
 	},
+	// die Visitenkarte oder Foto, Name und Angaben (CardViewSwitch.svelte, lib/card/card-view.js)
+	cardView: {
+		label: 'Anzeigen als',
+		card: 'Visitenkarte',
+		profile: 'Foto, Name und Angaben'
+	},
 	nav: {
 		label: 'Hauptnavigation',
 		exchange: 'Austausch',

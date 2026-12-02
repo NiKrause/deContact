@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // One person, one invitation link, two DIDs (src/lib/card/duplicates.js): the link opened a
@@ -122,6 +122,7 @@ async function addWorkEmail(page) {
 	await page.getByRole('button', { name: 'Add email' }).click();
 	await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 	await page.getByRole('button', { name: 'Update' }).click();
+	await showProfile(page);
 	await expect(page.getByTestId('my-card-details')).toContainText('alice@example.com');
 }
 

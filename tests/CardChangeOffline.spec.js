@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { didOf, editMyCard, exchangeCards, forgetThisDevice, names, newPerson } from './helpers/passkeys.js';
+import { didOf, editMyCard, exchangeCards, forgetThisDevice, names, newPerson, showProfile } from './helpers/passkeys.js';
 import { times } from './helpers/onboarding.js';
 
 // A change of the own card made while the browser reaches nobody (card-owed.js). Bob has
@@ -154,6 +154,7 @@ async function changeCity(page, city, { saved = 30000 } = {}) {
 	await editMyCard(page);
 	await page.getByPlaceholder('Enter city...').fill(city);
 	await page.getByRole('button', { name: 'Update' }).click();
+	await showProfile(page);
 	await expect(page.getByTestId('my-card-details')).toContainText(city, { timeout: saved });
 }
 

@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
-import { allContacts, contactAddressOf, everythingStoredAsText, newPerson, askByAddress, editMyCard } from './helpers/passkeys.js';
+import { allContacts, contactAddressOf, everythingStoredAsText, newPerson, askByAddress, editMyCard, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { bytesOfDataUrl, metadataOf, withExif } from './helpers/exif.js';
 import { madeUpPortrait, usePhoto } from './helpers/portrait.js';
@@ -55,6 +55,8 @@ test("Bob sees Alice's photo after the onboarding; a third peer sees no image by
 			await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${people.alice.first} ${people.alice.last} was added to your address book`, {
 				timeout: 120000
 			});
+			// the photo is on the profile side of the invitation
+			await showProfile(bob.page);
 			const shown = bob.page.getByTestId('inviter-photo');
 			await expect(shown).toHaveAttribute('src', photo);
 			expect(await shown.evaluate((image) => [image.complete, image.naturalWidth, image.naturalHeight])).toEqual([true, 256, 256]);

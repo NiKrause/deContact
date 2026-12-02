@@ -22,6 +22,8 @@
     import { ownCardOf } from "#lib/card/own.js";
     import { cardWithBusinessCard, businessCardsOf } from "#lib/card/business-cards.js";
     import BusinessCard from "./BusinessCard.svelte";
+    import CardViewSwitch from "./CardViewSwitch.svelte";
+    import { cardView } from "#lib/card/card-view.js";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
     import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
@@ -80,8 +82,22 @@
     <Button kind="ghost" size="sm" on:click={cancelCardEdit}>{$_("common.cancel")}</Button>
 {:else}
     <article class="my-card" data-testid="my-card">
-        <p class="hint">{$_("card.asOthersSeeIt")}</p>
+        <!-- the business card, or the photo, name and details: one of them (card-view.js) -->
+        <div class="top">
+            <p class="hint">{$_("card.asOthersSeeIt")}</p>
+            <CardViewSwitch />
+        </div>
+        {#if $cardView === "card"}
         <BusinessCard {card} testid="my-business-card" />
+        {#if others.length}
+            <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
+            <div class="other-cards">
+                {#each businessCardsOf(card) as businessCard (businessCard.id)}
+                    <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
+                {/each}
+            </div>
+        {/if}
+        {:else}
         <header class="who">
             <!-- no capture attribute: on a phone the system then offers the camera and the gallery -->
             <input bind:this={photoInput} type="file" accept="image/*" hidden onchange={chosen} />
@@ -110,13 +126,6 @@
         </header>
         {#if photoProblem}<p class="problem" role="alert">{$_(photoProblem)}</p>{/if}
         <CardEntries {card} testid="my-card-details" />
-        {#if others.length}
-            <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
-            <div class="other-cards">
-                {#each businessCardsOf(card) as businessCard (businessCard.id)}
-                    <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
-                {/each}
-            </div>
         {/if}
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
@@ -149,6 +158,13 @@
         flex-direction: column;
         gap: 1.5rem;
         max-width: 40rem;
+    }
+    /* the line over the card, the switch at its end */
+    .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
     }
     .other-cards {
         display: flex;

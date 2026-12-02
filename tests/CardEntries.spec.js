@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { allContacts, editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { allContacts, editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink, times } from './helpers/onboarding.js';
 
 // The card's entries (#109).
@@ -55,6 +55,7 @@ test("a card's entries: filled in, sent, shown with their labels and links", asy
 			await expect(page.getByLabel('Phone 3', { exact: true })).toHaveCount(0);
 			await page.getByRole('button', { name: 'Update' }).click();
 
+			await showProfile(page);
 			const card = page.getByTestId('my-card-details');
 			await expect(card).toContainText('Phone · Mobile');
 			await expect(card).toContainText('+49 30 1234 5678');
