@@ -20,7 +20,7 @@ Dieses Dokument erklärt auf Deutsch, wie deContact aus einem Passkey eine Ident
 - Jeder weitere Passkey und die 24 Wiederherstellungswörter öffnen denselben Tresor. Alle schreiben deshalb als dieselbe DID.
 - Jedes Dokument in einem Adressbuch ist an den **Besitzer dieses Adressbuchs** versiegelt, egal wer es schreibt. Alice schreibt ihre Karte in Bobs Adressbuch, und nur Bob kann sie lesen.
 - Der Schlüssel dafür ist die DID selbst: Ihr X25519-Gegenstück lässt sich aus der DID berechnen. Es gibt kein Schlüsselverzeichnis.
-- Relays und Kontakte, die ein Adressbuch als Sicherung mitführen, halten nur Chiffrat.
+- Relays und Kontakte, die ein Adressbuch als Sicherung mitführen, halten vom Inhalt der Karten nur Chiffrat. Was sie trotzdem sehen, steht [unten](#was-im-klartext-bleibt).
 
 ## Vom Passkey zur Identität
 
@@ -35,7 +35,7 @@ flowchart LR
 ```
 
 - **PRF.** Ein Passkey mit der WebAuthn-Erweiterung PRF antwortet auf dieselbe Eingabe immer mit derselben Ausgabe. deContact fragt immer dieselbe Eingabe ab, die für diese Website berechnet wird. Die Ausgabe bleibt im Arbeitsspeicher der Seite; im Klartext wird sie weder gespeichert noch gesendet.
-- **Die Wurzel.** Ein neuer Tresor nimmt die PRF-Ausgabe des ersten Passkeys als Wurzel. Dieser Passkey allein stellt auf einem leeren Gerät alles wieder her. Eine Identität, die nach einem Einladungslink ohne Passkey begann, hat stattdessen eine zufällige Wurzel ([Starting without a passkey](how-it-works.md#starting-without-a-passkey)).
+- **Die Wurzel.** Ein neuer Tresor nimmt die PRF-Ausgabe des ersten Passkeys als Wurzel. Dieser Passkey allein bringt auf einem leeren Gerät die Identität zurück, auch wenn kein Tresor-Eintrag gefunden wird. Das Adressbuch kommt danach aus dem Netz: von einem Relay oder von einem Kontakt, der es als Sicherung mitführt. Eine Identität, die nach einem Einladungslink ohne Passkey begann, hat stattdessen eine zufällige Wurzel ([Starting without a passkey](how-it-works.md#starting-without-a-passkey)).
 - **Ein Slot je Zugang.** Der Tresorschlüssel ist zufällig. In jedem Slot liegt er versiegelt unter einem Schlüssel, den nur dieser Passkey (oder die Wörter) ableiten kann: HKDF-SHA-256 über die PRF-Ausgabe mit `decontact/vault-slot/v1`, dann AES-GCM-256.
 - **Die Identität.** HKDF-SHA-256 über die Wurzel mit `decontact/identity/v1` ergibt den Seed des Ed25519-Schlüssels. Die DID gehört damit keinem einzelnen Passkey.
 - **Der X25519-Schlüssel.** Er stammt aus demselben Seed wie der Ed25519-Schlüssel. Jeder Passkey und jedes Gerät hat ihn also. Er liegt als nicht exportierbarer WebCrypto-Schlüssel im Arbeitsspeicher.
@@ -78,7 +78,7 @@ sequenceDiagram
     A->>R: der Eintrag, auch unter der Nachschlage-ID der Wörter
 ```
 
-- **Zwei Abfragen beim Anlegen, eine beim Öffnen.** Das Registrieren und das Lesen der PRF-Ausgabe sind getrennt, weil ein Authenticator beim Registrieren nicht mit PRF antworten muss. Danach fragt in dieser Sitzung nichts mehr den Passkey.
+- **Zwei Abfragen beim Anlegen, eine beim Öffnen.** Das Registrieren und das Lesen der PRF-Ausgabe sind getrennt, weil ein Authenticator beim Registrieren nicht mit PRF antworten muss. Zum Lesen und Schreiben fragt in dieser Sitzung danach nichts mehr den Passkey.
 - **Die Nachschlage-ID.** Sie wird aus dem Geheimnis des Slots abgeleitet (`decontact/vault-lookup/v1`). Nur wer den Passkey oder die Wörter hat, kann den Namen des Logs bilden, in dem der Tresor-Eintrag liegt. So findet ein leeres Gerät den Eintrag allein mit dem Passkey.
 - **Weitere Passkeys** kommen unter **Einstellungen → Passkeys und Wiederherstellung** dazu: je zwei Abfragen, je ein weiterer Slot.
 - **Die Wörter** sind 24 BIP39-Wörter (256 Bit Zufall und eine Prüfsumme). Die App erzeugt sie, eine Person wählt sie nicht. Es gibt einen Satz je Tresor.
@@ -90,7 +90,7 @@ sequenceDiagram
 | Arbeitsspeicher der Seite | Tresorschlüssel, Wurzel, Schlüssel der Identität, X25519-Schlüssel | ja, bis die Seite geschlossen wird |
 | `localStorage` (`decontact.vaults.v1`) | der Tresor-Eintrag: die Wurzel versiegelt unter dem Tresorschlüssel, je Slot der Tresorschlüssel versiegelt, dazu Credential-ID und Name jedes Slots | nein, öffentliches JSON |
 | IndexedDB | die Einträge der Adressbücher, die Karten darin versiegelt | Chiffrat |
-| Relay | der Tresor-Eintrag (ein Log je Slot) und die Adressbücher | wie oben: nichts im Klartext außer dem, was [unten](#was-im-klartext-bleibt) steht |
+| Relay | der Tresor-Eintrag, in einem Log je Slot, und die Adressbücher. Eine Sitzung schreibt den Eintrag in die Logs der Slots, die sie kennt: den, der sie geöffnet hat, und die in ihr angelegten | wie oben: nichts im Klartext außer dem, was [unten](#was-im-klartext-bleibt) steht |
 | Papier | die Wiederherstellungswörter | ja |
 
 Die E2E-Tests durchsuchen `localStorage`, `sessionStorage` und IndexedDB nach Wurzel, Schlüssel der Identität, X25519-Schlüssel und Tresorschlüssel.
@@ -158,7 +158,7 @@ Ein Dokument behält im Klartext, was der [Zugriffskontroller](how-it-works.md#w
 
 Alles andere liegt in `sealed`: Namen, Adresse, E-Mail, Telefon, Profile, Foto und die Adresse des eigenen Adressbuchs des Schreibers.
 
-Ein Relay sieht also, **dass** eine bestimmte DID eine Karte in einem bestimmten Adressbuch hat, und kann prüfen, ob sie dort schreiben darf. Den Inhalt der Karte sieht es nicht. OrbitDBs eigene Verschlüsselung (`encryption.data`) wird nicht verwendet: Sie versiegelt den ganzen Eintrag, und ein Relay ohne Schlüssel sähe weder Schlüssel noch Besitzer noch Einladung und würde jede Karte eines Kontakts ablehnen.
+Ein Relay sieht also, **dass** eine bestimmte DID eine Karte in einem bestimmten Adressbuch hat, und kann prüfen, ob sie dort schreiben darf. Es sieht auch, wessen Einladung der Besitzer widerrufen hat: Das steht in der `_id` des Widerrufs (`revoked:<DID>`). Dazu kommt, was jeder OrbitDB-Eintrag trägt: wer ihn geschrieben und signiert hat, und in welcher Reihenfolge. Den Inhalt einer Karte sieht es nicht. OrbitDBs eigene Verschlüsselung (`encryption.data`) wird nicht verwendet: Sie versiegelt den ganzen Eintrag, und ein Relay ohne Schlüssel sähe weder Schlüssel noch Besitzer noch Einladung und würde jede Karte eines Kontakts ablehnen.
 
 ## Grenzen
 
@@ -166,7 +166,7 @@ Ein Relay sieht also, **dass** eine bestimmte DID eine Karte in einem bestimmten
 - **Alte Wiederherstellungswörter öffnen alte Kopien.** Neue Wörter nehmen den Slot der alten aus dem Tresor. Tresorschlüssel und Wurzel bleiben aber gleich, und eine ältere Kopie des Eintrags, wie Relays und andere Geräte sie halten können, öffnet sich weiter mit den alten Wörtern. Alte Wörter sind deshalb zu vernichten.
 - **Ohne PRF kein Tresor.** Ein Passkey, der ohne PRF-Ausgabe antwortet, kann kein Adressbuch öffnen.
 - **Eine Identität, die ohne Passkey begann,** hat eine zufällige Wurzel. Auf einem leeren Gerät braucht sie den Tresor-Eintrag: vom Relay, über einen Geräte-Link oder aus einer Tresordatei. Der Passkey allein genügt dort nicht.
-- **Was jemand schon gelesen hat, bleibt bei ihm.** Wer eine Karte bekommen hat, hat ihren Inhalt. Das Entfernen eines Kontakts nimmt die Karte aus seinem Adressbuch, nicht aus seinem Gedächtnis oder aus einer Kopie, die er sich gemacht hat.
+- **Was jemand schon bekommen hat, bleibt bei ihm.** Ein Adressbuch ist ein Log, an das nur angefügt wird. Wird eine Karte entfernt oder durch eine knappere ersetzt, kommt ein neuer Eintrag dazu; die älteren Fassungen bleiben im Log, bei ihm und auf Relays, und er kann sie weiter öffnen. Wirkliches Löschen ist offen ([#177](https://github.com/NiKrause/deContact/issues/177)).
 - **Wer mit wem verbunden ist, ist für Relays sichtbar** (siehe [oben](#was-im-klartext-bleibt)), der Inhalt nicht.
 
 ## Begriffe
