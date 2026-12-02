@@ -13,7 +13,7 @@
      * the installed app is opened with.
      */
     import { Button } from "carbon-components-svelte";
-    import { install, installOffer, installPrompt, installed, isIos } from "#lib/pwa/install.js";
+    import { install, installOffer, installPrompt, installed, iosInstallSteps, isIos } from "#lib/pwa/install.js";
     import { session, temporaryAhead } from "#lib/identity/session.js";
     import { checkOnRelay } from "#lib/network/p2p-operations.js";
     import { onRelay } from "../../stores.js";
@@ -26,6 +26,8 @@
     let { testid = "install-app" } = $props();
 
     const ios = isIos();
+    /** where Share is in this Safari: in a menu from Safari 26 on (iosInstallSteps) */
+    const steps = iosInstallSteps();
     let guide = $state(false);
     const temporary = $derived(Boolean($session?.temporary) || $temporaryAhead);
     const offer = $derived(installOffer({ installed: $installed, prompt: $installPrompt, ios, temporary, onRelay: $onRelay }));
@@ -53,7 +55,7 @@
         <p class="help">{$_("install.why")}</p>
         {#if guide}
             <div class="guide" role="status" data-testid="{testid}-guide">
-                <p>{$_("install.ios")}</p>
+                <p>{$_(steps === "menu" ? "install.iosMenu" : steps === "share" ? "install.iosShare" : "install.ios")}</p>
                 <p>{passkey ? $_("install.iosAfter", { passkey }) : $_("install.iosAfterNameless")}</p>
             </div>
         {/if}

@@ -36,6 +36,23 @@ export function isIos(nav = globalThis.navigator) {
     return /iPhone|iPad|iPod/.test(nav.userAgent ?? '') || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1)
 }
 
+/**
+ * How Safari on this iPhone or iPad installs: 'menu' from Safari 26 on, whose Share sits in the
+ * menu behind the button with three dots or lines by the address; 'share' before, with Share
+ * (the square with the arrow) in the bar; 'unknown' where the browser does not say its Safari
+ * version (Chrome, Firefox and other browsers on iOS). The version is Safari's `Version/…`:
+ * from iOS 26 the system version in the user agent stays at 18 and says nothing.
+ *
+ * @returns {'menu' | 'share' | 'unknown'}
+ */
+export function iosInstallSteps(nav = globalThis.navigator) {
+    const agent = nav?.userAgent ?? ''
+    if (/CriOS|FxiOS|EdgiOS|OPiOS/.test(agent)) return 'unknown'
+    const version = Number(/Version\/(\d+)/.exec(agent)?.[1])
+    if (!Number.isFinite(version) || version === 0) return 'unknown'
+    return version >= 26 ? 'menu' : 'share'
+}
+
 /** opens Chrome's install dialog; the prompt can be used once */
 export async function install(prompt) {
     if (!prompt) return false

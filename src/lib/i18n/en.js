@@ -879,7 +879,11 @@ export default {
 		wait: 'Your address book is on its way to a relay. The installed app gets it from there, so installing is offered once it has arrived.',
 		iosAfter: 'The app on the Home Screen starts empty. Open it with the passkey “{passkey}”: your address book comes back from the network.',
 		iosAfterNameless: 'The app on the Home Screen starts empty. Open it with the passkey you secured your address book with: it comes back from the network.',
-		// newer iOS (26) puts Share in a menu: the button with three lines or three dots by the address
+		// Safari 26 and later (install.js iosInstallSteps)
+		iosMenu: 'In Safari, tap the button with three dots or three lines next to the address, then "Share". Scroll down the list and tap "Add to Home Screen".',
+		// Safari before 26
+		iosShare: 'In Safari, tap Share (the square with the arrow) in the bar, then "Add to Home Screen".',
+		// another browser on iOS, or no Safari version said: both ways
 		ios: 'In Safari, tap Share: the square with the arrow, or first the button with three lines or three dots next to the address, then "Share". Scroll down the list and tap "Add to Home Screen".'
 	},
 	// a new version is out while the app runs (#121, UpdateBanner.svelte)
