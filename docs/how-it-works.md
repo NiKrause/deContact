@@ -156,6 +156,42 @@ flowchart LR
 - **More passkeys.** Under **Settings → Passkeys and recovery** a passkey can be added (two prompts) and removed. Its name is asked once *Add a passkey* is chosen (*Continue* starts the prompts, *Cancel* or Escape puts the field away). A removed passkey is refused on this device, but it has seen the root: removing revokes nothing it already opened.
 - **Recovery words.** Under **Settings → Passkeys and recovery**, 24 BIP39 words become one more slot (filed under a fixed id, so one set per vault). They are shown once and never stored. Replacing them takes the old words' slot out of the vault, so they no longer open it where the newer record is kept. Like a removed passkey, though, they revoke nothing: the vault key and the root stay, and an older copy of the record, which relays and other devices may keep, still opens with the old words. So the old words are to be destroyed, and Settings says so when it shows the new ones.
 
+Step by step, for an address book made on the start screen. The German text of this section and the next is [Schlüssel, Tresor und Verschlüsselung](schluessel-und-verschluesselung.md).
+
+```mermaid
+sequenceDiagram
+    actor P as Person
+    participant A as deContact in the browser
+    participant K as Passkey
+    participant S as localStorage
+    participant R as Relay
+
+    Note over P,R: A new address book
+    P->>A: Create a new address book
+    A->>K: register a passkey (prompt 1)
+    K-->>A: credential id
+    A->>K: read the PRF output (prompt 2)
+    K-->>A: PRF output
+    Note over A: root = the PRF output<br/>vault key = random<br/>root sealed under the vault key<br/>vault key sealed under the slot key,<br/>HKDF of the PRF output, 'decontact/vault-slot/v1'
+    A->>S: vault record, nothing secret in the clear
+    Note over A: HKDF of the root, 'decontact/identity/v1'<br/>gives the Ed25519 did:key and its X25519 key,<br/>in memory only
+    A->>R: vault record, in a log named after the slot's lookup id
+
+    Note over P,R: Opening it again
+    P->>A: Unlock with passkey
+    A->>K: read the PRF output (one prompt)
+    K-->>A: PRF output
+    A->>S: the vault record
+    S-->>A: record (an empty device finds it on the relay)
+    Note over A: slot key, then vault key, then root, then the identity
+
+    Note over P,R: Recovery words, under Settings
+    A-->>P: 24 BIP39 words, shown once, never stored
+    Note over A: BIP39 seed of the words, HKDF 'decontact/vault-slot/words/v1',<br/>then a slot key as for a passkey:<br/>one more slot around the same vault key
+    A->>S: vault record with the words' slot
+    A->>R: the record, also under the words' lookup id
+```
+
 ### Starting without a passkey
 
 At a conference stand the exchange should take seconds, and creating a passkey on a new phone does not ([#97](https://github.com/NiKrause/deContact/issues/97)). So a browser that keeps no vault and opens an [invitation link](#invitation-links) shows the form at once, and the passkey comes after the exchange.
@@ -214,6 +250,41 @@ Only the owner of an address book reads it ([#59](https://github.com/NiKrause/de
 | her own card, placeholders, the books she was invited into | Alice | Alice | Alice's devices |
 | Bob's card (`contact:<Bob's DID>`, with Alice's invitation) | Bob | Alice | Alice's devices |
 | the whole log | | | replicated by the relay and by followers as a backup: ciphertext |
+
+Each of the two has a copy of the other's card in their own book, sealed to themselves. Nothing is sealed to two readers: Alice's card for Bob is a document of its own in Bob's book, with what Bob's circle shows.
+
+```mermaid
+flowchart LR
+    AK["X25519 key of Alice's DID"]
+    BK["X25519 key of Bob's DID"]
+    subgraph AB["Alice's address book"]
+        A1["Alice's card<br/>written by Alice"]
+        A2["Bob's card<br/>written by Bob"]
+    end
+    subgraph BB["Bob's address book"]
+        B1["Alice's card<br/>written by Alice"]
+        B2["Bob's card<br/>written by Bob"]
+    end
+    AK -. "sealed to" .-> A1
+    AK -. "sealed to" .-> A2
+    BK -. "sealed to" .-> B1
+    BK -. "sealed to" .-> B2
+    A1 -- "Alice writes her card for Bob" --> B1
+    B2 -- "Bob writes his card for Alice" --> A2
+```
+
+One seal, as `seal` in [`sealing.js`](../src/lib/encryption/sealing.js) makes it:
+
+```mermaid
+flowchart LR
+    DID["the reader's did:key<br/>an Ed25519 public key"] -- "its X25519 counterpart" --> RPK["the reader's<br/>X25519 public key"]
+    EPH["a fresh X25519 key pair<br/>for this seal only"] --> DH["shared secret"]
+    RPK --> DH
+    DH -- "HKDF-SHA256<br/>salt: both public keys<br/>info: decontact/seal/v1" --> KEY["AES-GCM-256 key"]
+    CTX["the context, as additional data:<br/>the book's owner and the document's _id,<br/>or the request's recipient"] --> SEAL
+    KEY -- "a fresh nonce" --> SEAL["the seal: v, epk, ct<br/>epk: the fresh public key<br/>ct: nonce and ciphertext"]
+```
+
 
 - **The key is the DID.** The X25519 counterpart of an Ed25519 `did:key` is its key-agreement key (the did:key method defines it, libsodium calls it `crypto_sign_ed25519_pk_to_curve25519`). Anybody works it out from the DID alone. So there is no key directory, nothing to look up before the first request, and no key anybody could register under somebody else's DID. The private half comes from the same seed as the identity's Ed25519 key (`deriveSubkey(root, 'decontact/identity/v1')`), so every passkey and every device has it. It is imported into WebCrypto as a key that cannot be extracted.
 - **A seal.** A fresh ephemeral X25519 key pair; HKDF-SHA256 over the shared secret, with both public keys as salt and `decontact/seal/v1` as info; AES-GCM-256 with a fresh nonce. The additional data names what was sealed and where it belongs (the book's owner and the document's `_id`, or the request's recipient): a seal moved elsewhere does not open there. Ported from simple-todo `privacy01` (`key-wrapping.js`, `db-encryption.js`).
