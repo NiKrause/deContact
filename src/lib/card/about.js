@@ -57,13 +57,14 @@ export function withCircle(about, did, circle, { now = Date.now(), key = newAbou
 }
 
 /**
- * The document about `did` with the business card of our card they get (business-cards.js); undefined:
- * the default card.
+ * The document about `did` with the business card of our card they get (business-cards.js): an
+ * id, or '' for our main business card, chosen for them; undefined: none chosen, they get the one
+ * of their circle, else the main one (circles.js businessCardOfContact).
  */
 export function withBusinessCard(about, did, businessCard, { now = Date.now(), key = newAboutKey } = {}) {
     if (typeof did !== 'string' || did === '') throw new TypeError('A businessCard is for a DID')
     const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
-    if (businessCard) next.businessCard = businessCard
+    if (typeof businessCard === 'string') next.businessCard = businessCard
     else delete next.businessCard
     return next
 }
@@ -116,7 +117,8 @@ export function withWithheld(about, did, withheld, { now = Date.now(), key = new
  */
 export function circleOnly(about, { now = Date.now() } = {}) {
     const circle = typeof about?.circle === 'string' && about.circle !== '' ? about.circle : undefined
-    const businessCard = typeof about?.businessCard === 'string' && about.businessCard !== '' ? about.businessCard : undefined
-    if (!circle && !businessCard) return undefined
-    return { _id: about._id, about: about.about, ...(circle ? { circle } : {}), ...(businessCard ? { businessCard } : {}), changedAt: now }
+    // '' too: the main business card, chosen for them
+    const businessCard = typeof about?.businessCard === 'string' ? about.businessCard : undefined
+    if (!circle && businessCard === undefined) return undefined
+    return { _id: about._id, about: about.about, ...(circle ? { circle } : {}), ...(businessCard !== undefined ? { businessCard } : {}), changedAt: now }
 }

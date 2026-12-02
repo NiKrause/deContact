@@ -11,6 +11,7 @@
      * opens a menu first: Change photo, Remove photo.
      */
     import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
+    import { makeMainBusinessCard } from "#lib/network/p2p-operations.js";
     import Camera from "carbon-icons-svelte/lib/Camera.svelte";
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
     import CardEntries from "./CardEntries.svelte";
@@ -47,6 +48,20 @@
     let cropping = $state();
     /** what went wrong with the photo: a key of the catalogue @type {string | undefined} */
     let photoProblem = $state();
+    /** another business card about to become the main one: asked first, it changes what most contacts get */
+    let makingMain = $state();
+    let busyMain = $state(false);
+    async function makeMain(id) {
+        busyMain = true;
+        try {
+            await makeMainBusinessCard(id, { name: entriesOf(card).organization || $_("card.previousMain") });
+            makingMain = undefined;
+        } catch (error) {
+            console.log("could not make it the main business card:", error?.message);
+        } finally {
+            busyMain = false;
+        }
+    }
 
     const choosePhoto = () => photoInput?.click();
     function chosen(event) {
@@ -92,8 +107,21 @@
         {#if others.length}
             <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
             <div class="other-cards">
-                {#each businessCardsOf(card) as businessCard (businessCard.id)}
-                    <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
+                {#each businessCardsOf(card) as businessCard, i (businessCard.id)}
+                    <div class="other-card">
+                        <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
+                        {#if makingMain === businessCard.id}
+                            <div class="make-main" role="group" data-testid="make-main-confirm">
+                                <p>{$_("card.makeMainConfirm", { name: others[i] })}</p>
+                                <div class="make-main-actions">
+                                    <Button size="small" disabled={busyMain} on:click={() => makeMain(businessCard.id)}>{$_("card.makeMainYes")}</Button>
+                                    <Button size="small" kind="ghost" disabled={busyMain} on:click={() => (makingMain = undefined)}>{$_("common.cancel")}</Button>
+                                </div>
+                            </div>
+                        {:else}
+                            <Button size="small" kind="ghost" class="flush" on:click={() => (makingMain = businessCard.id)} data-testid="make-main">{$_("card.makeMain")}</Button>
+                        {/if}
+                    </div>
                 {/each}
             </div>
         {/if}
@@ -171,6 +199,27 @@
         flex-wrap: wrap;
         gap: 1rem;
         align-items: flex-start;
+    }
+    /* a smaller business card, and what makes it the main one under it */
+    .other-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
+        max-width: 22rem;
+    }
+    .make-main {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        background: var(--cds-layer-01, #262626);
+        font-size: 0.875rem;
+    }
+    .make-main-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
     }
     .hint,
     .sub {

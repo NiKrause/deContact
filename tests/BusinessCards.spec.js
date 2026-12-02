@@ -1,6 +1,7 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
 import { editMyCard, listedContacts, newPerson, openContact, showBusinessCard, showCard, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { openSettings } from './helpers/settings.js';
 
 // A job title, a second language and another business card (docs/business-card-templates.md,
 // phase 1).
@@ -136,6 +137,49 @@ test('a job title, a second language and another business card', async ({ browse
 			expect(hers).not.toHaveProperty('businessCards');
 			expect(JSON.stringify(hers)).not.toContain('Le Space');
 			expect(JSON.stringify(hers)).not.toContain('+49 341 7777');
+		});
+
+		await test.step('Business gives Le Space: Bob in Business gets it, as Standard on his page', async () => {
+			const { page } = alice;
+			await openSettings(page, 'circles');
+			const settings = page.getByTestId('settings-circles');
+			await settings.getByTestId('circle-business-cards').getByLabel('Business card for Business').selectOption({ label: 'Le Space' });
+			await settings.getByRole('button', { name: 'Save circles' }).click();
+			await expect(settings.getByRole('button', { name: 'Save circles' })).toHaveCount(0);
+			await openContact(page, people.bob.last);
+			await page.getByTestId('contact-circle').getByLabel('Circle').selectOption('business');
+			await expect
+				.poll(async () => (await hersAtBob(bob, alice.did))?.organization, { timeout: 120000, message: 'Le Space for Business' })
+				.toBe('Le Space UG');
+			const choice = page.getByTestId('contact-business-card-choice').getByLabel('Business card they get');
+			await expect(choice.locator('option:checked')).toHaveText('Standard (Le Space)');
+		});
+
+		await test.step('the main card chosen for Bob; then Le Space made the main one: Bob keeps Wolkenfabrik', async () => {
+			const { page } = alice;
+			await page.getByTestId('contact-business-card-choice').getByLabel('Business card they get').selectOption({ label: 'Wolkenfabrik GmbH' });
+			await expect
+				.poll(async () => (await hersAtBob(bob, alice.did))?.organization, { timeout: 120000, message: 'the main card chosen for him' })
+				.toBe('Wolkenfabrik GmbH');
+
+			await page.getByRole('link', { name: 'My business card' }).click();
+			await page.getByTestId('make-main').click();
+			const confirm = page.getByTestId('make-main-confirm');
+			await expect(confirm).toContainText('gets “Le Space” from now on');
+			await confirm.getByRole('button', { name: 'Make it the main card' }).click();
+			// her main card is Le Space now; the former one stays, named after its organisation
+			await expect(page.getByTestId('my-business-card')).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
+			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Wolkenfabrik GmbH', { timeout: 30000 });
+			const own = await page.evaluate(async (did) => (await window.mydb.all()).map((record) => record.value).find((value) => value.owner === did && value.own), alice.did);
+			expect(own).toMatchObject({ organization: 'Le Space UG', title: 'CTO', businessCards: [{ name: 'Wolkenfabrik GmbH', organization: 'Wolkenfabrik GmbH' }] });
+			// the circle named Le Space, which is the main card now: it names none
+			const circles = await page.evaluate(async () => (await window.mydb.all()).map((record) => record.value).find((value) => value._id === 'settings:circles'));
+			expect(circles.circles.find((circle) => circle.id === 'business')).not.toHaveProperty('businessCard');
+			// Bob had the main card chosen: he keeps what it was
+			await page.waitForTimeout(10000);
+			expect((await hersAtBob(bob, alice.did))?.organization).toBe('Wolkenfabrik GmbH');
+			await openContact(page, people.bob.last);
+			await expect(page.getByTestId('contact-business-card-choice').getByLabel('Business card they get').locator('option:checked')).toHaveText('Wolkenfabrik GmbH');
 		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CIRCLE_FIELDS, DEFAULT_CIRCLES, MAX_CIRCLES, NAME_ONLY, cardForCircle, changesOf, circleName, circlesOf, fieldName, fieldsOf, hasCircle, membersOf, movedMembers, newCircle, showsLess } from './circles.js';
+import { CIRCLE_FIELDS, DEFAULT_CIRCLES, businessCardOfContact, MAX_CIRCLES, NAME_ONLY, cardForCircle, changesOf, circleName, circlesOf, fieldName, fieldsOf, hasCircle, membersOf, movedMembers, newCircle, showsLess } from './circles.js';
 import { FROM_FIELDS } from '../network/contact-messages.js';
 import { entriesOf, withEntries } from './entries.js';
 
@@ -236,3 +236,33 @@ describe('changes not saved yet (#110)', () => {
 	});
 });
 
+describe('the business card of a circle', () => {
+	const circles = circlesOf({
+		circles: [
+			{ id: 'family', fields: [] },
+			{ id: 'friends', fields: [] },
+			{ id: 'business', fields: [], businessCard: 'le-space' },
+			{ id: 'odd', fields: [], businessCard: 'Not An Id' }
+		]
+	});
+
+	it('is kept with the circle, and only as an id', () => {
+		expect(circles.circles.find((it) => it.id === 'business')).toEqual({ id: 'business', fields: [], businessCard: 'le-space' });
+		expect(circles.circles.find((it) => it.id === 'odd')).not.toHaveProperty('businessCard');
+	});
+
+	it("is what a member gets, unless one was chosen for them; '' is the main card chosen", () => {
+		expect(businessCardOfContact({ circle: 'business' }, circles)).toBe('le-space');
+		expect(businessCardOfContact({ circle: 'business', businessCard: '' }, circles)).toBe('');
+		expect(businessCardOfContact({ circle: 'business', businessCard: 'other' }, circles)).toBe('other');
+		expect(businessCardOfContact({ circle: 'family' }, circles)).toBe('');
+		expect(businessCardOfContact(undefined, circles)).toBe('');
+		expect(businessCardOfContact({ circle: 'gone' }, circles)).toBe('');
+	});
+
+	it('counts as a change in Settings', () => {
+		const draft = structuredClone(circles);
+		draft.circles[0].businessCard = 'le-space';
+		expect(changesOf(circles, draft)).toBe(1);
+	});
+});

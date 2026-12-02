@@ -175,6 +175,10 @@ export default {
 		shows: '{circle} sieht {field}',
 		defaultCircle: 'Ein neuer Code ist für',
 		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Im Code-Dialog kannst du einen anderen wählen.',
+		// eine Visitenkarte je Kreis (circles.js businessCard), wenn es weitere Visitenkarten gibt
+		businessCards: 'Visitenkarte je Kreis',
+		businessCardsHelp: 'Seine Mitglieder bekommen diese, außer du hast ihnen auf ihrer Seite eine andere gegeben.',
+		businessCardFor: 'Visitenkarte für {circle}',
 		save: 'Kreise speichern',
 		unsaved: { one: '{count} Änderung, noch nicht gespeichert', other: '{count} Änderungen, noch nicht gespeichert' },
 		always: 'immer',
@@ -202,6 +206,11 @@ export default {
 		whyUpdates: 'Ändert sich etwas, bekommen sie die neue Fassung von selbst.',
 		later: 'Später',
 		asOthersSeeIt: 'So sehen deine Kontakte deine Visitenkarte.',
+		// eine weitere Visitenkarte als Hauptkarte (business-cards.js withMainBusinessCard)
+		makeMain: 'Als Haupt-Visitenkarte festlegen',
+		makeMainConfirm: 'Alle, die deine Haupt-Visitenkarte bekommen und keine andere zugewiesen haben, bekommen ab jetzt „{name}“. Deine bisherige Hauptkarte bleibt als weitere Visitenkarte erhalten.',
+		makeMainYes: 'Festlegen',
+		previousMain: 'Bisherige Hauptkarte',
 		// wer die Karte hat, ohne in den Kontakten zu stehen (lib/card/recipients.js)
 		recipients: 'Außerdem haben deine Visitenkarte',
 		recipientsHelp: 'Menschen, die nicht in deinen Kontakten stehen: Du hast nur deine Visitenkarte geteilt oder den Kontakt entfernt.',
@@ -335,7 +344,9 @@ export default {
 		withheldHelp: 'Zum Wieder-Teilen tauscht ihr noch einmal Codes.',
 		businessCard: {
 			label: 'Visitenkarte, die sie bekommen',
-			help: 'Welche Angaben darauf sie sehen, entscheidet weiter ihr Kreis.',
+			help: 'Standard: die ihres Kreises, sonst deine Haupt-Visitenkarte. Welche Angaben darauf sie sehen, entscheidet weiter ihr Kreis.',
+			// keine für sie gewählt: die ihres Kreises, sonst die Hauptkarte (circles.js businessCardOfContact)
+			follow: 'Standard ({name})',
 			default: 'Deine Haupt-Visitenkarte',
 			gone: 'Eine Visitenkarte, die es nicht mehr gibt'
 		},
@@ -796,6 +807,7 @@ export default {
 		fontProblem: 'Nicht gespeichert: Eine Schrift deiner Karte ließ sich nicht verwenden.',
 		businessCardChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
+		mainBusinessCard: 'Gespeichert. Wer deine Haupt-Visitenkarte bekam, bekommt ab jetzt diese.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
 		requestNotDelivered: 'Noch nicht erreicht. Die App versucht es weiter, solange sie offen ist.',
 		noDevice: 'Dieser Code nennt kein Gerät. Scanne den QR-Code der Person, die du fragen willst.',

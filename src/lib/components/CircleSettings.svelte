@@ -23,10 +23,22 @@
     import Add from "carbon-icons-svelte/lib/Add.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import ChoiceSwitch from "./ChoiceSwitch.svelte";
-    import { aboutContact, circles } from "../../stores.js";
+    import { aboutContact, circles, myAddressBook, orbitdb } from "../../stores.js";
+    import { ownCardOf } from "#lib/card/own.js";
+    import { businessCardsOf } from "#lib/card/business-cards.js";
+    import { entriesOf } from "#lib/card/entries.js";
     import { saveCircles } from "#lib/network/p2p-operations.js";
     import { CIRCLE_FIELDS, MAX_CIRCLES, MAX_CIRCLE_NAME, MIN_CIRCLES, changesOf, circleName, circlesOf, fieldName, membersOf, movedMembers, newCircle } from "#lib/card/circles.js";
     import { _ } from "#lib/i18n/index.js";
+
+    /** our other business cards: each circle may name one, which its members get (circles.js businessCard) */
+    const own = $derived(ownCardOf($myAddressBook, $orbitdb?.identity?.id));
+    const businessCards = $derived(businessCardsOf(own));
+    const mainName = $derived(entriesOf(own).organization || $_("contacts.businessCard.default"));
+    function chooseBusinessCard(circle, id) {
+        if (id) circle.businessCard = id;
+        else delete circle.businessCard;
+    }
 
     /** the circles being edited: a copy, saved with "Save circles" */
     let draft = $state(structuredClone($state.snapshot($circles)));
@@ -237,6 +249,23 @@
         </div>
     {/if}
 
+    {#if businessCards.length > 0}
+        <!-- which business card each circle's members get, unless one was chosen for them -->
+        <fieldset class="circle-cards" data-testid="circle-business-cards">
+            <legend class="bx--label">{$_("circles.businessCards")}</legend>
+            <p class="bx--form__helper-text">{$_("circles.businessCardsHelp")}</p>
+            {#each draft.circles as circle (circle.id)}
+                <Select size="sm" labelText={$_("circles.businessCardFor", { circle: circleName($_, circle) })} selected={circle.businessCard ?? ""}
+                        on:change={(event) => chooseBusinessCard(circle, event.currentTarget.value)} data-testid="circle-business-card-{circle.id}">
+                    <SelectItem value="" text={mainName} />
+                    {#each businessCards as businessCard, i (businessCard.id)}
+                        <SelectItem value={businessCard.id} text={businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })} />
+                    {/each}
+                </Select>
+            {/each}
+        </fieldset>
+    {/if}
+
     <Select size="xl" labelText={$_("circles.defaultCircle")} helperText={$_("circles.defaultCircleHelp")} bind:selected={draft.defaultCircle}>
         <SelectItem value="" text={$_("circles.wholeCard")} />
         {#each draft.circles as circle (circle.id)}<SelectItem value={circle.id} text={circleName($_, circle)} />{/each}
@@ -251,6 +280,18 @@
 </div>
 
 <style>
+    .circle-cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        gap: 0.75rem 1rem;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+    .circle-cards legend,
+    .circle-cards > p {
+        grid-column: 1 / -1;
+    }
     .circles {
         display: flex;
         flex-direction: column;

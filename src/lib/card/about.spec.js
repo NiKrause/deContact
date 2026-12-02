@@ -91,4 +91,10 @@ describe('the businessCard a contact gets (docs/business-card-templates.md)', ()
 		expect(withBusinessCard(undefined, 'did:key:z6MkBob', 'le-space', { now: 4, key: () => 'about:new' })).toMatchObject({ _id: 'about:new', businessCard: 'le-space' });
 		expect(() => withBusinessCard(about, '', 'le-space')).toThrow();
 	});
+
+	it("keeps '' as the main business card chosen for them; undefined follows their circle", () => {
+		const about = { _id: 'about:x', about: 'did:key:z6MkBob', circle: 'business', changedAt: 1 };
+		expect(withBusinessCard(about, 'did:key:z6MkBob', '', { now: 2 })).toEqual({ ...about, businessCard: '', changedAt: 2 });
+		expect(circleOnly({ _id: 'about:x', about: 'did:key:z6MkBob', businessCard: '' }, { now: 9 })).toEqual({ _id: 'about:x', about: 'did:key:z6MkBob', businessCard: '', changedAt: 9 });
+	});
 });
