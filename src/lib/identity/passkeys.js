@@ -81,11 +81,35 @@ export async function discoverPasskeyPrf({ allow = [] } = {}) {
     return { rawCredentialId, prfOutput: new Uint8Array(first) }
 }
 
+/** an iPhone or iPad (iPadOS says it is a Mac, with a touch screen), Android, or anything else */
+export function platformNow(nav = globalThis.navigator) {
+    const agent = nav?.userAgent ?? ''
+    if (/iPhone|iPad|iPod/.test(agent) || (nav?.platform === 'MacIntel' && nav?.maxTouchPoints > 1)) return 'ios'
+    if (/Android/i.test(agent)) return 'android'
+    return 'other'
+}
+
 /** what to tell the person when a passkey prompt failed, in the language on screen (#89) */
-export function passkeyProblem(error) {
-    if (error?.name === 'NotAllowedError') return t('passkeyProblem.cancelledOrTimedOut')
+/**
+ * @param {any} error
+ * @param {{ platform?: 'ios' | 'android' | 'other' }} [options] where the prompt failed; found from the browser
+ */
+export function passkeyProblem(error, { platform = platformNow() } = {}) {
+    // the browser's refusal, also when the identity provider wrapped it in an error of its own
+    // (its English "Biometric authentication was cancelled or failed", its `cause` the browser's)
+    const browserError = error?.cause?.name ? error.cause : error
+    if (browserError?.name === 'NotAllowedError') {
+        // what to check depends on where passkeys are kept: iCloud Keychain on an iPhone or iPad,
+        // Google Password Manager on Android; elsewhere the plain sentence
+        const hint = { ios: 'passkeyProblem.hintIos', android: 'passkeyProblem.hintAndroid' }[platform]
+        return hint ? `${t('passkeyProblem.cancelledOrTimedOut')} ${t(hint)}` : t('passkeyProblem.cancelledOrTimedOut')
+    }
+    if (browserError?.name === 'InvalidStateError') return t('passkeyProblem.alreadyThere')
     if (error?.name === 'PasskeyStepCancelled') return t('passkeyProblem.cancelled')
-    if (error instanceof PrfUnavailableError || error?.code === 'PRF_UNAVAILABLE') return t('passkeyProblem.noPrf')
+    if (error instanceof PrfUnavailableError || error?.code === 'PRF_UNAVAILABLE') {
+        // iOS passes no PRF to a security key such as a YubiKey: there only iCloud Keychain does
+        return t(platform === 'ios' ? 'passkeyProblem.noPrfIos' : 'passkeyProblem.noPrf')
+    }
     switch (error?.code) {
         case 'VAULT_SLOT_REMOVED':
             return t('passkeyProblem.slotRemoved')

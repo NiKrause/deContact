@@ -6,12 +6,20 @@
      * Fold and the desktop, where the page shows beside the list. Search appears from SEARCH_FROM contacts on; no
      * paging, no radio buttons. Our own card is under My card, not here (#123); the records that only
      * remember somebody's book (`subscriber`) are no contacts.
+     *
+     * Above the list, once a contact is in a circle, a row of chips: All, each circle with
+     * contacts, No circle, with their counts (lib/contacts/circle-filter.js). A chip shows its
+     * contacts only; the search and the swipe on a contact's page keep to it. Too many for the
+     * width, the row scrolls sideways. The chip chosen stays on this device.
      */
     import { Search } from "carbon-components-svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
     import { entriesOf, subtitleOf } from "#lib/card/entries.js";
     import { isPhoto } from "#lib/photo/photo.js";
-    import { contactOrder, myAddressBook, orbitdb, selectedRowIds } from "../../stores.js";
+    import { aboutContact, circles, contactOrder, myAddressBook, orbitdb, selectedRowIds } from "../../stores.js";
+    import { ALL, chosenChip, circleChips, rowsInCircle } from "#lib/contacts/circle-filter.js";
+    import { circleName } from "#lib/card/circles.js";
+    import { deviceStorage } from "#lib/identity/held-storage.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** @type {{ count?: number }} how many contacts there are, for the page around the list */
@@ -44,10 +52,42 @@
             .filter((row) => !row.subscriber && !(row.own && row.owner === me))
             .sort((a, b) => nameOf(a, $_).localeCompare(nameOf(b, $_)))
     );
+    /** the chip chosen above the list, kept on this device */
+    const CIRCLE_KEY = "decontact.contacts-circle";
+    let chosen = $state(readChosen());
+    function readChosen() {
+        try {
+            return deviceStorage.getItem(CIRCLE_KEY) ?? ALL;
+        } catch {
+            return ALL;
+        }
+    }
+    function choose(id) {
+        chosen = id;
+        try {
+            deviceStorage.setItem(CIRCLE_KEY, id);
+        } catch {
+            // kept for this visit only
+        }
+    }
+    const chips = $derived(circleChips(contacts, $aboutContact, $circles));
+    const chosenNow = $derived(chosenChip(chips, chosen));
+    /** the arrow keys move between the chips, as in a group of radio buttons */
+    function chipKey(event, index) {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        event.stopPropagation();
+        const next = chips[(index + (event.key === "ArrowRight" ? 1 : chips.length - 1)) % chips.length];
+        choose(next.id);
+        document.getElementById(`circle-chip-${next.id || "none"}`)?.focus();
+    }
+    const label = (tr, chip) => (chip.id === ALL ? tr("contacts.circles.all") : chip.circle ? circleName(tr, chip.circle) : tr("contacts.circles.none"));
+
     const shown = $derived.by(() => {
+        const inCircle = rowsInCircle(contacts, chosenNow, $aboutContact, $circles);
         const words = query.trim().toLowerCase();
-        if (!words) return contacts;
-        return contacts.filter((row) =>
+        if (!words) return inCircle;
+        return inCircle.filter((row) =>
             wordsOf(row, $_).some((text) => text.toLowerCase().includes(words))
         );
     });
@@ -64,6 +104,21 @@
     const open = (row) => selectedRowIds.set([row.id]);
 </script>
 
+{#if chips.length > 0}
+    <!-- the circles: a group of radio buttons; the row scrolls sideways when it is wider than the list -->
+    <div class="circles">
+        <div class="chips" role="radiogroup" aria-label={$_("contacts.circles.label")} data-testid="circle-chips">
+            {#each chips as chip, index (chip.id)}
+                <button type="button" role="radio" id="circle-chip-{chip.id || 'none'}" class="chip" class:chosen={chip.id === chosenNow}
+                        aria-checked={chip.id === chosenNow} tabindex={chip.id === chosenNow ? 0 : -1}
+                        onclick={() => choose(chip.id)} onkeydown={(event) => chipKey(event, index)} data-testid="circle-chip">
+                    {label($_, chip)} <span class="count">{chip.count}</span>
+                </button>
+            {/each}
+            <a class="edit" href="#/settings/circles">{$_("contacts.circles.edit")}</a>
+        </div>
+    </div>
+{/if}
 {#if contacts.length >= SEARCH_FROM}
     <Search size="lg" labelText={$_("contacts.searchLabel")} placeholder={$_("contacts.search")} closeButtonLabelText={$_("contacts.clearSearch")} bind:value={query} />
 {/if}
@@ -165,5 +220,58 @@
     }
     :global(.bx--search) {
         margin-bottom: 1rem;
+    }
+    /* the chips: one row, scrolling sideways when it is wider than the list, its edge faded */
+    .circles {
+        margin: 0 -0.25rem 1rem;
+    }
+    .chips {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.25rem;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scrollbar-width: thin;
+        mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    }
+    .chip {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 2.25rem;
+        padding: 0 0.875rem;
+        border: 1px solid var(--cds-border-strong-01, #8d8d8d);
+        border-radius: 1.125rem;
+        background: none;
+        color: var(--cds-text-primary, #f4f4f4);
+        font: inherit;
+        font-size: 0.875rem;
+        white-space: nowrap;
+        cursor: pointer;
+        scroll-snap-align: start;
+    }
+    .chip:hover {
+        background: var(--cds-background-hover, rgba(141, 141, 141, 0.16));
+    }
+    .chip.chosen {
+        border-color: var(--cds-interactive, #0f62fe);
+        background: var(--cds-interactive, #0f62fe);
+        color: var(--cds-text-on-color, #ffffff);
+    }
+    .chip:focus-visible {
+        outline: 2px solid var(--cds-focus, #ffffff);
+        outline-offset: 2px;
+    }
+    .count {
+        opacity: 0.8;
+        font-variant-numeric: tabular-nums;
+    }
+    .edit {
+        flex: none;
+        padding: 0 0.5rem 0 0.25rem;
+        font-size: 0.875rem;
+        white-space: nowrap;
     }
 </style>
