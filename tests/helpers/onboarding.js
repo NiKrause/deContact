@@ -138,7 +138,18 @@ export async function onboardingStep(page, step = 'name') {
 	const form = page.getByTestId('onboarding-form');
 	const start = page.getByTestId('onboarding-start-form');
 	await expect(form.or(start).first()).toBeVisible({ timeout: 30000 });
-	if (!(await form.isVisible())) await start.click();
+	if (!(await form.isVisible())) {
+		// her card may lie over the page on the whole screen (a spec that does not put it away,
+		// helpers/policy.js closesCardViewer): then the way on is under it, as for a person
+		const viaCard =
+			(await page.getByTestId('card-viewer').isVisible()) &&
+			(await page
+				.getByTestId('card-viewer-next')
+				.click({ timeout: 3000 })
+				.then(() => true)
+				.catch(() => false));
+		if (!viaCard) await start.click();
+	}
 	await expect(form).toBeVisible();
 	if ((await form.getAttribute('data-step')) !== step) await page.getByTestId(`onboarding-to-${step}`).click();
 	await expect(form).toHaveAttribute('data-step', step);

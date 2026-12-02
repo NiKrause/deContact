@@ -544,7 +544,6 @@ export default {
 	onboarding: {
 		shared: 'Kontaktdaten wurden mit dir geteilt',
 		added: '{name} ist jetzt in deinem Adressbuch',
-		yourDetails: 'Deine Kontaktdaten',
 		email: 'E-Mail',
 		emailPlaceholder: 'E-Mail eingeben …',
 		firstName: 'Vorname',
@@ -559,8 +558,6 @@ export default {
 		cityPlaceholder: 'Ort eingeben …',
 		country: 'Land',
 		countryPlaceholder: 'Land eingeben …',
-		addAddress: 'Adresse hinzufügen',
-		addPhone: 'Telefon hinzufügen',
 		phone: 'Telefon',
 		phonePlaceholder: 'Telefonnummer',
 		saveAndShare: 'Speichern und mit {name} teilen',

@@ -1,6 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, contactAddressOf, didOf, newPerson, names, recordCeremonies, takeCeremonies, askByAddress } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
+import { onboardingStep } from './helpers/onboarding.js';
 
 // The app in English and German (#89). The suite runs its browsers in en-US
 // (playwright.config.js); here the language comes from the browser, from the switch in
@@ -169,17 +170,22 @@ test('the onboarding in German, switched on the first screen', async ({ browser 
 
 		await test.step('the onboarding is German, and sharing works', async () => {
 			const onboarding = carol.page.getByTestId('onboarding');
-			await expect(onboarding.getByRole('heading', { name: 'Deine Kontaktdaten' })).toBeVisible();
-			await expect(carol.page.getByRole('button', { name: 'Adresse hinzufügen' })).toBeVisible();
-			// she starts on the form: her temporary identity starts, and Alice is asked
-			await carol.page.getByPlaceholder('E-Mail eingeben …').fill(people.carol.email);
+			// her temporary identity started as the link opened, and Alice was asked
 			carol.did = await didOf(carol.page);
 			await expect(carol.page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} ist jetzt in deinem Adressbuch`, {
 				timeout: 120000
 			});
-			await expect(carol.page.getByRole('button', { name: 'Nur speichern' })).toBeVisible();
+			// her own card is asked for, in German, and comes in steps
+			await expect(carol.page.getByTestId('onboarding-start-form')).toHaveText(`Deine Karte für ${people.alice.first}`);
+			await onboardingStep(carol.page, 'name');
+			await expect(onboarding.getByRole('heading', { name: 'Wer bist du?' })).toBeVisible();
+			await carol.page.getByPlaceholder('E-Mail eingeben …').fill(people.carol.email);
 			await carol.page.getByPlaceholder('Vorname eingeben …').fill(people.carol.first);
 			await carol.page.getByPlaceholder('Nachname eingeben …').fill(people.carol.last);
+			await carol.page.getByRole('button', { name: 'Weiter', exact: true }).click();
+			await expect(onboarding.getByRole('heading', { name: 'Wie erreicht man dich?' })).toBeVisible();
+			await carol.page.getByRole('button', { name: 'Das reicht: speichern' }).click();
+			await expect(carol.page.getByRole('button', { name: 'Nur speichern' })).toBeVisible();
 			await carol.page.getByRole('button', { name: `Speichern und mit ${people.alice.first} teilen` }).click();
 			await expect(carol.page.getByRole('link', { name: 'Kontakte' })).toBeVisible();
 			await expect.poll(() => names(alice.page), { timeout: 120000, message: "Carol's card in Alice's book" })

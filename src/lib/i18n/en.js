@@ -577,7 +577,6 @@ export default {
 	onboarding: {
 		shared: 'Contact data have been shared with you',
 		added: '{name} was added to your address book',
-		yourDetails: 'Your contact details',
 		email: 'Email',
 		emailPlaceholder: 'Enter email...',
 		firstName: 'First name',
@@ -592,8 +591,6 @@ export default {
 		cityPlaceholder: 'Enter city...',
 		country: 'Country',
 		countryPlaceholder: 'Enter country...',
-		addAddress: 'Add address',
-		addPhone: 'Add phone',
 		phone: 'Phone',
 		phonePlaceholder: 'Phone number',
 		saveAndShare: 'Save and share with {name}',
