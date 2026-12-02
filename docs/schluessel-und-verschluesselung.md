@@ -136,7 +136,7 @@ Auch eine **Anfrage** ist versiegelt, an ihren Empfänger. Darin liegen die sign
 So macht es `seal` in [`sealing.js`](../src/lib/encryption/sealing.js):
 
 ```mermaid
-flowchart LR
+flowchart TD
     DID["did:key des Lesers<br/>ein öffentlicher Ed25519-Schlüssel"] -- "ihr X25519-Gegenstück" --> RPK["öffentlicher X25519-Schlüssel<br/>des Lesers"]
     EPH["ein frisches X25519-Schlüsselpaar<br/>nur für dieses Siegel"] --> DH["gemeinsames Geheimnis"]
     RPK --> DH

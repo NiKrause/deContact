@@ -276,7 +276,7 @@ flowchart LR
 One seal, as `seal` in [`sealing.js`](../src/lib/encryption/sealing.js) makes it:
 
 ```mermaid
-flowchart LR
+flowchart TD
     DID["the reader's did:key<br/>an Ed25519 public key"] -- "its X25519 counterpart" --> RPK["the reader's<br/>X25519 public key"]
     EPH["a fresh X25519 key pair<br/>for this seal only"] --> DH["shared secret"]
     RPK --> DH
