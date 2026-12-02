@@ -5,6 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  '@orbitdb/core': 4.0.2
   react-native-webrtc: '-'
   axe-core: 4.14.0
   '@libp2p/gossipsub@<17.0.0': 17.2.2
@@ -29,9 +30,9 @@ patchedDependencies:
   '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0':
     hash: 7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e
     path: patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch
-  '@orbitdb/core@4.0.0':
+  '@orbitdb/core@4.0.2':
     hash: c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa
-    path: patches/@orbitdb__core@4.0.0.patch
+    path: patches/@orbitdb__core@4.0.2.patch
 
 importers:
 
@@ -63,7 +64,7 @@ importers:
         version: link:packages/orbitdb-access-controller-decontact
       '@le-space/orbitdb-identity-provider-webauthn-did':
         specifier: 0.14.0
-        version: 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))
+        version: 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))
       '@libp2p/autonat':
         specifier: 3.0.33
         version: 3.0.33
@@ -113,8 +114,8 @@ importers:
         specifier: 2.4.0
         version: 2.4.0
       '@orbitdb/core':
-        specifier: 4.0.0
-        version: 4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
+        specifier: 4.0.2
+        version: 4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
       bip39:
         specifier: ^3.1.0
         version: 3.1.0
@@ -228,8 +229,8 @@ importers:
         specifier: ^5.2.0
         version: 5.2.0
       '@orbitdb/core':
-        specifier: ^4.0.0
-        version: 4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
+        specifier: 4.0.2
+        version: 4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
       multiformats:
         specifier: ^14.0.7
         version: 14.0.7
@@ -535,13 +536,13 @@ packages:
     resolution: {integrity: sha512-ty0JuE9xuBWVhepV5upCLomLrfoh4E1pOoJqlysourCA+n18y8CWPcGs07KpQdcL3TtLTHScza3G/jG9bVKxTA==}
     engines: {node: '>=22'}
     peerDependencies:
-      '@orbitdb/core': ^4.0.0
+      '@orbitdb/core': 4.0.2
 
   '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0':
     resolution: {integrity: sha512-UE7/Yl+MNca1EZ1p0j5YTjQwMs/L4FcdQgLK3v2+CqWzs9ictDKBCG7wX2zqd9ZkPG01Ek7LJBM6JXYgo6Qy3Q==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
-      '@orbitdb/core': ^4.0.0
+      '@orbitdb/core': 4.0.2
 
   '@le-space/ucanto-interface@11.1.1':
     resolution: {integrity: sha512-K7f/itvJMeeYyylR9D1TD83IBBW9OWrhdjEGT6vFcsjaResVL1zFVte3kt+8opyGhqgSNJ8cLotEfIbDcKyrkw==}
@@ -835,8 +836,8 @@ packages:
     resolution: {integrity: sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==}
     engines: {node: '>=8.0.0'}
 
-  '@orbitdb/core@4.0.0':
-    resolution: {integrity: sha512-JPnoVzNYxJ8XxjXVzkuVOK/eLzz5xGzRHhPJaUdDhWwBDqvQkpks7bxL4qiA+HswN7EgyC6u20WIt62fRU9wDg==}
+  '@orbitdb/core@4.0.2':
+    resolution: {integrity: sha512-pR6/YIV+LgeI9TCW7Kf6bvQyZjsya0M/0FqiCfaYQrKG6mla0C1IFRkOTx8zFr0ZszP92uaOYg6NrhLLZau6/g==}
     engines: {node: '>=22.0.0'}
 
   '@orbitdb/identity-provider-did@1.0.2':
@@ -2576,6 +2577,10 @@ packages:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
 
+  p-queue@10.0.0:
+    resolution: {integrity: sha512-P2wrCri3bhGLPo3kX7qYVXbo/5GvaVATU0DpO24CbeT53Y4z35t8JUWku04ERpXHUYB5rPMi3TkWE3fmJgx5rA==}
+    engines: {node: '>=22'}
+
   p-queue@8.1.0:
     resolution: {integrity: sha512-mxLDbbGIBEXTJL0zEx8JIylaj3xQ7Z/7eEVjcF9fJX4DBiH9oqe+oahYnlKKxm0Ci9TlWTyhSHgygxMxjIB2jw==}
     engines: {node: '>=18'}
@@ -3971,21 +3976,21 @@ snapshots:
       uint8arraylist: 3.0.2
       uint8arrays: 6.1.1
 
-  '@le-space/orbitdb-access-controller-decontact@0.1.0(@orbitdb/core@4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))':
+  '@le-space/orbitdb-access-controller-decontact@0.1.0(@orbitdb/core@4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))':
     dependencies:
       '@ipld/dag-cbor': 9.2.5
       '@libp2p/crypto': 5.2.0
-      '@orbitdb/core': 4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
+      '@orbitdb/core': 4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
       multiformats: 14.0.7
 
-  '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))':
+  '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))':
     dependencies:
       '@ipld/dag-cbor': 10.0.2
       '@ipld/dag-ucan': 3.4.5
       '@le-space/ucanto-principal': 9.1.2
       '@libp2p/crypto': 5.2.0
       '@libp2p/logger': 6.2.16
-      '@orbitdb/core': 4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
+      '@orbitdb/core': 4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
       '@simplewebauthn/browser': 13.3.0
       cbor-web: 9.0.2
       iso-base: '@le-space/iso-base@4.3.0'
@@ -4735,18 +4740,18 @@ snapshots:
 
   '@opentelemetry/api@1.10.0': {}
 
-  '@orbitdb/core@4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)':
+  '@orbitdb/core@4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)':
     dependencies:
       '@ipld/dag-cbor': 9.2.5
       '@libp2p/crypto': 5.2.0
-      any-signal: 4.1.1
+      any-signal: 4.2.0
       it-pipe: 3.0.1
       level: 10.0.0
       lru: 3.1.0
       multiformats: 13.4.2
-      p-queue: 8.1.0
+      p-queue: 10.0.0
       timeout-abort-controller: 3.0.0
-      uint8arrays: 5.1.0
+      uint8arrays: 6.1.1
 
   '@orbitdb/identity-provider-did@1.0.2':
     dependencies:
@@ -6705,8 +6710,8 @@ snapshots:
       '@ipld/dag-cbor': 10.0.2
       '@ipld/dag-json': 11.0.1
       '@ipshipyard/libp2p-auto-tls': 2.0.2
-      '@le-space/orbitdb-access-controller-decontact': 0.1.0(@orbitdb/core@4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))
-      '@le-space/orbitdb-identity-provider-webauthn-did': 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))
+      '@le-space/orbitdb-access-controller-decontact': 0.1.0(@orbitdb/core@4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))
+      '@le-space/orbitdb-identity-provider-webauthn-did': 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa))
       '@libp2p/autonat': 3.0.33
       '@libp2p/bootstrap': 12.0.37
       '@libp2p/circuit-relay-v2': 4.2.18
@@ -6728,7 +6733,7 @@ snapshots:
       '@libp2p/websockets': 10.1.26
       '@multiformats/multiaddr': 13.0.3
       '@multiformats/multiaddr-matcher': 1.8.0
-      '@orbitdb/core': 4.0.0(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
+      '@orbitdb/core': 4.0.2(patch_hash=c30f2aadd69ef44fc1fc1b9952758e526723e5da37fbfd20d033b946988278aa)
       '@orbitdb/identity-provider-did': 1.0.2
       blockstore-level: 4.0.1
       datastore-level: 13.0.1
@@ -6783,6 +6788,8 @@ snapshots:
   p-locate@5.0.0:
     dependencies:
       p-limit: 3.1.0
+
+  p-queue@10.0.0: {}
 
   p-queue@8.1.0:
     dependencies:
