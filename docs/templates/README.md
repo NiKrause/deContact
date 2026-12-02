@@ -9,7 +9,7 @@ says how, for people and for AI agents, with the do's and don'ts, and
 
 | File                                                       | Design                                                                                                                                                                                                              |
 | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`le-space-business-card.svg`](le-space-business-card.svg) | The front of the Le-Space business cards: Deep Space with stars, mark and wordmark (as paths), the name in Starlight, the title in Signal Coral, the contacts in mono with Sync Cyan labels. 85 × 55 mm, landscape. |
+| [`le-space-business-card.svg`](le-space-business-card.svg) | The front of the Le-Space business cards: Deep Space with stars, mark and wordmark (as paths), the name in Starlight, the title in Signal Coral, the contacts in mono with Sync Cyan labels. Inter and JetBrains Mono inside (SIL Open Font License, Latin letters). 85 × 55 mm, landscape. |
 
 ## For musicians
 
