@@ -127,6 +127,12 @@ export default {
 		}
 	},
 	// the four places (#110), at the bottom on a phone, a rail on a desktop
+	// the business card or the photo, name and details (CardViewSwitch.svelte, lib/card/card-view.js)
+	cardView: {
+		label: 'Show as',
+		card: 'Business card',
+		profile: 'Photo, name and details'
+	},
 	nav: {
 		label: 'Main',
 		exchange: 'Exchange',
@@ -541,6 +547,10 @@ export default {
 		shareAndAsk: 'Share and ask for theirs',
 		onlyShare: 'Only share mine',
 		shareMine: 'Share mine',
+		// a request with a code of ours whose choice is known (AddressModal.svelte askedBack)
+		share: 'Share',
+		codeAskedBack: 'Your code asked for theirs as well: if you share, they can send you their business card.',
+		codeOnlyMine: 'Your code shares yours only: they get your business card, and are not asked for theirs.',
 		decline: 'Decline',
 		details: 'Details',
 		asked: 'Asked on {value}',
@@ -589,6 +599,21 @@ export default {
 			noAnswer: {
 				one: 'The other phone does not answer yet (asked {count} time). Is deContact open on it, with the QR code on screen?',
 				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
+			}
+		},
+		// where an invitation link waits, after 20 s without a step (onboarding-steps.js)
+		stall: {
+			title: 'Where it waits',
+			identity: 'The address book on this phone',
+			node: 'This phone joins the network',
+			relay: 'A relay is reached',
+			request: 'The other phone gets the request',
+			since: '(since {time})',
+			hint: {
+				identity: 'If it stays here: reload the page, or open the link in Safari or Chrome itself rather than inside another app.',
+				node: 'If it stays here: reload the page, or open the link in Safari or Chrome itself rather than inside another app.',
+				relay: 'The relays are reached like a website, over port 443. If none answers, try another network: Wi-Fi instead of mobile data, or the other way round. On an iPhone, Private Relay or "Limit IP Address Tracking" may be in the way.',
+				request: 'The request goes through the relay to the other phone. deContact has to be open there, with the QR code on screen.'
 			}
 		},
 		inviter: 'The person who invited you',

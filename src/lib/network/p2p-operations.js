@@ -48,6 +48,7 @@ import { cardForContact } from "#lib/card/business-cards.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
     REQUEST_ADDRESS,
+    codeChoiceOf,
     createOnboardingToken,
     createOnboardingTokenStore,
     createReplayGuard,
@@ -737,9 +738,13 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
     console.log(`asking to confirm the request of ${sender}`)
     // with "Let them ask first", the request dialog takes over from the code (QRCodeModal.svelte)
     linkOutcomes.asked(sender, request.onBoardingToken)
+    // our own code, which a device could not take: what we chose when we showed it, whether
+    // they may share theirs back, is not asked again (codeChoiceOf); only whether to share
+    const askedBack = ourLink ? await codeChoiceOf(request.onBoardingToken, { inviter: me }) : undefined
     const { choice, circle, merge } = await confirm({
         data: request,
         circle: circleToOffer(sender, linkCircle),
+        ...(typeof askedBack === 'boolean' ? { askedBack } : {}),
         ...(earlier && earlier.did !== sender ? { earlier } : {})
     });
     answeredRequests.set(sender, Math.max(request.timestamp, answeredRequests.get(sender) ?? 0))

@@ -160,7 +160,23 @@ export async function addCard(page, { first, last, city = 'Example City' }) {
 	await page.getByPlaceholder('Enter city...').fill(city);
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect.poll(() => names(page), { timeout: 30000 }).toContain(`${first} ${last}`);
-	await expect(page.getByTestId('my-card-name')).toHaveText(`${first} ${last}`);
+	// My business card shows the business card first; the photo, name and details behind the switch
+	await expect(page.getByTestId('my-business-card')).toHaveAttribute('alt', `Business card of ${first} ${last}`);
+}
+
+/**
+ * The photo, name and details instead of the business card, where the switch offers them (My
+ * business card, the invitation: lib/card/card-view.js). The choice stays in this browser.
+ */
+export async function showProfile(page) {
+	const button = page.getByTestId('card-view-profile').first();
+	if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+}
+
+/** the business card again, where the switch offers it */
+export async function showBusinessCard(page) {
+	const button = page.getByTestId('card-view-card').first();
+	if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
 }
 
 /**

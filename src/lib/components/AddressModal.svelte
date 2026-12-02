@@ -13,15 +13,18 @@
      * beforehand to the one of our link they came with, else the default for a new code;
      * `merge`, whether the earlier DID that used the same link goes (duplicates.js). A request
      * that answers one of ours (`nopingpong`: they shared their card and ask for ours in
-     * return) offers only "Share mine" and "Decline".
+     * return) offers only "Share mine" and "Decline". A request with a code of ours whose
+     * choice is known (`askedBack`: whether the code asked for theirs too) offers "Share" and
+     * "Decline": the code already said whether to ask for theirs.
      * @type {{
      *   data: any,
      *   circle?: string,
+     *   askedBack?: boolean,
      *   earlier?: { did: string, name?: string },
      *   onresult: (result: { choice: boolean | 'ONLY_HANDOUT', circle?: string, merge?: boolean }) => void
      * }}
      */
-    let { data, circle: chosen = "", earlier, onresult } = $props()
+    let { data, circle: chosen = "", askedBack, earlier, onresult } = $props()
     // the dialog's own choices, starting from what it was given
     // svelte-ignore state_referenced_locally
     let circle = $state(chosen)
@@ -52,6 +55,10 @@
             <p class="who" data-testid="request-from">{$_(answersOurs ? 'request.wantsBack' : 'request.wants', { who: who($_) })}</p>
         </div>
         <p class="what">{$_(answersOurs ? 'request.whatBack' : 'request.what')}</p>
+        {#if !answersOurs && askedBack !== undefined}
+            <!-- what the code they came with said: not asked again -->
+            <p class="what" data-testid="request-code-choice">{$_(askedBack ? 'request.codeAskedBack' : 'request.codeOnlyMine')}</p>
+        {/if}
         {#if earlier}
             <!-- our link came back from a second DID: likely the same person in another browser (duplicates.js) -->
             <div class="earlier" data-testid="request-earlier">
@@ -81,6 +88,8 @@
         <div class="choices">
             {#if answersOurs}
                 <Button kind="primary" on:click={() => answer('ONLY_HANDOUT')}>{$_('request.shareMine')}</Button>
+            {:else if askedBack !== undefined}
+                <Button kind="primary" on:click={() => answer(askedBack ? true : 'ONLY_HANDOUT')}>{$_('request.share')}</Button>
             {:else}
                 <Button kind="primary" on:click={() => answer(true)}>{$_('request.shareAndAsk')}</Button>
                 <Button kind="secondary" on:click={() => answer('ONLY_HANDOUT')}>{$_('request.onlyShare')}</Button>

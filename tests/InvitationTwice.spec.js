@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // One person, one invitation link, two DIDs (src/lib/card/duplicates.js): the link opened a
@@ -50,7 +50,10 @@ test("a link opened again under a second DID: merged in the request dialog, in t
 			await expect(dialog.getByRole('checkbox', { name: `Merge with ${people.bob.first} ${people.bob.last}` })).toBeChecked();
 			// the link's circle, not the whole card
 			await expect(dialog.getByLabel('Circle')).toHaveValue('business');
-			await dialog.getByRole('button', { name: 'Share and ask for theirs' }).click();
+			// the link asked for theirs already: the dialog does not ask again, only whether to share
+			await expect(dialog.getByTestId('request-code-choice')).toHaveText('Your code asked for theirs as well: if you share, they can send you their business card.');
+			await expect(dialog.getByRole('button', { name: 'Share and ask for theirs' })).toHaveCount(0);
+			await dialog.getByRole('button', { name: 'Share', exact: true }).click();
 		});
 
 		await test.step('one Bob, under the second DID, with the note and in Business; no placeholder', async () => {
@@ -89,7 +92,7 @@ test('a contact here twice is merged on their page: what only the other card say
 			await expect(merge).toBeChecked({ timeout: 120000 });
 			await dialog.getByText(`Merge with ${people.carol.first} ${people.carol.last}`).click();
 			await expect(merge).not.toBeChecked();
-			await dialog.getByRole('button', { name: 'Share and ask for theirs' }).click();
+			await dialog.getByRole('button', { name: 'Share', exact: true }).click();
 			await expect.poll(async () => (await ownersNamed(alice.page, people.carol.last)).sort(), { timeout: 120000 }).toEqual([first.did, second.did].sort());
 			await expect.poll(async () => (await listedContacts(alice.page)).filter((row) => row.includes(people.carol.last)).length).toBe(2);
 		});
@@ -122,6 +125,7 @@ async function addWorkEmail(page) {
 	await page.getByRole('button', { name: 'Add email' }).click();
 	await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 	await page.getByRole('button', { name: 'Update' }).click();
+	await showProfile(page);
 	await expect(page.getByTestId('my-card-details')).toContainText('alice@example.com');
 }
 

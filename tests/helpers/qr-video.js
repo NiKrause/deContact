@@ -4,10 +4,10 @@ import qrcode from 'qrcode-generator';
  * A Y4M video (4:2:0, `fps` frames a second) of the QR code of `text`, black on white, with its
  * quiet zone: what a fake camera shows (Chromium's --use-file-for-fake-video-capture).
  *
- * `approach` frames come first, with the code half out of the picture on the left, as while
- * the phone is still being held up: nothing to read yet (the screen tour photographs the
- * scanner then). The code is centred in the `frames` after them. Chromium plays the file in
- * a loop.
+ * `approach` frames come first, with the whole code in the middle but out of focus, as while
+ * the camera still focuses: nothing to read yet (the screen tour photographs the scanner then,
+ * and the README shows the picture). The code is sharp in the `frames` after them. Chromium
+ * plays the file in a loop.
  *
  * @param {string} text
  * @param {{ width?: number, height?: number, fps?: number, frames?: number, approach?: number }} options
@@ -39,10 +39,41 @@ export function qrVideo(text, { width = 1280, height = 720, fps = 10, frames = 1
 		return Buffer.concat([Buffer.from('FRAME\n'), luma, chroma, chroma]);
 	};
 	const centred = frameAt(Math.floor((width - size) / 2));
-	const halfOut = frameAt(Math.floor(-size / 2));
+	const outOfFocus = approach > 0 ? blurred(centred, width, height, scale * 2) : centred;
 	return Buffer.concat([
 		Buffer.from(`YUV4MPEG2 W${width} H${height} F${fps}:1 Ip A1:1 C420jpeg\n`),
-		...Array(approach).fill(halfOut),
+		...Array(approach).fill(outOfFocus),
 		...Array(frames).fill(centred)
 	]);
+}
+
+/**
+ * A frame's luma blurred: a box blur of `radius` across, then down, twice (close to a Gaussian),
+ * so the modules run into each other and no reader finds the code.
+ */
+function blurred(frame, width, height, radius) {
+	const header = 'FRAME\n'.length;
+	let luma = Float32Array.from(frame.subarray(header, header + width * height));
+	const pass = (source, along, across, step, stride) => {
+		const out = new Float32Array(source.length);
+		for (let line = 0; line < across; line++) {
+			for (let i = 0; i < along; i++) {
+				let sum = 0;
+				let count = 0;
+				for (let k = Math.max(0, i - radius); k <= Math.min(along - 1, i + radius); k++) {
+					sum += source[line * stride + k * step];
+					count++;
+				}
+				out[line * stride + i * step] = sum / count;
+			}
+		}
+		return out;
+	};
+	for (let round = 0; round < 2; round++) {
+		luma = pass(luma, width, height, 1, width);
+		luma = pass(luma, height, width, width, 1);
+	}
+	const out = Buffer.from(frame);
+	for (let i = 0; i < luma.length; i++) out[header + i] = Math.round(luma[i]);
+	return out;
 }

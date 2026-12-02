@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, editMyCard, listedContacts, names, newPerson } from './helpers/passkeys.js';
+import { addCard, editMyCard, listedContacts, names, newPerson, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink, times } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
 
@@ -96,6 +96,7 @@ test('"Drop Followed & Follower DBs" keeps our own book with a contact added by 
 		await page.getByRole('button', { name: 'Unlock with passkey' }).click();
 		await expect.poll(() => names(page), { timeout: 30000 }).toContain(`${people.carol.first} ${people.carol.last}`);
 		await page.getByRole('link', { name: 'My business card' }).click();
+		await showProfile(page);
 		await expect(page.getByTestId('my-card-name')).toHaveText(`${people.alice.first} ${people.alice.last}`);
 	} finally {
 		await alice.close();

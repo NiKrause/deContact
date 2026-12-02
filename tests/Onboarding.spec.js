@@ -44,6 +44,15 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 				.toBe(true);
 			// the spinner says why it still turns
 			await expect(bob.page.getByTestId('onboarding-reach')).toContainText('The other phone does not answer yet');
+			// 20 s without a step: the steps, the one it waits at marked, and the relay search
+			const stall = bob.page.getByTestId('onboarding-stall');
+			await expect(stall).toHaveAttribute('data-stuck', 'request', { timeout: 60000 });
+			for (const step of ['identity', 'node', 'relay']) {
+				await expect(bob.page.getByTestId(`onboarding-step-${step}`)).toHaveAttribute('data-done', 'true');
+			}
+			await expect(bob.page.getByTestId('onboarding-step-request')).toHaveAttribute('data-done', 'false');
+			await expect(stall).toContainText('deContact has to be open there');
+			await expect(stall.getByTestId('relay-search')).toBeVisible();
 		});
 
 		await test.step('Bob saves and shares before Alice answers', async () => {
@@ -124,8 +133,11 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 		await test.step('Carol opens the same link: Alice is asked, once', async () => {
 			carol = await openLink(browser, link);
 			await expect.poll(() => alice.saw(`rejected the invitation link of ${carol.did}: it was already used`), { timeout: 120000 }).toBe(true);
-			const send = alice.page.getByRole('button', { name: 'Share and ask for theirs' });
+			// her code asked for theirs already: Share, without asking that again
+			const send = alice.page.getByRole('button', { name: 'Share', exact: true });
 			await expect(send).toBeVisible({ timeout: 30000 });
+			await expect(alice.page.getByTestId('request-code-choice')).toContainText('Your code asked for theirs as well');
+			await expect(alice.page.getByRole('button', { name: 'Share and ask for theirs' })).toHaveCount(0);
 			await send.click();
 			await expect.poll(() => names(carol.page), { timeout: 90000, message: "Alice's card in Carol's book" }).toContain(fullName(people.alice));
 			// Alice's dialog asked back; on Carol's side that request waits for her choice
