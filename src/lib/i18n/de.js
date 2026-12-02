@@ -291,6 +291,8 @@ export default {
 	},
 	contacts: {
 		// a contact's page: their business card, or everything else (ContactPage.svelte)
+		// the chips above the list (ContactList.svelte): a circle's contacts only
+		circles: { label: 'Kreise', all: 'Alle', none: 'Ohne Kreis', edit: 'Kreise bearbeiten' },
 		tabs: { label: 'Karte und Details von {name}', card: 'Karte', details: 'Details', cardHint: 'Tippe auf die Karte, um sie im Vollbild zu sehen.' },
 		search: 'Suchen …',
 		searchLabel: 'Kontakte durchsuchen',

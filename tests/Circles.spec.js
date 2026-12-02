@@ -82,6 +82,41 @@ test('a contact gets what their circle shows', async ({ browser }) => {
 			// the circle is in her book, sealed, not on Bob's card of hers
 			expect(JSON.stringify(await cardOf(bob.page, alice.did))).not.toContain('family');
 		});
+
+		await test.step('the circles above her contact list: a circle shows its contacts, swiping keeps to it', async () => {
+			const { page } = alice;
+			// Dora, kept by hand, is in no circle
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await page.getByRole('button', { name: 'Add contact' }).click();
+			await page.getByPlaceholder('Enter firstname...').fill('Dora');
+			await page.getByPlaceholder('Enter lastname...').fill('Beispiel');
+			await page.getByRole('button', { name: 'Save', exact: true }).click();
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			const chips = page.getByTestId('circle-chips');
+			const chip = (name) => chips.getByRole('radio', { name: new RegExp(`^${name} \\d+$`) });
+			await expect(chips.getByRole('radio')).toHaveText(['All 2', 'Family 1', 'No circle 1']);
+			await expect(chip('All')).toHaveAttribute('aria-checked', 'true');
+			const listed = () => page.getByTestId('contact-row').allTextContents();
+			await chip('Family').click();
+			await expect.poll(listed).toEqual([expect.stringContaining(people.bob.last)]);
+			await chip('No circle').click();
+			await expect.poll(listed).toEqual([expect.stringContaining('Dora Beispiel')]);
+			// the arrow keys move between the chips; the chip chosen stays when she comes back
+			await chip('No circle').press('ArrowLeft');
+			await expect(chip('Family')).toHaveAttribute('aria-checked', 'true');
+			await page.getByRole('link', { name: 'Settings' }).click();
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await expect(chip('Family')).toHaveAttribute('aria-checked', 'true');
+			await expect.poll(listed).toEqual([expect.stringContaining(people.bob.last)]);
+			// a contact's page leafs through the circle chosen only: Bob has nobody beside him
+			await page.getByTestId('contact-row').first().click();
+			await page.keyboard.press('ArrowRight');
+			await expect(page.getByTestId('contact-tabs')).toHaveAttribute('aria-label', /Bob Stromwerk/);
+			await chip('All').click();
+			await expect.poll(listed).toHaveLength(2);
+			// Edit circles leads to Settings
+			await expect(chips.getByRole('link', { name: 'Edit circles' })).toHaveAttribute('href', '#/settings/circles');
+		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);
 	}
