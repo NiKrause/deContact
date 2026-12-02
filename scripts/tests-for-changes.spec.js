@@ -87,7 +87,7 @@ describe('the tests a change needs', () => {
 			'src/stores.js',
 			'src/operations.js',
 			'src/routes/+layout.svelte',
-			'patches/@orbitdb__core@4.0.0.patch',
+			'patches/@orbitdb__core@4.0.2.patch',
 			'package.json',
 			'pnpm-lock.yaml',
 			'vite.config.js',
