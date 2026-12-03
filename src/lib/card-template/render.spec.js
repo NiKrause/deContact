@@ -4,7 +4,8 @@ import { MIN_FIT, fillTemplate } from './fill.js'
 import { orientationOf, renderCard, svgUrl, variantFor } from './render.js'
 import { cleanSvg } from './clean.js'
 import { serializeXml } from './xml.js'
-import { BUILTINS, BUILTIN_IDS, DEFAULT_TEMPLATE, builtinOf, variantsOf } from './builtins.js'
+import { BUILTINS, BUILTIN_IDS, DEFAULT_TEMPLATE, EXTRAS, builtinOf, coverOf, melodyOf, renderBusinessCard as renderWithTemplate, renderCover, variantsOf } from './builtins.js'
+import { viewBoxOf } from './clean.js'
 import { templateOf } from '../card/template.js'
 import { graphemesOf } from '../card/text.js'
 
@@ -233,5 +234,45 @@ describe('a card on the whole screen (decision 8)', async () => {
 		const broken = renderBusinessCard({ ...alice, template: { v: 1, variants: ['<svg><script>'] } })
 		expect(broken).toMatchObject({ orientation: 'landscape', width: 850 })
 		expect(broken.svg).toContain('Alice Wolkenfabrik')
+	})
+})
+
+describe('a template that moves, with two sides and a melody', () => {
+	const pyramid = { v: 1, builtin: 'christmas-pyramid' }
+
+	it('moves as it is drawn, and stands still when asked: for a list, a picture to share, less motion', () => {
+		const moving = renderCard(BUILTINS['christmas-pyramid'], alice, { measure })
+		expect(moving.svg).toContain('@keyframes turn')
+		expect(moving.svg).not.toContain('animation:none')
+		const still = renderCard(BUILTINS['christmas-pyramid'], alice, { measure, still: true })
+		expect(still.svg).toContain('<style>*{animation:none!important;transition:none!important}</style></svg>')
+		// a template that does not move is the same picture either way, but for that rule
+		expect(renderCard(BUILTINS.classic, alice, { still: true }).svg).toContain('animation:none!important')
+		expect(renderWithTemplate({ ...alice, template: pyramid }, { still: true }).svg).toContain('animation:none!important')
+	})
+
+	it('has a cover, filled with the card like its other side, in the same format', () => {
+		const cover = renderCover({ ...alice, template: pyramid }, { measure })
+		expect(cover).toMatchObject({ orientation: 'portrait', width: 550, height: 850 })
+		expect(cover.svg).toContain('Frohe Weihnachten')
+		expect(cover.svg).toContain('Alice Wolkenfabrik')
+		for (const sample of ['Mustermann', 'Example Ltd']) expect(cover.svg).not.toContain(sample)
+		// the cover says who sends it, and nothing else of the card
+		expect(cover.svg).not.toContain('+49 170 1')
+		expect(renderCover({ ...alice, template: pyramid }, { still: true }).svg).toContain('animation:none!important')
+		for (const [id, extras] of Object.entries(EXTRAS)) {
+			const sizes = (variants) => variants.map((text) => viewBoxOf(cleanSvg(text))).map(({ width, height }) => `${width}x${height}`)
+			if (extras.cover) expect(sizes(extras.cover), id).toEqual(sizes(BUILTINS[id]))
+		}
+	})
+
+	it('only the app\'s own templates have a cover or a melody: by their id, never from a card', () => {
+		expect(coverOf(pyramid)).toBe(EXTRAS['christmas-pyramid'].cover)
+		expect(melodyOf(pyramid)).toBe(EXTRAS['christmas-pyramid'].melody)
+		for (const template of [undefined, { v: 1, builtin: 'classic' }, { v: 1, builtin: 'from-a-newer-app' }, { v: 1, variants: [BUILTINS.classic[0]], cover: ['<svg/>'], melody: { v: 1, bpm: 100, notes: 'C4:1' } }]) {
+			expect(coverOf(template)).toBeUndefined()
+			expect(melodyOf(template)).toBeUndefined()
+			expect(renderCover({ ...alice, template })).toBeUndefined()
+		}
 	})
 })

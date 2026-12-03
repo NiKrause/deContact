@@ -6,8 +6,11 @@
      *
      * The card is the one the reader has: our own on My card, a contact's as their copy in
      * our book holds it.
+     *
+     * A template may move (CSS animation, docs/business-card-templates.md): it does at its
+     * full size only, and not where the system asks for less motion.
      */
-    import { canvasMeasure } from "#lib/card-template/render.js";
+    import { canvasMeasure, lessMotion } from "#lib/card-template/render.js";
     import { templateOf } from "#lib/card/template.js";
     import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
     import { renderBusinessCard } from "#lib/card-template/builtins.js";
@@ -24,6 +27,7 @@
     let { card, variants, orientation, language = "", size = "full", testid = "business-card" } = $props();
 
     const measure = canvasMeasure();
+    const still = $derived(size !== "full" || lessMotion());
     /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
     let fontsAdded = $state(0);
     $effect(() => {
@@ -32,7 +36,7 @@
     });
     const rendered = $derived.by(() => {
         void fontsAdded;
-        return renderBusinessCard(card, { variants, orientation, language, measure });
+        return renderBusinessCard(card, { variants, orientation, language, measure, still });
     });
     const name = $derived(fullNameOf(entriesOf(card)));
 </script>

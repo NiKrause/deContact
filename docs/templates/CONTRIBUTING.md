@@ -85,9 +85,14 @@ sans-serif"`. The reader's device may not have your font.
 ## Don't
 
 - **No scripts, no links, nothing from outside.** `<script>`, `<foreignObject>`, `on…`
-  attributes, animation, `href` to another file or a web address, `@import` and `url()` to
-  anything but a data URL: the app takes them all out on import, and the design looks
-  different from what you drew. The check script lists what was taken out.
+  attributes, animation elements (`<animate>`, `<set>`), `href` to another file or a web
+  address, `@import` and `url()` to anything but a data URL: the app takes them all out on
+  import, and the design looks different from what you drew. The check script lists what was
+  taken out.
+- **Motion only by CSS, and only as an extra.** `@keyframes` in a `<style>` stay and run.
+  Draw every part where it belongs without motion (the animation overrides `transform` and
+  `opacity`): small pictures, the shared PNG and readers who asked for less motion get the
+  design standing still. Nothing may flash.
 - **No `<!DOCTYPE>`** and no entities: the file is refused.
 - **No personal data.** No real names, numbers, addresses or faces as sample text or photo,
   and nothing personal in metadata, comments or layer names. A design goes to every contact

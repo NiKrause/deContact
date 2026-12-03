@@ -35,6 +35,7 @@ export const SPEC_AREAS = {
 	'CardChangeOffline.spec.js': ['exchange', 'network'],
 	'CardEntries.spec.js': ['card'],
 	'CardViewer.spec.js': ['card', 'exchange'],
+	'ChristmasCard.spec.js': ['card', 'exchange'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
 	'ContactPhoto.spec.js': ['card', 'exchange'],

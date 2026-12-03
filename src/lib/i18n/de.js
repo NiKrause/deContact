@@ -384,7 +384,9 @@ export default {
 			templates: {
 				classic: 'Klassisch',
 				bold: 'Kräftig',
-				minimal: 'Schlicht'
+				minimal: 'Schlicht',
+				// zwei Seiten und eine Melodie (card-template/builtins.js EXTRAS)
+				'christmas-pyramid': 'Weihnachtspyramide (zwei Seiten, Melodie)'
 			},
 			own: 'Dein eigenes Design',
 			import: 'Eigenes Design importieren (SVG)',
@@ -906,7 +908,16 @@ export default {
 		yourCardFor: 'Deine Karte für {name}',
 		yourCard: 'Deine Karte',
 		// unter der Karte, mit dem Weg weiter (CardViewer.svelte cta)
-		tapForMore: 'Tippe auf die Karte für mehr'
+		tapForMore: 'Tippe auf die Karte für mehr',
+		// eine Karte mit zwei Seiten und einer Melodie (card-template/builtins.js EXTRAS)
+		openMine: 'Deine Visitenkarte bildschirmfüllend zeigen',
+		cover: 'Vorderseite der Visitenkarte',
+		coverOf: 'Vorderseite der Visitenkarte von {name}',
+		turnToCard: 'Karte umdrehen: die Visitenkarte',
+		turnToCover: 'Karte umdrehen: die Vorderseite',
+		tapToTurn: 'Tippe auf die Karte, um sie umzudrehen',
+		playMelody: 'Melodie spielen',
+		stopMelody: 'Melodie anhalten'
 	},
 	// die App installieren (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

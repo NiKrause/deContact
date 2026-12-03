@@ -11,16 +11,27 @@
      *   vCard, share (the picture and the vCard), the card's other languages, and what the
      *   place adds (`actions`). A tap on the card again, or Escape, puts it away; Escape again,
      *   or the close button that is always there, closes the view.
-     * - Moving is softened, and only fades where the system asks for less motion.
+     * - Two sides (builtins.js coverOf): a template with a cover shows it first, a greeting
+     *   say. A tap turns the card over to the card itself; from there a tap brings the sheet
+     *   as always. The button with the two arrows turns it back and forth at any time.
+     * - A melody (builtins.js melodyOf): the button with the note plays it once, like a music
+     *   box (music-box.js), and stops it. Never by itself: a phone that starts to play in a
+     *   meeting is no gift.
+     * - Moving is softened, and only fades where the system asks for less motion; a template
+     *   that moves by itself stands still then.
      */
     import { onMount, tick } from "svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import Share from "carbon-icons-svelte/lib/Share.svelte";
     import Download from "carbon-icons-svelte/lib/Download.svelte";
-    import { canvasMeasure } from "#lib/card-template/render.js";
+    import Music from "carbon-icons-svelte/lib/Music.svelte";
+    import MusicRemove from "carbon-icons-svelte/lib/MusicRemove.svelte";
+    import Renew from "carbon-icons-svelte/lib/Renew.svelte";
+    import { canvasMeasure, lessMotion } from "#lib/card-template/render.js";
+    import { playMelody } from "#lib/card-template/music-box.js";
     import { templateOf } from "#lib/card/template.js";
     import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
-    import { formatsOf, renderBusinessCard, viewOf } from "#lib/card-template/builtins.js";
+    import { formatsOf, melodyOf, renderBusinessCard, renderCover, viewOf } from "#lib/card-template/builtins.js";
     import { fullNameOf } from "#lib/card-template/fields.js";
     import { entriesOf } from "#lib/card/entries.js";
     import { languageName, languagesIn } from "#lib/card/languages.js";
@@ -76,10 +87,44 @@
      */
     const turnable = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
     const view = $derived(viewOf(formats, device, { locked: locked || !turnable }));
+    const still = lessMotion();
     const rendered = $derived.by(() => {
         void fontsAdded;
-        return renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure });
+        return renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure, still });
     });
+    /** the other side of the card, shown first: a template's cover, if it has one */
+    const cover = $derived.by(() => {
+        void fontsAdded;
+        return renderCover(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure, still });
+    });
+    /** which side is up, where there are two: the cover first */
+    let side = $state("cover");
+    const onCover = $derived(Boolean(cover) && side === "cover");
+    function turnOver() {
+        sheet = false;
+        side = side === "cover" ? "card" : "cover";
+    }
+    /** a tap on the card: the cover turns over; the card brings its sheet, or puts it away */
+    function tapCard() {
+        if (onCover) turnOver();
+        else sheet = !sheet;
+    }
+
+    const melody = $derived(melodyOf(card?.template));
+    /** the music box while it plays @type {{ stop: () => void } | undefined} */
+    let playing = $state();
+    function toggleMelody() {
+        if (playing) {
+            playing.stop();
+            playing = undefined;
+            return;
+        }
+        try {
+            playing = playMelody(melody, { onended: () => (playing = undefined) });
+        } catch (error) {
+            console.log("could not play the melody:", error?.message);
+        }
+    }
     const entries = $derived(entriesOf(card));
     const name = $derived(fullNameOf(entries));
     /** the card's languages: its default first, then the others */
@@ -95,6 +140,7 @@
         if (tapped) lockToFormat();
         return () => {
             media?.removeEventListener("change", turned);
+            playing?.stop();
             unlock();
             if (opener instanceof HTMLElement) opener.focus();
         };
@@ -156,7 +202,9 @@
     async function share() {
         working = true;
         try {
-            const files = [await cardPng(rendered, fileName), await vCardFileOf(card, { ...vcard, language: shownLanguage })];
+            // the picture stands still, whatever the template does on the screen
+            const picture = renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure, still: true });
+            const files = [await cardPng(picture, fileName), await vCardFileOf(card, { ...vcard, language: shownLanguage })];
             await shareFiles(files, { title: name ? $_("card.businessCardOf", { name }) : $_("card.businessCard") });
         } catch (error) {
             console.log("could not share the card:", error?.message);
@@ -169,12 +217,37 @@
 <svelte:window onkeydown={keydown} />
 
 <div class="viewer" class:with-cta={Boolean(cta)} role="dialog" aria-modal="true" aria-label={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")} data-testid={testid}>
-    <div class="stage" class:turned={view.turned} class:with-sheet={sheet} data-shown={view.shown} data-turned={view.turned}>
-        <button type="button" class="card" bind:this={cardButton} onclick={() => (sheet = !sheet)}
-                aria-expanded={sheet} aria-label={$_(sheet ? "viewer.hideOptions" : "viewer.showOptions")} data-testid="{testid}-card">
-            <img src={rendered.url} width={rendered.width} height={rendered.height} alt={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")}
-                 class={rendered.orientation} data-testid="{testid}-image" />
+    <div class="stage" class:turned={view.turned} class:with-sheet={sheet} data-shown={view.shown} data-turned={view.turned} data-side={cover ? side : undefined}>
+        <button type="button" class="card" bind:this={cardButton} onclick={tapCard}
+                aria-expanded={onCover ? undefined : sheet} aria-label={$_(onCover ? "viewer.turnToCard" : sheet ? "viewer.hideOptions" : "viewer.showOptions")} data-testid="{testid}-card">
+            {#if cover}
+                <!-- two sides, back to back: the cover up first, the card behind it -->
+                <span class="sides" class:over={side === "card"}>
+                    <img src={cover.url} width={cover.width} height={cover.height} alt={name ? $_("viewer.coverOf", { name }) : $_("viewer.cover")}
+                         class="front {cover.orientation}" aria-hidden={side === "card"} data-testid="{testid}-cover" />
+                    <img src={rendered.url} width={rendered.width} height={rendered.height} alt={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")}
+                         class="back {rendered.orientation}" aria-hidden={side === "cover"} data-testid="{testid}-image" />
+                </span>
+            {:else}
+                <img src={rendered.url} width={rendered.width} height={rendered.height} alt={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")}
+                     class={rendered.orientation} data-testid="{testid}-image" />
+            {/if}
         </button>
+
+        {#if cover || melody}
+            <div class="extras">
+                {#if cover}
+                    <button type="button" class="round" onclick={turnOver} aria-label={$_(side === "cover" ? "viewer.turnToCard" : "viewer.turnToCover")} data-testid="{testid}-turn">
+                        <Renew size={24} />
+                    </button>
+                {/if}
+                {#if melody}
+                    <button type="button" class="round" class:on={Boolean(playing)} onclick={toggleMelody} aria-pressed={Boolean(playing)} aria-label={$_(playing ? "viewer.stopMelody" : "viewer.playMelody")} data-testid="{testid}-melody">
+                        {#if playing}<MusicRemove size={24} />{:else}<Music size={24} />{/if}
+                    </button>
+                {/if}
+            </div>
+        {/if}
 
         <button type="button" class="close" onclick={close} aria-label={$_("viewer.close")} data-testid="{testid}-close">
             <Close size={24} />
@@ -208,7 +281,7 @@
         <!-- outside the stage: upright at the bottom of the screen, also when the view is turned -->
         <div class="cta" class:away={sheet} inert={sheet} data-testid="{testid}-cta">
             {@render cta(close)}
-            <p>{$_("viewer.tapForMore")}</p>
+            <p>{$_(onCover ? "viewer.tapToTurn" : "viewer.tapForMore")}</p>
         </div>
     {/if}
 </div>
@@ -265,6 +338,59 @@
     .with-sheet .card img {
         filter: blur(4px) brightness(0.7);
         transform: scale(0.97);
+    }
+    /* two sides, back to back in the card's place; turning the card over turns both */
+    .card {
+        perspective: 1400px;
+    }
+    .sides {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 100%;
+        transform-style: preserve-3d;
+        transition: transform 800ms cubic-bezier(0.3, 0.7, 0.2, 1);
+    }
+    .sides.over {
+        transform: rotateY(180deg);
+    }
+    .sides img {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+    }
+    .sides .back {
+        transform: rotateY(180deg);
+    }
+    .with-sheet .sides .back {
+        transform: rotateY(180deg) scale(0.97);
+    }
+    /* what a template has beside its card: turning it over, its melody */
+    .extras {
+        position: absolute;
+        top: max(0.75rem, env(safe-area-inset-top));
+        left: max(0.75rem, env(safe-area-inset-left));
+        display: flex;
+        gap: 0.5rem;
+    }
+    .round {
+        display: flex;
+        padding: 0.5rem;
+        border: 0;
+        border-radius: 50%;
+        color: #fff;
+        background: rgba(255, 255, 255, 0.15);
+        cursor: pointer;
+    }
+    .round.on {
+        color: #161616;
+        background: #fff;
+    }
+    .round:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
     }
     /* the focus on the card, not around the whole screen */
     .card:focus-visible {
@@ -419,6 +545,28 @@
         }
         .with-sheet .card img {
             transform: none;
+        }
+        /* the card is not turned: one side fades into the other */
+        .sides,
+        .sides.over,
+        .sides .back,
+        .with-sheet .sides .back {
+            transform: none;
+            transition: none;
+        }
+        .sides img {
+            backface-visibility: visible;
+            -webkit-backface-visibility: visible;
+            transition:
+                opacity 200ms linear,
+                filter 200ms linear;
+        }
+        .sides .back,
+        .sides.over .front {
+            opacity: 0;
+        }
+        .sides.over .back {
+            opacity: 1;
         }
     }
 </style>

@@ -9,6 +9,9 @@
      * phone offers the camera and the gallery), the crop dialog (PhotoCrop.svelte) chooses its
      * section, and "Use photo" saves the card at once, without the form. With a photo the tap
      * opens a menu first: Change photo, Remove photo.
+     *
+     * A tap on the business card shows it on the whole screen (CardViewer.svelte), as a
+     * contact sees it: with its cover first and its melody, where its template has them.
      */
     import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
     import { makeMainBusinessCard } from "#lib/network/p2p-operations.js";
@@ -23,6 +26,7 @@
     import { ownCardOf } from "#lib/card/own.js";
     import { cardWithBusinessCard, businessCardsOf } from "#lib/card/business-cards.js";
     import BusinessCard from "./BusinessCard.svelte";
+    import CardViewer from "./CardViewer.svelte";
     import CardViewSwitch from "./CardViewSwitch.svelte";
     import { cardView } from "#lib/card/card-view.js";
     import { isPhoto } from "#lib/photo/photo.js";
@@ -42,6 +46,8 @@
     /** our other business cards (business-cards.js), by the names we gave them */
     const others = $derived(businessCardsOf(card).map((businessCard, i) => businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })));
 
+    /** our business card on the whole screen (CardViewer.svelte) */
+    let viewing = $state(false);
     /** @type {HTMLInputElement | undefined} */
     let photoInput = $state();
     /** the picked or taken image, while the crop dialog is open @type {File | undefined} */
@@ -103,7 +109,9 @@
             <CardViewSwitch />
         </div>
         {#if $cardView === "card"}
-        <BusinessCard {card} testid="my-business-card" />
+        <button type="button" class="business-card" onclick={() => (viewing = true)} aria-label={$_("viewer.openMine")} data-testid="my-business-card-open">
+            <BusinessCard {card} testid="my-business-card" />
+        </button>
         {#if others.length}
             <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
             <div class="other-cards">
@@ -166,7 +174,25 @@
     {/if}
 {/if}
 
+{#if viewing && card}
+    <CardViewer {card} onclose={() => (viewing = false)} testid="my-card-viewer" />
+{/if}
+
 <style>
+    .business-card {
+        display: block;
+        width: 100%;
+        max-width: 34rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-in;
+    }
+    .business-card:focus-visible {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 4px;
+        border-radius: 0.75rem;
+    }
     .why {
         display: flex;
         flex-direction: column;

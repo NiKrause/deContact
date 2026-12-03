@@ -12,6 +12,7 @@ Status: plan, decided with Nico on 2026-11-30. Nothing here is built yet. Open q
 - [Fonts](#fonts)
 - [Transport](#transport)
 - [Screens](#screens)
+- [Two sides and a melody](#two-sides-and-a-melody)
 - [Making a template](#making-a-template)
 - [Every script of the world](#every-script-of-the-world)
 - [Security and the Content-Security-Policy](#security-and-the-content-security-policy)
@@ -168,7 +169,9 @@ than the circle allows.
    reads the SVG; an allowlist keeps shapes, text, gradients, clip paths, `image` with a
    WebP, PNG or JPEG `data:` URL, and `style` with `@font-face` from `data:` only. Out go
    `script`, `foreignObject`, `on*` attributes, every external URL, `use` pointing outside
-   the file, animation elements. A template that is too large or too deep is refused.
+   the file, animation elements (`animate`, `set`). CSS animation in the template's `style`
+   stays: see [Two sides and a melody](#two-sides-and-a-melody). A template that is too large
+   or too deep is refused.
 2. **Fill.** Each `dc-` element gets its value; an element without a value is removed, a
    `dc-if-` group without its field too.
 3. **Fit.** The text is measured (`FontFace` from the subset bytes, `OffscreenCanvas`
@@ -315,6 +318,57 @@ invitation and from a contact's page.
 **Alice: My card → Design.** Per business card: a template from the app's own (three to five), an
 imported SVG, or one made from a photo (later, see below). A live preview with her own
 data in both orientations and every language warns when a text does not fit.
+
+## Two sides and a melody
+
+A sample, built in December 2026: the design **Christmas pyramid**
+(`builtin/christmas-pyramid.svg`, `christmas-pyramid-cover.svg`), a Weihnachtspyramide from
+the Erzgebirge. Its wheel, its plates with their figures and its candles move, the card has
+a cover with a greeting, and a music box plays "O du fröhliche".
+
+**A template that moves.** By CSS alone: `@keyframes` in the template's `style`, which the
+cleaner has always let through, and which a browser runs in an SVG shown as an image. No
+script, no SMIL (`animate` goes), nothing loaded.
+
+- Every moving part stands where its attributes put it: an animation only overrides them
+  (`transform`, `opacity`). So the template is a whole picture without motion too.
+- **Still** (`render.js withoutMotion`, the option `still`): the app adds
+  `*{animation:none!important}` to the picture. For the small pictures (lists, the design
+  picker), for the PNG that _Share_ exports, and where the system asks for less motion:
+  `prefers-reduced-motion` does not reach an SVG shown as an image (tried in Chromium), so
+  the app reads it (`render.js lessMotion`) and says it to the picture.
+- Checked in Chromium only so far. **Open**: Safari and Firefox on real phones; how much
+  battery a card that moves all the time takes on the start screen.
+- A template of the owner's own may move the same way. Nothing can flash at a reader who
+  asked for less motion; whether a reader should be able to switch motion off for one
+  contact is **open**.
+
+**A cover** (`builtins.js EXTRAS`, `coverOf`, `renderCover`): the other side of the card, an
+SVG in the same format, filled with the same card (the sample: the greeting, the name and
+the organisation of who sends it). On the whole screen (`CardViewer.svelte`) the cover is
+up first. A tap turns the card over (800 ms around its upright axis; with _reduce motion_
+one side fades into the other); from the card a tap brings the sheet as always. A round
+button turns it back and forth at any time. In an invitation the line under the card says
+_Tap the card to turn it over_. Everywhere else (My card, a contact's page, lists) the side
+with the card shows; a tap on one's own card on My card now opens the whole screen too, so
+that one sees one's cover without a second phone.
+
+**A melody** (`music-box.js`): a list of notes, `{ v: 1, bpm, notes: 'G4:2 A4:2 …', transpose }`,
+which the app plays with Web Audio as a music box would: a sine for each note with a short
+high ring, falling silent by itself. No sound file: nothing to decode, no `media-src` in the
+policy, no recording whose rights would have to be cleared, a few hundred bytes. The tune
+itself must be free (`builtin/melodies.js` says why each is). A round button with a note
+plays it once and stops it; it never starts by itself, which no browser would allow and
+nobody in a meeting would want. Sound and video inside the SVG are not possible: an SVG
+shown as an image plays neither, and `foreignObject` goes.
+
+**Only the app's own templates** have a cover or a melody: a card names its template by id
+(`{ v: 1, builtin: 'christmas-pyramid' }`), so nothing new travels, and an app that does
+not know the id shows its default, without either. **Open**: a cover and a melody for a
+design of one's own (two more fields of `template`, the cover cleaned like a variant, the
+melody read by `scheduleOf` and nothing else), the greeting as a text of the owner's, and
+more designs: other regions were sketched with Nico on 2026-12-03 (Bavaria, Spain, France,
+Italy, England, the Orthodox Christmas).
 
 ## Making a template
 

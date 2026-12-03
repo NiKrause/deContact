@@ -84,6 +84,21 @@ export function withFonts(svg, fonts, { primary = false } = {}) {
     return next
 }
 
+/**
+ * A template that stands still: no CSS animation runs. For a small picture in a list, the
+ * picture to share, and a reader whose system asks for less motion: that setting does not
+ * reach an SVG shown as an image, so the app says it here.
+ *
+ * @param {any} svg a cleaned template
+ */
+export function withoutMotion(svg) {
+    const style = { type: 'element', name: 'style', attributes: [], children: [{ type: 'text', value: '*{animation:none!important;transition:none!important}' }] }
+    return { ...svg, children: [...svg.children, style] }
+}
+
+/** whether the reader's system asks for less motion */
+export const lessMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** an SVG text as a data URL for an `<img>` */
 export const svgUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`
 
@@ -93,14 +108,15 @@ export const svgUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURICom
  * @param {string[]} variants the template's SVG texts (templates.js variantsOf)
  * @param {any} card the card as its reader has it
  * @param {{ orientation?: Orientation, language?: string, measure?: import('./fill.js').Measure,
- *   fonts?: { family: string, data: string }[], primaryFont?: boolean }} [options] fonts: the
- *   card's own (withFonts); primaryFont: the first replaces the template's
+ *   fonts?: { family: string, data: string }[], primaryFont?: boolean, still?: boolean }} [options]
+ *   fonts: the card's own (withFonts); primaryFont: the first replaces the template's;
+ *   still: nothing moves (withoutMotion)
  * @returns {{ url: string, svg: string, orientation: Orientation, width: number, height: number }}
  */
-export function renderCard(variants, card, { orientation, language = '', measure, fonts = [], primaryFont = false } = {}) {
+export function renderCard(variants, card, { orientation, language = '', measure, fonts = [], primaryFont = false, still = false } = {}) {
     const variant = variantFor(variants, orientation)
     const filled = fillTemplate(withFonts(variant.svg, fonts, { primary: primaryFont }), card, { language, measure })
-    const svg = serializeXml(filled)
+    const svg = serializeXml(still ? withoutMotion(filled) : filled)
     const { width, height } = viewBoxOf(variant.svg)
     return { url: svgUrl(svg), svg, orientation: variant.orientation, width, height }
 }
