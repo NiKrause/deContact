@@ -1172,12 +1172,36 @@ async function mailboxOf(key) {
     return opening
 }
 
+/**
+ * How often a database is handed to the relays again when none took all of it
+ * (relay-heads.js relayHolding asks for half a minute each time): what waits for somebody
+ * is of use only on a relay, and an app that has just started may not have one yet.
+ */
+const RELAY_ROUNDS = 4
+/** what is being handed to the relays now, by database and name: each round sends the heads of then */
+const handingOver = new Set()
+
+/** hands `db` to the relays we are connected to, and says in the log once one holds all of it */
+function handToRelays(db, what) {
+    if (!db?.address) return
+    const address = `${db.address} ${what}`
+    if (handingOver.has(address)) return
+    handingOver.add(address)
+    const rounds = async () => {
+        for (let round = 1; round <= RELAY_ROUNDS; round++) {
+            if (await relayHolding(db, { libp2p: _libp2p, relays: relayPeerIds })) return console.log(`a relay holds ${what}`)
+            console.log(`no relay holds all of ${what} yet${round < RELAY_ROUNDS ? ': asking again' : ''}`)
+        }
+    }
+    void rounds()
+        .catch((error) => console.log(`could not ask a relay for ${what}:`, error?.message))
+        .finally(() => handingOver.delete(address))
+}
+
 /** adds a mail to a mailbox, and says in the log once a relay holds it */
 async function leaveMail(mailbox, mail, what) {
     const hash = await mailbox.add(mail)
-    void relayHolding(mailbox, { libp2p: _libp2p, relays: relayPeerIds })
-        .then((relay) => console.log(relay ? `a relay holds ${what}` : `no relay holds ${what} yet`))
-        .catch((error) => console.log(`could not ask a relay for ${what}:`, error?.message))
+    handToRelays(mailbox, what)
     return hash
 }
 
@@ -1187,9 +1211,7 @@ async function leaveMail(mailbox, mail, what) {
  * while its owner is alone with it (relay-heads.js relayHolding sends our heads).
  */
 function handBookToRelay() {
-    void relayHolding(_dbMyAddressBook, { libp2p: _libp2p, relays: relayPeerIds })
-        .then((relay) => console.log(relay ? 'a relay holds our address book' : 'no relay holds all of our address book yet'))
-        .catch((error) => console.log('could not ask a relay for our address book:', error?.message))
+    handToRelays(_dbMyAddressBook, 'our address book')
 }
 
 /** a card from a mailbox as our book keeps it: theirs, under their key, without what only an own card has */
@@ -1494,8 +1516,10 @@ async function retryExchanges() {
         if (!needs.send) continue
         again = true
         try {
-            // a new message each time: the recipient drops one it has seen before
-            const msg = await addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay })
+            // a new message each time: the recipient drops one it has seen before. Made once their
+            // device is reached, which can take seconds: it then carries the name of a card saved
+            // meanwhile, and their notice names us (ExchangeNotices.svelte)
+            const msg = () => addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay })
             const result = await deliver(exchange.inviter, exchange.peer, msg)
             invitationDelivery.update((all) => ({
                 ...all,
