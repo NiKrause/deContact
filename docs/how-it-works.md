@@ -47,8 +47,6 @@ flowchart LR
 
 Until [orbitdb/orbitdb#1260](https://github.com/orbitdb/orbitdb/pull/1260) is released, deContact applies it to `@orbitdb/core` 4.0.2 as a pnpm patch ([`patches/@orbitdb__core@4.0.2.patch`](../patches/@orbitdb__core@4.0.2.patch), `pnpm.patchedDependencies`). It changes only `src/sync.js`, for a reader that reaches a writer only through a third peer such as a relay ([orbitdb#1255](https://github.com/orbitdb/orbitdb/issues/1255)), which is the usual case at a conference, with a phone on mobile data:
 
-A second pnpm patch keeps the relay of the end-to-end tests alive ([`patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch`](../patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch)): `@helia/delegated-routing-v1-http-api-client` 9.0.2 cancels the body of a routing answer when its request is aborted, while that body is still being read. A stream that is being read is locked, `cancel()` rejects, nobody handles the rejection, and Node ends the process: the relay was gone a few seconds into a test run, and every test after it failed. The patch handles the rejection at the three places. A relay deployed from `orbitdb-relay` itself does not have it.
-
 - heads learnt through the heads exchange are announced on the topic once, so a peer in the middle passes them on;
 - on opening a database, the heads are exchanged with peers that were already subscribed, the relay included;
 - the heads handler is registered before subscribing, so an early dial finds it;
@@ -56,6 +54,10 @@ A second pnpm patch keeps the relay of the end-to-end tests alive ([`patches/@he
 - heads dials run outside the database's queue: a dial that hangs on a peer reachable only through a relay circuit no longer holds up the exchange with the relay.
 
 The patch applies to every OrbitDB in this repository, the E2E tests' local relay included. Le Space's relays on Aleph run orbitdb-relay with its own OrbitDB, which republishes the heads it syncs by itself.
+
+### Relay: an aborted routing request
+
+orbitdb-relay's Helia asks a delegated routing endpoint over HTTP who has a block it lacks (`withHTTP`, `https://delegated-ipfs.dev`; orbitdb-relay 0.11 has no setting for it, so the E2E tests' relays ask it too). `@helia/delegated-routing-v1-http-api-client` 9.0.2 cancels the body of such an answer when the request is aborted, by its timeout, its caller or a stopping node. While the answer is still being read, the body is locked and `cancel()` rejects; nobody handled that rejection, and Node.js ended the relay with *Invalid state: ReadableStream is locked*. It needs an answer that is under way at that moment, so it is rare: it ended the relay in the middle of one E2E run. A pnpm patch handles the rejection in `getProviders`, `getPeers` and `getClosestPeers` ([`patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch`](../patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch)); the read ends by the request's own signal, as before. [`src/relay.spec.js`](../src/relay.spec.js) aborts all three while a local endpoint's answer arrives, with the copy of the client the relay runs. The patch acts on a relay installed from this repository (`pnpm relay`, the Docker image), not on Le Space's relays on Aleph, which install orbitdb-relay themselves.
 
 ### The network in the header
 

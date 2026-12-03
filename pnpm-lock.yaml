@@ -28,7 +28,7 @@ overrides:
 
 patchedDependencies:
   '@helia/delegated-routing-v1-http-api-client@9.0.2':
-    hash: d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd
+    hash: fe916357d128c877ae5ea9473aa7ded7ebb9bf6e506c2b2d7d1b86f84f0708d1
     path: patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch
   '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0':
     hash: 7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e
@@ -3625,7 +3625,7 @@ snapshots:
 
   '@helia/delegated-routing-client@1.0.7':
     dependencies:
-      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)
+      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=fe916357d128c877ae5ea9473aa7ded7ebb9bf6e506c2b2d7d1b86f84f0708d1)
       '@helia/interface': 7.1.2
       '@libp2p/interface': 3.4.0
       it-first: 3.0.11
@@ -3633,7 +3633,7 @@ snapshots:
       multiformats: 14.0.7
       uint8arrays: 6.1.1
 
-  '@helia/delegated-routing-v1-http-api-client@9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)':
+  '@helia/delegated-routing-v1-http-api-client@9.0.2(patch_hash=fe916357d128c877ae5ea9473aa7ded7ebb9bf6e506c2b2d7d1b86f84f0708d1)':
     dependencies:
       '@libp2p/interface': 3.4.0
       '@libp2p/peer-id': 6.0.18
@@ -3682,7 +3682,7 @@ snapshots:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-yamux': 8.0.1
       '@helia/delegated-routing-client': 1.0.7
-      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)
+      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=fe916357d128c877ae5ea9473aa7ded7ebb9bf6e506c2b2d7d1b86f84f0708d1)
       '@helia/interface': 7.1.2
       '@ipshipyard/libp2p-auto-tls': 2.0.2
       '@libp2p/autonat': 3.0.33
@@ -3719,7 +3719,7 @@ snapshots:
   '@helia/libp2p@2.1.5':
     dependencies:
       '@helia/delegated-routing-client': 1.0.7
-      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)
+      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=fe916357d128c877ae5ea9473aa7ded7ebb9bf6e506c2b2d7d1b86f84f0708d1)
       '@helia/interface': 7.1.2
       '@ipshipyard/libp2p-auto-tls': 2.0.2
       '@libp2p/autonat': 3.0.33
