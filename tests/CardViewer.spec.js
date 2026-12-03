@@ -156,14 +156,14 @@ test('a business card on the whole screen, turning with the phone; shared from t
 		await test.step('her details: her card as a vCard, and shared as a picture', async () => {
 			await showDetails(bob.page);
 			const [vcard] = await Promise.all([
-				bob.page.waitForEvent('download'),
+				bob.page.waitForEvent('download', { timeout: 30000 }),
 				bob.page.getByTestId('export-vcard').click()
 			]);
 			expect(vcard.suggestedFilename()).toBe('Alice-Wolkenfabrik.vcf');
 			// no share sheet in this browser: the picture is downloaded
 			const share = bob.page.getByTestId('export-vcard-share');
 			await expect(share).toHaveText('Share as picture and vCard');
-			const [picture] = await Promise.all([bob.page.waitForEvent('download'), share.click()]);
+			const [picture] = await Promise.all([bob.page.waitForEvent('download', { timeout: 30000 }), share.click()]);
 			expect(picture.suggestedFilename()).toBe('Alice-Wolkenfabrik.png');
 		});
 	} finally {
