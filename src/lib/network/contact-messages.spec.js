@@ -6,6 +6,7 @@ import { createInvitation } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeysFromSeed, openSeal, seal } from '../encryption/sealing.js';
 import {
 	MAX_CLOCK_SKEW_MS,
+	MAX_MAILBOXES,
 	ONBOARDING_TOKEN_TTL_MS,
 	REQUEST_ADDRESS,
 	codeChoiceOf,
@@ -510,5 +511,56 @@ describe('invitation link tokens', () => {
 		const token = await createOnboardingToken(alice.signer, { now });
 		store.issued(token, now);
 		expect(store.redeem(token, bob.did, now)).toEqual({ ok: true });
+	});
+});
+
+describe("the link's mailbox, for the inviter (#163)", () => {
+	it('lists the links that have one until they expire, and takes a mail once', async () => {
+		const storage = memoryStorage();
+		const store = createOnboardingTokenStore(storage);
+		const withKey = await createOnboardingToken(alice.signer, { now });
+		const without = await createOnboardingToken(alice.signer, { now });
+		store.issued({ ...withKey, key: 'k'.repeat(22) }, now);
+		store.issued(without, now);
+		// not before our card is in it: a link that was on screen for a moment has no mailbox to read
+		expect(store.mailboxes(now)).toEqual([]);
+		store.offered(withKey.nonce, now);
+		store.offered(without.nonce, now);
+		expect(store.mailboxes(now)).toEqual([{ nonce: withKey.nonce, key: 'k'.repeat(22), text: withKey.text, expiresAt: withKey.expiresAt }]);
+		expect(store.mailboxes(withKey.expiresAt)).toEqual([]);
+		expect(store.takeMail(withKey.nonce, 'zdpuHash1', now)).toBe(true);
+		expect(createOnboardingTokenStore(storage).takeMail(withKey.nonce, 'zdpuHash1', now)).toBe(false);
+		expect(store.takeMail('no-such-nonce', 'zdpuHash1', now)).toBe(false);
+		// the token is still whose it was
+		expect(store.redeem(withKey, bob.did, now)).toMatchObject({ ok: true });
+		expect(createOnboardingTokenStore(storage).takeMail(withKey.nonce, 'zdpuHash1', now)).toBe(false);
+	});
+
+	it('reads the mailboxes of the links shown last, MAX_MAILBOXES at most', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const tokens = [];
+		for (let i = 0; i < MAX_MAILBOXES + 2; i++) {
+			const token = await createOnboardingToken(alice.signer, { now: now + i * 1000 });
+			store.issued({ ...token, key: 'k'.repeat(22) }, now);
+			store.offered(token.nonce, now);
+			tokens.push(token);
+		}
+		const read = store.mailboxes(now + 60_000).map((link) => link.nonce);
+		expect(read).toHaveLength(MAX_MAILBOXES);
+		expect(read[0]).toBe(tokens.at(-1).nonce);
+		expect(read).not.toContain(tokens[0].nonce);
+		expect(read).not.toContain(tokens[1].nonce);
+	});
+
+	it('opens a request that waited in a mailbox for hours, when told how long it may have', async () => {
+		const sent = now - 5 * 60 * 60 * 1000;
+		const text = await request(bob, alice, {}, { now: sent });
+		expect(await openMessage(text, as(alice))).toMatchObject({ ok: false, reason: 'too old or from the future' });
+		expect(await openMessage(text, as(alice, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS }))).toMatchObject({ ok: true });
+		// never one from the future, and none older than that
+		const ahead = await request(bob, alice, {}, { now: now + 60 * 60 * 1000 });
+		expect(await openMessage(ahead, as(alice, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS }))).toMatchObject({ ok: false });
+		const old = await request(bob, alice, {}, { now: now - 25 * 60 * 60 * 1000 });
+		expect(await openMessage(old, as(alice, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS }))).toMatchObject({ ok: false });
 	});
 });

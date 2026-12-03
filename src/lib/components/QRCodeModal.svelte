@@ -24,6 +24,8 @@
     let { qrCodeData, qrCodeOpen = $bindable(false), onclose } = $props()
 
     let onBoardingToken = $state()
+    /** the link's key: its mailbox on the relay holds our card while this phone is offline (#163, link-mail.js) */
+    let linkKey = $state()
     /**
      * What the code does:
      * - 'now': an invitation link; the first person who opens it gets our card at once;
@@ -82,8 +84,13 @@
     function issueToken(twoWay, circle, businessCard) {
         const issue = ++issuing
         onBoardingToken = undefined
+        linkKey = undefined
         issueOnboardingToken({ twoWay, circle, businessCard })
-            .then((token) => { if (issue === issuing) onBoardingToken = token })
+            .then((link) => {
+                if (issue !== issuing) return
+                onBoardingToken = link.token
+                linkKey = link.key
+            })
             .catch((error) => console.log("could not create an invitation link:", error?.message))
     }
     /**
@@ -134,7 +141,7 @@
     // language on screen: a messenger's preview of it is in that language (app-url.js,
     // seo.js); with 'ask', the contact address for the Scan field (contact-address.js)
     const linkUrl = $derived((shareNow && onBoardingToken)
-        ? `${appUrlIn($language)}#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}`
+        ? `${appUrlIn($language)}#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}`
         : contactAddress(qrCodeData, peer))
 </script>
 

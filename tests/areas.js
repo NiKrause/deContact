@@ -214,6 +214,9 @@ export const SOURCE_AREAS = [
 	['src/lib/network/contact-protocol.js', ['exchange', 'network']],
 	['src/lib/network/devices.js', ['exchange']],
 	['src/lib/network/exchanges.js', ['exchange']],
+	// the mailbox of an invitation link, on the relay (#163)
+	['src/lib/network/link-mail.js', ['exchange']],
+	['src/lib/network/link-mailbox.js', ['exchange', 'network']],
 	['src/lib/network/link-outcomes.js', ['exchange']],
 	['src/lib/network/readiness.js', ['exchange']],
 	['src/lib/network/revocations.js', ['exchange']],

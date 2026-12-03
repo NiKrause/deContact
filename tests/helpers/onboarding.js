@@ -21,8 +21,8 @@ import {
 const IDENTITY_INFO = 'decontact/identity/v1';
 /** what the QR dialog says the code does (i18n `qr.summary*`) */
 export const QR_SUMMARY = {
-	both: 'The first person to scan gets your contact details right away and can send you theirs. The code works for 24 hours.',
-	now: 'The first person to scan gets your contact details right away. The code works for 24 hours.',
+	both: 'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.',
+	now: 'Anyone with this code can read this business card for 24 hours, also while your phone is offline.',
 	ask: 'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.'
 };
 

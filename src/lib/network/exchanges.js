@@ -83,14 +83,16 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
          * We opened a verified link of `inviter`. Opening it again (a reload) keeps the
          * choice; another link of theirs starts over.
          *
-         * @param {{ inviter: string, token: string, expiresAt: number, twoWay: boolean, peer?: string }} link
-         *   peer: the inviter's device the link names, where requests go (contact-protocol.js)
+         * @param {{ inviter: string, token: string, expiresAt: number, twoWay: boolean, peer?: string, key?: string }} link
+         *   peer: the inviter's device the link names, where requests go (contact-protocol.js);
+         *   key: the link's key, which leads to its mailbox on the relay (link-mail.js, #163)
          */
-        opened({ inviter, token, expiresAt, twoWay, peer }, now = Date.now()) {
+        opened({ inviter, token, expiresAt, twoWay, peer, key }, now = Date.now()) {
             const exchanges = load()
             const known = current(exchanges, inviter, now)
             exchanges[inviter] = known?.token === token ? known : { inviter, token, expiresAt, twoWay: Boolean(twoWay) }
             if (typeof peer === 'string') exchanges[inviter].peer = peer
+            if (typeof key === 'string') exchanges[inviter].key = key
             save(exchanges, now)
             return { ...exchanges[inviter] }
         },
@@ -110,9 +112,37 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
             const exchanges = load()
             const exchange = current(exchanges, inviter, now)
             if (!exchange) return undefined
+            // another choice: the answer in the link's mailbox no longer says it
+            if (exchange.choice !== choice) delete exchange.mailed
             exchange.choice = choice
             save(exchanges, now)
             return { ...exchange }
+        },
+        /**
+         * Our answer for `choice` lies in the link's mailbox (#163): the inviter finds it there
+         * when their phone is back. Choosing again leaves a new one.
+         */
+        mailed(inviter, choice, now = Date.now()) {
+            const exchanges = load()
+            const exchange = current(exchanges, inviter, now)
+            if (!exchange) return
+            exchange.mailed = choice
+            save(exchanges, now)
+        },
+        /**
+         * Notes a mail of the link's mailbox as taken (by the hash of its entry).
+         *
+         * @returns {boolean} whether it is the first time
+         */
+        takeMail(inviter, hash, now = Date.now()) {
+            const exchanges = load()
+            const exchange = current(exchanges, inviter, now)
+            if (!exchange || typeof hash !== 'string') return false
+            const taken = Array.isArray(exchange.mail) ? exchange.mail.filter((it) => typeof it === 'string') : []
+            if (taken.includes(hash)) return false
+            exchange.mail = [...taken, hash].slice(-20)
+            save(exchanges, now)
+            return true
         },
         /** our card went into the inviter's book */
         shared(inviter, now = Date.now()) {

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
+import { base58btc } from 'multiformats/bases/base58';
+import { encryptionKeysFromSeed } from '../encryption/sealing.js';
+import { createSigner } from './contact-messages.js';
+import { isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openOffer, openReply, sealAnswer, sealMail, sealOffer, sealReply } from './link-mail.js';
+
+async function person(n) {
+	const seed = new Uint8Array(32).fill(n);
+	const key = await generateKeyPairFromSeed('Ed25519', seed);
+	const did = `did:key:${base58btc.encode(new Uint8Array([0xed, 0x01, ...key.publicKey.raw]))}`;
+	return { did, signer: await createSigner(seed, did), keys: await encryptionKeysFromSeed(seed, { did }) };
+}
+const alice = await person(1);
+const bob = await person(2);
+const carol = await person(3);
+const key = newLinkKey();
+const token = 'token-of-the-link';
+const card = { owner: alice.did, firstName: 'Alice', lastName: 'Wolkenfabrik' };
+
+describe("a link's key", () => {
+	it('is 22 characters, new each time, and gives the same mailbox and keys to both sides', async () => {
+		expect(isLinkKey(key)).toBe(true);
+		expect(newLinkKey()).not.toBe(key);
+		for (const no of ['', 'short', `${key}x`, `${key.slice(0, 21)}+`, undefined, 5]) expect(isLinkKey(no)).toBe(false);
+		expect(await mailboxIdOf(key)).toBe(await mailboxIdOf(key));
+		expect(await mailboxIdOf(key)).not.toBe(await mailboxIdOf(newLinkKey()));
+		expect((await linkKeysOf(key)).publicKey).toEqual((await linkKeysOf(key)).publicKey);
+	});
+
+	it('is not in the name of the mailbox', async () => {
+		expect(await mailboxIdOf(key)).not.toContain(key.slice(0, 8));
+		await expect(mailboxIdOf('nonsense')).rejects.toThrow();
+	});
+});
+
+describe("the inviter's offer", () => {
+	it('opens for whoever has the link, as her card for this token', async () => {
+		const offer = await sealOffer(alice.signer, key, { token, card }, { now: 1000 });
+		expect(JSON.stringify(offer)).not.toContain('Wolkenfabrik');
+		expect(await openOffer(offer, key, { inviter: alice.did, token })).toEqual({ ok: true, card, at: 1000 });
+	});
+
+	it('does not open with another link, for another token, or from somebody who is not the inviter', async () => {
+		const offer = await sealOffer(alice.signer, key, { token, card });
+		expect(await openOffer(offer, newLinkKey(), { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not sealed for us' });
+		expect(await openOffer(offer, key, { inviter: alice.did, token: 'another' })).toMatchObject({ ok: false, reason: 'for another link' });
+		// Carol has the link, and writes an offer of her own into its mailbox
+		const forged = await sealOffer(carol.signer, key, { token, card: { ...card, firstName: 'Mallory' } });
+		expect(await openOffer(forged, key, { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not from the inviter' });
+	});
+
+	it('is nothing when it is altered, or no offer at all', async () => {
+		const offer = await sealOffer(alice.signer, key, { token, card });
+		const altered = { ...offer, sealed: { ...offer.sealed, ct: offer.sealed.ct.slice(0, -4) + 'AAAA' } };
+		expect((await openOffer(altered, key, { inviter: alice.did, token })).ok).toBe(false);
+		for (const no of [undefined, 'text', {}, { v: 1, kind: 'answer', sealed: offer.sealed }, { v: 2, kind: 'offer', sealed: offer.sealed }]) {
+			expect((await openOffer(no, key, { inviter: alice.did, token })).ok, JSON.stringify(no)).toBe(false);
+		}
+	});
+
+	it('needs the signature of the DID it names', async () => {
+		// Carol signs, and says she is Alice
+		const to = await mailboxIdOf(key);
+		const lying = await sealMail({ did: alice.did, sign: carol.signer.sign }, { kind: 'offer', to, key: (await linkKeysOf(key)).publicKey, body: { token, card } });
+		expect(await openOffer(lying, key, { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'signature does not match the sender' });
+	});
+});
+
+describe("an invitee's answer", () => {
+	const his = { owner: bob.did, firstName: 'Bob' };
+
+	it('opens for the inviter only, with his request and his card', async () => {
+		const answer = await sealAnswer(bob.signer, alice.did, { token, request: 'sealed request', card: his }, { now: 2000 });
+		expect(await openAnswer(answer, { me: alice.did, keys: alice.keys, token })).toEqual({ ok: true, sender: bob.did, request: 'sealed request', card: his, at: 2000 });
+		expect((await openAnswer(answer, { me: carol.did, keys: carol.keys, token })).ok).toBe(false);
+		// the link's own keys do not open it either: whoever has the link reads no answer
+		expect((await openAnswer(answer, { me: alice.did, keys: await linkKeysOf(key), token })).ok).toBe(false);
+	});
+
+	it('comes without a card when he saves only, and drops a card that is not his own', async () => {
+		const only = await sealAnswer(bob.signer, alice.did, { token, request: 'r' });
+		expect(await openAnswer(only, { me: alice.did, keys: alice.keys, token })).toMatchObject({ ok: true, sender: bob.did });
+		expect(await openAnswer(only, { me: alice.did, keys: alice.keys, token })).not.toHaveProperty('card');
+		const others = await sealAnswer(bob.signer, alice.did, { token, request: 'r', card: { owner: carol.did, firstName: 'Carol' } });
+		expect(await openAnswer(others, { me: alice.did, keys: alice.keys, token })).not.toHaveProperty('card');
+	});
+
+	it('is for one link: not taken for another token', async () => {
+		const answer = await sealAnswer(bob.signer, alice.did, { token, request: 'r' });
+		expect(await openAnswer(answer, { me: alice.did, keys: alice.keys, token: 'another' })).toMatchObject({ ok: false, reason: 'for another link' });
+	});
+});
+
+describe("the inviter's reply", () => {
+	it('opens for the invitee it is for, from the inviter of his link', async () => {
+		const reply = await sealReply(alice.signer, bob.did, { token, request: 'her request back' }, { now: 3000 });
+		expect(await openReply(reply, { me: bob.did, keys: bob.keys, inviter: alice.did, token })).toEqual({ ok: true, request: 'her request back', at: 3000 });
+		expect((await openReply(reply, { me: carol.did, keys: carol.keys, inviter: alice.did, token })).ok).toBe(false);
+		const fromCarol = await sealReply(carol.signer, bob.did, { token, request: 'r' });
+		expect(await openReply(fromCarol, { me: bob.did, keys: bob.keys, inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not from the inviter' });
+	});
+
+	it('is not an answer, and an answer is no reply', async () => {
+		const reply = await sealReply(alice.signer, bob.did, { token, request: 'r' });
+		expect((await openAnswer(reply, { me: bob.did, keys: bob.keys, token })).ok).toBe(false);
+		expect((await openAnswer({ ...reply, kind: 'answer' }, { me: bob.did, keys: bob.keys, token })).ok).toBe(false);
+	});
+});

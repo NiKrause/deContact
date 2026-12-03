@@ -54,6 +54,10 @@ export const MAX_SEALED_LENGTH = 24 * 1024
 export const MAX_CLOCK_SKEW_MS = 10 * 60 * 1000
 /** how long an invitation link can be used */
 export const ONBOARDING_TOKEN_TTL_MS = 24 * 60 * 60 * 1000
+/** how many mails of one link's mailbox a device remembers having taken (link-mail.js) */
+const MAX_MAIL_PER_LINK = 50
+/** how many mailboxes a device reads: those of the links shown last (each is a database kept open) */
+export const MAX_MAILBOXES = 12
 
 const MESSAGE_CONTEXT = 'decontact/message/v2'
 /** what a request is sealed under: for one recipient */
@@ -199,19 +203,21 @@ async function unseal(text, { me, keys }) {
  * Checks a received message. Never throws.
  *
  * @param {string} text as received
- * @param {{ me: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey }, now?: number }} options
- *   me: our DID; keys: our X25519 pair (vault.js `encryptionKeysOf`)
+ * @param {{ me: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey }, now?: number, maxAgeMs?: number }} options
+ *   me: our DID; keys: our X25519 pair (vault.js `encryptionKeysOf`); maxAgeMs: how old the
+ *   message may be: a few minutes for one that arrives peer to peer, as long as an invitation
+ *   link lasts for one that waited in the link's mailbox (link-mail.js)
  * @returns {Promise<{ ok: true, message: object } | { ok: false, reason: string, sender?: string }>}
  *   sender: the DID the message claims to come from, for logging
  */
-export async function openMessage(text, { me, keys, now = Date.now() }) {
+export async function openMessage(text, { me, keys, now = Date.now(), maxAgeMs = MAX_CLOCK_SKEW_MS }) {
     const unsealed = await unseal(text, { me, keys })
     if (unsealed.reason) return { ok: false, reason: unsealed.reason }
-    return openSigned(unsealed.text, { me, now })
+    return openSigned(unsealed.text, { me, now, maxAgeMs })
 }
 
 /** the checks of a signed message, once unsealed */
-async function openSigned(text, { me, now }) {
+async function openSigned(text, { me, now, maxAgeMs = MAX_CLOCK_SKEW_MS }) {
     if (typeof text !== 'string' || text.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: 'not text or too large' }
     const envelope = parseJson(text)
     if (!isObject(envelope) || envelope.v !== 2 || typeof envelope.payload !== 'string' || typeof envelope.sig !== 'string') {
@@ -222,7 +228,9 @@ async function openSigned(text, { me, now }) {
     const sender = typeof message?.sender === 'string' ? message.sender : undefined
     if (problem) return { ok: false, reason: problem, sender }
     if (message.recipient !== me) return { ok: false, reason: 'not addressed to us', sender }
-    if (Math.abs(now - message.timestamp) > MAX_CLOCK_SKEW_MS) return { ok: false, reason: 'too old or from the future', sender }
+    if (message.timestamp - now > MAX_CLOCK_SKEW_MS || now - message.timestamp > Math.max(maxAgeMs, MAX_CLOCK_SKEW_MS)) {
+        return { ok: false, reason: 'too old or from the future', sender }
+    }
     if (!(await verifySignature(publicKeyFromDid(sender), messageBytes(envelope.payload), envelope.sig))) {
         return { ok: false, reason: 'signature does not match the sender', sender }
     }
@@ -345,10 +353,53 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
          * the business card (business-cards.js): on this device only, not in the link; circle '' is
          * the whole card, business card '' the default card
          */
-        issued({ nonce, expiresAt, circle, businessCard }, now = Date.now()) {
+        issued({ nonce, expiresAt, circle, businessCard, text, key }, now = Date.now()) {
             const tokens = load()
-            tokens[nonce] = { expiresAt, ...(typeof circle === 'string' ? { circle } : {}), ...(typeof businessCard === 'string' ? { businessCard } : {}) }
+            tokens[nonce] = {
+                expiresAt,
+                ...(typeof circle === 'string' ? { circle } : {}),
+                ...(typeof businessCard === 'string' ? { businessCard } : {}),
+                // the link's key and the token as the link carries it: its mailbox is read with them (link-mail.js, #163)
+                ...(typeof key === 'string' && typeof text === 'string' ? { key, text } : {})
+            }
             save(tokens, now)
+        },
+        /**
+         * Our card for this link is in its mailbox: from now on the mailbox is read. A link that
+         * was on screen for a moment only (every choice in the dialog makes a new one) has none.
+         */
+        offered(nonce, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || !(entry.expiresAt > now) || typeof entry.key !== 'string') return
+            entry.offered = true
+            save(tokens, now)
+        },
+        /**
+         * The links of this device whose mailbox holds our card and that have not expired, the
+         * newest first, MAX_MAILBOXES at most: `[{ nonce, key, text, expiresAt }]`
+         */
+        mailboxes(now = Date.now()) {
+            return Object.entries(load())
+                .filter(([, entry]) => isObject(entry) && entry.expiresAt > now && entry.offered === true && typeof entry.key === 'string' && typeof entry.text === 'string')
+                .map(([nonce, entry]) => ({ nonce, key: entry.key, text: entry.text, expiresAt: entry.expiresAt }))
+                .sort((a, b) => b.expiresAt - a.expiresAt)
+                .slice(0, MAX_MAILBOXES)
+        },
+        /**
+         * Notes a mail of a link's mailbox as taken (by the hash of its entry).
+         *
+         * @returns {boolean} whether it is the first time: a mail is taken once, also across reloads
+         */
+        takeMail(nonce, hash, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || !(entry.expiresAt > now) || typeof hash !== 'string') return false
+            const taken = Array.isArray(entry.mail) ? entry.mail.filter((it) => typeof it === 'string') : []
+            if (taken.includes(hash)) return false
+            entry.mail = [...taken, hash].slice(-MAX_MAIL_PER_LINK)
+            save(tokens, now)
+            return true
         },
         /**
          * May `invitee` use this verified token? The first invitee owns it; the same

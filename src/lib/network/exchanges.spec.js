@@ -109,3 +109,28 @@ describe('the exchanges of this device', () => {
 		expect(store.get('__proto__', now)).toBeUndefined();
 	});
 });
+
+describe("the link's mailbox, for the invitee (#163)", () => {
+	it('keeps the key of the link, and what was left in and taken from its mailbox', () => {
+		const storage = memoryStorage();
+		const store = createExchangeStore(storage);
+		expect(store.opened({ ...link(), key: 'k'.repeat(22) }, now).key).toBe('k'.repeat(22));
+		store.chose(alice, 'share', now);
+		store.mailed(alice, 'share', now);
+		expect(createExchangeStore(storage).get(alice, now)).toMatchObject({ choice: 'share', mailed: 'share', key: 'k'.repeat(22) });
+		// a mail is taken once, also after a reload
+		expect(store.takeMail(alice, 'zdpuHash1', now)).toBe(true);
+		expect(createExchangeStore(storage).takeMail(alice, 'zdpuHash1', now)).toBe(false);
+		expect(store.takeMail(alice, 'zdpuHash2', now)).toBe(true);
+		expect(store.takeMail('did:key:nobody', 'zdpuHash1', now)).toBe(false);
+	});
+
+	it('forgets the answer left there when the person chooses otherwise', () => {
+		const store = createExchangeStore(memoryStorage());
+		store.opened({ ...link(), key: 'k'.repeat(22) }, now);
+		store.chose(alice, 'only', now);
+		store.mailed(alice, 'only', now);
+		expect(store.chose(alice, 'only', now)).toMatchObject({ mailed: 'only' });
+		expect(store.chose(alice, 'share', now)).not.toHaveProperty('mailed');
+	});
+});

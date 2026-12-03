@@ -29,7 +29,10 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 	const alice = await newPerson(browser, people.alice);
 	let bob;
 	try {
-		const link = await invitationLink(alice.page);
+		// a link as versions before #163 made it, without the key of a mailbox: nothing of hers
+		// waits on the relay, her phone has to answer (tests/OfflineInvitation.spec.js has the mailbox)
+		const link = (await invitationLink(alice.page)).replace(/&k=[A-Za-z0-9_-]+/, '');
+		expect(link).not.toContain('k=');
 		// Alice's app in the background: her device answers no request
 		await answerRequests(alice.page, false);
 

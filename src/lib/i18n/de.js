@@ -504,8 +504,8 @@ export default {
 		businessCardFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
 		summaryBoth:
-			'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.',
-		summaryNow: 'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort. Der Code gilt 24 Stunden.',
+			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.',
+		summaryNow: 'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist.',
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
@@ -538,6 +538,7 @@ export default {
 		// dein Einladungslink kam von einer zweiten DID zurück: wohl dieselbe Person in einem anderen Browser (duplicates.js)
 		usedBefore: 'Dein Einladungslink wurde schon benutzt',
 		usedBy: 'von {name}: wahrscheinlich dieselbe Person in einem anderen Browser oder Tab.',
+		usedByOther: 'von {name}. Diese Anfrage kommt von einer anderen Person, die den Link hat.',
 		usedByNameless: 'in einem anderen Browser oder Tab, der dir keine Visitenkarte geschickt hat.',
 		merge: 'Mit {name} zusammenführen',
 		mergeNameless: 'Den anderen Browser entfernen',

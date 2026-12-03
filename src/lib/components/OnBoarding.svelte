@@ -55,6 +55,8 @@
     const onBoardingToken = new URLSearchParams($query ?? '').get('onBoardingToken') ?? undefined
     // the inviter's device: where our request goes (contact-protocol.js)
     const inviterPeer = new URLSearchParams($query ?? '').get('peer') ?? undefined
+    // the link's key: its mailbox on the relay holds their card while their phone is offline (#163)
+    const linkKey = new URLSearchParams($query ?? '').get('k') ?? undefined
 
     const NAME_FIELDS = ['email', 'firstName', 'lastName']
     const ADDRESS_FIELDS = ['street', 'postalCode', 'city', 'countryRegion']
@@ -79,7 +81,7 @@
     let requested = false
     let prefilled = false
 
-    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer).then((link) => {
+    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey).then((link) => {
         twoWay = link.twoWay
         linkChecked = true
     })
