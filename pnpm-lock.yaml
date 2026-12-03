@@ -144,8 +144,8 @@ importers:
         specifier: 14.0.7
         version: 14.0.7
       orbitdb-relay:
-        specifier: 0.11.1
-        version: 0.11.1
+        specifier: 0.11.2
+        version: 0.11.2
       qrcode-generator:
         specifier: ^1.4.4
         version: 1.4.4
@@ -1043,9 +1043,6 @@ packages:
     peerDependenciesMeta:
       rollup:
         optional: true
-
-  '@scure/base@1.2.4':
-    resolution: {integrity: sha512-5Yy9czTO47mqz+/J8GM6GIId4umdCk1wc1q8rKERQulIoc8VP9pzDcghv10Tl2E7R96ZUx/PhND3ESYUQX8NuQ==}
 
   '@scure/base@1.2.6':
     resolution: {integrity: sha512-g/nm5FgUa//MCj1gV09zTJTaM6KBAHqLN907YVQqf7zC49+DcO4B1so4ZX07Ef10Twr6nuqYEH9GEggFXA4Fmg==}
@@ -2541,8 +2538,8 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  orbitdb-relay@0.11.1:
-    resolution: {integrity: sha512-jZrhVMzsRlYFgjesmyODFyY3VB37qZCX722DIYFYp95rmq9v8oXngw2KUiiDiLNwAibiOPaPMdkESDHtiSb7Rw==}
+  orbitdb-relay@0.11.2:
+    resolution: {integrity: sha512-/bJxvOcBqYMV2+RobHGU/u0pVQo1CTrOb0KkyEKFiAQUwFB85Jke1rPOec7nHL/rJyvURvDSIHfB/G6aYFMQiw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -4968,8 +4965,6 @@ snapshots:
       estree-walker: 2.0.2
       picomatch: 4.0.7
 
-  '@scure/base@1.2.4': {}
-
   '@scure/base@1.2.6': {}
 
   '@scure/bip32@1.7.0':
@@ -5607,7 +5602,7 @@ snapshots:
       '@noble/ciphers': 0.4.1
       '@noble/curves': 1.9.1
       '@noble/hashes': 1.8.0
-      '@scure/base': 1.2.4
+      '@scure/base': 1.2.6
       canonicalize: 2.0.0
       did-resolver: 4.1.0
       multibase: 4.0.6
@@ -6698,7 +6693,7 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.11.1:
+  orbitdb-relay@0.11.2:
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.6
