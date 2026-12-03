@@ -536,9 +536,10 @@ export default {
 		// which of our business cards whoever opens the code gets (business-cards.js)
 		businessCardFor: 'Business card for this code',
 		heading: 'Share your contact',
+		// the card waits on the relay, sealed to the code, for whoever opens it (#163)
 		summaryBoth:
-			'The first person to scan gets your contact details right away and can send you theirs. The code works for 24 hours.',
-		summaryNow: 'The first person to scan gets your contact details right away. The code works for 24 hours.',
+			'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.',
+		summaryNow: 'Anyone with this code can read this business card for 24 hours, also while your phone is offline.',
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
@@ -571,6 +572,7 @@ export default {
 		sealed: 'The request is signed by their address book, and only you can read it.',
 		usedBefore: 'Your invitation link was used already',
 		usedBy: 'by {name}: likely the same person in another browser or tab.',
+		usedByOther: 'by {name}. This request is from somebody else who has the link.',
 		usedByNameless: 'in another browser or tab, which sent you no business card.',
 		merge: 'Merge with {name}',
 		mergeNameless: 'Remove the other browser',
@@ -759,7 +761,27 @@ export default {
 		downloaded: 'The vault file is downloaded.',
 		skip: 'Skip',
 		done: 'Done',
-		signIn: 'Already have a deContact passkey? Sign in'
+		signIn: 'Already have a deContact passkey? Sign in',
+		// an iPhone: the installed app keeps its address book apart from Safari's
+		signInHere: 'Using deContact on this device already? Sign in, and this business card goes into your address book.',
+		signInWithPasskey: 'Sign in with a passkey'
+	},
+	// an invitation that opened in an app's own browser (in-app-browser.js)
+	inApp: {
+		title: 'Open this invitation in {browser}',
+		titleBrowser: 'Open this invitation in your browser',
+		where: 'You are in the built-in browser of {app}.',
+		whereNameless: "You are in an app's built-in browser.",
+		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept.',
+		open: 'Open in {browser}',
+		openBrowser: 'Open in the browser',
+		copy: 'Copy the link',
+		copied: 'Copied. Paste it into the address bar of {browser}.',
+		copiedBrowser: "Copied. Paste it into your browser's address bar.",
+		copyByHand: 'Copying is not possible here. Select the link and copy it:',
+		link: 'The invitation link',
+		menu: 'Or use this app\'s menu (⋯ or the compass): "Open in browser".',
+		continue: 'Continue here'
 	},
 	passkeyProblem: {
 		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',

@@ -79,11 +79,12 @@ describe('the catalogues (#89)', () => {
 		expect(textIn('de', 'qr.letThemAsk')).toBe('Erst anfragen lassen');
 		expect(textIn('en', 'qr.twoWay')).toBe('Also ask for their contact details');
 		expect(textIn('de', 'qr.twoWay')).toBe('Auch um ihre Kontaktdaten bitten');
+		// since #163 the card waits on the relay for whoever has the code: the sentence says so
 		expect(textIn('en', 'qr.summaryBoth')).toBe(
-			'The first person to scan gets your contact details right away and can send you theirs. The code works for 24 hours.'
+			'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.'
 		);
 		expect(textIn('de', 'qr.summaryBoth')).toBe(
-			'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.'
+			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.'
 		);
 		expect(textIn('de', 'qr.summaryAsk')).toMatch(/^Nur in deContact scannbar: .* du entscheidest/);
 	});

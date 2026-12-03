@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { newPerson } from './helpers/passkeys.js';
-import { QR_SUMMARY, answerRequests, everPutUnder, fillOnboardingCard, invitationLink, names, openLink, times, startOnTheForm } from './helpers/onboarding.js';
+import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, fillOnboardingCard, invitationLink, names, newBrowser, openLink, times, startOnTheForm } from './helpers/onboarding.js';
 
 // The onboarding of an invitation link (#86): Alice shows her QR code, Bob opens the link,
 // gets her card at once, types his own and chooses whether she gets it.
@@ -11,6 +11,9 @@ import { QR_SUMMARY, answerRequests, everPutUnder, fillOnboardingCard, invitatio
 //    afterwards: Alice is asked, and Carol shares with the invitation Alice sends back.
 // 3. A link without a two-way exchange offers only "Save".
 // 4. The QR dialog says what the code does; "Let them ask first" shows the contact address.
+// 5. The link opens in an app's own browser (Instagram's): the way into the phone's browser
+//    first, nothing of the link used until "Continue here". On an iPhone, in Safari, the way
+//    in with an existing passkey stands above the card on its way.
 // In every case: no request dialog during onboarding, and the inviter's book never holds a
 // placeholder card of the invitee (their DID as the last name).
 
@@ -29,7 +32,10 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 	const alice = await newPerson(browser, people.alice);
 	let bob;
 	try {
-		const link = await invitationLink(alice.page);
+		// a link as versions before #163 made it, without the key of a mailbox: nothing of hers
+		// waits on the relay, her phone has to answer (tests/OfflineInvitation.spec.js has the mailbox)
+		const link = (await invitationLink(alice.page)).replace(/&k=[A-Za-z0-9_-]+/, '');
+		expect(link).not.toContain('k=');
 		// Alice's app in the background: her device answers no request
 		await answerRequests(alice.page, false);
 
@@ -229,5 +235,77 @@ test('the QR dialog says what the code does, and shows the contact address for a
 		});
 	} finally {
 		await alice.close();
+	}
+});
+
+const INSTAGRAM = {
+	android:
+		'Mozilla/5.0 (Linux; Android 15; SM-A576B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 Instagram 361.0.0.46.88 Android',
+	iphone:
+		'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 361.0.0.35.82 (iPhone15,2; iOS 18_5; en_US; en; scale=3.00; 1179x2556; 674117118)'
+};
+
+test("in an app's own browser the invitation offers the phone's browser first; on an iPhone the passkey sign-in comes first", async ({ browser }) => {
+	test.setTimeout(300000);
+	const alice = await newPerson(browser, people.alice);
+	const others = [];
+	try {
+		const link = await invitationLink(alice.page);
+
+		await test.step("Instagram on Android: where Bob is, the way out, and nothing of the link used", async () => {
+			const bob = await newBrowser(browser, { context: { userAgent: INSTAGRAM.android, permissions: ['clipboard-read', 'clipboard-write'] } });
+			others.push(bob);
+			await bob.page.goto(link);
+			const hint = bob.page.getByTestId('in-app-browser');
+			await expect(hint).toHaveAttribute('data-app', 'Instagram');
+			await expect(hint.getByRole('heading')).toHaveText('Open this invitation in your browser');
+			await expect(hint).toContainText('You are in the built-in browser of Instagram. Passkeys usually do not work here');
+			// out of the app: an intent for the system, the invitation in front of it
+			const open = hint.getByTestId('in-app-open');
+			await expect(open).toHaveText('Open in the browser');
+			expect(await open.getAttribute('href')).toBe(`intent://${link.replace(/^https?:\/\//, '')}#Intent;scheme=${new URL(link).protocol.slice(0, -1)};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;end`);
+			// or by hand
+			await hint.getByTestId('in-app-copy').click();
+			await expect(hint.getByTestId('in-app-copied')).toHaveText("Copied. Paste it into your browser's address bar.");
+			expect(await bob.page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+			// nothing started: no card on its way, no identity, and Alice's link is not used
+			await expect(bob.page.getByTestId('card-arriving')).toHaveCount(0);
+			await expect(bob.page.getByTestId('sign-in-instead')).toHaveCount(0);
+			await bob.page.waitForTimeout(5000);
+			expect(alice.saw('accepted the invitation link of')).toBe(false);
+
+			// all the same: here
+			await hint.getByTestId('in-app-continue').click();
+			await expect(hint).toHaveCount(0);
+			await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} was added to your address book`, { timeout: 120000 });
+			expect(alice.saw('accepted the invitation link of')).toBe(true);
+		});
+
+		await test.step('Instagram on an iPhone: Safari by name, and a link that opens it', async () => {
+			const carol = await newBrowser(browser, { context: { userAgent: INSTAGRAM.iphone } });
+			others.push(carol);
+			await carol.page.goto(link);
+			const hint = carol.page.getByTestId('in-app-browser');
+			await expect(hint.getByRole('heading')).toHaveText('Open this invitation in Safari');
+			await expect(hint.getByTestId('in-app-open')).toHaveText('Open in Safari');
+			expect(await hint.getByTestId('in-app-open').getAttribute('href')).toBe(`x-safari-${link}`);
+		});
+
+		await test.step('Safari on an iPhone: no hint, and the way in with an existing passkey first', async () => {
+			const dave = await openLink(browser, link, { setup: asIphone() });
+			others.push(dave);
+			await expect(dave.page.getByTestId('in-app-browser')).toHaveCount(0);
+			const first = dave.page.getByTestId('sign-in-first');
+			await expect(first).toContainText('Using deContact on this device already?');
+			await expect(first.getByTestId('sign-in-instead')).toHaveText('Sign in with a passkey');
+			// above the card on its way
+			const above = await first.evaluate((line) => {
+				const stage = document.querySelector('[data-testid="card-arriving"], [data-testid="inviter-card"]');
+				return stage ? line.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top + 1 : null;
+			});
+			expect(above).toBe(true);
+		});
+	} finally {
+		await Promise.all([alice, ...others].map((person) => person.close()));
 	}
 });

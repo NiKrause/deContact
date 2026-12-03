@@ -45,6 +45,9 @@
     import CardViewer from './CardViewer.svelte'
     import LanguageSwitch from './LanguageSwitch.svelte'
     import CardArriving from './CardArriving.svelte'
+    import InAppBrowserHint from './InAppBrowserHint.svelte'
+    import { inAppBrowser } from '#lib/pwa/in-app-browser.js'
+    import { isIos } from '#lib/pwa/install.js'
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
@@ -55,6 +58,8 @@
     const onBoardingToken = new URLSearchParams($query ?? '').get('onBoardingToken') ?? undefined
     // the inviter's device: where our request goes (contact-protocol.js)
     const inviterPeer = new URLSearchParams($query ?? '').get('peer') ?? undefined
+    // the link's key: its mailbox on the relay holds their card while their phone is offline (#163)
+    const linkKey = new URLSearchParams($query ?? '').get('k') ?? undefined
 
     const NAME_FIELDS = ['email', 'firstName', 'lastName']
     const ADDRESS_FIELDS = ['street', 'postalCode', 'city', 'countryRegion']
@@ -79,7 +84,7 @@
     let requested = false
     let prefilled = false
 
-    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer).then((link) => {
+    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey).then((link) => {
         twoWay = link.twoWay
         linkChecked = true
     })
@@ -140,6 +145,15 @@
         go(step, { byPerson: false })
     }
 
+    /**
+     * An app's own browser (in-app-browser.js) that keeps no vault: an address book that starts
+     * here cannot be secured, and is not the one of the phone's browser. So the person hears
+     * that first, with the way into the browser, and nothing of the link is used until they say
+     * "Continue here": the one who opens it in the browser instead comes to the inviter once.
+     */
+    const inApp = inAppBrowser()
+    let stayHere = $state(false)
+    const askWhere = $derived(Boolean(inApp) && $temporaryAhead && !stayHere)
     /** a temporary identity starts, if one is to (#97) */
     function engage() {
         if ($temporaryAhead) startTemporary().catch((error) => console.error('the temporary identity did not start:', error))
@@ -148,7 +162,7 @@
     // once. Only on a page that is seen: a page loaded in the background, or for a preview of
     // the link, uses no one-time token
     $effect(() => {
-        if (!$temporaryAhead) return
+        if (!$temporaryAhead || askWhere) return
         if (document.visibilityState === 'visible') return void engage()
         const whenSeen = () => document.visibilityState === 'visible' && engage()
         document.addEventListener('visibilitychange', whenSeen)
@@ -160,6 +174,12 @@
         window.location.reload()
     }
     const temporary = $derived($temporaryAhead || Boolean($session?.temporary))
+    /**
+     * An iPhone or iPad: the app on the Home Screen keeps its address book apart from Safari's,
+     * and the camera opens a link in Safari. Whoever has deContact there already sees the way
+     * in with their passkey first, above the card on its way, with a sentence that says why.
+     */
+    const signInFirst = isIos()
 
     const me = $derived($orbitdb?.identity?.id)
     /** the inviter's card, once it arrived (our placeholder sits under its key until then) */
@@ -287,6 +307,15 @@
 </script>
 
 <div class="content onboarding" data-testid="onboarding">
+    {#if askWhere}
+        <InAppBrowserHint where={inApp} href={window.location.href} oncontinue={() => (stayHere = true)} />
+    {:else}
+    {#if temporary && signInFirst}
+        <div class="sign-in-first" data-testid="sign-in-first">
+            <p>{$_('secure.signInHere')}</p>
+            <button type="button" class="bx--btn bx--btn--tertiary bx--btn--sm" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signInWithPasskey')}</button>
+        </div>
+    {/if}
     {#if inviterCard}
         <!-- the line who was added, and either their business card or their photo (card-view.js) -->
         {#if formOpen}
@@ -466,8 +495,9 @@
         </div>
     {/if}
 
-    {#if temporary}
+    {#if temporary && !signInFirst}
         <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm sign-in" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signIn')}</button>
+    {/if}
     {/if}
     <!-- the first screen of an invitation link (#89, #97): Settings is out of reach until the card is saved -->
     <LanguageSwitch testid="onboarding-language" />
@@ -666,6 +696,20 @@
     }
     .sign-in {
         align-self: flex-start;
+    }
+    /* on an iPhone: first, in a line of its own */
+    .sign-in-first {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        padding: 0.75rem 1rem;
+        border-left: 3px solid var(--cds-interactive-01);
+        background: var(--cds-ui-01);
+    }
+    .sign-in-first p {
+        flex: 1 1 14rem;
+        font-size: 0.875rem;
     }
     .more {
         display: flex;

@@ -214,6 +214,9 @@ export const SOURCE_AREAS = [
 	['src/lib/network/contact-protocol.js', ['exchange', 'network']],
 	['src/lib/network/devices.js', ['exchange']],
 	['src/lib/network/exchanges.js', ['exchange']],
+	// the mailbox of an invitation link, on the relay (#163)
+	['src/lib/network/link-mail.js', ['exchange']],
+	['src/lib/network/link-mailbox.js', ['exchange', 'network']],
 	['src/lib/network/link-outcomes.js', ['exchange']],
 	['src/lib/network/readiness.js', ['exchange']],
 	['src/lib/network/revocations.js', ['exchange']],
@@ -237,6 +240,9 @@ export const SOURCE_AREAS = [
 	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
 	// the invitee's form: their card, their temporary identity
 	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// an invitation in an app's own browser: the way into the phone's browser first
+	...components(['exchange'], ['InAppBrowserHint.svelte']),
+	['src/lib/pwa/in-app-browser.js', ['exchange', 'shell']],
 	// the request dialog; the update banner waits while it is open
 	['src/lib/components/addressModal.js', ['exchange', 'shell']],
 

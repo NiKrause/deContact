@@ -131,6 +131,7 @@ const DE = {
 					'Relays sind Server, die Geräte miteinander verbinden und Kopien der Adressbücher bereithalten, damit Änderungen auch ankommen, wenn ein Gerät offline war. deContact nutzt Relays der Le Space UG (haftungsbeschränkt), betrieben bei Aleph Cloud (ein dezentrales Rechennetz mit Servern verschiedener Betreiber). Diese Relays dienen nicht nur deContact; sie können kostenlos mitgenutzt werden. Du kannst auch eigene Relays betreiben, bei Aleph oder bei einem Hoster deiner Wahl.',
 					[
 						'Gespeichert werden: verschlüsselte Einträge der Adressbücher und der Tresor-Einträge (lesbar nur mit den Schlüsseln der Beteiligten) und die Adressen dieser Datenbanken. Derzeit ohne feste Frist; vorgesehen ist, sie künftig nach etwa einer Woche zu löschen.',
+						'Zeigst du einen Code mit „Sofort teilen“, liegt die Visitenkarte für diesen Code verschlüsselt auf dem Relay, damit sie auch ankommt, wenn dein Gerät offline ist. Lesen kann sie, wer den Code oder Link hat; die App nimmt sie 24 Stunden lang an. Antworten darauf liegen dort ebenfalls verschlüsselt und sind nur für dich lesbar.',
 						'Bei der Verbindung verarbeitet werden: IP-Adresse, Peer-ID deines Geräts, Zeitpunkt der Verbindung, nur solange die Verbindung besteht. Die Relays führen keine Protokolle (Logs).'
 					],
 					'Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des Dienstes) und lit. f (sicherer Betrieb).'
@@ -307,6 +308,7 @@ const EN = {
 					'Relays are servers that connect devices and keep copies of address books, so that changes arrive after a device was offline. deContact uses relays of Le Space UG (haftungsbeschränkt), run on Aleph Cloud (a decentralised compute network with servers of various operators). These relays do not serve deContact alone; they can be used free of charge. You can also run relays of your own, on Aleph or at a host of your choice.',
 					[
 						'Stored: encrypted entries of the address books and of the vault records (readable only with the keys of those involved), and the addresses of these databases. At present without a fixed period; the plan is to delete them after about a week.',
+						'When you show a code with "Share right away", the business card for that code lies encrypted on the relay, so that it arrives while your device is offline too. Whoever has the code or link can read it; the app accepts it for 24 hours. Answers to it lie there encrypted as well, readable only by you.',
 						"Processed on connection: IP address, your device's peer ID, time of the connection, only while the connection lasts. The relays keep no logs."
 					],
 					'Legal basis: Art. 6(1)(b) GDPR (providing the service) and (f) (secure operation).'

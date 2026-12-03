@@ -141,7 +141,7 @@ test('the onboarding in German, switched on the first screen', async ({ browser 
 			await expect(alice.page.getByRole('radio', { name: 'Sofort teilen' })).toBeChecked();
 			await expect(alice.page.getByRole('checkbox', { name: 'Auch um ihre Kontaktdaten bitten' })).toBeChecked();
 			await expect(alice.page.getByTestId('qr-summary')).toHaveText(
-				'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.'
+				'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.'
 			);
 			await expect(alice.page.getByText('Die Person entscheidet, ob sie ihre schickt.')).toBeVisible();
 			const qrCode = alice.page.locator('img.qrcode');

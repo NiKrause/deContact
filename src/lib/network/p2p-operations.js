@@ -48,6 +48,7 @@ import { CIRCLES_KEY, businessCardOfContact, circlesOf, fieldsOf, movedMembers }
 import { cardForContact, withMainBusinessCard } from "#lib/card/business-cards.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
+    ONBOARDING_TOKEN_TTL_MS,
     REQUEST_ADDRESS,
     codeChoiceOf,
     createOnboardingToken,
@@ -59,6 +60,8 @@ import {
     verifyOnboardingToken
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
+import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openOffer, openReply, sealAnswer, sealOffer, sealReply } from "./link-mail.js";
+import { mailOf, openMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
 import { createCardTimes } from "#lib/contacts/card-times.js";
@@ -286,6 +289,9 @@ export async function startAddressBook(signer, keys) {
     logSyncErrors(_dbMyAddressBook)
     // another book (another identity): its first look tells nobody anything (arrivals.js)
     arrivals.forget()
+    mailboxes.clear()
+    mailedCards.clear()
+    leftReplies.clear()
     await sealWhatWasPlain(_dbMyAddressBook)
     dbMyAddressBook.set(_dbMyAddressBook)
     window.mydb = _dbMyAddressBook
@@ -300,6 +306,8 @@ export async function startAddressBook(signer, keys) {
         })
     }
     await getAddressRecords()
+    // what waits for us in the mailboxes of our links, and of the links we opened (#163)
+    void readLinkMail()
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
@@ -344,20 +352,28 @@ export async function close() {
  * A request arrived from the peer `from`. Anything that is not a request signed by its
  * sender, for us, recent and not seen before is dropped (contact-messages.js).
  *
+ * @param {{ maxAgeMs?: number, claim?: string }} options for a request that waited in a link's
+ *   mailbox: how old it may be, and the link's token it takes at once
  * @returns {Promise<boolean>} whether it was a request for us: the receipt says so
  */
-async function handleMessage(text, from) {
-    const opened = await openMessage(text, { me: _orbitdb?.identity?.id, keys: _keys })
+async function handleMessage(text, from, { maxAgeMs, claim } = {}) {
+    const opened = await openMessage(text, { me: _orbitdb?.identity?.id, keys: _keys, ...(maxAgeMs ? { maxAgeMs } : {}) })
     if (!opened.ok) {
         console.log(`dropped contact message${opened.sender ? ` from ${opened.sender}` : ''}: ${opened.reason}`)
         return false
     }
     const request = opened.message
-    // the device of the sender: where our answer goes
-    peerOf.set(request.sender, from)
+    // the device of the sender: where our answer goes (none for a request that waited in a mailbox)
+    if (from) peerOf.set(request.sender, from)
     if (!replayGuard.firstTime(request)) {
         console.log(`dropped contact message from ${request.sender}: seen before`)
         return true
+    }
+    // the answers in a link's mailbox, in the order they were left: the first owns the link,
+    // whichever is answered first (each sender's is answered on its own, #163)
+    if (claim !== undefined && request.onBoardingToken === claim) {
+        const claimed = await redeemOnboardingToken(claim, { inviter: _orbitdb?.identity?.id, invitee: request.sender, store: onboardingTokens() })
+        if (claimed.ok) noteLinkUser(request)
     }
     // keep only the newest request of each sender
     const queued = pendingRequests.get(request.sender)
@@ -542,6 +558,7 @@ async function answerRequest(request) {
         const redeemed = await redeemOnboardingToken(request.onBoardingToken, { inviter: me, invitee: sender, store: onboardingTokens() })
         if (redeemed.ok) {
             console.log(`accepted the invitation link of ${sender}`)
+            noteLinkUser(request)
             const twoWay = Boolean(request.twoWay && redeemed.twoWay)
             // before the invitation goes out: their card may come back before ours is written
             linkOutcomes.accepted(request.onBoardingToken, sender, {
@@ -562,6 +579,8 @@ async function answerRequest(request) {
             }
             // their book, so that later changes of our card reach it
             await rememberTheirBook(sender, data.sharedAddress)
+            // their card, if it came with their answer in the link's mailbox (#163)
+            await keepMailedCard(sender, twoWay)
             initReplicationBackup(me) //init replication of all subscriber ids
             return
         }
@@ -604,10 +623,24 @@ const OUR_LINK = new Set(['was already used', 'was not issued on this device', '
  */
 const linkAnswers = new Map()
 
-/** the DID that used one of our links first, as the dialog names it: by the name on their card, if one came */
+/**
+ * The names of those who took a link of ours, as their requests carried them: by DID. The
+ * dialog names whoever came first before their card is here, or when none comes.
+ */
+const linkUserNames = new Map()
+function noteLinkUser(request) {
+    const name = nameOf(request.from)
+    if (name) linkUserNames.set(request.sender, name)
+}
+
+/**
+ * The DID that used one of our links first, as the dialog names it: by the name on their
+ * card, if one came, else by the one their request carried.
+ */
 function earlierOf(did) {
-    const card = cardOf(did)
+    const card = cardOf(did) ?? mailedCards.get(did)
     const name = [card?.firstName, card?.lastName].map((part) => (typeof part === 'string' ? part.trim() : '')).filter(Boolean).join(' ')
+        || linkUserNames.get(did)
     return { did, ...(name ? { name } : {}) }
 }
 
@@ -755,6 +788,7 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
     const requesterDB = await requesterBook()
 
     if (!choice) {
+        mailedCards.delete(sender)
         await decline(requesterDB, data.invitation)
         return
     }
@@ -769,6 +803,8 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
     // the circle chosen in the dialog, before our card goes to them (#100)
     if (typeof circle === 'string') await chooseCircle(sender, circle)
     if (choice === 'ONLY_HANDOUT') {
+        // their card that came with their answer in a link's mailbox (#163) is not kept
+        mailedCards.delete(sender)
         if (ourLink) linkAnswers.set(`${sender} ${request.onBoardingToken}`, 'only')
         //As Bob updates his contact data (without requesting contact data of Alice), Bob needs to remember Alice db address so he can
         //1) update his contact data in her address book
@@ -784,6 +820,7 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
         await sendInvitation(sender, request.onBoardingToken)
         await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from })
         await rememberTheirBook(sender, data.sharedAddress)
+        await keepMailedCard(sender, true)
     } else {
         await writeMyAddressIntoRequesterDB(requesterDB, data.invitation, { to: request.from });
         await requestAddress(sender, true)
@@ -857,7 +894,11 @@ async function sendInvitation(invitee, onBoardingToken) {
     const msg = await addressRequest(invitee, { onBoardingToken, nopingpong: true })
     const result = await deliver(invitee, undefined, msg)
     if (result.delivered) console.log(`sent an invitation to ${invitee} for the two-way exchange`)
-    else console.log(`could not send an invitation to ${invitee}: ${result.error}`)
+    else {
+        console.log(`could not send an invitation to ${invitee}: ${result.error}`)
+        // their phone is not there: it waits in the link's mailbox, for when their app is next open (#163)
+        await leaveReply(invitee, onBoardingToken, msg).catch((error) => console.log(`could not leave an invitation for ${invitee}:`, error?.message))
+    }
 }
 
 /** a hidden record of somebody's book, so that we keep our card in it up to date and keep a backup */
@@ -1083,20 +1124,218 @@ function onboardingTokens() {
 }
 
 /**
- * A one-time token for our invitation link (QR code): the first person who opens the link
- * gets our contact data without us confirming; later or after 24 hours we are asked.
+ * A token for our invitation link (QR code): the first person who answers the link is
+ * taken without us confirming; for anybody after them, or after 24 hours, we are asked.
  *
  * @param {{ twoWay?: boolean, circle?: string, businessCard?: string }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
  *   whole card; businessCard: the business card they get (business-cards.js), '' the default one; both
  *   kept on this device, not in the link
- * @returns {Promise<string>}
+ * @returns {Promise<{ token: string, key: string }>} the token and the key of the link's mailbox (#163)
  */
 export async function issueOnboardingToken({ twoWay = true, circle, businessCard } = {}) {
     const token = await createOnboardingToken(await signer(), { twoWay })
-    onboardingTokens().issued({ ...token, circle, businessCard })
-    return token.text
+    // the link's key: with it our card waits on the relay for whoever opens the link while
+    // this phone is offline, and their answer waits there for us (#163, link-mail.js)
+    const key = newLinkKey()
+    onboardingTokens().issued({ ...token, circle, businessCard, key })
+    scheduleOffer({ token: token.text, nonce: token.nonce, key, circle, businessCard })
+    return { token: token.text, key }
+}
+
+/** how long a link is on screen before our card is left for it: the dialog's choices make a new link each */
+const OFFER_AFTER_MS = 1000
+let offerTimer
+function scheduleOffer(link) {
+    clearTimeout(offerTimer)
+    offerTimer = setTimeout(() => void leaveOffer(link).catch((error) => console.log('could not leave our card for the invitation link:', error?.message)), OFFER_AFTER_MS)
+}
+
+/** the open mailboxes of links, by their id: `Promise<mailbox>` */
+const mailboxes = new Map()
+/** the cards that came with answers in a mailbox, until their request is answered: sender -> card */
+const mailedCards = new Map()
+
+/** the mailbox of a link, opened once and read again whenever something arrives in it */
+async function mailboxOf(key) {
+    const id = await mailboxIdOf(key)
+    let opening = mailboxes.get(id)
+    if (!opening) {
+        opening = openMailbox(_orbitdb, id)
+        mailboxes.set(id, opening)
+        opening.then(
+            (mailbox) => mailbox.events.on('update', () => void readLinkMail()),
+            () => mailboxes.delete(id)
+        )
+    }
+    return opening
+}
+
+/** adds a mail to a mailbox, and says in the log once a relay holds it */
+async function leaveMail(mailbox, mail, what) {
+    const hash = await mailbox.add(mail)
+    void relayHolding(mailbox, { libp2p: _libp2p, relays: relayPeerIds })
+        .then((relay) => console.log(relay ? `a relay holds ${what}` : `no relay holds ${what} yet`))
+        .catch((error) => console.log(`could not ask a relay for ${what}:`, error?.message))
+    return hash
+}
+
+/**
+ * Our own book, handed to a relay now: what waits in a mailbox leads to it (the other side
+ * writes their card into it while we are offline), and a book reaches a relay only in part
+ * while its owner is alone with it (relay-heads.js relayHolding sends our heads).
+ */
+function handBookToRelay() {
+    void relayHolding(_dbMyAddressBook, { libp2p: _libp2p, relays: relayPeerIds })
+        .then((relay) => console.log(relay ? 'a relay holds our address book' : 'no relay holds all of our address book yet'))
+        .catch((error) => console.log('could not ask a relay for our address book:', error?.message))
+}
+
+/** a card from a mailbox as our book keeps it: theirs, under their key, without what only an own card has */
+function cardFromMail(card, did) {
+    // eslint-disable-next-line no-unused-vars
+    const { own, subscriber, about, businessCards, invitation, onBoardingToken, id, ...rest } = card
+    return { ...rest, _id: contactKey(did), owner: did }
+}
+
+/**
+ * Our card for a link, left in its mailbox (#163): as the code's circle and business card
+ * make it, signed by us and sealed to the link. Whoever opens the link while this phone is
+ * offline reads it there.
+ */
+async function leaveOffer({ token, nonce, key, circle, businessCard }) {
+    const me = _orbitdb?.identity?.id
+    const own = ownCard()
+    if (!me || !own) return
+    // eslint-disable-next-line no-unused-vars
+    const { own: _own, id, ...card } = cardForContact(own, { fields: fieldsOf(_circles, circle || undefined), businessCard: businessCard ?? '' })
+    const mailbox = await mailboxOf(key)
+    await leaveMail(mailbox, await sealOffer(await signer(), key, { token, card: { ...card, _id: contactKey(me), owner: me } }), 'our card for the invitation link')
+    // from now on its mailbox is read for answers
+    onboardingTokens().offered(nonce)
+    console.log(`left our card for the invitation link in its mailbox ${mailbox.address}`)
+    handBookToRelay()
+}
+
+/** the invitations left in mailboxes since the app started, by "<invitee> <token>": one for each is enough */
+const leftReplies = new Set()
+
+/** our invitation for `invitee`, left in the mailbox of the link they came with: once, however often their app asks */
+async function leaveReply(invitee, token, request) {
+    const link = onboardingTokens().mailboxes().find((it) => it.text === token)
+    const left = `${invitee} ${token}`
+    if (!link || leftReplies.has(left)) return
+    leftReplies.add(left)
+    try {
+        const mailbox = await mailboxOf(link.key)
+        await leaveMail(mailbox, await sealReply(await signer(), invitee, { token, request }), `our invitation for ${invitee}`)
+        console.log(`left an invitation for ${invitee} in the mailbox of the link`)
+    } catch (error) {
+        leftReplies.delete(left)
+        throw error
+    }
+}
+
+/** their card from their answer, into our book: only where the link allows a two-way exchange, and none is there yet */
+async function keepMailedCard(sender, twoWay) {
+    const card = mailedCards.get(sender)
+    mailedCards.delete(sender)
+    if (!card || !twoWay || cardOf(sender)) return
+    await _dbMyAddressBook.put(cardFromMail(card, sender))
+    await getAddressRecords()
+    console.log(`took the card of ${sender} from the mailbox of the link`)
+}
+
+let readingMail = Promise.resolve()
+/**
+ * Reads the mailboxes (#163), one read at a time: the answers to the links of this device,
+ * and, for the links we opened, the inviter's card and their invitation for us.
+ */
+function readLinkMail() {
+    readingMail = readingMail.then(readMailNow).catch((error) => console.log('could not read the mailboxes of the links:', error?.message))
+    return readingMail
+}
+
+async function readMailNow() {
+    const me = _orbitdb?.identity?.id
+    if (!me || !_keys || !_dbMyAddressBook?.address) return
+    // the links of this device: an answer is a request, taken as one that arrives from their phone
+    for (const link of onboardingTokens().mailboxes()) {
+        const mailbox = await mailboxOf(link.key)
+        for (const { hash, value } of await mailOf(mailbox)) {
+            if (value?.kind !== 'answer') continue
+            const answer = await openAnswer(value, { me, keys: _keys, token: link.text })
+            if (!answer.ok || !onboardingTokens().takeMail(link.nonce, hash)) continue
+            console.log(`an answer of ${answer.sender} waited in the mailbox of our link`)
+            if (answer.card) mailedCards.set(answer.sender, answer.card)
+            await handleMessage(answer.request, undefined, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS, claim: link.text })
+                .catch((error) => console.log(`could not take the answer of ${answer.sender}:`, error?.message))
+        }
+    }
+    // the links we opened
+    for (const exchange of exchanges().all()) {
+        if (!exchange.key) continue
+        const mailbox = await mailboxOf(exchange.key)
+        const mail = await mailOf(mailbox)
+        // their card: once their phone did not answer, and as long as our book has none of theirs
+        const notAnswering = get(invitationDelivery)[exchange.inviter]?.delivered === false
+        if (notAnswering && !cardOf(exchange.inviter)) {
+            for (const { value } of mail) {
+                if (value?.kind !== 'offer') continue
+                const offer = await openOffer(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })
+                if (!offer.ok) continue
+                await _dbMyAddressBook.put({ ...cardFromMail(offer.card, exchange.inviter), snapshot: true })
+                await getAddressRecords()
+                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: their phone is not answering`)
+                break
+            }
+        }
+        // their invitation for us, once we chose to share
+        for (const { hash, value } of mail) {
+            if (value?.kind !== 'reply') continue
+            const reply = await openReply(value, { me, keys: _keys, inviter: exchange.inviter, token: exchange.token })
+            if (!reply.ok || !exchanges().takeMail(exchange.inviter, hash)) continue
+            console.log(`an invitation of ${exchange.inviter} waited in the mailbox of the link`)
+            await handleMessage(reply.request, undefined, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS })
+                .catch((error) => console.log(`could not take the invitation of ${exchange.inviter}:`, error?.message))
+        }
+    }
+}
+
+/**
+ * Our answer to a link whose inviter's phone is not answering, left in its mailbox (#163):
+ * the request we keep sending their device, and, with "Save and share", our card for them.
+ * Once per choice.
+ */
+async function leaveAnswer(exchange) {
+    if (!exchange.key || !exchange.choice || exchange.mailed === exchange.choice) return
+    // one at a time for each inviter: the choice and the next round of asking both come here
+    const leaving = `${exchange.inviter} ${exchange.choice}`
+    if (leavingAnswers.has(leaving)) return
+    leavingAnswers.add(leaving)
+    try {
+        await leaveAnswerNow(exchange)
+    } finally {
+        leavingAnswers.delete(leaving)
+    }
+}
+const leavingAnswers = new Set()
+
+async function leaveAnswerNow(exchange) {
+    // left meanwhile, by the round before
+    if (exchanges().get(exchange.inviter)?.mailed === exchange.choice) return
+    const own = ownCard()
+    if (!own) return
+    const sharing = exchange.choice === 'share' && exchange.twoWay
+    const request = await addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: sharing })
+    // eslint-disable-next-line no-unused-vars
+    const { invitation, ...card } = cardFor(own, undefined, exchange.inviter)
+    const mailbox = await mailboxOf(exchange.key)
+    await leaveMail(mailbox, await sealAnswer(await signer(), exchange.inviter, { token: exchange.token, request, ...(sharing ? { card } : {}) }), `our answer for ${exchange.inviter}`)
+    exchanges().mailed(exchange.inviter, exchange.choice)
+    console.log(`left our answer for ${exchange.inviter} in the mailbox of the link${sharing ? ', with our card' : ''}`)
+    handBookToRelay()
 }
 
 let _exchanges
@@ -1125,10 +1364,11 @@ function allowDialogs() {
  * @param inviter the DID in the link
  * @param onBoardingToken the token in the link
  * @param peer the inviter's device in the link: where requests go (contact-protocol.js)
+ * @param key the link's key: its mailbox holds their card while their phone is offline (#163)
  * @returns {Promise<{ twoWay: boolean }>} whether we may share our card back: the token
  *   is the inviter's, valid, and allows it
  */
-export async function openInvitationLink(inviter, onBoardingToken, peer) {
+export async function openInvitationLink(inviter, onBoardingToken, peer, key) {
     onboardingWith = inviter
     holdDialogs()
     if (peer) peerOf.set(inviter, peer)
@@ -1140,7 +1380,7 @@ export async function openInvitationLink(inviter, onBoardingToken, peer) {
         console.log(`the invitation link of ${inviter} ${verified.reason}: they will be asked`)
         return { twoWay: false }
     }
-    const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer })
+    const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer, ...(isLinkKey(key) ? { key } : {}) })
     return { twoWay: exchange.twoWay }
 }
 
@@ -1165,6 +1405,10 @@ export async function chooseExchange(inviter, choice) {
     if (!exchange) console.log(`no valid invitation link of ${inviter}: nothing chosen`)
     // saved before the network was up: the placeholder their card is to replace
     else await writePlaceholder(inviter, exchange.token, exchange.peer)
+    // their phone has not taken our request: the choice waits for them in the link's mailbox (#163)
+    if (exchange?.key && get(invitationDelivery)[inviter]?.delivered !== true) {
+        void leaveAnswer(exchange).catch((error) => console.log(`could not leave our answer for ${inviter}:`, error?.message))
+    }
     leaveInvitationLink(inviter)
     // with 'share' and no invitation at hand: ask for one now, in the background, as every
     // later try is; the form need not wait for the other phone (#110)
@@ -1262,6 +1506,11 @@ async function retryExchanges() {
             } else {
                 // their app is in the background, or not reachable yet: the next round tries again
                 console.log(`could not deliver the request of the invitation link to ${exchange.inviter}: ${result.error}`)
+                // meanwhile the link's mailbox: their card may wait there, and our answer waits there for them (#163)
+                if (exchange.key) {
+                    await leaveAnswer(exchange).catch((error) => console.log(`could not leave our answer for ${exchange.inviter}:`, error?.message))
+                    void readLinkMail()
+                }
             }
         } catch (error) {
             console.log(`could not send the request of the invitation link to ${exchange.inviter}:`, error?.message)

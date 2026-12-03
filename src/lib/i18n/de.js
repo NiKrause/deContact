@@ -504,8 +504,8 @@ export default {
 		businessCardFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
 		summaryBoth:
-			'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort und kann dir ihre schicken. Der Code gilt 24 Stunden.',
-		summaryNow: 'Die erste Person, die scannt, bekommt deine Kontaktdaten sofort. Der Code gilt 24 Stunden.',
+			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.',
+		summaryNow: 'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist.',
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
@@ -538,6 +538,7 @@ export default {
 		// dein Einladungslink kam von einer zweiten DID zurück: wohl dieselbe Person in einem anderen Browser (duplicates.js)
 		usedBefore: 'Dein Einladungslink wurde schon benutzt',
 		usedBy: 'von {name}: wahrscheinlich dieselbe Person in einem anderen Browser oder Tab.',
+		usedByOther: 'von {name}. Diese Anfrage kommt von einer anderen Person, die den Link hat.',
 		usedByNameless: 'in einem anderen Browser oder Tab, der dir keine Visitenkarte geschickt hat.',
 		merge: 'Mit {name} zusammenführen',
 		mergeNameless: 'Den anderen Browser entfernen',
@@ -723,7 +724,25 @@ export default {
 		downloaded: 'Die Tresordatei ist heruntergeladen.',
 		skip: 'Überspringen',
 		done: 'Fertig',
-		signIn: 'Du hast schon einen deContact-Passkey? Anmelden'
+		signIn: 'Du hast schon einen deContact-Passkey? Anmelden',
+		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',
+		signInWithPasskey: 'Mit Passkey anmelden'
+	},
+	inApp: {
+		title: 'Öffne diese Einladung in {browser}',
+		titleBrowser: 'Öffne diese Einladung in deinem Browser',
+		where: 'Du bist im eingebauten Browser von {app}.',
+		whereNameless: 'Du bist im eingebauten Browser einer App.',
+		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten.',
+		open: 'In {browser} öffnen',
+		openBrowser: 'Im Browser öffnen',
+		copy: 'Link kopieren',
+		copied: 'Kopiert. Füge ihn in die Adresszeile von {browser} ein.',
+		copiedBrowser: 'Kopiert. Füge ihn in die Adresszeile deines Browsers ein.',
+		copyByHand: 'Kopieren geht hier nicht. Markiere den Link und kopiere ihn:',
+		link: 'Der Einladungslink',
+		menu: 'Oder nimm das Menü dieser App (⋯ oder der Kompass): „Im Browser öffnen“.',
+		continue: 'Hier fortfahren'
 	},
 	passkeyProblem: {
 		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen.',

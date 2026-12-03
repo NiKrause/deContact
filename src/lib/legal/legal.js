@@ -24,7 +24,7 @@ export const OPERATOR = Object.freeze({
 
 /** the date of the terms and of the privacy policy as they are now: a new one asks again */
 export const TERMS_VERSION = '2026-12-01'
-export const PRIVACY_VERSION = '2026-12-01'
+export const PRIVACY_VERSION = '2026-12-03'
 
 export const TERMS_KEY = 'decontact.terms-accepted.v1'
 

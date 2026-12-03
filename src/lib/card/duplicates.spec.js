@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicatesOf, lastSeen, mergedAbout, onlyOn, samePerson, toKeep } from './duplicates.js';
+import { duplicatesOf, lastSeen, likelyCameBefore, mergedAbout, onlyOn, samePerson, toKeep } from './duplicates.js';
 
 // One person under two DIDs: which contacts look alike, what only one card says, and what of
 // ours goes to the one we keep. Made-up people and DIDs.
@@ -19,6 +19,21 @@ describe('samePerson', () => {
 
 	it('a first name alone is no name to compare', () => {
 		expect(samePerson(card('a', { lastName: '', emails: [] }), card('b', { lastName: '', emails: [] }))).toBe(false);
+	});
+});
+
+describe('likelyCameBefore: a link of ours that comes back from a second DID', () => {
+	it('is the same person when both carry the same name, or one of them carries none', () => {
+		expect(likelyCameBefore(undefined, { firstName: 'Bob', lastName: 'Stromwerk' })).toBe(true);
+		expect(likelyCameBefore('', undefined)).toBe(true);
+		expect(likelyCameBefore('Bob Stromwerk', { firstName: ' bob', lastName: 'STROMWERK ' })).toBe(true);
+		// a request sent as the link opens, before its sender typed a name
+		expect(likelyCameBefore('Bob Stromwerk', {})).toBe(true);
+		expect(likelyCameBefore('Bob Stromwerk', undefined)).toBe(true);
+	});
+	it('is somebody else with the link when both carry a name and the names differ', () => {
+		expect(likelyCameBefore('Bob Stromwerk', { firstName: 'Carol', lastName: 'Beispiel' })).toBe(false);
+		expect(likelyCameBefore('Bob Stromwerk', { firstName: 'Bob' })).toBe(false);
 	});
 });
 

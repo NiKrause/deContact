@@ -3,6 +3,7 @@
     import { _, formatDateTime } from "#lib/i18n/index.js";
     import { circleName } from "#lib/card/circles.js";
     import { circles } from "../../stores.js";
+    import { likelyCameBefore } from "#lib/card/duplicates.js";
     import ContactPhoto from "./ContactPhoto.svelte";
 
     /**
@@ -11,7 +12,8 @@
      * `choice` true to share ours and ask for theirs, "ONLY_HANDOUT" to share ours only, false
      * to decline; `circle`, the circle they join ('' for the whole card), chosen here and set
      * beforehand to the one of our link they came with, else the default for a new code;
-     * `merge`, whether the earlier DID that used the same link goes (duplicates.js). A request
+     * `merge`, whether the earlier DID that used the same link goes (duplicates.js; offered
+     * unticked when the names differ: a link may be used by several people, #163). A request
      * that answers one of ours (`nopingpong`: they shared their card and ask for ours in
      * return) offers only "Share mine" and "Decline". A request with a code of ours whose
      * choice is known (`askedBack`: whether the code asked for theirs too) offers "Share" and
@@ -28,7 +30,10 @@
     // the dialog's own choices, starting from what it was given
     // svelte-ignore state_referenced_locally
     let circle = $state(chosen)
-    let merge = $state(true)
+    // the link opened again by the same person, or, under another name, somebody else with the link (#163): not merged unless we say so
+    // svelte-ignore state_referenced_locally
+    const samePerson = likelyCameBefore(earlier?.name, data.from)
+    let merge = $state(samePerson)
     const answer = (choice) => onresult({ choice, circle, merge: Boolean(earlier) && merge })
 
     /**
@@ -60,11 +65,11 @@
             <p class="what" data-testid="request-code-choice">{$_(askedBack ? 'request.codeAskedBack' : 'request.codeOnlyMine')}</p>
         {/if}
         {#if earlier}
-            <!-- our link came back from a second DID: likely the same person in another browser (duplicates.js) -->
+            <!-- our link came back from a second DID: the same person in another browser, or somebody else with the link (duplicates.js) -->
             <div class="earlier" data-testid="request-earlier">
                 <InlineNotification lowContrast hideCloseButton kind="info"
                     title={$_('request.usedBefore')}
-                    subtitle={earlier.name ? $_('request.usedBy', { name: earlier.name }) : $_('request.usedByNameless')} />
+                    subtitle={earlier.name ? $_(samePerson ? 'request.usedBy' : 'request.usedByOther', { name: earlier.name }) : $_('request.usedByNameless')} />
                 <Checkbox bind:checked={merge} data-testid="request-merge"
                     labelText={earlier.name ? $_('request.merge', { name: earlier.name }) : $_('request.mergeNameless')} />
                 <p class="helper">{$_('request.mergeHelp')}</p>
