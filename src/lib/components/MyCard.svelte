@@ -12,6 +12,7 @@
      *
      * A tap on the business card shows it on the whole screen (CardViewer.svelte), as a
      * contact sees it: with its cover first and its melody, where its template has them.
+     * The details have the card as a vCard and to share (VCardButton.svelte).
      *
      * Designs (#215, card/design-set.js): with a design of our own on one of our business
      * cards, "Share designs" hands them to somebody by a link (ShareDesigns.svelte). And where
@@ -37,6 +38,7 @@
     import BusinessCard from "./BusinessCard.svelte";
     import CardViewer from "./CardViewer.svelte";
     import CardViewSwitch from "./CardViewSwitch.svelte";
+    import VCardButton from "./VCardButton.svelte";
     import { cardView } from "#lib/card/card-view.js";
     import { isPhoto } from "#lib/photo/photo.js";
     import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
@@ -188,6 +190,10 @@
                 <Button kind="tertiary" icon={ColorPalette} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open">{$_("designs.share")}</Button>
             {/if}
         </div>
+        {#if $cardView !== "card"}
+            <!-- for somebody without deContact: our card as a vCard, and as a picture and a vCard to share -->
+            <div class="export"><VCardButton {card} share label={$_("vcard.export")} help={$_("vcard.helpMine")} testid="my-card-vcard" /></div>
+        {/if}
     </article>
     <!-- who has this card without being in our contacts, and the way to stop sharing with them -->
     <CardRecipients />
@@ -368,5 +374,8 @@
     }
     .actions :global(.bx--btn) {
         margin: 0;
+    }
+    .export {
+        margin-top: 1rem;
     }
 </style>

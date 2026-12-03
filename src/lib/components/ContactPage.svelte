@@ -9,8 +9,8 @@
      * and keeps them (p2p-operations.js stopSharing); their page then says that they do not
      * get our card.
      *
-     * Two tabs: "Card", their business card large (a tap: the whole screen), and "Details",
-     * everything else. The tab chosen stays while leafing through the contacts (contactTab).
+     * Two tabs: "Card", their business card large (a tap: the whole screen, to look at it),
+     * and "Details", everything else, with their card as a vCard and to share. The tab chosen stays while leafing through the contacts (contactTab).
      * A contact without a card yet (a placeholder) shows the details alone.
      */
     import { Accordion, AccordionItem, Button, Checkbox, ConfirmModal, InlineNotification } from "carbon-components-svelte";
@@ -20,7 +20,6 @@
     import ContactBusinessCard from "./ContactBusinessCard.svelte";
     import BusinessCard from "./BusinessCard.svelte";
     import CardViewer from "./CardViewer.svelte";
-    import { vCardExtraOf } from "#lib/card/vcard-link.js";
     import ContactNotes from "./ContactNotes.svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
     import MergeDialog from "./MergeDialog.svelte";
@@ -34,7 +33,7 @@
     import { updatedAtOf } from "#lib/card/updated.js";
     import { deleteContact } from "../../operations.js";
     import { notify } from "../../utils/utils.js";
-    import { _, t, language, formatDateTime } from "#lib/i18n/index.js";
+    import { _, t, formatDateTime } from "#lib/i18n/index.js";
 
     /** the card as the book has it now: a change of theirs shows while the page is open */
     const card = $derived(($myAddressBook ?? []).find((row) => row.id === $selectedRowIds[0]) ?? $selectedAddr ?? {});
@@ -178,8 +177,9 @@
 
     <div class="actions">
         {#if !placeholder && name}
-            <!-- a copy for the phone's own address book (#146): the first of what can be done with the contact -->
-            <div class="export"><VCardButton {card} label={$_("vcard.export")} testid="export-vcard" /></div>
+            <!-- a copy for the phone's own address book (#146), and the card handed on as a picture and a
+                 vCard: the first of what can be done with the contact -->
+            <div class="export"><VCardButton {card} share label={$_("vcard.export")} testid="export-vcard" /></div>
         {/if}
         {#if shares}
             <Button kind="tertiary" on:click={() => (confirmStop = true)}>{$_("contacts.stopSharing")}</Button>
@@ -191,7 +191,7 @@
 </article>
 
 {#if viewing}
-    <CardViewer {card} vcard={vCardExtraOf(card, { language: $language, tr: $_ })} onclose={() => (viewing = false)} />
+    <CardViewer {card} onclose={() => (viewing = false)} />
 {/if}
 
 <ConfirmModal

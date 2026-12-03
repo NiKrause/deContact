@@ -505,13 +505,7 @@
 
 {#if viewing && inviterCard}
     <!-- opened by itself as the card arrives: no full screen over the form (CardViewer `tapped`) -->
-    <!-- no vCard here: a copy for the phone's own address book is offered on the contact's page (#146) -->
-    <CardViewer card={inviterCard} saveable={false} onclose={closeViewer} tapped={viewerOpened}>
-        {#snippet actions(close)}
-            <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-to-form">
-                {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
-            </button>
-        {/snippet}
+    <CardViewer card={inviterCard} onclose={closeViewer} tapped={viewerOpened}>
         {#snippet cta(close)}
             <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-next">
                 {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}

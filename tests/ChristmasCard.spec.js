@@ -6,8 +6,8 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 // and a melody"): the design "Christmas pyramid".
 // 1. Alice chooses it. Her card moves on My card; a tap shows it on the whole screen, the
 //    cover with the greeting first. A tap turns it over to the card with her details, a tap
-//    there brings the sheet. The button with the arrows turns it back; the one with the note
-//    plays the melody and stops it.
+//    there turns it back, every time. The button with the arrows does the same; the one with
+//    the note plays the melody and stops it.
 // 2. Where the system asks for less motion, her card stands still.
 // 3. Bob opens her invitation link: the cover first, and under it how to turn it over.
 
@@ -76,28 +76,39 @@ test('a Christmas card: the cover first, turned over to the card, with a melody'
 			await page.screenshot({ path: test.info().outputPath('cover.png') });
 		});
 
-		await test.step('a tap turns it over to the card; a tap there brings the sheet', async () => {
-			const sheet = viewer.getByTestId('my-card-viewer-sheet');
+		await test.step('a tap turns it over to the card, a tap there back to the cover, every time', async () => {
+			const settled = () => expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
 			await viewer.getByTestId('my-card-viewer-card').click();
 			await expect(stage).toHaveAttribute('data-side', 'card');
-			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
 			await expect.poll(() => facing(card)).toBe(true);
-			await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
+			await settled();
 			await page.screenshot({ path: test.info().outputPath('card.png') });
 			await viewer.getByTestId('my-card-viewer-card').click();
-			await expect(sheet).toHaveAttribute('aria-hidden', 'false');
-			await expect(stage).toHaveAttribute('data-side', 'card');
-			await viewer.getByTestId('my-card-viewer-card').click();
-			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
-		});
-
-		await test.step('the button with the arrows turns it back', async () => {
-			await viewer.getByRole('button', { name: 'Turn the card over: the cover' }).click();
 			await expect(stage).toHaveAttribute('data-side', 'cover');
 			await expect.poll(() => facing(cover)).toBe(true);
-			await expect(viewer.getByRole('button', { name: 'Turn the card over: the business card' }).first()).toBeVisible();
+			await settled();
+			await viewer.getByTestId('my-card-viewer-card').click();
+			await expect(stage).toHaveAttribute('data-side', 'card');
+			await expect.poll(() => facing(card)).toBe(true);
+			// nothing comes up from below, and nothing here shares or saves: that is on the details
+			await expect(viewer.getByRole('button')).toHaveCount(3);
+		});
+
+		await test.step('the button with the arrows turns it too: the one for a keyboard', async () => {
+			const turn = viewer.getByTestId('my-card-viewer-turn');
+			await expect(turn).toHaveAccessibleName('Turn the card over: the cover');
+			await turn.click();
+			await expect(stage).toHaveAttribute('data-side', 'cover');
+			await expect.poll(() => facing(cover)).toBe(true);
+			await expect(turn).toHaveAccessibleName('Turn the card over: the business card');
 			await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
 			await page.screenshot({ path: test.info().outputPath('cover-again.png') });
+			// it has the focus when the view opens, so Enter turns the card
+			await turn.focus();
+			await page.keyboard.press('Enter');
+			await expect(stage).toHaveAttribute('data-side', 'card');
+			await page.keyboard.press('Enter');
+			await expect(stage).toHaveAttribute('data-side', 'cover');
 		});
 
 		await test.step('the button with the note plays the melody, and stops it', async () => {
@@ -145,7 +156,8 @@ test('a Christmas card: the cover first, turned over to the card, with a melody'
 			await expect(his.getByTestId('card-viewer-cta')).toContainText('Tap the card to turn it over');
 			await his.getByTestId('card-viewer-card').click();
 			await expect(his.locator('.stage')).toHaveAttribute('data-side', 'card');
-			await expect(his.getByTestId('card-viewer-cta')).toContainText('Tap the card for more');
+			// and back, as often as he likes
+			await expect(his.getByTestId('card-viewer-cta')).toContainText('Tap the card to turn it over');
 			await expect(his.getByTestId('card-viewer-image')).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
 		});
 	} finally {

@@ -336,8 +336,12 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 			await expect
 				.poll(async () => decodeURIComponent(await image.getAttribute('src')))
 				.toContain('>Geschäftsführerin<');
-			await viewer.getByTestId('card-viewer-card').click();
+			// a button for each language of the card, by its code
+			const languages = viewer.getByTestId('card-viewer-languages').getByRole('button');
+			await expect(languages).toHaveText([/^DE\s*German$/, /^EN\s*English$/]);
+			await expect(languages.first()).toHaveAttribute('aria-pressed', 'true');
 			await viewer.getByRole('button', { name: 'English' }).click();
+			await expect(languages.last()).toHaveAttribute('aria-pressed', 'true');
 			await expect
 				.poll(async () => decodeURIComponent(await image.getAttribute('src')))
 				.toContain('>Managing director<');

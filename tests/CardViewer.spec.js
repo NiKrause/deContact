@@ -1,17 +1,17 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact, showCard } from './helpers/passkeys.js';
+import { editMyCard, listedContacts, newPerson, openContact, showCard, showDetails } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A business card on the whole screen (docs/business-card-templates.md, phase 3).
 // 1. Alice's card has the design Bold, which turns with the phone, and she has another
 //    business card, for Le Space.
 // 2. Bob opens her invitation link: her card opens on the whole screen by itself, in the
-//    format of his phone, and turns with it. A tap brings up the sheet: share (here, without
-//    a share sheet, the picture is downloaded), save as vCard, and "Your card for Alice",
-//    which takes him to his form.
+//    format of his phone, and turns with it: nothing but the card, and under it "Your card
+//    for Alice", which takes him to his form. A tap on a card with one side does nothing.
 // 3. Alice gives Bob the business card of Le Space: his copy of her card says Le Space.
 // 4. Alice changes her design to Classic, landscape only: on Bob's phone, held upright, her
-//    card is turned on the whole screen.
+//    card is turned on the whole screen. Her card as a vCard and to share are on her
+//    details (here, without a share sheet, the picture is downloaded).
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -28,7 +28,7 @@ const hersAtBob = (bob, did) =>
 		did
 	);
 
-test('a business card on the whole screen, turning with the phone, with its sheet', async ({
+test('a business card on the whole screen, turning with the phone; shared from the details', async ({
 	browser
 }) => {
 	test.setTimeout(600000);
@@ -84,35 +84,16 @@ test('a business card on the whole screen, turning with the phone, with its shee
 			await bob.page.screenshot({ path: test.info().outputPath('viewer-upright.png') });
 		});
 
-		await test.step('a tap: the sheet, to share and to save; Escape puts it away', async () => {
-			const sheet = viewer().getByTestId('card-viewer-sheet');
-			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
+		await test.step('nothing but the card: a tap brings nothing up, and nothing shares or saves here', async () => {
 			await viewer().getByTestId('card-viewer-card').click();
-			await expect(sheet).toHaveAttribute('aria-hidden', 'false');
-			await expect(sheet).toContainText('Alice Wolkenfabrik');
-			// the sheet is in place once it moved in
-			await expect
-				.poll(() => sheet.evaluate((element) => getComputedStyle(element).transform))
-				.toMatch(/^none$|matrix\(1, 0, 0, 1, 0, 0\)/);
-			await bob.page.screenshot({ path: test.info().outputPath('viewer-sheet.png') });
-			// no share sheet in this browser: the picture is downloaded
-			const [picture] = await Promise.all([
-				bob.page.waitForEvent('download'),
-				sheet.getByTestId('card-viewer-share').click()
-			]);
-			expect(picture.suggestedFilename()).toBe('Alice-Wolkenfabrik.png');
-			// no vCard in an invitation: the copy for the phone's address book is on her page, later
-			await expect(sheet.getByTestId('card-viewer-vcard')).toHaveCount(0);
-			await bob.page.keyboard.press('Escape');
-			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
 			await expect(viewer()).toBeVisible();
+			await expect(viewer().getByRole('button')).toHaveText([/^$/, `Your card for ${people.alice.first}`]);
+			await expect(viewer().getByRole('button').first()).toHaveAccessibleName('Close');
 		});
 
 		await test.step('"Your card for Alice": to his form, which he fills in and shares', async () => {
-			// the way on comes in under the card by itself; the sheet has it too
-			await expect(viewer().getByTestId('card-viewer-next')).toHaveText(`Your card for ${people.alice.first}`);
-			await viewer().getByTestId('card-viewer-card').click();
-			await viewer().getByTestId('card-viewer-to-form').click();
+			// the way on comes in under the card by itself
+			await viewer().getByTestId('card-viewer-next').click();
 			await expect(viewer()).toHaveCount(0);
 			await expect(bob.page.getByPlaceholder('Enter email...')).toBeFocused();
 			// her card stays on the form, a tap away
@@ -167,17 +148,26 @@ test('a business card on the whole screen, turning with the phone, with its shee
 				.poll(() => viewer().evaluate((element) => element.getAnimations().length))
 				.toBe(0);
 			await bob.page.screenshot({ path: test.info().outputPath('viewer-turned.png') });
-			// from her page the sheet saves her card as a vCard
-			await viewer().getByTestId('card-viewer-card').click();
-			const [vcard] = await Promise.all([
-				bob.page.waitForEvent('download'),
-				viewer().getByTestId('card-viewer-vcard').click()
-			]);
-			expect(vcard.suggestedFilename()).toBe('Alice-Wolkenfabrik.vcf');
-			await bob.page.keyboard.press('Escape');
 			// the close button, always there
 			await viewer().getByTestId('card-viewer-close').click();
 			await expect(viewer()).toHaveCount(0);
+			// the mouse of this test rests on the header under the close button, whose network
+			// panel then opens over the page: away with it
+			await bob.page.mouse.move(PHONE.width / 2, PHONE.height / 2);
+		});
+
+		await test.step('her details: her card as a vCard, and shared as a picture', async () => {
+			await showDetails(bob.page);
+			const [vcard] = await Promise.all([
+				bob.page.waitForEvent('download', { timeout: 30000 }),
+				bob.page.getByTestId('export-vcard').click()
+			]);
+			expect(vcard.suggestedFilename()).toBe('Alice-Wolkenfabrik.vcf');
+			// no share sheet in this browser: the picture is downloaded
+			const share = bob.page.getByTestId('export-vcard-share');
+			await expect(share).toHaveText('Share as picture and vCard');
+			const [picture] = await Promise.all([bob.page.waitForEvent('download', { timeout: 30000 }), share.click()]);
+			expect(picture.suggestedFilename()).toBe('Alice-Wolkenfabrik.png');
 		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);

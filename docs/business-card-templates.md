@@ -33,7 +33,8 @@ phone number: a self-updating business card.
 
 1. Alice shows her code: her rendered card fills the screen behind the QR code.
 2. Bob scans it: Alice's card arrives with its template, and he sees it full screen.
-3. A touch shows the sheet to save and share, softly animated.
+3. The view is for looking at the card and showing it. Saving it as a vCard and sharing it
+   are on the contact's details.
 4. Alice works for several companies and projects: each is a business card with its own card,
    template, title, addresses and photo; she chooses which one a code gives.
 
@@ -303,15 +304,19 @@ invitation and from a contact's page.
   stays on the form as a picture, a tap away. On a contact's page the card is a tap away.
 - **Orientation** (decision 8, `builtins.js viewOf`): one variant is shown in its own format,
   whatever way the phone is held. Where the browser can (Android, Chrome in full screen),
-  `screen.orientation.lock()` holds it; elsewhere (iPhone) the whole view, the sheet
+  `screen.orientation.lock()` holds it; elsewhere (iPhone) the whole view, its buttons
   included, is turned 90° in CSS, so the card fills the screen and Bob turns his phone. With
   two variants the view follows the device.
-- **A touch** brings the sheet up from below (opacity and transform, about 300 ms, the card
-  behind it blurred; with _reduce motion_ only a fade): _Your card for Alice_ (to the form,
-  on the invitation), _Share_ (Web Share with a PNG of the card and the vCard; where a
-  browser cannot share files, the picture is downloaded), _Save to my contacts (vCard)_, the
-  card's languages to switch between, _Close_. Escape puts the sheet away, then closes; a
-  close button is always there.
+- **Nothing but the card.** The view has the card, a close button (Escape closes too) and
+  what the card itself brings: a button for each of its languages, by its code (_DE_, _EN_),
+  and for a design with two sides and a melody the buttons to turn it over and to play it.
+  On the invitation _Your card for Alice_ comes in under the card, the way to the form. A
+  sheet that a tap brought up from below, with _Share_ and the vCard, was there at first:
+  whoever looks at a card, or turns it over, wants neither, and it came up in the way.
+- **Sharing and the vCard are on the details** (`VCardButton.svelte`), of a contact and of
+  one's own card: _Export as vCard_, and _Share as picture and vCard_ (Web Share with a PNG
+  of the card and the vCard; where a browser cannot share files, the picture is
+  downloaded).
 - **Which business card a contact gets** is chosen on their page (`ContactBusinessCard.svelte`),
   next to their circle; the card is written into their book again at once. A contact removed
   who keeps our card keeps it too (`about.js circleOnly`).
@@ -348,8 +353,9 @@ script, no SMIL (`animate` goes), nothing loaded.
 SVG in the same format, filled with the same card (the sample: the greeting, the name and
 the organisation of who sends it). On the whole screen (`CardViewer.svelte`) the cover is
 up first. A tap turns the card over (800 ms around its upright axis; with _reduce motion_
-one side fades into the other); from the card a tap brings the sheet as always. A round
-button turns it back and forth at any time. In an invitation the line under the card says
+one side fades into the other), and a tap turns it back, as often as one likes. A round
+button does the same: it is the control for a keyboard and a screen reader, the tap its
+shortcut for a finger. In an invitation the line under the card says
 _Tap the card to turn it over_. Everywhere else (My card, a contact's page, lists) the side
 with the card shows; a tap on one's own card on My card now opens the whole screen too, so
 that one sees one's cover without a second phone.
@@ -561,8 +567,8 @@ Agreed with the work on the invitation form (#183) and on installing on an iPhon
    (`touched = true` in `addProfile`): the inviter's card does not open over it. Whoever
    merges second adds it.
 3. **No install in the card viewer.** Installing is the last step of the offer to secure
-   the address book (#184); the viewer's sheet offers sharing, the vCard, the languages,
-   _Your card for …_ and closing, nothing else.
+   the address book (#184); the viewer has the card, its languages, _Your card for …_ and
+   closing, nothing else.
 4. Templates read `NETWORKS`: `dc-social-telegram`, `-whatsapp` and `-signal` work once
    #183 is in.
 5. `data-testid="inviter-card"` stays; `tests/helpers/policy.js` closes the card viewer for
