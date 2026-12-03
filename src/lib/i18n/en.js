@@ -1002,22 +1002,21 @@ export default {
 		save: 'Save to my contacts (vCard)',
 		export: 'Export as vCard',
 		help: "A copy for your phone's address book. It does not update itself: deContact does.",
+		// the card as a picture and as a vCard, through the phone's share sheet (VCardButton.svelte)
+		share: 'Share as picture and vCard',
+		// under the buttons on one's own card
+		helpMine: 'For anybody who does not have deContact. The copy does not update itself: deContact does.',
 		note: 'Saved from deContact. Always up to date there: {link}',
 		noteNoLink: 'Saved from deContact. It is always up to date there.'
 	},
 	// a business card on the whole screen (CardViewer.svelte)
 	viewer: {
 		open: "Show {name}'s business card on the whole screen",
-		showOptions: 'Show the options: save and share',
-		hideOptions: 'Hide the options',
 		close: 'Close',
-		share: 'Share',
 		languages: 'Languages of this card',
 		defaultLanguage: 'As written',
 		yourCardFor: 'Your card for {name}',
 		yourCard: 'Your card',
-		// under the card, with the way on (CardViewer.svelte cta)
-		tapForMore: 'Tap the card for more',
 		// a card with two sides and a melody (card-template/builtins.js EXTRAS)
 		openMine: 'Show your business card on the whole screen',
 		cover: 'Cover of the business card',

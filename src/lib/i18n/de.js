@@ -953,21 +953,20 @@ export default {
 		save: 'In meine Kontakte übernehmen (vCard)',
 		export: 'Als vCard exportieren',
 		help: 'Eine Kopie für das Adressbuch deines Handys. Sie aktualisiert sich nicht selbst, deContact schon.',
+		// die Karte als Bild und als vCard, über das Teilen-Menü des Handys (VCardButton.svelte)
+		share: 'Als Bild und vCard teilen',
+		// unter den Knöpfen bei der eigenen Karte
+		helpMine: 'Für alle, die deContact nicht haben. Die Kopie aktualisiert sich nicht selbst, deContact schon.',
 		note: 'Aus deContact übernommen. Dort immer aktuell: {link}',
 		noteNoLink: 'Aus deContact übernommen. Dort ist sie immer aktuell.'
 	},
 	viewer: {
 		open: 'Visitenkarte von {name} bildschirmfüllend zeigen',
-		showOptions: 'Optionen zeigen: speichern und teilen',
-		hideOptions: 'Optionen ausblenden',
 		close: 'Schließen',
-		share: 'Teilen',
 		languages: 'Sprachen dieser Karte',
 		defaultLanguage: 'Wie geschrieben',
 		yourCardFor: 'Deine Karte für {name}',
 		yourCard: 'Deine Karte',
-		// unter der Karte, mit dem Weg weiter (CardViewer.svelte cta)
-		tapForMore: 'Tippe auf die Karte für mehr',
 		// eine Karte mit zwei Seiten und einer Melodie (card-template/builtins.js EXTRAS)
 		openMine: 'Deine Visitenkarte bildschirmfüllend zeigen',
 		cover: 'Vorderseite der Visitenkarte',
