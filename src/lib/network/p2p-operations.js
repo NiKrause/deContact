@@ -291,6 +291,7 @@ export async function startAddressBook(signer, keys) {
     arrivals.forget()
     mailboxes.clear()
     mailedCards.clear()
+    leftReplies.clear()
     await sealWhatWasPlain(_dbMyAddressBook)
     dbMyAddressBook.set(_dbMyAddressBook)
     window.mydb = _dbMyAddressBook
@@ -1123,15 +1124,15 @@ function onboardingTokens() {
 }
 
 /**
- * A one-time token for our invitation link (QR code): the first person who opens the link
- * gets our contact data without us confirming; later or after 24 hours we are asked.
+ * A token for our invitation link (QR code): the first person who answers the link is
+ * taken without us confirming; for anybody after them, or after 24 hours, we are asked.
  *
  * @param {{ twoWay?: boolean, circle?: string, businessCard?: string }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
  *   whole card; businessCard: the business card they get (business-cards.js), '' the default one; both
  *   kept on this device, not in the link
- * @returns {Promise<string>}
+ * @returns {Promise<{ token: string, key: string }>} the token and the key of the link's mailbox (#163)
  */
 export async function issueOnboardingToken({ twoWay = true, circle, businessCard } = {}) {
     const token = await createOnboardingToken(await signer(), { twoWay })
@@ -1217,13 +1218,23 @@ async function leaveOffer({ token, nonce, key, circle, businessCard }) {
     handBookToRelay()
 }
 
-/** our invitation for `invitee`, left in the mailbox of the link they came with */
+/** the invitations left in mailboxes since the app started, by "<invitee> <token>": one for each is enough */
+const leftReplies = new Set()
+
+/** our invitation for `invitee`, left in the mailbox of the link they came with: once, however often their app asks */
 async function leaveReply(invitee, token, request) {
     const link = onboardingTokens().mailboxes().find((it) => it.text === token)
-    if (!link) return
-    const mailbox = await mailboxOf(link.key)
-    await leaveMail(mailbox, await sealReply(await signer(), invitee, { token, request }), `our invitation for ${invitee}`)
-    console.log(`left an invitation for ${invitee} in the mailbox of the link`)
+    const left = `${invitee} ${token}`
+    if (!link || leftReplies.has(left)) return
+    leftReplies.add(left)
+    try {
+        const mailbox = await mailboxOf(link.key)
+        await leaveMail(mailbox, await sealReply(await signer(), invitee, { token, request }), `our invitation for ${invitee}`)
+        console.log(`left an invitation for ${invitee} in the mailbox of the link`)
+    } catch (error) {
+        leftReplies.delete(left)
+        throw error
+    }
 }
 
 /** their card from their answer, into our book: only where the link allows a two-way exchange, and none is there yet */
