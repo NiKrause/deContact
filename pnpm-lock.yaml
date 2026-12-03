@@ -27,6 +27,9 @@ overrides:
   ws@>=8.0.0 <8.21.0: ^8.21.0
 
 patchedDependencies:
+  '@helia/delegated-routing-v1-http-api-client@9.0.2':
+    hash: d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd
+    path: patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch
   '@le-space/orbitdb-identity-provider-webauthn-did@0.14.0':
     hash: 7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e
     path: patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch
@@ -3622,7 +3625,7 @@ snapshots:
 
   '@helia/delegated-routing-client@1.0.7':
     dependencies:
-      '@helia/delegated-routing-v1-http-api-client': 9.0.2
+      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)
       '@helia/interface': 7.1.2
       '@libp2p/interface': 3.4.0
       it-first: 3.0.11
@@ -3630,7 +3633,7 @@ snapshots:
       multiformats: 14.0.7
       uint8arrays: 6.1.1
 
-  '@helia/delegated-routing-v1-http-api-client@9.0.2':
+  '@helia/delegated-routing-v1-http-api-client@9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)':
     dependencies:
       '@libp2p/interface': 3.4.0
       '@libp2p/peer-id': 6.0.18
@@ -3679,7 +3682,7 @@ snapshots:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-yamux': 8.0.1
       '@helia/delegated-routing-client': 1.0.7
-      '@helia/delegated-routing-v1-http-api-client': 9.0.2
+      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)
       '@helia/interface': 7.1.2
       '@ipshipyard/libp2p-auto-tls': 2.0.2
       '@libp2p/autonat': 3.0.33
@@ -3716,7 +3719,7 @@ snapshots:
   '@helia/libp2p@2.1.5':
     dependencies:
       '@helia/delegated-routing-client': 1.0.7
-      '@helia/delegated-routing-v1-http-api-client': 9.0.2
+      '@helia/delegated-routing-v1-http-api-client': 9.0.2(patch_hash=d463e99aa40765ca795e2518d6f2ed384ffbfb9c3bad684bbf91d9bd3a091bdd)
       '@helia/interface': 7.1.2
       '@ipshipyard/libp2p-auto-tls': 2.0.2
       '@libp2p/autonat': 3.0.33

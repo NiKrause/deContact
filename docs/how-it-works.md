@@ -47,6 +47,8 @@ flowchart LR
 
 Until [orbitdb/orbitdb#1260](https://github.com/orbitdb/orbitdb/pull/1260) is released, deContact applies it to `@orbitdb/core` 4.0.2 as a pnpm patch ([`patches/@orbitdb__core@4.0.2.patch`](../patches/@orbitdb__core@4.0.2.patch), `pnpm.patchedDependencies`). It changes only `src/sync.js`, for a reader that reaches a writer only through a third peer such as a relay ([orbitdb#1255](https://github.com/orbitdb/orbitdb/issues/1255)), which is the usual case at a conference, with a phone on mobile data:
 
+A second pnpm patch keeps the relay of the end-to-end tests alive ([`patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch`](../patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch)): `@helia/delegated-routing-v1-http-api-client` 9.0.2 cancels the body of a routing answer when its request is aborted, while that body is still being read. A stream that is being read is locked, `cancel()` rejects, nobody handles the rejection, and Node ends the process: the relay was gone a few seconds into a test run, and every test after it failed. The patch handles the rejection at the three places. A relay deployed from `orbitdb-relay` itself does not have it.
+
 - heads learnt through the heads exchange are announced on the topic once, so a peer in the middle passes them on;
 - on opening a database, the heads are exchanged with peers that were already subscribed, the relay included;
 - the heads handler is registered before subscribing, so an early dial finds it;
