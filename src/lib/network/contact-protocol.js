@@ -149,7 +149,9 @@ async function announcedCircuits(libp2p, peerId) {
  *
  * @param {import('libp2p').Libp2p} libp2p
  * @param {string} peer Alice's peer id
- * @param {string} text the sealed request (contact-messages.js sealMessage)
+ * @param {string | (() => string | Promise<string>)} text the sealed request (contact-messages.js
+ *   sealMessage), or what makes it once her device is reached: reaching it can take seconds,
+ *   and a request made only then says what is true then (the name typed meanwhile)
  * @param {{ relayPeers?: Set<string> }} options relayPeers: the relays to dial her through
  *   when libp2p knows no address of hers yet
  * @returns {Promise<{ delivered: boolean, received?: boolean, via?: string, error?: string }>}
@@ -171,7 +173,7 @@ export async function deliverContactRequest(libp2p, peer, text, { relayPeers = n
         try {
             const stream = await libp2p.dialProtocol(target, CONTACT_PROTOCOL, { signal, runOnLimitedConnection: true })
             const lp = lpStream(stream, { maxDataLength: MAX_RECEIPT_LENGTH })
-            await lp.write(encode(text), { signal })
+            await lp.write(encode(typeof text === 'function' ? await text() : text), { signal })
             const receipt = JSON.parse(decode(await lp.read({ signal })))
             await stream.close({ signal }).catch(() => {})
             return { delivered: true, received: receipt?.received === true, via: label }

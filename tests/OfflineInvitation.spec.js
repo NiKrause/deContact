@@ -24,6 +24,8 @@ import { fillOnboardingCard, invitationLink, names, openLink, secure } from './h
 // merge the two by default. She shares, and has both.
 
 const relayHttp = `http://127.0.0.1:${process.env.E2E_RELAY_HTTP_PORT || '29300'}`;
+/** as long as the app keeps handing a mailbox to the relays (p2p-operations.js RELAY_ROUNDS, half a minute each) */
+const RELAY_WAIT = 150000;
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
 	bob: { first: 'Bob', last: 'Stromwerk', email: 'bob@example.com' },
@@ -43,9 +45,9 @@ test('the inviter is offline: Bob gets her card and shares his, and back online 
 			// the link names its mailbox: a key in the fragment, which no server sees
 			expect(new URL(link.replace('#/onboarding/', 'onboarding/')).searchParams.get('k')).toMatch(/^[A-Za-z0-9_-]{22}$/);
 			// her card for whoever opens the link, sealed to the link, on the relay
-			await expect.poll(() => alice.saw('a relay holds our card for the invitation link'), { timeout: 60000, message: "Alice's card in the link's mailbox, on the relay" }).toBe(true);
+			await expect.poll(() => alice.saw('a relay holds our card for the invitation link'), { timeout: RELAY_WAIT, message: "Alice's card in the link's mailbox, on the relay" }).toBe(true);
 			// and the heads of her book, which her app hands to the relay with it
-			await expect.poll(() => alice.saw('a relay holds our address book'), { timeout: 60000, message: "Alice's book on the relay" }).toBe(true);
+			await expect.poll(() => alice.saw('a relay holds our address book'), { timeout: RELAY_WAIT, message: "Alice's book on the relay" }).toBe(true);
 			await alice.page.goto('about:blank');
 		});
 
@@ -65,9 +67,9 @@ test('the inviter is offline: Bob gets her card and shares his, and back online 
 			await expect(bob.page.getByRole('link', { name: 'Contacts' })).toBeVisible();
 			bobsBook = await bob.page.evaluate(() => window.mydb.address);
 			// his answer for her, with his card, sealed to her, on the relay
-			await expect.poll(() => bob.saw(`a relay holds our answer for ${alice.did}`), { timeout: 60000, message: "Bob's answer in the link's mailbox, on the relay" }).toBe(true);
+			await expect.poll(() => bob.saw(`a relay holds our answer for ${alice.did}`), { timeout: RELAY_WAIT, message: "Bob's answer in the link's mailbox, on the relay" }).toBe(true);
 			// she will write her card into his book: from the relay's copy, which his app hands over with the answer
-			await expect.poll(() => bob.saw('a relay holds our address book'), { timeout: 60000, message: "Bob's book on the relay" }).toBe(true);
+			await expect.poll(() => bob.saw('a relay holds our address book'), { timeout: RELAY_WAIT, message: "Bob's book on the relay" }).toBe(true);
 			expect(bob.saw(`left our answer for ${alice.did} in the mailbox of the link, with our card`)).toBe(true);
 			expect(bob.lines.filter((line) => line.startsWith(`left our answer for ${alice.did}`)), 'one answer for one choice').toHaveLength(1);
 			// a passkey, so that his address book outlives the page; then his app is gone
@@ -88,7 +90,7 @@ test('the inviter is offline: Bob gets her card and shares his, and back online 
 			// the link was Bob's: nobody had to confirm anything
 			expect(alice.saw('asking to confirm the request')).toBe(false);
 			// his phone is not there: her invitation for him waits in the mailbox
-			await expect.poll(() => alice.saw(`a relay holds our invitation for ${bob.did}`), { timeout: 60000, message: "Alice's invitation in the link's mailbox, on the relay" }).toBe(true);
+			await expect.poll(() => alice.saw(`a relay holds our invitation for ${bob.did}`), { timeout: RELAY_WAIT, message: "Alice's invitation in the link's mailbox, on the relay" }).toBe(true);
 		});
 
 		await test.step("Bob's app is back: her invitation is there, and he writes his card into her book himself", async () => {
@@ -119,8 +121,8 @@ test('two people open the link while the inviter is offline: the first is taken,
 		let link;
 		await test.step('Alice shows her code, and her app is gone', async () => {
 			link = await invitationLink(alice.page);
-			await expect.poll(() => alice.saw('a relay holds our card for the invitation link'), { timeout: 60000 }).toBe(true);
-			await expect.poll(() => alice.saw('a relay holds our address book'), { timeout: 60000 }).toBe(true);
+			await expect.poll(() => alice.saw('a relay holds our card for the invitation link'), { timeout: RELAY_WAIT }).toBe(true);
+			await expect.poll(() => alice.saw('a relay holds our address book'), { timeout: RELAY_WAIT }).toBe(true);
 			await alice.page.goto('about:blank');
 		});
 
@@ -150,8 +152,8 @@ test('two people open the link while the inviter is offline: the first is taken,
 			await expect.poll(() => names(alice.page), { timeout: 120000, message: "Carol's card in Alice's book" }).toContain(fullName(people.carol));
 			expect(await names(alice.page)).toContain(fullName(people.bob));
 			expect(alice.saw(`took the card of ${carol.did} from the mailbox of the link`)).toBe(true);
-			await expect.poll(() => alice.saw(`a relay holds our invitation for ${carol.did}`), { timeout: 60000 }).toBe(true);
-			await expect.poll(() => alice.saw(`a relay holds our invitation for ${bob.did}`), { timeout: 60000 }).toBe(true);
+			await expect.poll(() => alice.saw(`a relay holds our invitation for ${carol.did}`), { timeout: RELAY_WAIT }).toBe(true);
+			await expect.poll(() => alice.saw(`a relay holds our invitation for ${bob.did}`), { timeout: RELAY_WAIT }).toBe(true);
 		});
 	} finally {
 		const shown = (person) => JSON.stringify(person.lines.filter((line) => /invitation link|invitation to|our card|could not|relay holds|mailbox|answer|confirm|dropped/i.test(line)).slice(-15), null, 1);
@@ -172,8 +174,8 @@ async function answerOffline(browser, link, alice, who, others) {
 	await fillOnboardingCard(person.page, who);
 	await person.page.getByRole('button', { name: /^Save and share/ }).click();
 	await expect(person.page.getByRole('link', { name: 'Contacts' })).toBeVisible();
-	await expect.poll(() => person.saw(`a relay holds our answer for ${alice.did}`), { timeout: 60000, message: `${who.first}'s answer on the relay` }).toBe(true);
-	await expect.poll(() => person.saw('a relay holds our address book'), { timeout: 60000, message: `${who.first}'s book on the relay` }).toBe(true);
+	await expect.poll(() => person.saw(`a relay holds our answer for ${alice.did}`), { timeout: RELAY_WAIT, message: `${who.first}'s answer on the relay` }).toBe(true);
+	await expect.poll(() => person.saw('a relay holds our address book'), { timeout: RELAY_WAIT, message: `${who.first}'s book on the relay` }).toBe(true);
 	await person.page.goto('about:blank');
 	return person;
 }
