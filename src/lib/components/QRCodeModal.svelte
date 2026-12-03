@@ -1,11 +1,18 @@
 <script>
     import { onMount, untrack } from 'svelte';
-    import { Modal, Checkbox, RadioButtonGroup, RadioButton, Select, SelectItem } from 'carbon-components-svelte';
+    import { Button, Modal, Checkbox, RadioButtonGroup, RadioButton, Select, SelectItem } from 'carbon-components-svelte';
+    import Share from "carbon-icons-svelte/lib/Share.svelte";
     import QrCodeImage from "./QrCodeImage.svelte"
     import { circles, dbMyAddressBook, libp2p, myAddressBook, networkState, orbitdb } from "../../stores.js";
-    import { circleName } from "#lib/card/circles.js";
+    import { circleName, fieldsOf } from "#lib/card/circles.js";
     import { ownCardOf } from "#lib/card/own.js";
-    import { businessCardsOf } from "#lib/card/business-cards.js";
+    import { businessCardsOf, cardForContact } from "#lib/card/business-cards.js";
+    import { canSharePictures, cardPng, shareFiles } from "#lib/card/share-card.js";
+    import { vCardFileName } from "#lib/card/vcard.js";
+    import { entriesOf } from "#lib/card/entries.js";
+    import { fullNameOf } from "#lib/card-template/fields.js";
+    import { renderBusinessCard, renderCover } from "#lib/card-template/builtins.js";
+    import { canvasMeasure } from "#lib/card-template/render.js";
     import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import ReadinessList from "./ReadinessList.svelte";
@@ -118,6 +125,34 @@
         const timer = setTimeout(() => (late = true), LATE_AFTER_MS)
         return () => clearTimeout(timer)
     })
+    /**
+     * The link together with a picture of the card, through the phone's share sheet (#213): in
+     * a chat the card shows above the link, with nothing published anywhere. The picture is
+     * the card as the code gives it (its circle, its business card), or its cover where the
+     * design has one; it stands still. The link is copied too: some apps take the picture
+     * and drop the text.
+     */
+    const canPicture = canSharePictures()
+    const measure = canvasMeasure()
+    let sharing = $state(false)
+    async function shareWithPicture() {
+        const link = linkUrl
+        sharing = true
+        try {
+            const own = ownCardOf($myAddressBook, me)
+            const card = cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard ?? '' })
+            const options = { measure, still: true }
+            const picture = renderCover(card, options) ?? renderBusinessCard(card, options)
+            const file = await cardPng(picture, vCardFileName(card).replace(/\.vcf$/, ''))
+            await navigator.clipboard?.writeText(link).catch(() => {})
+            const name = fullNameOf(entriesOf(card))
+            await shareFiles([file], { title: name ? $_('card.businessCardOf', { name }) : $_('card.businessCard'), text: link })
+        } catch (error) {
+            console.log("could not share the link with the card's picture:", error?.message)
+        } finally {
+            sharing = false
+        }
+    }
     const me = $derived($orbitdb?.identity?.id)
     /** our other business cards, to choose one for the code */
     const businessCards = $derived(businessCardsOf(ownCardOf($myAddressBook, me)))
@@ -169,6 +204,12 @@
             </button>
             <p class="summary" data-testid="qr-summary">{$_(summary)}</p>
             <p class="hint">{$_(shareNow ? 'qr.copyLink' : 'qr.copyAddress')}</p>
+            {#if shareNow && canPicture}
+                <div class="share">
+                    <Button kind="tertiary" size="field" icon={Share} disabled={sharing} on:click={shareWithPicture} data-testid="qr-share-picture">{$_('qr.shareWithPicture')}</Button>
+                    <p class="hint">{$_('qr.shareWithPictureHint')}</p>
+                </div>
+            {/if}
         {:else if qrCodeOpen && readiness.steps.card !== 'problem'}
             <p class="getting-ready" role="status">{$_('readiness.gettingReady')}</p>
         {/if}
@@ -241,6 +282,15 @@
         text-align: center;
         opacity: 0.75;
         font-size: 0.875rem;
+    }
+    .share {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .share :global(.bx--btn) {
+        margin-bottom: 0;
     }
     .options {
         display: flex;

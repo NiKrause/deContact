@@ -332,6 +332,10 @@ export default {
 		tabs: { label: 'Card and details of {name}', card: 'Card', details: 'Details', cardHint: 'Tap the card to see it on the whole screen.' },
 		search: 'Search...',
 		searchLabel: 'Search contacts',
+		// the search found nobody (ContactList.svelte); with a circle chosen, a way to all contacts
+		noMatch: 'No contact matches “{query}”.',
+		noMatchInCircle: 'No contact in {circle} matches “{query}”.',
+		searchAll: 'Search all contacts',
 		add: 'Add contact',
 		back: 'All contacts',
 		// beside the list on a desktop, before a contact is open (#110)
@@ -545,6 +549,9 @@ export default {
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
+		// the link and the card as a picture, through the phone's share sheet (#213)
+		shareWithPicture: 'Share link and card picture',
+		shareWithPictureHint: 'The link is copied too: an app that takes only the picture gets it by pasting.',
 		copyAddress: 'Tap the code to copy it as text, e.g. for a messenger',
 		mode: 'Your contact details',
 		shareNow: 'Share right away',

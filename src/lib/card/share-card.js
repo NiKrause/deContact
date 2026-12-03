@@ -51,3 +51,17 @@ export async function shareFiles(files, { title, text, navigator = globalThis.na
         throw error
     }
 }
+
+/**
+ * Whether this browser's share sheet takes a picture (Web Share with files): a phone's does,
+ * a desktop browser's often not.
+ *
+ * @param {any} [navigator]
+ */
+export function canSharePictures(navigator = globalThis.navigator) {
+    try {
+        return typeof navigator?.share === 'function' && typeof navigator?.canShare === 'function' && navigator.canShare({ files: [new File(['png'], 'card.png', { type: 'image/png' })] })
+    } catch {
+        return false
+    }
+}

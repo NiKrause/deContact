@@ -205,6 +205,8 @@
             gap: 1.5rem;
         }
         .list-pane {
+            /* the pane scrolls itself: the search and the chips stay at its top (ContactList) */
+            --contacts-sticky-top: 0;
             flex: 0 0 18rem;
             position: sticky;
             top: 4rem;
