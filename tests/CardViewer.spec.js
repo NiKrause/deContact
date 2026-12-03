@@ -151,6 +151,9 @@ test('a business card on the whole screen, turning with the phone; shared from t
 			// the close button, always there
 			await viewer().getByTestId('card-viewer-close').click();
 			await expect(viewer()).toHaveCount(0);
+			// the mouse of this test rests on the header under the close button, whose network
+			// panel then opens over the page: away with it
+			await bob.page.mouse.move(PHONE.width / 2, PHONE.height / 2);
 		});
 
 		await test.step('her details: her card as a vCard, and shared as a picture', async () => {
