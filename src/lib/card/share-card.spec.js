@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { shareFiles } from './share-card.js'
+import { canSharePictures, shareFiles } from './share-card.js'
 
 const picture = new File(['png'], 'Alice.png', { type: 'image/png' })
 const vcard = new File(['vcard'], 'Alice.vcf', { type: 'text/vcard' })
@@ -21,5 +21,14 @@ describe('sharing a business card', () => {
         const closed = Object.assign(new Error('closed'), { name: 'AbortError' })
         expect(await shareFiles([picture], { navigator: { canShare: () => true, share: async () => Promise.reject(closed) } })).toBe('cancelled')
         await expect(shareFiles([picture], { navigator: { canShare: () => true, share: async () => Promise.reject(new Error('denied')) } })).rejects.toThrow('denied')
+    })
+
+    it('knows whether the share sheet takes a picture', () => {
+        expect(canSharePictures({ canShare: ({ files }) => files[0].type === 'image/png', share: async () => {} })).toBe(true)
+        expect(canSharePictures({ canShare: () => false, share: async () => {} })).toBe(false)
+        // a browser that shares links but no files, one without Web Share, one that throws
+        expect(canSharePictures({ share: async () => {} })).toBe(false)
+        expect(canSharePictures({})).toBe(false)
+        expect(canSharePictures({ share: async () => {}, canShare: () => { throw new Error('no') } })).toBe(false)
     })
 })

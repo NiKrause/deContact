@@ -10,7 +10,8 @@
      * Right above the list, below the search, once a contact is in a circle, a row of chips: All, each circle with
      * contacts, No circle, with their counts (lib/contacts/circle-filter.js). A chip shows its
      * contacts only; the search and the swipe on a contact's page keep to it. Too many for the
-     * width, the row scrolls sideways. The chip chosen stays on this device.
+     * width, the row scrolls sideways. The chip chosen stays on this device. Search and chips
+     * stay in view while the list scrolls; a search that finds nobody says so.
      */
     import { Search } from "carbon-components-svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
@@ -104,6 +105,12 @@
         );
     });
 
+    /** the name of the chip chosen, unless it is All: for what the search says when it finds nobody */
+    const chosenCircle = $derived.by(() => {
+        const chip = chips.find((it) => it.id === chosenNow);
+        return chip && chip.id !== ALL ? label($_, chip) : "";
+    });
+
     $effect(() => {
         count = contacts.length;
     });
@@ -116,6 +123,8 @@
     const open = (row) => selectedRowIds.set([row.id]);
 </script>
 
+<!-- the search and the circles stay in view while the list scrolls under them -->
+<div class="filters" class:some={contacts.length >= SEARCH_FROM || chips.length > 0}>
 {#if contacts.length >= SEARCH_FROM}
     <div class="search">
         <Search size="lg" labelText={$_("contacts.searchLabel")} placeholder={$_("contacts.search")} closeButtonLabelText={$_("contacts.clearSearch")} bind:value={query} />
@@ -137,8 +146,16 @@
         </div>
     </div>
 {/if}
+</div>
 {#if contacts.length === 0}
     <p class="empty" data-testid="contacts-empty">{$_("contacts.empty")}</p>
+{/if}
+{#if contacts.length > 0 && shown.length === 0}
+    <!-- the search found nobody: said, and with a circle chosen, a way to look in all of them -->
+    <div class="no-match" role="status" data-testid="contacts-no-match">
+        <p>{chosenCircle ? $_("contacts.noMatchInCircle", { query: query.trim(), circle: chosenCircle }) : $_("contacts.noMatch", { query: query.trim() })}</p>
+        {#if chosenCircle}<button type="button" class="all" onclick={() => choose(ALL)}>{$_("contacts.searchAll")}</button>{/if}
+    </div>
 {/if}
 <ul class="contact-list" data-testid="contact-list">
     {#each shown as row (row.id)}
@@ -232,6 +249,39 @@
         color: var(--cds-text-secondary, #c6c6c6);
         margin-bottom: 1rem;
     }
+    /* the search and the chips stay under the header while the list scrolls (the list's own
+       pane beside a contact's page: at its top; routes/+page.svelte sets where). Not on a
+       screen too low for it, a phone on its side. */
+    .filters.some {
+        margin: 0 -0.25rem;
+        padding: 0.25rem 0.25rem 0;
+        background: var(--cds-background, #262626);
+    }
+    @media (min-height: 34rem) {
+        .filters.some {
+            position: sticky;
+            top: var(--contacts-sticky-top, 3rem);
+            z-index: 1;
+        }
+    }
+    .no-match {
+        padding: 1rem 0.25rem;
+        color: var(--cds-text-secondary, #c6c6c6);
+    }
+    .no-match .all {
+        margin-top: 0.5rem;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--cds-link-primary, #78a9ff);
+        font: inherit;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .no-match .all:focus-visible {
+        outline: 2px solid var(--cds-focus, #ffffff);
+        outline-offset: 2px;
+    }
     /* the search: the page gives every input a margin below (routes/+page.svelte), which
        would push Carbon's magnifier off the middle of the field */
     .search {
@@ -243,7 +293,8 @@
     /* the chips: one row, scrolling sideways when it is wider than the list, its end faded;
        room after the last chip, so that it can leave the fade */
     .circles {
-        margin: 0 -0.25rem 0.5rem;
+        margin: 0 -0.25rem;
+        padding-bottom: 0.5rem;
     }
     .chips {
         display: flex;

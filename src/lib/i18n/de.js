@@ -311,6 +311,9 @@ export default {
 		tabs: { label: 'Karte und Details von {name}', card: 'Karte', details: 'Details', cardHint: 'Tippe auf die Karte, um sie im Vollbild zu sehen.' },
 		search: 'Suchen …',
 		searchLabel: 'Kontakte durchsuchen',
+		noMatch: 'Kein Kontakt passt zu „{query}“.',
+		noMatchInCircle: 'In {circle} passt kein Kontakt zu „{query}“.',
+		searchAll: 'In allen Kontakten suchen',
 		add: 'Kontakt hinzufügen',
 		back: 'Alle Kontakte',
 		choose: 'Wähle links einen Kontakt, um die Visitenkarte zu sehen.',
@@ -511,6 +514,8 @@ export default {
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
+		shareWithPicture: 'Link mit Kartenbild teilen',
+		shareWithPictureHint: 'Der Link wird auch kopiert: Nimmt eine App nur das Bild, füge ihn dort ein.',
 		copyAddress: 'Tippe auf den Code, um ihn als Text zu kopieren, zum Beispiel für einen Messenger',
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',

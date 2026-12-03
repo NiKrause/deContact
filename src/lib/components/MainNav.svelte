@@ -45,8 +45,11 @@
         padding: 0;
         list-style: none;
     }
+    /* each place as wide as its label needs, the room left shared out: a long label (Meine
+       Visitenkarte) stays on one line where the four fit, and wraps where they do not */
     .main-nav li {
-        flex: 1 1 0;
+        flex: 1 1 auto;
+        min-width: 0;
     }
     .main-nav a {
         display: flex;
@@ -60,8 +63,8 @@
         font-size: 0.75rem;
         line-height: 1.2;
         text-align: center;
-        /* a long label (Meine Visitenkarte) takes two lines on a narrow phone, hyphenated
-           where a word alone is wider than its place */
+        /* a label wider than its place takes two lines, hyphenated where a word alone is
+           too wide */
         hyphens: auto;
         overflow-wrap: break-word;
         text-decoration: none;

@@ -38,6 +38,7 @@ export const SPEC_AREAS = {
 	'ChristmasCard.spec.js': ['card', 'exchange'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
+	'ContactsHead.spec.js': ['card', 'shell', 'exchange'],
 	'ContactPhoto.spec.js': ['card', 'exchange'],
 	'ContactRequestSecurity.spec.js': ['exchange', 'identity'],
 	'Csp.spec.js': ['shell'],
