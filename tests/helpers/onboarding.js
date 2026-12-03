@@ -169,7 +169,8 @@ export async function openLinkWithPasskey(browser, link, label = 'Invitee') {
 	const person = await newBrowser(browser);
 	const { page } = person;
 	await page.goto(link);
-	await page.getByRole('button', { name: 'Already have a deContact passkey? Sign in' }).click();
+	// by its id: on an iPhone it reads "Sign in with a passkey", in a line of its own above the card
+	await page.getByTestId('sign-in-instead').click();
 	await expect(page.getByText('Create a passkey to open your own address book')).toBeVisible();
 	person.did = await createAddressBook(page, label);
 	await expect(page.getByTestId('onboarding')).toBeVisible();

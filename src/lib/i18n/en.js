@@ -761,7 +761,27 @@ export default {
 		downloaded: 'The vault file is downloaded.',
 		skip: 'Skip',
 		done: 'Done',
-		signIn: 'Already have a deContact passkey? Sign in'
+		signIn: 'Already have a deContact passkey? Sign in',
+		// an iPhone: the installed app keeps its address book apart from Safari's
+		signInHere: 'Using deContact on this device already? Sign in, and this business card goes into your address book.',
+		signInWithPasskey: 'Sign in with a passkey'
+	},
+	// an invitation that opened in an app's own browser (in-app-browser.js)
+	inApp: {
+		title: 'Open this invitation in {browser}',
+		titleBrowser: 'Open this invitation in your browser',
+		where: 'You are in the built-in browser of {app}.',
+		whereNameless: "You are in an app's built-in browser.",
+		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept.',
+		open: 'Open in {browser}',
+		openBrowser: 'Open in the browser',
+		copy: 'Copy the link',
+		copied: 'Copied. Paste it into the address bar of {browser}.',
+		copiedBrowser: "Copied. Paste it into your browser's address bar.",
+		copyByHand: 'Copying is not possible here. Select the link and copy it:',
+		link: 'The invitation link',
+		menu: 'Or use this app\'s menu (⋯ or the compass): "Open in browser".',
+		continue: 'Continue here'
 	},
 	passkeyProblem: {
 		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',

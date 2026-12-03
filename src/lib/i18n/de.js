@@ -724,7 +724,25 @@ export default {
 		downloaded: 'Die Tresordatei ist heruntergeladen.',
 		skip: 'Überspringen',
 		done: 'Fertig',
-		signIn: 'Du hast schon einen deContact-Passkey? Anmelden'
+		signIn: 'Du hast schon einen deContact-Passkey? Anmelden',
+		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',
+		signInWithPasskey: 'Mit Passkey anmelden'
+	},
+	inApp: {
+		title: 'Öffne diese Einladung in {browser}',
+		titleBrowser: 'Öffne diese Einladung in deinem Browser',
+		where: 'Du bist im eingebauten Browser von {app}.',
+		whereNameless: 'Du bist im eingebauten Browser einer App.',
+		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten.',
+		open: 'In {browser} öffnen',
+		openBrowser: 'Im Browser öffnen',
+		copy: 'Link kopieren',
+		copied: 'Kopiert. Füge ihn in die Adresszeile von {browser} ein.',
+		copiedBrowser: 'Kopiert. Füge ihn in die Adresszeile deines Browsers ein.',
+		copyByHand: 'Kopieren geht hier nicht. Markiere den Link und kopiere ihn:',
+		link: 'Der Einladungslink',
+		menu: 'Oder nimm das Menü dieser App (⋯ oder der Kompass): „Im Browser öffnen“.',
+		continue: 'Hier fortfahren'
 	},
 	passkeyProblem: {
 		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen.',

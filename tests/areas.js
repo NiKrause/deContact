@@ -240,6 +240,9 @@ export const SOURCE_AREAS = [
 	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
 	// the invitee's form: their card, their temporary identity
 	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// an invitation in an app's own browser: the way into the phone's browser first
+	...components(['exchange'], ['InAppBrowserHint.svelte']),
+	['src/lib/pwa/in-app-browser.js', ['exchange', 'shell']],
 	// the request dialog; the update banner waits while it is open
 	['src/lib/components/addressModal.js', ['exchange', 'shell']],
 
