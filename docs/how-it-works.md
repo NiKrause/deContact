@@ -535,6 +535,7 @@ What this costs, and what it does not do yet:
 - **The copy in the mailbox does not update.** A change of Alice's card after she showed the code reaches Bob once her app has written her card into his book, not before.
 - **Nothing is deleted from a relay yet**, a mailbox no more than a book ([privacy policy](../src/lib/legal/texts.js), 4.). Its entries stay sealed; after 24 hours the apps no longer read them.
 - **Anybody with the key can write** into a mailbox: mail that is not signed by its sender, not sealed to its reader or too large (400 KB, a card with its photo) is skipped, and a device remembers the last 50 mails it took from one link.
+- **A mailbox without an invitation: designs for somebody else** ([#215](https://github.com/NiKrause/deContact/issues/215)). A link of another form, `#/designs?k=<key>`, carries nothing but a key. Its mailbox holds business card designs somebody made for whoever gets the link (`design` mail, one per design, signed by the maker and sealed to the key): the templates alone, nothing of the maker's card. Opening it shows each design with the reader's own card and lets her take one as a business card; it shares nothing, asks nobody's phone and makes nobody a contact ([business card templates](business-card-templates.md#designs-for-somebody-else)).
 
 ## Who may write into an address book
 

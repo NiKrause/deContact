@@ -13,6 +13,7 @@ Status: plan, decided with Nico on 2026-11-30. Nothing here is built yet. Open q
 - [Transport](#transport)
 - [Screens](#screens)
 - [Two sides and a melody](#two-sides-and-a-melody)
+- [Designs for somebody else](#designs-for-somebody-else)
 - [Making a template](#making-a-template)
 - [Every script of the world](#every-script-of-the-world)
 - [Security and the Content-Security-Policy](#security-and-the-content-security-policy)
@@ -369,6 +370,47 @@ design of one's own (two more fields of `template`, the cover cleaned like a var
 melody read by `scheduleOf` and nothing else), the greeting as a text of the owner's, and
 more designs: other regions were sketched with Nico on 2026-12-03 (Bavaria, Spain, France,
 Italy, England, the Orthodox Christmas).
+
+## Designs for somebody else
+
+Built in December 2026 ([#215](https://github.com/NiKrause/deContact/issues/215),
+`card/design-set.js`, `network/link-mail.js`). Somebody makes designs for somebody else: a
+friend, a designer for a client. Nobody but the owner writes a card, so the maker cannot put
+them there. A **design set** hands them over: one link, each design shown with the
+receiver's own card, and a tap to take one.
+
+- **The maker** has the designs on business cards of his own, each text bound and looked at
+  with his own details. *Share designs* on My business card (shown once a business card has a
+  design of his own): which designs go along, a name for the set and for each design, and a
+  link, `<app>#/designs?k=<key>`.
+- **What travels** is the template alone (`{ name, template }`), never the maker's card: a
+  design carries no personal data. One mail per design goes into the mailbox of the link
+  ([how it works](how-it-works.md#while-alices-phone-is-off-the-links-mailbox)), signed by the
+  maker and sealed to the link's key, so the relay and anybody without the link read
+  nothing. The dialog says once a relay holds them: from then on the link works while the
+  maker's device is off.
+- **Fonts** (`template.fonts`) are cut for a set to Latin letters with their extensions,
+  digits and punctuation instead of the letters of the maker's card (`fonts/embed.js`
+  `templateForSet`): the receiver's name is not his. Where that is more than a card may
+  carry, to less; then the maker's own cut goes along and the dialog says so. Where the whole
+  font lies on his devices (`source`) never goes along. The maker is told that the fonts'
+  licence has to allow it.
+- **The receiver** opens the link in her app (a new address book: the passkey and her card
+  first; My business card then says that designs wait). Each design is shown as her card
+  would be with it. She takes one as **a new business card**, named as she likes: like her
+  main card, in this design (its organisation, title and work entries are copied, as a
+  business card replaces those; a business card puts its work entries first). Or she uses it
+  **for a business card she has**, the main one included. Or nothing: closing the page takes
+  nothing, and looking tells nobody.
+- **Checked as it is read** (`designOf`, `setOf`): a template of the owner's-own form only,
+  every variant cleaned again, names cut, at most six designs. The set is of whoever left the
+  first design in the mailbox; what anybody else wrote there is no part of it. A contact is
+  named as the maker; anybody else is "somebody who has this link".
+- **Limits.** A design with its fonts has to fit a mail (400 KB sealed); one that does not is
+  refused before anything is written. Nothing is deleted from a relay yet, so the link stays
+  good. A design changed later does not reach those who took it. A cover and a melody are the
+  app's own templates' only, so a set has neither. **Open**: handing designs to a contact
+  without a link (a second kind of sealed message beside the request; an older app drops it).
 
 ## Making a template
 

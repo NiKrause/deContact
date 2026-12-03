@@ -132,6 +132,7 @@ const DE = {
 					[
 						'Gespeichert werden: verschlüsselte Einträge der Adressbücher und der Tresor-Einträge (lesbar nur mit den Schlüsseln der Beteiligten) und die Adressen dieser Datenbanken. Derzeit ohne feste Frist; vorgesehen ist, sie künftig nach etwa einer Woche zu löschen.',
 						'Zeigst du einen Code mit „Sofort teilen“, liegt die Visitenkarte für diesen Code verschlüsselt auf dem Relay, damit sie auch ankommt, wenn dein Gerät offline ist. Lesen kann sie, wer den Code oder Link hat; die App nimmt sie 24 Stunden lang an. Antworten darauf liegen dort ebenfalls verschlüsselt und sind nur für dich lesbar.',
+						'Teilst du Designs für Visitenkarten per Link („Designs teilen“), liegen diese Designs verschlüsselt auf dem Relay, signiert mit deiner Kennung (DID). Lesen kann sie, wer den Link hat. Von deiner Visitenkarte geht dabei nichts mit.',
 						'Bei der Verbindung verarbeitet werden: IP-Adresse, Peer-ID deines Geräts, Zeitpunkt der Verbindung, nur solange die Verbindung besteht. Die Relays führen keine Protokolle (Logs).'
 					],
 					'Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des Dienstes) und lit. f (sicherer Betrieb).'
@@ -309,6 +310,7 @@ const EN = {
 					[
 						'Stored: encrypted entries of the address books and of the vault records (readable only with the keys of those involved), and the addresses of these databases. At present without a fixed period; the plan is to delete them after about a week.',
 						'When you show a code with "Share right away", the business card for that code lies encrypted on the relay, so that it arrives while your device is offline too. Whoever has the code or link can read it; the app accepts it for 24 hours. Answers to it lie there encrypted as well, readable only by you.',
+						'When you share business card designs by a link ("Share designs"), those designs lie encrypted on the relay, signed with your identifier (DID). Whoever has the link can read them. Nothing of your business card goes along.',
 						"Processed on connection: IP address, your device's peer ID, time of the connection, only while the connection lasts. The relays keep no logs."
 					],
 					'Legal basis: Art. 6(1)(b) GDPR (providing the service) and (f) (secure operation).'

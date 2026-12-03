@@ -1,9 +1,11 @@
 import { readable } from 'svelte/store'
 import { browser } from '$app/environment';
 
+/** the place the address names: "/onboarding" of #/onboarding/<did>?…, "/designs" of #/designs?k=… */
 function getHash () {
     if(browser){
-        const hashWithDID = location.hash.replace(/^#/, '')
+        // without what follows a "?": a place may have a query and nothing between the two
+        const hashWithDID = location.hash.replace(/^#/, '').split('?')[0]
         if(hashWithDID.length<2) return ""
         return hashWithDID.indexOf('/',1)!==-1?hashWithDID.substring(0,hashWithDID.indexOf('/',1)):hashWithDID
     }

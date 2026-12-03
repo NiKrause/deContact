@@ -3,7 +3,7 @@ import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { base58btc } from 'multiformats/bases/base58';
 import { encryptionKeysFromSeed } from '../encryption/sealing.js';
 import { createSigner } from './contact-messages.js';
-import { isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openOffer, openReply, sealAnswer, sealMail, sealOffer, sealReply } from './link-mail.js';
+import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, sealAnswer, sealDesign, sealMail, sealOffer, sealReply } from './link-mail.js';
 
 async function person(n) {
 	const seed = new Uint8Array(32).fill(n);
@@ -105,5 +105,32 @@ describe("the inviter's reply", () => {
 		const reply = await sealReply(alice.signer, bob.did, { token, request: 'r' });
 		expect((await openAnswer(reply, { me: bob.did, keys: bob.keys, token })).ok).toBe(false);
 		expect((await openAnswer({ ...reply, kind: 'answer' }, { me: bob.did, keys: bob.keys, token })).ok).toBe(false);
+	});
+});
+
+describe('a design of a set (#215)', () => {
+	const part = { set: 'Harps', of: 2, n: 0, name: 'Harp', template: { v: 1, variants: ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200"/>'] } };
+
+	it('opens for whoever has the link, and says who signed it', async () => {
+		const mail = await sealDesign(alice.signer, key, part, { now: 4000 });
+		expect(mail.kind).toBe('design');
+		expect(JSON.stringify(mail)).not.toContain('Harp');
+		expect(JSON.stringify(mail)).not.toContain(alice.did);
+		expect(await openDesign(mail, key)).toEqual({ ok: true, sender: alice.did, at: 4000, body: part });
+	});
+
+	it('does not open with another link, and is no offer', async () => {
+		const mail = await sealDesign(alice.signer, key, part);
+		expect((await openDesign(mail, newLinkKey())).ok).toBe(false);
+		expect((await openOffer(mail, key, { inviter: alice.did, token })).ok).toBe(false);
+		expect((await openOffer({ ...mail, kind: 'offer' }, key, { inviter: alice.did, token })).ok).toBe(false);
+		const offer = await sealOffer(alice.signer, key, { token, card });
+		expect((await openDesign(offer, key)).ok).toBe(false);
+		expect((await openDesign({ ...offer, kind: 'design' }, key)).ok).toBe(false);
+	});
+
+	it('is refused when it is more than a mail holds', async () => {
+		const large = { ...part, template: { v: 1, variants: ['x'.repeat(MAX_MAIL_LENGTH)] } };
+		await expect(sealDesign(alice.signer, key, large)).rejects.toBeInstanceOf(MailTooLarge);
 	});
 });

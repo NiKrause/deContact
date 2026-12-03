@@ -46,6 +46,7 @@ import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, businessCardOfContact, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
 import { cardForContact, withMainBusinessCard } from "#lib/card/business-cards.js";
+import { MAX_SET_DESIGNS, designOf, setOf, setPart, withDesignAsBusinessCard, withDesignFor } from "#lib/card/design-set.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import {
     ONBOARDING_TOKEN_TTL_MS,
@@ -60,7 +61,7 @@ import {
     verifyOnboardingToken
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
-import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openOffer, openReply, sealAnswer, sealOffer, sealReply } from "./link-mail.js";
+import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, sealAnswer, sealDesign, sealOffer, sealReply } from "./link-mail.js";
 import { mailOf, openMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
@@ -290,6 +291,7 @@ export async function startAddressBook(signer, keys) {
     // another book (another identity): its first look tells nobody anything (arrivals.js)
     arrivals.forget()
     mailboxes.clear()
+    designMailboxes.clear()
     mailedCards.clear()
     leftReplies.clear()
     await sealWhatWasPlain(_dbMyAddressBook)
@@ -1179,23 +1181,36 @@ async function mailboxOf(key) {
  */
 const RELAY_ROUNDS = 4
 /** what is being handed to the relays now, by database and name: each round sends the heads of then */
-const handingOver = new Set()
+const handingOver = new Map()
 
-/** hands `db` to the relays we are connected to, and says in the log once one holds all of it */
+/**
+ * Hands `db` to the relays we are connected to, and says in the log once one holds all of it.
+ *
+ * @returns {Promise<boolean>} whether a relay holds all of it now; never rejects
+ */
 function handToRelays(db, what) {
-    if (!db?.address) return
+    if (!db?.address) return Promise.resolve(false)
     const address = `${db.address} ${what}`
-    if (handingOver.has(address)) return
-    handingOver.add(address)
+    const running = handingOver.get(address)
+    if (running) return running
     const rounds = async () => {
         for (let round = 1; round <= RELAY_ROUNDS; round++) {
-            if (await relayHolding(db, { libp2p: _libp2p, relays: relayPeerIds })) return console.log(`a relay holds ${what}`)
+            if (await relayHolding(db, { libp2p: _libp2p, relays: relayPeerIds })) {
+                console.log(`a relay holds ${what}`)
+                return true
+            }
             console.log(`no relay holds all of ${what} yet${round < RELAY_ROUNDS ? ': asking again' : ''}`)
         }
+        return false
     }
-    void rounds()
-        .catch((error) => console.log(`could not ask a relay for ${what}:`, error?.message))
+    const handing = rounds()
+        .catch((error) => {
+            console.log(`could not ask a relay for ${what}:`, error?.message)
+            return false
+        })
         .finally(() => handingOver.delete(address))
+    handingOver.set(address, handing)
+    return handing
 }
 
 /** adds a mail to a mailbox, and says in the log once a relay holds it */
@@ -1238,6 +1253,134 @@ async function leaveOffer({ token, nonce, key, circle, businessCard }) {
     onboardingTokens().offered(nonce)
     console.log(`left our card for the invitation link in its mailbox ${mailbox.address}`)
     handBookToRelay()
+}
+
+/** the open mailboxes of design sets (#215), by their id: `Promise<mailbox>` */
+const designMailboxes = new Map()
+
+/** the mailbox of a design set's link, opened once */
+async function designMailboxOf(key) {
+    const id = await mailboxIdOf(key)
+    let opening = designMailboxes.get(id)
+    if (!opening) {
+        opening = openMailbox(_orbitdb, id)
+        designMailboxes.set(id, opening)
+        opening.catch(() => designMailboxes.delete(id))
+    }
+    return opening
+}
+
+/**
+ * Designs of ours, handed to somebody by a link (#215, card/design-set.js): each design a
+ * mail in the mailbox of a new link, signed by us and sealed to the link. Whoever has the
+ * link reads them, also while this device is offline, once a relay holds them. Nothing of
+ * our card goes along.
+ *
+ * Every design is sealed before the first is written: one too large for a mail
+ * (link-mail.js MailTooLarge) leaves no half set.
+ *
+ * @param {{ name: string, designs: { name: string, template: object }[] }} set
+ * @returns {Promise<{ key: string, held: Promise<boolean> }>} key: the link's; held: whether a
+ *   relay holds the set, once that is known
+ */
+export async function shareDesignSet({ name, designs }) {
+    if (!_orbitdb?.identity?.id) throw new Error('no address book is open')
+    if (!Array.isArray(designs) || designs.length === 0 || designs.length > MAX_SET_DESIGNS || !designs.every((design) => designOf(design))) {
+        throw new TypeError('Not a set of designs')
+    }
+    const key = newLinkKey()
+    const who = await signer()
+    const mails = []
+    for (const [n, design] of designs.entries()) mails.push(await sealDesign(who, key, setPart({ set: name, of: designs.length, n, design })))
+    const mailbox = await designMailboxOf(key)
+    for (const mail of mails) await mailbox.add(mail)
+    console.log(`left ${mails.length} designs in the mailbox of their link ${mailbox.address}`)
+    return { key, held: handToRelays(mailbox, 'our designs for the link') }
+}
+
+/** how often, and how long apart, a set's mailbox is asked of the relays while designs are missing */
+const SET_TRIES = 30
+const SET_TRY_EVERY_MS = 4000
+
+/**
+ * The design set of a link (#215), read from its mailbox: now, whenever something arrives in
+ * it, and, while designs are missing, from what a relay holds of it.
+ *
+ * @param {string} key the link's key
+ * @param {(set: ReturnType<typeof setOf>, state: { looking: boolean }) => void} onSet the set
+ *   as far as it is here (undefined: nothing yet); looking: whether the relays are still asked
+ * @returns {() => void} stops reading
+ */
+export function watchDesignSet(key, onSet) {
+    if (!isLinkKey(key)) throw new TypeError('Not the key of a link')
+    let stopped = false
+    let mailbox
+    let set
+    let looking = true
+    const complete = () => Boolean(set) && set.designs.length === set.of
+    let reading = Promise.resolve()
+    const read = () => {
+        reading = reading
+            .then(async () => {
+                const opened = []
+                for (const { value } of await mailOf(mailbox)) {
+                    if (value?.kind !== 'design') continue
+                    const mail = await openDesign(value, key)
+                    if (mail.ok) opened.push(mail)
+                }
+                set = setOf(opened)
+                if (!stopped) onSet(set, { looking: looking && !complete() })
+            })
+            .catch((error) => console.log('could not read the designs of the link:', error?.message))
+        return reading
+    }
+    const look = async () => {
+        mailbox = await designMailboxOf(key)
+        mailbox.events.on('update', read)
+        await read()
+        for (let attempt = 1; attempt <= SET_TRIES && !stopped && !complete(); attempt++) {
+            await catchUp(mailbox, { libp2p: _libp2p, helia: _helia, relays: relayPeerIds }).catch((error) => console.log('could not ask a relay for the designs of the link:', error?.message))
+            await read()
+            if (!complete()) await new Promise((resolve) => setTimeout(resolve, SET_TRY_EVERY_MS))
+        }
+        looking = false
+        if (!stopped) onSet(set, { looking })
+        if (complete()) console.log(`read the ${set.of} designs of the link from its mailbox`)
+    }
+    void look().catch((error) => {
+        console.log('could not open the mailbox of the designs:', error?.message)
+        looking = false
+        if (!stopped) onSet(set, { looking })
+    })
+    return () => {
+        stopped = true
+        mailbox?.events.off('update', read)
+    }
+}
+
+/**
+ * A design taken (#215): as a new business card of ours, or as the design of one we have.
+ *
+ * @param {{ name?: string, template: object }} design
+ * @param {{ into?: string }} [options] into: the business card that gets the design, '' for the
+ *   main one; without it a new business card is made
+ * @returns {Promise<string | undefined>} the business card's id ('' for the main one); undefined
+ *   when it could not be done: no card of ours yet, no room, no such business card
+ */
+export async function takeDesign(design, { into } = {}) {
+    const card = ownCard()
+    const checked = designOf(design)
+    if (!card || !checked) return undefined
+    if (into === undefined) {
+        const added = withDesignAsBusinessCard(card, checked)
+        if (!added) return undefined
+        await saveOwnCard(added.card)
+        return added.id
+    }
+    const changed = withDesignFor(card, into, checked)
+    if (!changed) return undefined
+    await saveOwnCard(changed)
+    return into
 }
 
 /** the invitations left in mailboxes since the app started, by "<invitee> <token>": one for each is enough */
