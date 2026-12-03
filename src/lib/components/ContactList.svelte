@@ -7,7 +7,7 @@
      * paging, no radio buttons. Our own card is under My card, not here (#123); the records that only
      * remember somebody's book (`subscriber`) are no contacts.
      *
-     * Above the list, once a contact is in a circle, a row of chips: All, each circle with
+     * Right above the list, below the search, once a contact is in a circle, a row of chips: All, each circle with
      * contacts, No circle, with their counts (lib/contacts/circle-filter.js). A chip shows its
      * contacts only; the search and the swipe on a contact's page keep to it. Too many for the
      * width, the row scrolls sideways. The chip chosen stays on this device.
@@ -81,6 +81,18 @@
         choose(next.id);
         document.getElementById(`circle-chip-${next.id || "none"}`)?.focus();
     }
+    /** the width of the fade at the row's end, in px (2rem, as in the style below) */
+    const FADE = 32;
+    /** the row of chips; the chip chosen is brought into it, also the one remembered from last time */
+    let chipRow = $state();
+    $effect(() => {
+        const chip = chipRow?.querySelector(`#circle-chip-${CSS.escape(chosenNow || "none")}`);
+        if (!chip) return;
+        const row = chipRow.getBoundingClientRect();
+        const box = chip.getBoundingClientRect();
+        // the row's own scrolling only: the page stays where it is
+        if (box.left < row.left || box.right > row.right - FADE) chipRow.scrollLeft += box.left - row.left - (row.width - box.width) / 2;
+    });
     const label = (tr, chip) => (chip.id === ALL ? tr("contacts.circles.all") : chip.circle ? circleName(tr, chip.circle) : tr("contacts.circles.none"));
 
     const shown = $derived.by(() => {
@@ -104,10 +116,16 @@
     const open = (row) => selectedRowIds.set([row.id]);
 </script>
 
+{#if contacts.length >= SEARCH_FROM}
+    <div class="search">
+        <Search size="lg" labelText={$_("contacts.searchLabel")} placeholder={$_("contacts.search")} closeButtonLabelText={$_("contacts.clearSearch")} bind:value={query} />
+    </div>
+{/if}
 {#if chips.length > 0}
-    <!-- the circles: a group of radio buttons; the row scrolls sideways when it is wider than the list -->
+    <!-- the circles: a group of radio buttons, right above what they filter; the row scrolls
+         sideways when it is wider than the list -->
     <div class="circles">
-        <div class="chips" role="radiogroup" aria-label={$_("contacts.circles.label")} data-testid="circle-chips">
+        <div class="chips" role="radiogroup" aria-label={$_("contacts.circles.label")} data-testid="circle-chips" bind:this={chipRow}>
             {#each chips as chip, index (chip.id)}
                 <button type="button" role="radio" id="circle-chip-{chip.id || 'none'}" class="chip" class:chosen={chip.id === chosenNow}
                         aria-checked={chip.id === chosenNow} tabindex={chip.id === chosenNow ? 0 : -1}
@@ -118,9 +136,6 @@
             <a class="edit" href="#/settings/circles">{$_("contacts.circles.edit")}</a>
         </div>
     </div>
-{/if}
-{#if contacts.length >= SEARCH_FROM}
-    <Search size="lg" labelText={$_("contacts.searchLabel")} placeholder={$_("contacts.search")} closeButtonLabelText={$_("contacts.clearSearch")} bind:value={query} />
 {/if}
 {#if contacts.length === 0}
     <p class="empty" data-testid="contacts-empty">{$_("contacts.empty")}</p>
@@ -156,7 +171,6 @@
         margin: 0;
         padding: 0;
         list-style: none;
-        border-top: 1px solid var(--cds-border-subtle-01, #6f6f6f);
     }
     .contact {
         display: flex;
@@ -218,22 +232,37 @@
         color: var(--cds-text-secondary, #c6c6c6);
         margin-bottom: 1rem;
     }
-    :global(.bx--search) {
-        margin-bottom: 1rem;
+    /* the search: the page gives every input a margin below (routes/+page.svelte), which
+       would push Carbon's magnifier off the middle of the field */
+    .search {
+        margin-bottom: 0.75rem;
     }
-    /* the chips: one row, scrolling sideways when it is wider than the list, its edge faded */
+    .search :global(input) {
+        margin-bottom: 0;
+    }
+    /* the chips: one row, scrolling sideways when it is wider than the list, its end faded;
+       room after the last chip, so that it can leave the fade */
     .circles {
-        margin: 0 -0.25rem 1rem;
+        margin: 0 -0.25rem 0.5rem;
     }
     .chips {
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        padding: 0.25rem;
+        padding: 0.25rem 2rem 0.25rem 0.25rem;
         overflow-x: auto;
         scroll-snap-type: x proximity;
         scrollbar-width: thin;
         mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    }
+    /* a finger scrolls the row itself: no bar under it. A mouse keeps the bar to drag */
+    @media (hover: none) {
+        .chips {
+            scrollbar-width: none;
+        }
+        .chips::-webkit-scrollbar {
+            display: none;
+        }
     }
     .chip {
         flex: none;

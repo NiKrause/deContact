@@ -28,7 +28,7 @@
     import { activeBusinessCardChanged, activeBusinessCardOf } from "#lib/card/active-business-card.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import { formatsOf, renderBusinessCard, viewOf } from "#lib/card-template/builtins.js";
-    import { canvasMeasure } from "#lib/card-template/render.js";
+    import { canvasMeasure, lessMotion } from "#lib/card-template/render.js";
     import { fullNameOf } from "#lib/card-template/fields.js";
     import { entriesOf } from "#lib/card/entries.js";
     import { templateOf } from "#lib/card/template.js";
@@ -94,7 +94,7 @@
     const rendered = $derived.by(() => {
         void fontsAdded;
         if (!shownCard) return undefined;
-        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, measure });
+        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, measure, still: lessMotion() });
     });
     const shownName = $derived(shownCard ? fullNameOf(entriesOf(shownCard)) : "");
 

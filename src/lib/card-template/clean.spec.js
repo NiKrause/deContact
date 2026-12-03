@@ -54,6 +54,15 @@ describe('a template, cleaned', () => {
         expect(out).toContain('<rect width="1"/>')
     })
 
+    it('lets a template move by CSS alone: keyframes in its style stay, animation elements go', () => {
+        const out = cleaned('<style>@keyframes turn{to{transform:rotate(360deg)}} .wheel{animation:turn 16s linear infinite}</style><g class="wheel"><rect width="1"/></g><circle r="1"><animate attributeName="r" values="1;9;1" dur="1s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="rotate" to="360"/></circle>')
+        expect(out).toContain('@keyframes turn{to{transform:rotate(360deg)}}')
+        expect(out).toContain('<g class="wheel">')
+        expect(out).not.toMatch(/<animate|attributeName/)
+        // and CSS still loads nothing: a keyframe cannot reach outside either
+        expect(cleaned('<style>@keyframes x{to{fill:url(https://evil.example/a.svg#b)}}</style>')).not.toContain('evil')
+    })
+
     it('drops every reference to anywhere but the template itself', () => {
         const out = cleaned('<image href="https://tracker.example/pixel.png" width="1"/><image xlink:href="file:///etc/passwd"/><use href="https://evil.example/sprite.svg#x"/><use href="#logo"/><rect fill="url(https://evil.example/p.svg#x)" stroke="url(#ok)" filter="url( \'//evil.example\' )"/><image href="data:image/svg+xml;base64,PHN2Zy8+"/>')
         expect(out).not.toMatch(/tracker|passwd|evil|svg\+xml/)

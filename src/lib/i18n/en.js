@@ -408,7 +408,9 @@ export default {
 			templates: {
 				classic: 'Classic',
 				bold: 'Bold',
-				minimal: 'Minimal'
+				minimal: 'Minimal',
+				// two sides and a melody (card-template/builtins.js EXTRAS)
+				'christmas-pyramid': 'Christmas pyramid (two sides, melody)'
 			},
 			own: 'Your own design',
 			// a design of one's own (card-template/import.js)
@@ -950,7 +952,16 @@ export default {
 		yourCardFor: 'Your card for {name}',
 		yourCard: 'Your card',
 		// under the card, with the way on (CardViewer.svelte cta)
-		tapForMore: 'Tap the card for more'
+		tapForMore: 'Tap the card for more',
+		// a card with two sides and a melody (card-template/builtins.js EXTRAS)
+		openMine: 'Show your business card on the whole screen',
+		cover: 'Cover of the business card',
+		coverOf: "Cover of {name}'s business card",
+		turnToCard: 'Turn the card over: the business card',
+		turnToCover: 'Turn the card over: the cover',
+		tapToTurn: 'Tap the card to turn it over',
+		playMelody: 'Play the melody',
+		stopMelody: 'Stop the melody'
 	},
 	// installing the app (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

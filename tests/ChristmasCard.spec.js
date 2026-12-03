@@ -1,0 +1,155 @@
+import { test, expect, keepCardViewer } from './helpers/policy.js';
+import { editMyCard, newPerson, showBusinessCard, showProfile } from './helpers/passkeys.js';
+import { invitationLink, openLink } from './helpers/onboarding.js';
+
+// A business card with two sides and a melody (docs/business-card-templates.md, "Two sides
+// and a melody"): the design "Christmas pyramid".
+// 1. Alice chooses it. Her card moves on My card; a tap shows it on the whole screen, the
+//    cover with the greeting first. A tap turns it over to the card with her details, a tap
+//    there brings the sheet. The button with the arrows turns it back; the one with the note
+//    plays the melody and stops it.
+// 2. Where the system asks for less motion, her card stands still.
+// 3. Bob opens her invitation link: the cover first, and under it how to turn it over.
+
+const people = { alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Seiffen' } };
+const PHONE = { width: 412, height: 915 };
+
+/** the SVG an image shows */
+const svgOf = (image) => image.evaluate((element) => decodeURIComponent(element.getAttribute('src') ?? ''));
+/** whether the side of the viewer faces the reader: turned less than a quarter */
+const facing = (image) =>
+	image.evaluate((element) => {
+		const sides = element.closest('.sides');
+		const turned = new DOMMatrixReadOnly(getComputedStyle(sides).transform).m11 < 0;
+		return element.classList.contains('back') ? turned : !turned;
+	});
+
+test('a Christmas card: the cover first, turned over to the card, with a melody', async ({ browser }) => {
+	test.setTimeout(600000);
+	const alice = await newPerson(browser, people.alice);
+	let bob;
+	try {
+		const { page } = alice;
+		const desktop = page.viewportSize();
+		await test.step('Alice chooses the design: her card moves on My card', async () => {
+			// upright, as a phone is held
+			await page.setViewportSize(PHONE);
+			await editMyCard(page);
+			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+			await page.getByTestId('card-design').getByText('Christmas pyramid (two sides, melody)', { exact: true }).click();
+			// the small previews of the form stand still
+			expect(await svgOf(page.getByTestId('card-design-christmas-pyramid'))).toContain('animation:none!important');
+			await page.getByRole('button', { name: 'Update' }).click();
+			const mine = page.getByTestId('my-business-card');
+			await expect(mine).toBeVisible();
+			const svg = await svgOf(mine);
+			expect(svg).toContain('@keyframes turn');
+			expect(svg).not.toContain('animation:none');
+			expect(svg).toContain('Alice Wolkenfabrik');
+			// it does move: two looks at it differ
+			const first = await mine.screenshot();
+			await page.waitForTimeout(700);
+			expect((await mine.screenshot()).equals(first)).toBe(false);
+		});
+
+		const viewer = page.getByTestId('my-card-viewer');
+		const stage = viewer.locator('.stage');
+		const cover = viewer.getByTestId('my-card-viewer-cover');
+		const card = viewer.getByTestId('my-card-viewer-image');
+		await test.step('a tap: the whole screen, the cover with the greeting first', async () => {
+			await page.getByTestId('my-business-card-open').click();
+			await expect(viewer).toBeVisible();
+			await expect(stage).toHaveAttribute('data-side', 'cover');
+			await expect(cover).toHaveAttribute('alt', "Cover of Alice Wolkenfabrik's business card");
+			const svg = await svgOf(cover);
+			expect(svg).toContain('Frohe Weihnachten');
+			expect(svg).toContain('Alice Wolkenfabrik');
+			expect(svg).toContain('Wolkenfabrik GmbH');
+			await expect.poll(() => facing(cover)).toBe(true);
+			// the view is in place once it faded in
+			await expect.poll(() => viewer.evaluate((element) => element.getAnimations().length)).toBe(0);
+			// both sides have the place of one card
+			const [front, back] = [await cover.boundingBox(), await card.boundingBox()];
+			expect(Math.round(front.width)).toBe(Math.round(back.width));
+			expect(front.height).toBeGreaterThan(front.width);
+			expect(front.height).toBeLessThanOrEqual(PHONE.height);
+			await page.screenshot({ path: test.info().outputPath('cover.png') });
+		});
+
+		await test.step('a tap turns it over to the card; a tap there brings the sheet', async () => {
+			const sheet = viewer.getByTestId('my-card-viewer-sheet');
+			await viewer.getByTestId('my-card-viewer-card').click();
+			await expect(stage).toHaveAttribute('data-side', 'card');
+			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
+			await expect.poll(() => facing(card)).toBe(true);
+			await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
+			await page.screenshot({ path: test.info().outputPath('card.png') });
+			await viewer.getByTestId('my-card-viewer-card').click();
+			await expect(sheet).toHaveAttribute('aria-hidden', 'false');
+			await expect(stage).toHaveAttribute('data-side', 'card');
+			await viewer.getByTestId('my-card-viewer-card').click();
+			await expect(sheet).toHaveAttribute('aria-hidden', 'true');
+		});
+
+		await test.step('the button with the arrows turns it back', async () => {
+			await viewer.getByRole('button', { name: 'Turn the card over: the cover' }).click();
+			await expect(stage).toHaveAttribute('data-side', 'cover');
+			await expect.poll(() => facing(cover)).toBe(true);
+			await expect(viewer.getByRole('button', { name: 'Turn the card over: the business card' }).first()).toBeVisible();
+			await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
+			await page.screenshot({ path: test.info().outputPath('cover-again.png') });
+		});
+
+		await test.step('the button with the note plays the melody, and stops it', async () => {
+			const melody = viewer.getByTestId('my-card-viewer-melody');
+			await expect(melody).toHaveAccessibleName('Play the melody');
+			await expect(melody).toHaveAttribute('aria-pressed', 'false');
+			await melody.click();
+			await expect(melody).toHaveAttribute('aria-pressed', 'true');
+			await expect(melody).toHaveAccessibleName('Stop the melody');
+			await melody.click();
+			await expect(melody).toHaveAttribute('aria-pressed', 'false');
+			// Escape closes the view (the mouse of this test would rest on the header under its close button)
+			await page.keyboard.press('Escape');
+			await expect(viewer).toHaveCount(0);
+		});
+
+		await test.step('with "reduce motion" her card stands still, and one side fades into the other', async () => {
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			// the card is drawn again when it comes back to the screen
+			await showProfile(page);
+			await showBusinessCard(page);
+			const mine = page.getByTestId('my-business-card');
+			await expect(mine).toBeVisible();
+			expect(await svgOf(mine)).toContain('animation:none!important');
+			await page.getByTestId('my-business-card-open').click();
+			expect(await svgOf(cover)).toContain('animation:none!important');
+			await viewer.getByTestId('my-card-viewer-card').click();
+			await expect(stage).toHaveAttribute('data-side', 'card');
+			await expect(card).toHaveCSS('opacity', '1');
+			await expect(cover).toHaveCSS('opacity', '0');
+			expect(await viewer.locator('.sides').evaluate((element) => getComputedStyle(element).transform)).toBe('none');
+			await page.keyboard.press('Escape');
+			await expect(viewer).toHaveCount(0);
+			await page.emulateMedia({ reducedMotion: 'no-preference' });
+		});
+
+		await test.step('Bob opens her link: the cover first, and how to turn it over', async () => {
+			await page.setViewportSize(desktop);
+			bob = await openLink(browser, await invitationLink(page), { context: { hasTouch: true, isMobile: true, viewport: PHONE } });
+			await keepCardViewer(bob.page);
+			const his = bob.page.getByTestId('card-viewer');
+			await expect(his).toBeVisible({ timeout: 120000 });
+			await expect(his.locator('.stage')).toHaveAttribute('data-side', 'cover');
+			expect(await svgOf(his.getByTestId('card-viewer-cover'))).toContain('Frohe Weihnachten');
+			await expect(his.getByTestId('card-viewer-cta')).toContainText('Tap the card to turn it over');
+			await his.getByTestId('card-viewer-card').click();
+			await expect(his.locator('.stage')).toHaveAttribute('data-side', 'card');
+			await expect(his.getByTestId('card-viewer-cta')).toContainText('Tap the card for more');
+			await expect(his.getByTestId('card-viewer-image')).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
+		});
+	} finally {
+		await alice.close();
+		await bob?.close();
+	}
+});

@@ -6,11 +6,20 @@
  *
  * The fonts are the system's (`system-ui` and its relatives): an SVG shown as an image loads
  * no font of the page. Fonts of their own come with phase 5.
+ *
+ * A template may have more than its card (EXTRAS): a cover, the other side of the card, which
+ * the whole screen shows first and turns over (CardViewer.svelte), and a melody, which a music
+ * box plays when asked (music-box.js). Both belong to the app's own templates only: a card
+ * names the template by its id, and an app that does not know the id shows its default,
+ * without a cover and without a melody.
  */
 import classic from './builtin/classic.svg?raw'
 import boldLandscape from './builtin/bold-landscape.svg?raw'
 import boldPortrait from './builtin/bold-portrait.svg?raw'
 import minimal from './builtin/minimal.svg?raw'
+import christmasPyramid from './builtin/christmas-pyramid.svg?raw'
+import christmasPyramidCover from './builtin/christmas-pyramid-cover.svg?raw'
+import { O_DU_FROEHLICHE } from './builtin/melodies.js'
 import { templateOf } from '../card/template.js'
 import { renderCard, variantFor } from './render.js'
 
@@ -18,7 +27,18 @@ import { renderCard, variantFor } from './render.js'
 export const BUILTINS = Object.freeze({
     classic: Object.freeze([classic]),
     bold: Object.freeze([boldLandscape, boldPortrait]),
-    minimal: Object.freeze([minimal])
+    minimal: Object.freeze([minimal]),
+    'christmas-pyramid': Object.freeze([christmasPyramid])
+})
+
+/**
+ * What a template has beside its card: `cover`, the variants of its other side, in the
+ * formats of the card's; `melody` (music-box.js).
+ *
+ * @type {Readonly<Record<string, { cover?: readonly string[], melody?: import('./music-box.js').Melody }>>}
+ */
+export const EXTRAS = Object.freeze({
+    'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE })
 })
 
 /** the template of a card without one */
@@ -51,13 +71,45 @@ export function builtinOf(template) {
     return checked && Object.hasOwn(BUILTINS, checked.builtin) ? checked.builtin : DEFAULT_TEMPLATE
 }
 
+/** what the card's template has beside its card (EXTRAS); nothing for a template of the owner's own */
+function extrasOf(template) {
+    const checked = templateOf(template)
+    if (!checked || 'variants' in checked || !Object.hasOwn(EXTRAS, checked.builtin)) return {}
+    return EXTRAS[checked.builtin]
+}
+
+/** the variants of the cover of a card's template, the side shown first; undefined without one */
+export const coverOf = (template) => extrasOf(template).cover
+
+/** the melody of a card's template; undefined without one */
+export const melodyOf = (template) => extrasOf(template).melody
+
+/**
+ * The cover of a card's template, filled with the card like the card's own side
+ * (renderBusinessCard); undefined when the template has none, or it cannot be rendered.
+ *
+ * @param {any} card
+ * @param {{ orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure, still?: boolean }} [options]
+ */
+export function renderCover(card, options = {}) {
+    const cover = coverOf(card?.template)
+    if (!cover) return undefined
+    try {
+        return renderCard(cover, card ?? {}, { ...options, fonts: templateOf(card?.template)?.fonts ?? [], primaryFont: true })
+    } catch (error) {
+        console.log('could not render the cover of the business card:', error?.message)
+        return undefined
+    }
+}
+
 /**
  * A card rendered with its template (render.js renderCard), or with the default one when
  * its own cannot be rendered (from a newer app, broken): a card always shows.
  *
  * @param {any} card
- * @param {{ variants?: readonly string[], orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure }} [options]
- *   variants: a template other than the card's (the form's preview of a design)
+ * @param {{ variants?: readonly string[], orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure, still?: boolean }} [options]
+ *   variants: a template other than the card's (the form's preview of a design);
+ *   still: nothing moves (render.js withoutMotion)
  */
 export function renderBusinessCard(card, { variants, ...options } = {}) {
     const template = templateOf(card?.template)

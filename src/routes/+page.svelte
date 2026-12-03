@@ -109,9 +109,11 @@
                  desktop: the list on the left and the contact's page beside it (#110) -->
             <div class="contacts" class:open={contactOpen} data-testid="contacts">
                 <div class="list-pane" data-testid="contacts-list-pane">
-                    <div class="place-head">
+                    <!-- the heading and "Add contact" on one line: where the pane is narrow, the
+                         button is its icon alone, until there is a first contact with its words -->
+                    <div class="place-head contacts-head" class:wordy={contactCount === 0}>
                         <h2>{$_("nav.contacts")}</h2>
-                        <Button kind="tertiary" size="sm" icon={UserFollow} on:click={newContact}>{$_("contacts.add")}</Button>
+                        <Button kind="tertiary" size="sm" icon={UserFollow} class="add-contact" title={$_("contacts.add")} on:click={newContact}><span class="label">{$_("contacts.add")}</span></Button>
                     </div>
                     <ContactList bind:count={contactCount} />
                 </div>
@@ -247,6 +249,36 @@
     }
     :global(.place-head .bx--btn) {
         margin-bottom: 0;
+    }
+    /* Contacts: the pane's width decides, not the screen's: the list is as narrow beside a
+       contact's page on a desktop as on a phone */
+    .contacts-head {
+        container-type: inline-size;
+        margin-bottom: 1rem;
+    }
+    @container (max-width: 28rem) {
+        /* the icon alone, a square a thumb finds (44 px); its name stays for a screen reader */
+        .contacts-head:not(.wordy) :global(.add-contact) {
+            flex: none;
+            justify-content: center;
+            width: 2.75rem;
+            height: 2.75rem;
+            min-height: 2.75rem;
+            padding: 0;
+        }
+        .contacts-head:not(.wordy) :global(.add-contact .bx--btn__icon) {
+            position: static;
+            width: 1.25rem;
+            height: 1.25rem;
+        }
+        .contacts-head:not(.wordy) :global(.add-contact .label) {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
     }
     /* a phone and the open Fold: one column, a 16 px gutter, room for the navigation below */
     @media (max-width: 65.98rem) {
