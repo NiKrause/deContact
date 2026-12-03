@@ -42,6 +42,7 @@ export const SPEC_AREAS = {
 	'ContactPhoto.spec.js': ['card', 'exchange'],
 	'ContactRequestSecurity.spec.js': ['exchange', 'identity'],
 	'Csp.spec.js': ['shell'],
+	'DesignSet.spec.js': ['card', 'exchange', 'network'],
 	'Encryption.spec.js': ['exchange'],
 	'ExchangeDone.spec.js': ['exchange'],
 	'InstallOnIphone.spec.js': ['identity', 'shell'],

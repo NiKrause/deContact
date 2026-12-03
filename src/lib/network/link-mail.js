@@ -14,13 +14,19 @@
  * - `reply`, from the inviter, sealed to that invitee: her request back, with her invitation
  *   into her book, for when his app is next open.
  *
+ * A fourth kind has a link of its own, with nothing of an invitation in it (#215):
+ *
+ * - `design`, from whoever made a set of business card designs for somebody, sealed to the
+ *   link: one design of the set (card/design-set.js), a mail for each. Whoever has the link
+ *   reads them. A design carries no personal data.
+ *
  * Pure functions (link-mail.spec.js); p2p-operations.js writes and reads the mailbox.
  */
 import { base64url } from 'multiformats/bases/base64'
 import { publicKeyFromDid } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeyOfDid, encryptionKeysFromSeed, isSeal, openJson, sealJson } from '../encryption/sealing.js'
 
-export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply'])
+export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design'])
 /** the largest mail, sealed: a card with a photo and a request */
 export const MAX_MAIL_LENGTH = 400 * 1024
 const KEY_BYTES = 16
@@ -180,4 +186,37 @@ export async function openReply(mail, { me, keys, inviter, token }) {
     if (opened.body.token !== token) return { ok: false, reason: 'for another link' }
     if (typeof opened.body.request !== 'string') return { ok: false, reason: 'no request' }
     return { ok: true, request: opened.body.request, at: opened.at }
+}
+
+export class MailTooLarge extends Error {
+    constructor() {
+        super('too large for a mail')
+        this.name = 'MailTooLarge'
+    }
+}
+
+/**
+ * One design of a set, sealed to the set's link (#215). Throws MailTooLarge when the design,
+ * with its fonts, is more than a mail holds.
+ *
+ * @param {{ did: string, sign: (bytes: Uint8Array) => Promise<Uint8Array> }} signer the maker
+ * @param {string} linkKey the key of the set's link
+ * @param {object} part what card/design-set.js setPart gives
+ */
+export async function sealDesign(signer, linkKey, part, options) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    const mail = await sealMail(signer, { kind: 'design', to, key: keys.publicKey, body: part }, options)
+    if (mail.sealed.ct.length > MAX_MAIL_LENGTH) throw new MailTooLarge()
+    return mail
+}
+
+/**
+ * A design mail of a link, opened: who signed it and what it says. What it says is checked
+ * by card/design-set.js setOf.
+ *
+ * @returns {Promise<{ ok: true, sender: string, at: number, body: object } | { ok: false, reason: string }>}
+ */
+export async function openDesign(mail, linkKey) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    return openMail(mail, { kind: 'design', to, keys })
 }

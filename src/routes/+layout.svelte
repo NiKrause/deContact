@@ -35,6 +35,8 @@
     import { somethingToLose, wantsSignIn } from "#lib/identity/temporary.js"
     import Home from './+page.svelte'
     import OnBoarding from "#lib/components/OnBoarding.svelte";
+    import DesignSet from "#lib/components/DesignSet.svelte";
+    import { DESIGNS_PLACE, designKeyOf, waitingDesigns } from "#lib/card/design-link.js";
     import UpdateBanner from "#lib/components/UpdateBanner.svelte";
     import { _, language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
     import { followTheme } from "#lib/theme.js";
@@ -56,6 +58,10 @@
      */
     const temporary = get(hash) === '/onboarding' && !handedOver && !wantsSignIn(get(query)) && !keptHere()
     if (temporary) expectTemporary()
+
+    // a link to designs somebody made for us (#215): a new address book fills in its card
+    // first, and My business card then says that they wait
+    if (get(hash) === DESIGNS_PLACE) waitingDesigns.set(designKeyOf(get(query)))
 
     /** whether this browser keeps a vault; one it cannot read is the passkey screen's to explain */
     function keptHere() {
@@ -130,7 +136,8 @@
         '/contacts': Home,
         '/card': Home,
         '/settings': Home,
-        '/onboarding': OnBoarding
+        '/onboarding': OnBoarding,
+        [DESIGNS_PLACE]: DesignSet
     }
     const View = $derived(routes[$hash] ?? Home)
     /**

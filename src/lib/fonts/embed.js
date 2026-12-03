@@ -49,6 +49,43 @@ export async function templateWithFonts(template, codePoints, { find = fontById,
     return { ...template, fonts }
 }
 
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i)
+/**
+ * What a design's fonts are cut to when it is handed to somebody else (card/design-set.js):
+ * not the letters of our card, whose name is not theirs. Latin with its extensions, digits,
+ * punctuation and a few signs; then less, where a font is too large with all of that.
+ */
+export const SET_RANGES = Object.freeze([
+    // Basic Latin, Latin-1, Latin Extended-A and B, Latin Extended Additional, punctuation, currency, ™
+    [...range(0x20, 0x7e), ...range(0xa0, 0x24f), ...range(0x1e00, 0x1eff), ...range(0x2010, 0x2027), ...range(0x2030, 0x203a), ...range(0x20a0, 0x20bf), 0x2122],
+    // Basic Latin, Latin-1, Latin Extended-A, the dashes and quotes, the ellipsis, the euro
+    [...range(0x20, 0x7e), ...range(0xa0, 0x17f), ...range(0x2010, 0x2026), 0x20ac]
+])
+
+/**
+ * A design's fonts for a set: cut to the widest of SET_RANGES that fits the card's limit.
+ * Where none fits, or the whole font is not on this device, the cut our own card has goes
+ * along: letters it lacks show in the reader's system font.
+ *
+ * @param {any} template
+ * @returns {Promise<{ template: any, wide: boolean }>} wide: whether every font is cut to a range
+ */
+export async function templateForSet(template, options = {}) {
+    if (!Array.isArray(template?.fonts) || template.fonts.length === 0) return { template, wide: true }
+    const { find = fontById } = options
+    const here = await Promise.all(template.fonts.map((font) => (typeof font?.source === 'string' ? find(font.source).catch(() => undefined) : undefined)))
+    if (here.every(Boolean)) {
+        for (const codePoints of SET_RANGES) {
+            try {
+                return { template: await templateWithFonts(template, codePoints, options), wide: true }
+            } catch (error) {
+                if (!(error instanceof FontTooLarge)) throw error
+            }
+        }
+    }
+    return { template, wide: false }
+}
+
 /**
  * The card with every template's fonts cut for it: its own and each business card's.
  *

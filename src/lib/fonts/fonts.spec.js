@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fontKindOf, subsetFont } from './harfbuzz.js'
 import { codePointsOf } from './characters.js'
+import { SET_RANGES, templateForSet } from './embed.js'
 import { MAX_FONT_BYTES, fontsOf, templateOf } from '../card/template.js'
 import { renderBusinessCard } from '../card-template/builtins.js'
 
@@ -79,5 +80,45 @@ describe("a card's fonts", () => {
         expect(svg).toContain(`<style>@font-face{font-family:"Inter";src:url(${data}) format("opentype")}</style>`)
         expect(svg).toMatch(/<svg [^>]*font-family="&quot;Inter&quot;, system-ui/)
         expect(svg).toContain('Alice Wolkenfabrik')
+    })
+})
+
+describe("a design's fonts for somebody else (#215)", () => {
+    const source = 'a'.repeat(64)
+    const own = `data:font/otf;base64,${base64(subsetFont(harfbuzz, inter, codePointsOf(card)))}`
+    const template = { v: 1, variants: ['<svg/>'], fonts: [{ family: 'Inter', source, data: own }] }
+    const find = async (id) => (id === source ? { bytes: inter, kind: 'otf' } : undefined)
+    const cut = async (bytes, codePoints) => subsetFont(harfbuzz, bytes, codePoints)
+
+    it('are cut to Latin letters, digits and punctuation, not to the letters of our card', async () => {
+        const forSet = await templateForSet(template, { find, cut })
+        expect(forSet.wide).toBe(true)
+        const [font] = forSet.template.fonts
+        expect(font.family).toBe('Inter')
+        expect(font.data).not.toBe(own)
+        // more letters than our card has, still within what a card may carry
+        expect(font.data.length).toBeGreaterThan(own.length)
+        expect(fontsOf(forSet.template.fonts)).toHaveLength(1)
+        for (const letter of 'ÄßéŁő€…') expect(SET_RANGES[0]).toContain(letter.codePointAt(0))
+        expect(SET_RANGES[1].length).toBeLessThan(SET_RANGES[0].length)
+    })
+
+    it('fall back to less, and then to the cut of our own card, where a font is too large', async () => {
+        const tries = []
+        const heavy = async (bytes, codePoints) => {
+            tries.push(codePoints.length)
+            return codePoints.length === SET_RANGES[0].length ? new Uint8Array(MAX_FONT_BYTES + 1) : subsetFont(harfbuzz, bytes, codePoints)
+        }
+        const less = await templateForSet(template, { find, cut: heavy })
+        expect(tries).toEqual([SET_RANGES[0].length, SET_RANGES[1].length])
+        expect(less.wide).toBe(true)
+        const none = await templateForSet(template, { find, cut: async () => new Uint8Array(MAX_FONT_BYTES + 1) })
+        expect(none).toEqual({ template, wide: false })
+    })
+
+    it('stay as they are where the whole font is on another device, and a design without fonts needs none', async () => {
+        expect(await templateForSet(template, { find: async () => undefined, cut })).toEqual({ template, wide: false })
+        const plain = { v: 1, variants: ['<svg/>'] }
+        expect(await templateForSet(plain, { find, cut })).toEqual({ template: plain, wide: true })
     })
 })

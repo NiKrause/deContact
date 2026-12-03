@@ -12,11 +12,20 @@
      *
      * A tap on the business card shows it on the whole screen (CardViewer.svelte), as a
      * contact sees it: with its cover first and its melody, where its template has them.
+     *
+     * Designs (#215, card/design-set.js): with a design of our own on one of our business
+     * cards, "Share designs" hands them to somebody by a link (ShareDesigns.svelte). And where
+     * a link to designs was opened before there was a card to show them with, a line says that
+     * they wait.
      */
     import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
     import { makeMainBusinessCard } from "#lib/network/p2p-operations.js";
     import Camera from "carbon-icons-svelte/lib/Camera.svelte";
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
+    import ColorPalette from "carbon-icons-svelte/lib/ColorPalette.svelte";
+    import ShareDesigns from "./ShareDesigns.svelte";
+    import { designsOfCard } from "#lib/card/design-set.js";
+    import { designLink, waitingDesigns } from "#lib/card/design-link.js";
     import CardEntries from "./CardEntries.svelte";
     import ContactForm from "./ContactForm.svelte";
     import CardRecipients from "./CardRecipients.svelte";
@@ -45,6 +54,10 @@
     const sub = $derived([entries.title, entries.organization, entries.addresses[0]?.city].filter(Boolean).join(" · "));
     /** our other business cards (business-cards.js), by the names we gave them */
     const others = $derived(businessCardsOf(card).map((businessCard, i) => businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })));
+
+    /** whether a business card of ours has a design of our own: those can be handed to somebody */
+    const hasOwnDesigns = $derived(designsOfCard(card).length > 0);
+    let sharingDesigns = $state(false);
 
     /** our business card on the whole screen (CardViewer.svelte) */
     let viewing = $state(false);
@@ -103,6 +116,12 @@
     <Button kind="ghost" size="sm" on:click={cancelCardEdit}>{$_("common.cancel")}</Button>
 {:else}
     <article class="my-card" data-testid="my-card">
+        {#if $waitingDesigns}
+            <p class="waiting" role="status" data-testid="designs-waiting">
+                {$_("designs.waiting")}
+                <a href={designLink("", $waitingDesigns)}>{$_("designs.look")}</a>
+            </p>
+        {/if}
         <!-- the business card, or the photo, name and details: one of them (card-view.js) -->
         <div class="top">
             <p class="hint">{$_("card.asOthersSeeIt")}</p>
@@ -165,6 +184,9 @@
         {/if}
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
+            {#if hasOwnDesigns}
+                <Button kind="tertiary" icon={ColorPalette} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open">{$_("designs.share")}</Button>
+            {/if}
         </div>
     </article>
     <!-- who has this card without being in our contacts, and the way to stop sharing with them -->
@@ -172,6 +194,10 @@
     {#if cropping}
         <PhotoCrop file={cropping} onapply={usePhoto} oncancel={() => (cropping = undefined)} onproblem={photoFailed} />
     {/if}
+{/if}
+
+{#if card && hasOwnDesigns}
+    <ShareDesigns bind:open={sharingDesigns} {card} />
 {/if}
 
 {#if viewing && card}
@@ -202,6 +228,14 @@
         padding: 1rem;
         list-style: none;
         background: var(--cds-layer-01, #262626);
+    }
+    .waiting {
+        padding: 0.75rem 1rem;
+        background: var(--cds-layer-01, #262626);
+        border-left: 3px solid var(--cds-interactive-01, #0f62fe);
+    }
+    .waiting a {
+        margin-left: 0.5rem;
     }
     .later {
         display: inline-block;
@@ -326,6 +360,11 @@
     .name {
         font-size: 1.75rem;
         overflow-wrap: anywhere;
+    }
+    .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
     }
     .actions :global(.bx--btn) {
         margin: 0;
