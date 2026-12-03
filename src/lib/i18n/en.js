@@ -378,6 +378,9 @@ export default {
 		duplicateNameless: 'This contact is here twice.',
 		merge: 'Merge …',
 		invited: 'invited',
+		// when they changed their card (their clock) and when it reached this device (ContactPage.svelte)
+		changedAt: 'Changed on {time}',
+		arrivedAt: 'Arrived here on {time}',
 		canceled: 'request canceled',
 		itemRange: {
 			one: '{min}–{max} of {total} item',

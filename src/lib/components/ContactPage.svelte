@@ -30,10 +30,11 @@
     import { isPhoto } from "#lib/photo/photo.js";
     import { isWithheld } from "#lib/card/about.js";
     import { stopSharing } from "#lib/network/p2p-operations.js";
-    import { aboutContact, contactTab, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
+    import { aboutContact, cardArrivedAt, contactTab, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
+    import { updatedAtOf } from "#lib/card/updated.js";
     import { deleteContact } from "../../operations.js";
     import { notify } from "../../utils/utils.js";
-    import { _, t, language } from "#lib/i18n/index.js";
+    import { _, t, language, formatDateTime } from "#lib/i18n/index.js";
 
     /** the card as the book has it now: a change of theirs shows while the page is open */
     const card = $derived(($myAddressBook ?? []).find((row) => row.id === $selectedRowIds[0]) ?? $selectedAddr ?? {});
@@ -70,6 +71,14 @@
     /** their business card on the whole screen (CardViewer.svelte) */
     let viewing = $state(false);
 
+    /**
+     * When they changed their card (their clock, card/updated.js) and when it arrived on this
+     * device (ours, contacts/card-times.js); either may not be known: a card from an older app
+     * says no time, and the first look of this device learned the cards without their times.
+     */
+    const changedAt = $derived(placeholder ? undefined : updatedAtOf(card));
+    const arrivedAt = $derived(placeholder ? undefined : $cardArrivedAt.get(card.owner));
+
     /** a card to show: the two tabs; a placeholder has none, only the details */
     const hasCard = $derived(!placeholder && Boolean(name));
     const tab = $derived(hasCard ? $contactTab : "details");
@@ -84,6 +93,15 @@
         document.getElementById(`contact-tab-${next}`)?.focus();
     }
 </script>
+
+{#snippet times()}
+    {#if changedAt !== undefined || arrivedAt !== undefined}
+        <p class="times" data-testid="contact-times">
+            {#if changedAt !== undefined}<span data-testid="contact-changed">{$_("contacts.changedAt", { time: formatDateTime(changedAt) })}</span>{/if}
+            {#if arrivedAt !== undefined}<span data-testid="contact-arrived">{$_("contacts.arrivedAt", { time: formatDateTime(arrivedAt) })}</span>{/if}
+        </p>
+    {/if}
+{/snippet}
 
 <article class="contact-page" data-testid="contact-page">
     {#if hasCard}
@@ -103,6 +121,7 @@
                 <BusinessCard {card} testid="contact-business-card-image" />
             </button>
             <p class="hint">{$_("contacts.tabs.cardHint")}</p>
+            {@render times()}
         </div>
     {:else}
     <div class="panel" role={hasCard ? "tabpanel" : undefined} id="contact-panel-details" aria-labelledby={hasCard ? "contact-tab-details" : undefined}>
@@ -117,6 +136,7 @@
             {#if sub}<p class="sub" data-testid="contact-sub">{sub}</p>{/if}
         </div>
     </header>
+    {@render times()}
 
     {#if duplicates.length > 0}
         <div class="duplicate" data-testid="contact-duplicate">
@@ -285,6 +305,14 @@
     }
     .sub {
         color: var(--cds-text-secondary, #c6c6c6);
+    }
+    /* when the card was changed and when it arrived here: small, one after the other */
+    .times {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+        color: var(--cds-text-secondary, #c6c6c6);
+        font-size: 0.75rem;
     }
     dl {
         display: grid;

@@ -355,6 +355,9 @@ export default {
 		duplicateNameless: 'Diesen Kontakt gibt es zweimal.',
 		merge: 'Zusammenführen …',
 		invited: 'eingeladen',
+		// wann sie ihre Karte geändert haben (ihre Uhr) und wann sie auf diesem Gerät ankam (ContactPage.svelte)
+		changedAt: 'Geändert am {time}',
+		arrivedAt: 'Hier angekommen am {time}',
 		canceled: 'Anfrage abgelehnt',
 		itemRange: {
 			one: '{min}–{max} von {total} Eintrag',

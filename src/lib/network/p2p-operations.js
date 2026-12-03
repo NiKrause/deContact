@@ -18,6 +18,7 @@ import {
     orbitdb,
     myAddressBook,
     aboutContact,
+    cardArrivedAt,
     cardRecipients,
     circles,
     dbMyAddressBook,
@@ -60,6 +61,8 @@ import {
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
 import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
+import { createCardTimes } from "#lib/contacts/card-times.js";
+import { stamped } from "#lib/card/updated.js";
 import { liftRevocation, removedUs, revoke, revokedDids, withoutRevoked } from "./revocations.js";
 import { copiesToForget, deleteCopy, localBooks } from "./removed-books.js";
 import { catchUp, relayHolding } from "./relay-heads.js";
@@ -1204,6 +1207,14 @@ function showGiven() {
         toldElsewhere: (did) => told.has(did) || linkOutcomes.expects(did)
     })
     for (const { did } of arrived) console.log(`the card of ${did} arrived in our book`)
+    // when each contact's card arrived here, or last changed here, for their page (card-times.js)
+    cardArrivedAt.set(cardTimes().look(_myAddressBook ?? [], { me: _orbitdb?.identity?.id }))
+}
+
+let _cardTimes
+function cardTimes() {
+    _cardTimes ??= createCardTimes(deviceStorage)
+    return _cardTimes
 }
 
 /** what we have of each link we opened, and what we still need (exchanges.js) */
@@ -1461,8 +1472,10 @@ export async function writeMyAddressIntoRequesterDB(requesterDB, invitation, { w
  * already keep our card in.
  */
 export async function saveOwnCard(card) {
-    // with this device in it, so that contacts reach it (devices.js)
-    const withThisDevice = withDevice(card, _libp2p?.peerId?.toString()) ?? card
+    // with the time of this change (card/updated.js), and with this device in it, so that
+    // contacts reach it (devices.js)
+    const changed = stamped(card, ownCard())
+    const withThisDevice = withDevice(changed, _libp2p?.peerId?.toString()) ?? changed
     await _dbMyAddressBook.put(withThisDevice)
     await getAddressRecords()
     // over the network, in the background: the card is saved once our own book has it, and

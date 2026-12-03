@@ -5,6 +5,7 @@ import { entriesOf } from "#lib/card/entries.js";
 import { cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
 import { FontTooLarge, cardWithFonts } from "#lib/fonts/embed.js";
 import { ownCardOf } from "#lib/card/own.js";
+import { stamped } from '#lib/card/updated.js'
 import {
     myAddressBook,
     selectedAddr,
@@ -147,10 +148,12 @@ export async function addContact() {
  * @returns {Promise<void>}
  */
 export async function updateContact() {
-    const card = await cardToSave()
-    if (!card) return
+    const typed = await cardToSave()
+    if (!typed) return
+    typed.owner = _orbitdb?.identity?.id
+    // our own card says when it was last changed (card/updated.js); one we keep by hand does not
+    const card = typed.own ? stamped(typed, _myAddressBook.find((el) => el._id === typed._id)) : typed
     const newAddrBook = _myAddressBook.filter( el => el._id !== card._id )
-    card.owner = _orbitdb?.identity?.id
     await _dbMyAddressBook.put(card)
     newAddrBook.push(card)
     myAddressBook.set(newAddrBook)

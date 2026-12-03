@@ -36,6 +36,8 @@ export const peerList = writable([])
 export const myAddressBook = writable()
 /** what we keep about our contacts for ourselves (#109, lib/card/about.js): their DID → our document */
 export const aboutContact = writable(new Map())
+/** when each contact's card arrived on this device, or last changed here: DID → milliseconds (contacts/card-times.js) */
+export const cardArrivedAt = writable(new Map())
 /** whether a relay holds our address book and vault record: what an app installed on an iPhone starts from (#181) */
 export const onRelay = writable(false)
 /** who has our card without being in our contacts (lib/card/recipients.js): `{ did, name }` each */
