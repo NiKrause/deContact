@@ -30,7 +30,7 @@
     // the dialog's own choices, starting from what it was given
     // svelte-ignore state_referenced_locally
     let circle = $state(chosen)
-    // the link opened again by the same person, or somebody else with the link (#163): only the first is merged unless we say so
+    // the link opened again by the same person, or, under another name, somebody else with the link (#163): not merged unless we say so
     // svelte-ignore state_referenced_locally
     const samePerson = likelyCameBefore(earlier?.name, data.from)
     let merge = $state(samePerson)

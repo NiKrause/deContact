@@ -37,16 +37,18 @@ export function samePerson(a, b) {
 
 /**
  * A link of ours came back from a second DID. Whether that is likely the person who used it
- * first, in another browser or tab: the first sent no card, or both carry the same name.
- * A link may be used by several people (#163): somebody else is not merged unless we say so.
+ * first, in another browser or tab: unless both carry a name, and the names differ. A request
+ * that comes as the link opens carries no name yet, and the first DID may have sent no card;
+ * then it is taken for the same person, as before. A link may be used by several people
+ * (#163): somebody under another name is not merged unless we say so.
  *
  * @param {string | undefined} earlierName the name on the card of the DID that came first
  * @param {{ firstName?: string, lastName?: string } | undefined} from the name the new request carries
  */
 export function likelyCameBefore(earlierName, from) {
     const earlier = normal(earlierName)
-    if (!earlier) return true
-    return earlier === normal([from?.firstName, from?.lastName].filter((part) => typeof part === 'string' && part.trim()).join(' '))
+    const name = normal([from?.firstName, from?.lastName].filter((part) => typeof part === 'string' && part.trim()).join(' '))
+    return !earlier || !name || earlier === name
 }
 
 /**

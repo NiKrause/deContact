@@ -23,15 +23,17 @@ describe('samePerson', () => {
 });
 
 describe('likelyCameBefore: a link of ours that comes back from a second DID', () => {
-	it('is the same person when the first sent no card, or both carry the same name', () => {
+	it('is the same person when both carry the same name, or one of them carries none', () => {
 		expect(likelyCameBefore(undefined, { firstName: 'Bob', lastName: 'Stromwerk' })).toBe(true);
 		expect(likelyCameBefore('', undefined)).toBe(true);
 		expect(likelyCameBefore('Bob Stromwerk', { firstName: ' bob', lastName: 'STROMWERK ' })).toBe(true);
+		// a request sent as the link opens, before its sender typed a name
+		expect(likelyCameBefore('Bob Stromwerk', {})).toBe(true);
+		expect(likelyCameBefore('Bob Stromwerk', undefined)).toBe(true);
 	});
-	it('is somebody else with the link when the names differ, or the request carries none', () => {
+	it('is somebody else with the link when both carry a name and the names differ', () => {
 		expect(likelyCameBefore('Bob Stromwerk', { firstName: 'Carol', lastName: 'Beispiel' })).toBe(false);
-		expect(likelyCameBefore('Bob Stromwerk', {})).toBe(false);
-		expect(likelyCameBefore('Bob Stromwerk', undefined)).toBe(false);
+		expect(likelyCameBefore('Bob Stromwerk', { firstName: 'Bob' })).toBe(false);
 	});
 });
 
