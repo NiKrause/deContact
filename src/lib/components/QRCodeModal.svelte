@@ -101,15 +101,18 @@
             .catch((error) => console.log("could not create an invitation link:", error?.message))
     }
     /**
-     * The code did its job (link-outcomes.js): whoever scanned this very code has our card
-     * ('given'); with "Let them ask first", a request is in the request dialog, which takes
-     * over ('asked'). The dialog closes, and the focus goes back to "Show my code", where the
-     * request dialog returns it too. Any other token leaves it open: one shown before a new one
-     * was issued, or a link somebody else used already (that request is asked for).
+     * The code did its job (link-outcomes.js): our app took this very code from whoever
+     * scanned it ('taken'), and our card is on its way to them; with "Let them ask first", a
+     * request is in the request dialog, which takes over ('asked'). The dialog closes, and the
+     * focus goes back to "Show my code", where the request dialog returns it too. It does not
+     * wait until our card is in their book ('given'): that can take a minute on a slow
+     * network, and their card can be in ours before. Any other token leaves it open: one
+     * shown before a new one was issued, or a link somebody else used already (that request
+     * is asked for).
      */
     onMount(() => onLinkOutcome((event) => {
         if (!qrCodeOpen) return
-        const ours = event.kind === 'given' ? shareNow && event.token === onBoardingToken
+        const ours = event.kind === 'taken' ? shareNow && event.token === onBoardingToken
             : event.kind === 'asked' ? !shareNow && event.token === undefined
             : false
         if (!ours) return
