@@ -29,7 +29,7 @@
         orbitdb,
         contactOrder
     } from "../stores.js";
-    import { closeContact, loadContact, newContact, showMyCard } from "../operations.js";
+    import { backToMyCard, closeContact, leaveMyCard, loadContact, newContact } from "../operations.js";
     import { untrack } from "svelte";
     import { fly } from "svelte/transition";
     import { neighbourOf, swipeOf } from "#lib/contacts/browse.js";
@@ -47,9 +47,9 @@
     // My card shows our own card, or before its first save the empty form for it; only when
     // the place turns to it, so the book changing under an open form leaves it alone
     $effect(() => {
-        if (place === "card") untrack(showMyCard)
-        // leaving My card closes its form; changes not saved are dropped
-        else untrack(() => editingCard.set(false))
+        if (place === "card") untrack(backToMyCard)
+        // leaving My card closes its form; changes not saved wait for it to come back
+        else untrack(leaveMyCard)
     })
     /** a contact picked from the list, or one being added by hand: the form instead of the list */
     const contactOpen = $derived($selectedRowIds.length > 0 || $addingContact);
@@ -135,7 +135,7 @@
                 </div>
             </div>
         {:else if place === "card"}
-            <div class="place-head"><h2>{$_("nav.card")}</h2></div>
+            <div class="place-head"><h2 data-testid="card-heading">{$_($editingCard ? "card.editing" : "nav.card")}</h2></div>
             <MyCard />
         {:else}
             <!-- a list of sections, each at its own address (#/settings/circles): on a phone the

@@ -16,7 +16,7 @@
     import { keepInstallPrompt } from "#lib/pwa/install.js";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
-    import { qrCodeOpen, qrCodeData, helia, orbitdb, myAddressBook } from "../stores.js";
+    import { qrCodeOpen, qrCodeData, helia, orbitdb, myAddressBook, unsavedCard } from "../stores.js";
 
     import { startNetwork, startAddressBook, close } from "../lib/network/p2p-operations.js"
     import {
@@ -81,7 +81,8 @@
     function warnBeforeLeaving(event) {
         // handed to another tab: nothing is lost here
         if ($movedToOtherTab) return
-        if (!somethingToLose({ temporary: $session?.temporary, documents: $myAddressBook })) return
+        // changes of our own card that are not saved yet are lost with the tab as well
+        if (!$unsavedCard && !somethingToLose({ temporary: $session?.temporary, documents: $myAddressBook })) return
         event.preventDefault()
         event.returnValue = '' // what older browsers look for
     }

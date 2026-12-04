@@ -17,8 +17,12 @@ import {
     qrCodeOpen,
     orbitdb,
     myDal,
-    dbMyAddressBook
+    dbMyAddressBook,
+    formBaseline,
+    unsavedCard
 } from "./stores.js";
+import { get } from "svelte/store";
+import { draftKey, formIdOf, isChanged } from "#lib/card/draft.js";
 
 /**
  * Loading a contact from memory into the contactForm
@@ -52,8 +56,46 @@ export function showMyCard(deleted) {
 
 /** Edit on My card: the form, with our card as saved (#110) */
 export function editMyCard() {
+    waiting = undefined
     selectedAddr.set({})
     showMyCard()
+    formBaseline.set({ id: formIdOf(_selectedAddr), key: draftKey(_selectedAddr) })
+    editingCard.set(true)
+}
+
+/**
+ * Our own card's changes that wait while another place is on screen: the form's card, and
+ * the card it started from (stores.js formBaseline). In memory only.
+ * @type {{ card: any, baseline: { id: string, key: string } } | undefined}
+ */
+let waiting
+
+/**
+ * Another place than My card comes on screen: the form closes. Changes of our own card not
+ * saved yet are kept for when My card comes back, and a notice says so: nothing typed is
+ * lost by a tap on the navigation, and nothing is saved that was not meant to be.
+ */
+export function leaveMyCard() {
+    if (get(editingCard)) {
+        const baseline = get(formBaseline)
+        if (_selectedAddr?.own && baseline?.id === formIdOf(_selectedAddr) && isChanged(_selectedAddr, baseline.key)) {
+            waiting = { card: _selectedAddr, baseline }
+            notify(t('notify.cardChangesWait'), 'warning', 6000)
+        }
+    }
+    unsavedCard.set(Boolean(waiting))
+    editingCard.set(false)
+}
+
+/** My card comes on screen: the form with the changes that waited, or our card (showMyCard) */
+export function backToMyCard() {
+    if (!waiting) return showMyCard()
+    const { card, baseline } = waiting
+    waiting = undefined
+    // the card may have been deleted or replaced meanwhile: then its changes have nothing to go to
+    if (!_myAddressBook?.some((it) => it._id === card._id)) return showMyCard()
+    formBaseline.set(baseline)
+    selectedAddr.set(card)
     editingCard.set(true)
 }
 
@@ -75,6 +117,7 @@ export async function saveMyPhoto(photo) {
 
 /** Cancel while editing our card: back to it as saved, the changes dropped */
 export function cancelCardEdit() {
+    nothingWaits()
     editingCard.set(false)
     selectedAddr.set({})
     showMyCard()
@@ -86,9 +129,20 @@ export function newContact() {
     addingContact.set(true)
 }
 
-/** "All contacts": back from a contact's form to the list */
+/**
+ * "All contacts", and Contacts in the navigation: back from a contact's form to the list.
+ * From My card with its form open, the changes of our own card wait first (leaveMyCard): the
+ * form closing here would drop them.
+ */
 export function closeContact() {
+    if (get(editingCard)) leaveMyCard()
     closeForm()
+}
+
+/** our own card is saved, deleted or left as it was: no changes of it wait any more */
+function nothingWaits() {
+    waiting = undefined
+    unsavedCard.set(false)
 }
 
 /** whether somebody typed something into this card: a name, an organisation or an entry (#109) */
@@ -135,6 +189,7 @@ export async function addContact() {
     const hash = await _dbMyAddressBook.put(card)
     console.log('saved a card:', hash)
     notify(t('notify.contactAdded'));
+    if (card.own) nothingWaits()
     // our first card stays on My card, saved; a contact added by hand goes into the list
     if (card.own) selectedAddr.set(editableCard(card))
     else closeForm()
@@ -157,6 +212,9 @@ export async function updateContact() {
     await _dbMyAddressBook.put(card)
     newAddrBook.push(card)
     myAddressBook.set(newAddrBook)
+    // saved: the form says so at once, also while the card is still on its way to the contacts
+    if (card.own) nothingWaits()
+    formBaseline.set({ id: formIdOf(_selectedAddr), key: draftKey(_selectedAddr) })
     // our own card goes to everybody who has it; one we keep by hand stays here
     notify(t(card.own ? 'notify.cardUpdated' : 'notify.contactUpdated'))
     // only our own card goes out. A contact added by hand has our DID as its owner too: it
@@ -178,6 +236,7 @@ export async function updateContact() {
 export async function deleteContact(options) {
     const withdrawCard = options?.withdrawCard !== false
     const owner = _selectedAddr.owner
+    const ours = Boolean(_selectedAddr.own)
     // a placeholder has their DID as its last name: no name for a notice
     const name = _selectedAddr.lastName === owner ? '' : [_selectedAddr.firstName, _selectedAddr.lastName].filter(Boolean).join(' ')
     let deleted
@@ -192,6 +251,7 @@ export async function deleteContact(options) {
         console.log('deleted a card:', hash)
         notify(name ? t('notify.contactDeleted', { name }) : t('notify.contactDeletedNameless'))
     }
+    if (ours) nothingWaits()
     closeForm(deleted)
 }
 
@@ -202,6 +262,7 @@ export async function deleteContact(options) {
  * @param {string} [deleted] the `_id` of the card just deleted (showMyCard)
  */
 function closeForm(deleted) {
+    formBaseline.set(undefined)
     selectedAddr.set({})
     selectedRowIds.set([])
     addingContact.set(false)

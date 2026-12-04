@@ -122,7 +122,7 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 		});
 
 		await test.step('the navigation at the bottom: every label on one line', async () => {
-			const labels = page.getByTestId('main-nav').locator('a span');
+			const labels = page.getByTestId('main-nav').locator('a .label');
 			await expect(labels).toHaveText(['Exchange', 'Contacts', 'My business card', 'Settings']);
 			for (const label of await labels.all()) expect((await label.boundingBox()).height, await label.textContent()).toBeLessThan(20);
 		});

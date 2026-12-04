@@ -1,5 +1,13 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact, showCard, showDetails } from './helpers/passkeys.js';
+import {
+	editMyCard,
+	formTab,
+	listedContacts,
+	newPerson,
+	openContact,
+	showCard,
+	showDetails
+} from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A business card on the whole screen (docs/business-card-templates.md, phase 3).
@@ -40,7 +48,9 @@ test('a business card on the whole screen, turning with the phone; shared from t
 			await editMyCard(page);
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
 			await page.getByLabel('Job title (optional)').fill('Managing director');
+			await formTab(page, 'design');
 			await page.getByTestId('card-design').getByText('Bold', { exact: true }).click();
+			await formTab(page, 'cards');
 			await page.getByTestId('add-business-card').click();
 			const businessCard = page.getByTestId('business-card');
 			await businessCard.getByLabel('Name of this card (only you see it)').fill('Le Space');
@@ -132,6 +142,7 @@ test('a business card on the whole screen, turning with the phone; shared from t
 				.getByLabel('Business card they get')
 				.selectOption({ label: 'Wolkenfabrik GmbH' });
 			await editMyCard(alice.page);
+			await formTab(alice.page, 'design');
 			await alice.page.getByTestId('card-design').getByText('Classic', { exact: true }).click();
 			await alice.page.getByRole('button', { name: 'Update' }).click();
 			await expect
@@ -188,6 +199,7 @@ test('show my code: the business card behind it, and a business card chosen for 
 			const { page } = alice;
 			await editMyCard(page);
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+			await formTab(page, 'cards');
 			await page.getByTestId('add-business-card').click();
 			const businessCard = page.getByTestId('business-card');
 			await businessCard.getByLabel('Name of this card (only you see it)').fill('Le Space');

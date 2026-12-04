@@ -16,20 +16,25 @@ export async function sha256(input) {
 
 /**
  * A toast for a moment. The message comes from the catalogue (t(), #89), so its kind is
- * said here rather than guessed from its words.
+ * said here rather than guessed from its words. A notice of more than a line gets the time
+ * it takes to read (`ms`); a later notice is not cut short by the time of an earlier one.
  * @param {string} message
  * @param {'success' | 'warning' | 'error'} [kind]
+ * @param {number} [ms] how long it stays
  */
-export function notify(message, kind = 'success') {
+export function notify(message, kind = 'success', ms = 2000) {
     notificationKind.set(kind);
     notificationMessage.set(message);
     showNotification.set(true)
 
-    setTimeout(() => {
+    clearTimeout(hiding)
+    hiding = setTimeout(() => {
         showNotification.set(false)
         notificationMessage.set(undefined);
-    }, 2000);
+    }, ms);
 }
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let hiding
 
 let _libp2p
 

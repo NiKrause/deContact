@@ -1,5 +1,14 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, listedContacts, newPerson, openContact, showBusinessCard, showCard, showProfile } from './helpers/passkeys.js';
+import {
+	editMyCard,
+	formTab,
+	listedContacts,
+	newPerson,
+	openContact,
+	showBusinessCard,
+	showCard,
+	showProfile
+} from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
 
@@ -35,6 +44,7 @@ test('a job title, a second language and another business card', async ({ browse
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
 			await page.getByLabel('Job title (optional)').fill('Managing director');
 
+			await formTab(page, 'languages');
 			const languages = page.getByTestId('card-languages');
 			await languages.getByLabel('Language of what you entered above').selectOption('en');
 			await languages.getByLabel('Another language').selectOption('ar');
@@ -44,6 +54,8 @@ test('a job title, a second language and another business card', async ({ browse
 			await arabic.getByLabel('First name').fill('أليس');
 			await expect(arabic.getByLabel('First name')).toHaveAttribute('lang', 'ar');
 
+			// the other cards are a list; a new one opens at once
+			await formTab(page, 'cards');
 			await page.getByTestId('add-business-card').click();
 			const businessCard = page.getByTestId('business-card');
 			await expect(businessCard.getByLabel('Name of this card (only you see it)')).toBeFocused();
@@ -53,7 +65,11 @@ test('a job title, a second language and another business card', async ({ browse
 			await businessCard.getByRole('button', { name: 'Add phone' }).click();
 			await expect(businessCard.getByLabel('Phone 1', { exact: true })).toBeFocused();
 			await page.keyboard.type('+49 341 7777');
+			// back in the list, the card is a row with its name
+			await page.getByTestId('business-cards-back').click();
+			await expect(page.getByTestId('business-card-row')).toContainText('Le Space');
 			// the design: Bold for her card, previewed with what she typed
+			await formTab(page, 'design');
 			const design = page.getByTestId('card-design');
 			await expect(design.getByTestId('card-design-classic')).toHaveAttribute(
 				'src',
@@ -199,6 +215,7 @@ test('a font of her own, cut to the letters her card shows', async ({ browser })
 			const { page } = alice;
 			await editMyCard(page);
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+			await formTab(page, 'design');
 			const file = page.getByTestId('card-design-font-file');
 			await file.setInputFiles({
 				name: 'Brand.woff2',
@@ -275,6 +292,7 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 			const { page } = alice;
 			await editMyCard(page);
 			await page.getByLabel('Job title (optional)').fill('Geschäftsführerin');
+			await formTab(page, 'languages');
 			const languages = page.getByTestId('card-languages');
 			await languages.getByLabel('Language of what you entered above').selectOption('de');
 			await languages.getByLabel('Another language').selectOption('en');
@@ -283,6 +301,7 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 				.getByTestId('card-in-en')
 				.getByLabel('Job title (optional)')
 				.fill('Managing director');
+			await formTab(page, 'design');
 			await page
 				.getByTestId('card-design-import-file')
 				.setInputFiles({

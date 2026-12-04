@@ -133,7 +133,8 @@ export default {
 		exchange: 'Austausch',
 		contacts: 'Kontakte',
 		card: 'Meine Visitenkarte',
-		settings: 'Einstellungen'
+		settings: 'Einstellungen',
+		unsaved: 'Änderungen noch nicht gespeichert'
 	},
 	readiness: {
 		title: 'Vorbereitung',
@@ -201,6 +202,7 @@ export default {
 		gone: 'Ein Kreis, den es nicht mehr gibt: nur dein Name'
 	},
 	card: {
+		editing: 'Visitenkarte bearbeiten',
 		whyWhat: 'Das ist deine Visitenkarte: Sie bekommen Menschen, wenn ihr Codes tauscht.',
 		whyWho: 'Lesen können sie nur die Menschen, mit denen du tauschst. Sie ist für jeden von ihnen versiegelt.',
 		whyUpdates: 'Ändert sich etwas, bekommen sie die neue Fassung von selbst.',
@@ -382,6 +384,21 @@ export default {
 		lastNamePlaceholder: 'Nachname eingeben …',
 		organization: 'Organisation (optional)',
 		title: 'Position (optional)',
+		tabs: {
+			label: 'Teile deiner Visitenkarte',
+			details: 'Angaben',
+			design: 'Design',
+			languages: 'Sprachen',
+			cards: 'Weitere Karten'
+		},
+		preview: 'Vorschau',
+		previewOpen: 'Vorschau auf dem ganzen Bildschirm zeigen',
+		previewHint: 'So sehen es deine Kontakte.',
+		unsaved: 'Noch nicht gespeichert',
+		discardTitle: 'Änderungen verwerfen?',
+		discardText: 'Was du seit dem letzten Speichern geändert hast, geht verloren.',
+		discard: 'Änderungen verwerfen',
+		keepEditing: 'Weiter bearbeiten',
 		design: {
 			legend: 'Design',
 			templates: {
@@ -396,6 +413,7 @@ export default {
 			addPortrait: 'Hochformat-Version hinzufügen',
 			addLandscape: 'Querformat-Version hinzufügen',
 			removeOwn: 'Eigenes Design entfernen',
+			more: 'Eigenes Design und eigene Schrift',
 			problem: 'Diese Datei ist kein SVG-Design, das deContact zeigen kann.',
 			bound: '{count} Texte deines Designs zeigen jetzt deine Karte. Prüfe unten, was jeder Text zeigt.',
 			noneBound: 'Wähle unten, was jeder Text deines Designs zeigt.',
@@ -426,6 +444,7 @@ export default {
 			addFont: 'Schrift hinzufügen'
 		},
 		inLanguage: 'Auf {language}',
+		addressIn: 'Adresse auf {language}',
 		languages: {
 			legend: 'Deine Karte in weiteren Sprachen',
 			help: 'Für eine zweisprachige Visitenkarte. Ein leeres Feld zeigt, was du oben eingetragen hast.',
@@ -436,13 +455,14 @@ export default {
 			remove: '{language} entfernen'
 		},
 		businessCards: {
-			legend: 'Weitere Visitenkarten',
 			help: 'Eine für jede Firma oder jedes Projekt, mit eigener Organisation, Position, Foto und dienstlichen Kontaktdaten. Deine Kontakte bekommen die Karte oben, wenn du ihnen keine andere gibst.',
 			name: 'Name dieser Karte (nur für dich)',
 			namePlaceholder: 'z. B. die Firma',
 			untitled: 'Visitenkarte {n}',
 			add: 'Visitenkarte hinzufügen',
-			remove: 'Diese Visitenkarte entfernen'
+			remove: 'Diese Visitenkarte entfernen',
+			edit: '{name} bearbeiten',
+			back: 'Alle weiteren Visitenkarten'
 		},
 		kinds: {
 			phones: 'Telefon',
@@ -833,6 +853,7 @@ export default {
 	},
 	notify: {
 		contactAdded: 'Im Adressbuch gespeichert.',
+		cardChangesWait: 'Deine Änderungen sind noch nicht gespeichert. Sie warten unter „Meine Visitenkarte“ auf dich.',
 		cardUpdated: 'Deine Visitenkarte ist aktualisiert. Deine Kontakte bekommen die neue Fassung von selbst.',
 		contactUpdated: 'Gespeichert.',
 		contactRemoved: '{name} entfernt: Die Person bekommt keine Änderungen mehr von dir.',

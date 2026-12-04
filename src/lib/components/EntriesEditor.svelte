@@ -6,7 +6,8 @@
      * entries is only its "Add …" button.
      *
      * An address has its fields in each of the card's other languages below it
-     * (languages.js), for a bilingual card.
+     * (languages.js), for a bilingual card: folded, and open from the start where they hold
+     * something, so that a second language does not double every address on screen.
      *
      * `record` is bound: the form's card, or one of its other business cards. Field ids start
      * with `prefix`, so that the card's and each business card's are distinct (the card's have
@@ -72,6 +73,11 @@
         record = { ...record, addresses };
     }
     const altValue = (address, language, field) => address?.alt?.[language]?.[field] ?? "";
+    /** open from the start where it holds something; after that the person decides */
+    const openIfFilled = (node, filled) => {
+        if (filled) node.open = true;
+    };
+    const hasAlt = (address, language) => ADDRESS_FIELDS.some((field) => altValue(address, language, field).trim() !== "");
 
     const tooLong = (value, max) => lengthOf(value) > max;
     /** a label or a network in words */
@@ -127,7 +133,7 @@
                         <TextInput id="{prefix}addresses-{i}" data-cy="txtStreet" size="xl" labelText={$_("form.street")} placeholder={$_("form.streetPlaceholder")} autocomplete={fill("street-address")}
                                    invalid={tooLong(entry.street, MAX_LENGTH.street)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.street })}
                                    bind:value={getter("addresses", i, "street"), setter("addresses", i, "street")} />
-                        <div class="pair">
+                        <div class="pair postal">
                             <TextInput data-cy="txtZipCode" size="xl" labelText={$_("form.zipCode")} placeholder={$_("form.zipCodePlaceholder")} autocomplete={fill("postal-code")}
                                        invalid={tooLong(entry.postalCode, MAX_LENGTH.postalCode)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.postalCode })}
                                        bind:value={getter("addresses", i, "postalCode"), setter("addresses", i, "postalCode")} />
@@ -140,8 +146,8 @@
                                    bind:value={getter("addresses", i, "countryRegion"), setter("addresses", i, "countryRegion")} />
                         {#each languages as language (language)}
                             <!-- the address in another language: what a bilingual card shows on its other side -->
-                            <fieldset class="in-language" data-testid="{prefix}address-{i}-in-{language}">
-                                <legend class="bx--label">{$_("form.inLanguage", { language: languageName(language) })}</legend>
+                            <details class="in-language" use:openIfFilled={hasAlt(entry, language)} data-testid="{prefix}address-{i}-in-{language}">
+                                <summary>{$_("form.addressIn", { language: languageName(language) })}</summary>
                                 <div class="pair">
                                     {#each ADDRESS_FIELDS as field (field)}
                                         <TextInput size="xl" labelText={$_(ADDRESS_TEXTS[field])} lang={language} dir="auto" autocomplete="off"
@@ -150,7 +156,7 @@
                                                    on:input={(event) => setAlt(i, language, field, event.detail)} />
                                     {/each}
                                 </div>
-                            </fieldset>
+                            </details>
                         {/each}
                     </div>
                 {/if}
@@ -171,8 +177,7 @@
 {/if}
 
 <style>
-    .kind,
-    .in-language {
+    .kind {
         display: flex;
         flex-direction: column;
         gap: 0.5rem;
@@ -185,11 +190,29 @@
         padding-inline-start: 1rem;
         border-inline-start: 2px solid var(--cds-border-subtle-01, #c6c6c6);
     }
+    .in-language summary {
+        min-height: 2.5rem;
+        padding: 0.625rem 0;
+        color: var(--cds-link-primary, #78a9ff);
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .in-language summary:focus-visible {
+        outline: 2px solid var(--cds-focus, #fff);
+        outline-offset: 2px;
+    }
+    .in-language[open] summary {
+        margin-bottom: 0.5rem;
+    }
     /* one column on a phone, two side by side from about 600 px (#109) */
     .pair {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
         gap: 1rem;
+    }
+    /* the postal code beside its city, on a phone too */
+    .pair.postal {
+        grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
     }
     /* the label, the field, the remove button; an address has its fields below */
     .entry {

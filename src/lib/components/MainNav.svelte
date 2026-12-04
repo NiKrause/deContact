@@ -7,15 +7,25 @@
      *
      * A tap on a place says so (`onchoose`), also on the place on screen: Contacts goes back to
      * its list from a contact's page, from wherever it is tapped.
+     *
+     * While changes of our own card wait, not saved (operations.js leaveMyCard), My card has a
+     * dot. And the navigation says how high it is (`--main-nav-height`): the card form keeps
+     * its Save above it (ContactForm.svelte).
      */
     import Renew from "carbon-icons-svelte/lib/Renew.svelte";
     import UserMultiple from "carbon-icons-svelte/lib/UserMultiple.svelte";
     import UserProfile from "carbon-icons-svelte/lib/UserProfile.svelte";
     import SettingsIcon from "carbon-icons-svelte/lib/Settings.svelte";
+    import { unsavedCard } from "../../stores.js";
     import { _ } from "#lib/i18n/index.js";
 
     /** @type {{ place: string, onchoose?: (place: string) => void }} the place on screen */
     let { place, onchoose } = $props();
+
+    let height = $state(0);
+    $effect(() => {
+        if (height) document.documentElement.style.setProperty("--main-nav-height", `${height}px`);
+    });
 
     const items = [
         { place: "exchange", href: "#/", label: "nav.exchange", icon: Renew },
@@ -25,13 +35,16 @@
     ];
 </script>
 
-<nav class="main-nav" aria-label={$_("nav.label")} data-testid="main-nav">
+<nav class="main-nav" aria-label={$_("nav.label")} data-testid="main-nav" bind:offsetHeight={height}>
     <ul>
         {#each items as item (item.place)}
             <li>
                 <a href={item.href} onclick={() => onchoose?.(item.place)} aria-current={place === item.place ? "page" : undefined} class:current={place === item.place}>
-                    <item.icon size={24} aria-hidden="true" />
-                    <span>{$_(item.label)}</span>
+                    <span class="icon">
+                        <item.icon size={24} aria-hidden="true" />
+                        {#if item.place === "card" && $unsavedCard && place !== "card"}<span class="dot" data-testid="nav-unsaved"></span>{/if}
+                    </span>
+                    <span class="label">{$_(item.label)}{#if item.place === "card" && $unsavedCard && place !== "card"}<span class="visually-hidden">: {$_("nav.unsaved")}</span>{/if}</span>
                 </a>
             </li>
         {/each}
@@ -73,6 +86,28 @@
     .main-nav a.current {
         color: var(--cds-text-primary, #f4f4f4);
         border-top-color: var(--cds-border-interactive, #4589ff);
+    }
+    .icon {
+        position: relative;
+        display: flex;
+    }
+    .dot {
+        position: absolute;
+        top: -0.125rem;
+        right: -0.375rem;
+        width: 0.625rem;
+        height: 0.625rem;
+        border: 2px solid var(--cds-background, #262626);
+        border-radius: 50%;
+        background: var(--cds-support-warning, #f1c21b);
+    }
+    .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
     }
     .main-nav a:focus-visible {
         outline: 2px solid var(--cds-focus, #ffffff);
