@@ -4,6 +4,7 @@
      * own designs go into the set, what each is called, and who gets them. Anybody: a link to
      * pass on. A contact: nothing to pass on, the offer goes with our card into their book
      * and shows on their business card page (card/design-offer.js).
+     * Without a design of our own it says so, and leads to the form of our card, on Design.
      *
      * Only the designs go along, nothing of our card. Their fonts are cut to Latin letters,
      * digits and punctuation instead of the letters of our card (fonts/embed.js templateForSet),
@@ -18,6 +19,7 @@
     import { MAX_DESIGN_NAME, MAX_SET_NAME, designsOfCard } from "#lib/card/design-set.js";
     import { contactsToOffer } from "#lib/card/design-offer.js";
     import { aboutContact, myAddressBook, orbitdb } from "../../stores.js";
+    import { editMyDesign } from "../../operations.js";
     import { designLink } from "#lib/card/design-link.js";
     import { templateForSet } from "#lib/fonts/embed.js";
     import { appUrlIn } from "#lib/app-url.js";
@@ -109,12 +111,20 @@
         open = false;
         onclose?.();
     }
+    /** no design of our own yet: to where one is made, the form of our card on Design */
+    function toDesign() {
+        close();
+        editMyDesign();
+    }
 </script>
 
 <ComposedModal bind:open class="share-designs" data-testid="share-designs" on:close={() => onclose?.()}>
     <ModalHeader title={$_("designs.shareTitle")} iconDescription={$_("common.close")} />
     <ModalBody hasForm hasScrollingContent={!done && designs.length > 1}>
-        {#if !done}
+        {#if designs.length === 0}
+            <!-- nothing to send yet (a contact's page offers "Send designs" all the same): what is missing, and the way there -->
+            <p class="lead" data-testid="share-designs-none">{$_("designs.noDesigns", { where: $_("form.design.more") })}</p>
+        {:else if !done}
             <p class="lead">{to ? $_("designs.shareLeadContact", { name: toName }) : $_("designs.shareLead")}</p>
             {#if contacts.length}
                 <div class="to">
@@ -162,7 +172,10 @@
         {/if}
     </ModalBody>
     <ModalFooter>
-        {#if !done}
+        {#if designs.length === 0}
+            <Button kind="secondary" on:click={close}>{$_("common.cancel")}</Button>
+            <Button on:click={toDesign} data-testid="share-designs-to-design">{$_("designs.toDesign")}</Button>
+        {:else if !done}
             <Button kind="secondary" on:click={close}>{$_("common.cancel")}</Button>
             <Button disabled={busy || chosen.length === 0} on:click={create} data-testid="share-designs-create">
                 {to ? $_(busy ? "designs.sending" : "designs.sendTo", { name: toName }) : $_(busy ? "designs.creating" : "designs.create")}

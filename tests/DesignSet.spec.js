@@ -16,6 +16,8 @@ import { newBrowser } from './helpers/onboarding.js';
 //
 // Designs for a contact, without a link passed on by hand (src/lib/card/design-offer.js).
 // Nico and Anna are contacts. Her app is closed.
+// 0. Nico has no design of his own yet: "Send designs" on her page says so, and leads to the
+//    form of his card, on Design, where he imports one.
 // 1. On her page Nico chooses "Send designs": the dialog has her chosen, and no link. The set
 //    lies in the mailbox of a link as before; the key of that link goes with his card into
 //    her book, which the relay keeps. His page of her says what he sent. His app is gone.
@@ -82,13 +84,21 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 		await exchangeCards(nico, anna);
 		const annasBook = await anna.page.evaluate(() => window.mydb.address);
 
-		await test.step('Nico has a design of his own; without one, a contact\'s page offers nothing to send', async () => {
+		await test.step('without a design of his own, "Send designs" says what is missing and leads to his card\'s design', async () => {
 			const { page } = nico;
 			await openContact(page, people.anna.last);
-			await expect(page.getByTestId('contact-send-designs')).toHaveCount(0);
-			await page.getByRole('link', { name: 'My business card' }).click();
-			await editMyCard(page);
-			await formTab(page, 'design');
+			await page.getByTestId('contact-send-designs').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			await expect(dialog.getByTestId('share-designs-none')).toHaveText(
+				'You have no design of your own yet. What you can send is a business card design you made yourself, imported as an SVG under “Your own design and font”. The designs of the app everybody has already.'
+			);
+			await expect(dialog.getByTestId('share-designs-to')).toHaveCount(0);
+			await expect(dialog.getByTestId('share-designs-create')).toHaveCount(0);
+			await dialog.getByRole('button', { name: 'To the design of my card' }).click();
+			await expect(dialog).toBeHidden();
+			// My business card, its form open on Design
+			await expect(page.getByTestId('card-heading')).toHaveText('Edit business card');
+			await expect(page.getByTestId('form-tab-design')).toHaveAttribute('aria-selected', 'true');
 			await page
 				.getByTestId('card-design-import-file')
 				.setInputFiles('docs/templates/harp-saiten.svg');
