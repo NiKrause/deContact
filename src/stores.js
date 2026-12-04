@@ -117,6 +117,14 @@ export const contactTab = writable('card')
 export const addingContact = writable(false)
 /** My card: the form open on our own card, after Edit (#110) */
 export const editingCard = writable(false)
+/**
+ * The card a form started from (card/draft.js): `{ id, key }`, `id` the card's `_id` or what
+ * stands for a new one, `key` its draftKey. The form says with it whether there is something
+ * to save; it outlives the form while our own card's changes wait (operations.js leaveMyCard).
+ */
+export const formBaseline = writable(undefined)
+/** our own card has changes not saved yet: in the form on screen, or waiting for My card to come back */
+export const unsavedCard = writable(false)
 /** the empty card every form starts from; frozen: the form edits a copy, never this */
 const contact = Object.freeze({
     _id:"",

@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, editMyCard, listedContacts, names, newPerson, showProfile } from './helpers/passkeys.js';
+import { addCard, editMyCard, formTab, listedContacts, names, newPerson, showProfile } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink, times } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
 
@@ -13,6 +13,8 @@ import { openSettings } from './helpers/settings.js';
 // A second test: "Drop Followed & Follower DBs" in Settings keeps Alice's own book when she
 // added a contact by hand. Such a card names her own book, which was dropped with the copies
 // of other people's books.
+// A third: the form of our own card. Its parts are behind tabs; what is typed and not saved
+// waits while another place is on screen, and Cancel asks before it drops it.
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -98,6 +100,78 @@ test('"Drop Followed & Follower DBs" keeps our own book with a contact added by 
 		await page.getByRole('link', { name: 'My business card' }).click();
 		await showProfile(page);
 		await expect(page.getByTestId('my-card-name')).toHaveText(`${people.alice.first} ${people.alice.last}`);
+	} finally {
+		await alice.close();
+	}
+});
+
+test('changes of our own card wait while another place is on screen; Cancel asks before it drops them', async ({ browser }) => {
+	test.setTimeout(240000);
+	const alice = await newPerson(browser, people.alice);
+	try {
+		const { page } = alice;
+		const details = page.locator('#form-panel-details');
+		await editMyCard(page);
+		await expect(page.getByTestId('card-heading')).toHaveText('Edit business card');
+		// as saved: nothing to save
+		await expect(page.getByTestId('form-unsaved')).toHaveCount(0);
+		await details.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+		await expect(page.getByTestId('form-unsaved')).toHaveText('Not saved yet');
+		// another part of the card: what was typed in the first one stays
+		await formTab(page, 'cards');
+		await expect(details).toBeHidden();
+		await page.getByTestId('add-business-card').click();
+		await page.locator('#business-card-0-name').fill('Le Space');
+		await formTab(page, 'details');
+		await expect(details.getByLabel('Organization (optional)')).toHaveValue('Wolkenfabrik GmbH');
+
+		// a field over its length is not saved: the part it is in opens, the field marked
+		await formTab(page, 'cards');
+		await page.locator('#business-card-0-name').fill('L'.repeat(200));
+		await formTab(page, 'details');
+		await page.getByRole('button', { name: 'Update' }).click();
+		await expect(page.getByText('Not saved: a field is too long. It is marked in the form.')).toBeVisible();
+		await expect(page.getByTestId('form-tab-cards')).toHaveAttribute('aria-selected', 'true');
+		await expect(page.locator('#business-card-0-name')).toHaveAttribute('aria-invalid', 'true');
+		await page.locator('#business-card-0-name').fill('Le Space');
+		await formTab(page, 'details');
+
+		// the card as a contact will see it, before it is saved
+		await page.getByTestId('form-preview-open').click();
+		await expect(page.getByTestId('form-preview-image')).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
+		await page.getByTestId('form-preview-close').click();
+		await expect(page.getByTestId('form-preview')).toHaveCount(0);
+
+		// another place: nothing is saved, nothing is lost, and the navigation says so
+		await page.getByRole('link', { name: 'Contacts' }).click();
+		await expect(page.getByText('Your changes are not saved yet. They wait for you under My business card.')).toBeVisible();
+		await expect(page.getByTestId('nav-unsaved')).toBeVisible();
+		await page.getByRole('link', { name: 'My business card' }).click();
+		await expect(page.getByTestId('nav-unsaved')).toHaveCount(0);
+		await expect(details.getByLabel('Organization (optional)')).toHaveValue('Wolkenfabrik GmbH');
+		await expect(page.getByTestId('form-unsaved')).toBeVisible();
+		await formTab(page, 'cards');
+		await expect(page.getByTestId('business-card-row')).toContainText('Le Space');
+
+		// Cancel asks first; "Keep editing" keeps it all
+		const question = page.getByRole('alertdialog');
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await question.getByRole('button', { name: 'Keep editing' }).click();
+		await expect(page.getByTestId('business-card-row')).toContainText('Le Space');
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await question.getByRole('button', { name: 'Discard changes' }).click();
+		await expect(page.getByTestId('my-card')).toBeVisible();
+		await expect(page.getByTestId('card-heading')).toHaveText('My business card');
+		await expect(page.getByTestId('my-other-cards')).toHaveCount(0);
+		// nothing waits any more: My card is the card, and Edit the card as saved
+		await page.getByRole('link', { name: 'Contacts' }).click();
+		await expect(page.getByTestId('nav-unsaved')).toHaveCount(0);
+		await editMyCard(page);
+		await expect(details.getByLabel('Organization (optional)')).toHaveValue('');
+		await expect(page.getByTestId('form-unsaved')).toHaveCount(0);
+		// unchanged, Cancel does not ask
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(page.getByTestId('my-card')).toBeVisible();
 	} finally {
 		await alice.close();
 	}

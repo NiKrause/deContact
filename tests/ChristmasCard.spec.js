@@ -1,5 +1,11 @@
 import { test, expect, keepCardViewer } from './helpers/policy.js';
-import { editMyCard, newPerson, showBusinessCard, showProfile } from './helpers/passkeys.js';
+import {
+	editMyCard,
+	formTab,
+	newPerson,
+	showBusinessCard,
+	showProfile
+} from './helpers/passkeys.js';
 import { invitationLink, openLink } from './helpers/onboarding.js';
 
 // A business card with two sides and a melody (docs/business-card-templates.md, "Two sides
@@ -36,6 +42,7 @@ test('a Christmas card: the cover first, turned over to the card, with a melody'
 			await page.setViewportSize(PHONE);
 			await editMyCard(page);
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+			await formTab(page, 'design');
 			await page.getByTestId('card-design').getByText('Christmas pyramid (two sides, melody)', { exact: true }).click();
 			// the small previews of the form stand still
 			expect(await svgOf(page.getByTestId('card-design-christmas-pyramid'))).toContain('animation:none!important');

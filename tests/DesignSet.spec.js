@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, createAddressBook, editMyCard, newPerson } from './helpers/passkeys.js';
+import { addCard, createAddressBook, editMyCard, formTab, newPerson } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 
 // Business card designs made for somebody else, handed over by a link (#215,
@@ -50,12 +50,14 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 			await page.getByRole('link', { name: 'My business card' }).click();
 			await expect(page.getByTestId('share-designs-open')).toHaveCount(0);
 			await editMyCard(page);
+			await formTab(page, 'design');
 			await page
 				.getByTestId('card-design-import-file')
 				.setInputFiles('docs/templates/harp-saiten.svg');
 			await expect(
 				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
 			).toBeChecked();
+			await formTab(page, 'cards');
 			await page.getByTestId('add-business-card').click();
 			await page.locator('#business-card-0-name').fill('Concert');
 			await page

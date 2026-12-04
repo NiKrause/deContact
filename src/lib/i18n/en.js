@@ -138,7 +138,9 @@ export default {
 		exchange: 'Exchange',
 		contacts: 'Contacts',
 		card: 'My business card',
-		settings: 'Settings'
+		settings: 'Settings',
+		// said to a screen reader after My business card, where the dot is (MainNav.svelte)
+		unsaved: 'changes not saved yet'
 	},
 	// the checklist of Show my code (#110, readiness.js)
 	readiness: {
@@ -218,6 +220,8 @@ export default {
 	// the start screen (#110)
 	// My card (MyCard.svelte, #110): the card as others see it; before the first save, why
 	card: {
+		// the heading of My business card while the form is open
+		editing: 'Edit business card',
 		whyWhat: 'This is your business card: what people get when you exchange codes.',
 		whyWho: 'Only the people you exchange with can read it. It is sealed to each of them.',
 		whyUpdates: 'When something changes, they get the new version by themselves.',
@@ -406,6 +410,23 @@ export default {
 		lastNamePlaceholder: 'Enter lastname...',
 		organization: 'Organization (optional)',
 		title: 'Job title (optional)',
+		// the parts of our own card, each behind a tab (ContactForm.svelte)
+		tabs: {
+			label: 'Parts of your business card',
+			details: 'Details',
+			design: 'Design',
+			languages: 'Languages',
+			cards: 'Other cards'
+		},
+		// the bar at the lower edge of the form
+		preview: 'Preview',
+		previewOpen: 'Show the preview on the whole screen',
+		previewHint: 'This is how your contacts will see it.',
+		unsaved: 'Not saved yet',
+		discardTitle: 'Discard your changes?',
+		discardText: 'What you changed since you last saved is lost.',
+		discard: 'Discard changes',
+		keepEditing: 'Keep editing',
 		// the design of a business card (DesignPicker.svelte)
 		design: {
 			legend: 'Design',
@@ -422,6 +443,8 @@ export default {
 			addPortrait: 'Add a portrait version',
 			addLandscape: 'Add a landscape version',
 			removeOwn: 'Remove your own design',
+			// folded below the templates
+			more: 'Your own design and font',
 			problem: 'This file is no SVG design deContact can show.',
 			bound: '{count} texts of your design show your card now. Check below what each text shows.',
 			noneBound: 'Choose below what each text of your design shows.',
@@ -454,6 +477,8 @@ export default {
 		},
 		// a field in one of the card's other languages (languages.js): "In Arabic"
 		inLanguage: 'In {language}',
+		// an address in another language, folded below the address (EntriesEditor.svelte)
+		addressIn: 'Address in {language}',
 		// a bilingual card (docs/business-card-templates.md, decision 4)
 		languages: {
 			legend: 'Your card in other languages',
@@ -466,13 +491,15 @@ export default {
 		},
 		// other business cards: one per company or project (business-cards.js)
 		businessCards: {
-			legend: 'Other business cards',
 			help: 'One for each company or project, with its own organization, job title, photo and work contacts. Your contacts get the card above unless you choose another one for them.',
 			name: 'Name of this card (only you see it)',
 			namePlaceholder: 'e.g. the company',
 			untitled: 'Business card {n}',
 			add: 'Add business card',
-			remove: 'Remove this business card'
+			remove: 'Remove this business card',
+			// the list of them, and one of them open
+			edit: 'Edit {name}',
+			back: 'All other business cards'
 		},
 		// the entries of #109: each kind with its entries, "Add …" for more
 		kinds: {
@@ -879,6 +906,8 @@ export default {
 	// the toasts: sentences, without hashes, DIDs or command names (those go to the console, #110)
 	notify: {
 		contactAdded: 'Saved in your address book.',
+		// another place was opened while the card form had changes (operations.js leaveMyCard)
+		cardChangesWait: 'Your changes are not saved yet. They wait for you under My business card.',
 		cardUpdated: 'Your business card is updated. Your contacts get the new version by themselves.',
 		contactUpdated: 'Saved.',
 		contactRemoved: 'Removed {name}: they no longer get your updates.',

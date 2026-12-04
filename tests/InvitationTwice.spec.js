@@ -122,7 +122,6 @@ test('a contact here twice is merged on their page: what only the other card say
 /** a work email on Alice's card: Business shows it, not her home address */
 async function addWorkEmail(page) {
 	await editMyCard(page);
-	await page.getByRole('button', { name: 'Add email' }).click();
 	await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 	await page.getByRole('button', { name: 'Update' }).click();
 	await showProfile(page);

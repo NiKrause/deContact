@@ -26,18 +26,23 @@ test("a card's entries: filled in, sent, shown with their labels and links", asy
 		await test.step('Alice fills in an organisation, two phones, an email and two profiles', async () => {
 			const { page } = alice;
 			await editMyCard(page);
+			// our own card has a phone and an email field from the start, empty; the other
+			// kinds without entries are only their buttons
+			await expect(page.getByLabel('Phone 1', { exact: true })).toHaveValue('');
+			await expect(page.getByLabel('Email 1', { exact: true })).toHaveValue('');
+			await expect(page.getByLabel('Profile 1', { exact: true })).toHaveCount(0);
+			// an empty field is nothing to save: the form does not say "Not saved yet"
+			await expect(page.getByTestId('form-unsaved')).toHaveCount(0);
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
-			// the kinds without entries are only their buttons
-			await expect(page.getByLabel('Phone 1', { exact: true })).toHaveCount(0);
-			await page.getByRole('button', { name: 'Add phone' }).click();
-			// the new field has the focus, and a label: the first phone is Mobile
-			await expect(page.getByLabel('Phone 1', { exact: true })).toBeFocused();
+			await expect(page.getByTestId('form-unsaved')).toHaveText('Not saved yet');
+			// the first phone is Mobile
 			await expect(page.getByLabel('Label of phone 1')).toHaveValue('mobile');
-			await page.keyboard.type('+49 30 1234 5678');
+			await page.getByLabel('Phone 1', { exact: true }).fill('+49 30 1234 5678');
+			// another one has the focus, and the next label
 			await page.getByRole('button', { name: 'Add phone' }).click();
+			await expect(page.getByLabel('Phone 2', { exact: true })).toBeFocused();
 			await expect(page.getByLabel('Label of phone 2')).toHaveValue('work');
 			await page.getByLabel('Phone 2', { exact: true }).fill('030 999 12');
-			await page.getByRole('button', { name: 'Add email' }).click();
 			await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 			await page.getByRole('button', { name: 'Add profile' }).click();
 			await page.getByLabel('Profile 1', { exact: true }).fill('@alice@social.example');

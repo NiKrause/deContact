@@ -150,6 +150,11 @@ export async function editMyCard(page) {
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 }
 
+/** a part of our own card in the form, behind its tab: details, design, languages or cards (ContactForm.svelte) */
+export async function formTab(page, which) {
+	await page.getByTestId(`form-tab-${which}`).click();
+}
+
 /** our own contact card */
 export async function addCard(page, { first, last, city = 'Example City' }) {
 	await page.getByRole('link', { name: 'My business card' }).click();

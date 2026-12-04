@@ -140,12 +140,13 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 			await expect(page.getByTestId('my-card')).toBeVisible();
 			await shoot(page, '04c-my-card-saved', 'My card, as others see it');
 			await columnBesideRail(page, 'My card');
-			// Edit opens the form; Cancel drops the change
+			// Edit opens the form; Cancel drops the change, once it is said to
 			await page.getByRole('button', { name: 'Edit', exact: true }).click();
 			await expect(page.getByPlaceholder('Enter lastname...')).toHaveValue(people.alice.last);
 			await shoot(page, '04d-my-card-edit', 'My card, editing');
 			await page.getByPlaceholder('Enter city...').fill('Anderswo');
 			await page.getByRole('button', { name: 'Cancel' }).click();
+			await page.getByRole('alertdialog').getByRole('button', { name: 'Discard changes' }).click();
 			await expect(page.getByTestId('my-card')).toBeVisible();
 			await expect(page.getByTestId('my-card')).not.toContainText('Anderswo');
 		});

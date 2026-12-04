@@ -14,6 +14,9 @@
      * cleaned; its texts that say what the card says are bound at once, every text can be given
      * a field below or stay fixed text. A second file of the other format makes it turn with
      * the phone.
+     *
+     * A design and a font of one's own are folded below the templates: few people bring
+     * them, and those who did find them open.
      */
     import { BINDABLE_FIELDS, bindByValue, bindText, importDesign, textsOf } from "#lib/card-template/import.js";
     import { EMAIL_LABELS, PHONE_LABELS, ADDRESS_LABELS } from "#lib/card/entries.js";
@@ -87,6 +90,7 @@
         input.value = "";
         fontProblem = undefined;
         if (!file) return;
+        showMore();
         const bytes = new Uint8Array(await file.arrayBuffer());
         const kind = fontKindOf(bytes);
         if (kind === "woff") return (fontProblem = "form.font.woff");
@@ -104,6 +108,12 @@
     }
     /** what the import did or why it did not: a key of the catalogue and its values */
     let designNote = $state();
+    /** a design and a font of one's own: folded until there is one, or the person opens it @type {HTMLDetailsElement | undefined} */
+    let more = $state();
+    const openIfThere = (node, there) => {
+        if (there) node.open = true;
+    };
+    const showMore = () => more && (more.open = true);
     /** @type {HTMLInputElement | undefined} */
     let designInput = $state();
     /** whether the next file is the other format of the design of one's own */
@@ -119,6 +129,7 @@
         input.value = "";
         designNote = undefined;
         if (!file) return;
+        showMore();
         let design;
         try {
             design = importDesign(await file.text());
@@ -179,7 +190,7 @@
         {#each BUILTIN_IDS as id (id)}
             <label class="choice" class:chosen={chosen === id}>
                 <input type="radio" {name} value={id} checked={chosen === id} onchange={() => onchange({ v: 1, builtin: id, ...fontsPart })} />
-                <BusinessCard {card} variants={BUILTINS[id]} size="small" testid="{testid}-{id}" />
+                <span class="thumb"><BusinessCard {card} variants={BUILTINS[id]} size="small" testid="{testid}-{id}" /></span>
                 <span class="text">
                     <span class="name">{$_(`form.design.templates.${id}`)}</span>
                     <span class="format">{$_(`form.design.${formatOf(BUILTINS[id])}`)}</span>
@@ -189,7 +200,7 @@
         {#if own}
             <label class="choice" class:chosen={chosen === "own"}>
                 <input type="radio" {name} value="own" checked={chosen === "own"} onchange={() => onchange({ ...own, ...fontsPart })} />
-                <BusinessCard {card} variants={own.variants} size="small" testid="{testid}-own" />
+                <span class="thumb"><BusinessCard {card} variants={own.variants} size="small" testid="{testid}-own" /></span>
                 <span class="text">
                     <span class="name">{$_("form.design.own")}</span>
                     <span class="format">{$_(`form.design.${formatOf(own.variants)}`)}</span>
@@ -197,6 +208,8 @@
             </label>
         {/if}
     </div>
+    <details class="more" bind:this={more} use:openIfThere={Boolean(own || font)} data-testid="{testid}-more">
+    <summary>{$_("form.design.more")}</summary>
     <!-- a design of one's own (card-template/import.js) -->
     <div class="own-design">
         <input bind:this={designInput} type="file" accept=".svg,image/svg+xml" hidden onchange={importFile} data-testid="{testid}-import-file" />
@@ -230,6 +243,7 @@
         <Button kind="ghost" icon={Add} disabled={cutting} on:click={() => fontInput?.click()}>{$_("form.font.add")}</Button>
     </div>
     {#if fontProblem}<p class="problem" role="alert">{$_(fontProblem)}</p>{/if}
+    </details>
 </fieldset>
 
 <Modal open={Boolean(pending)} modalHeading={$_("form.font.licenceTitle")} primaryButtonText={$_("form.font.addFont")} primaryButtonDisabled={!allowed}
@@ -246,16 +260,19 @@
         border: 0;
         min-width: 0;
     }
+    /* tiles of one size, two beside each other on a phone: the card small in the middle of
+       its tile, landscape or portrait, its name below */
     .choices {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1rem;
-        align-items: flex-end;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: 0.5rem;
     }
     .choice {
         display: flex;
         flex-direction: column;
+        justify-content: space-between;
         gap: 0.5rem;
+        min-width: 0;
         padding: 0.5rem;
         border: 2px solid transparent;
         border-radius: 1rem;
@@ -275,15 +292,41 @@
         width: 1px;
         height: 1px;
     }
+    .thumb {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 7rem;
+    }
+    .thumb :global(.business-card) {
+        width: auto;
+        max-width: 100%;
+        height: auto;
+        max-height: 100%;
+    }
     .text {
         display: flex;
         flex-direction: column;
+        font-size: 0.875rem;
+    }
+    .more {
+        margin-top: 1rem;
+    }
+    .more summary {
+        min-height: 2.5rem;
+        padding: 0.625rem 0;
+        color: var(--cds-link-primary, #78a9ff);
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .more summary:focus-visible {
+        outline: 2px solid var(--cds-focus, #fff);
+        outline-offset: 2px;
     }
     .own-design {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
-        margin-top: 1rem;
     }
     .own-design :global(.bx--btn) {
         margin: 0;

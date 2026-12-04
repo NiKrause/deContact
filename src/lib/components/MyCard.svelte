@@ -114,8 +114,8 @@
     <ContactForm />
     <a class="later" href="#/" data-testid="card-later">{$_("card.later")}</a>
 {:else if $editingCard}
-    <ContactForm />
-    <Button kind="ghost" size="sm" on:click={cancelCardEdit}>{$_("common.cancel")}</Button>
+    <!-- Cancel is in the form's bar, beside Update -->
+    <ContactForm oncancel={cancelCardEdit} />
 {:else}
     <article class="my-card" data-testid="my-card">
         {#if $waitingDesigns}

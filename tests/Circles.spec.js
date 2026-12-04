@@ -31,7 +31,7 @@ test('a contact gets what their circle shows', async ({ browser }) => {
 		await test.step('Alice adds a private and a work email to her card; her address is Home', async () => {
 			const { page } = alice;
 			await editMyCard(page);
-			await page.getByRole('button', { name: 'Add email' }).click();
+			// the first email field is there from the start
 			await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 			await page.getByRole('button', { name: 'Add email' }).click();
 			await page.getByLabel('Email 2', { exact: true }).fill('alice@home.example');
@@ -131,7 +131,6 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 		await test.step('Alice adds a work email; in Settings she makes Business the circle for a new code', async () => {
 			const { page } = alice;
 			await editMyCard(page);
-			await page.getByRole('button', { name: 'Add email' }).click();
 			await page.getByLabel('Email 1', { exact: true }).fill('alice@example.com');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await showProfile(page);
