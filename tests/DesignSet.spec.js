@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, createAddressBook, editMyCard, formTab, newPerson } from './helpers/passkeys.js';
+import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 
 // Business card designs made for somebody else, handed over by a link (#215,
@@ -13,6 +13,16 @@ import { newBrowser } from './helpers/onboarding.js';
 // 3. Somebody without an address book opens the link: after the passkey and the card, My
 //    business card says that designs wait, and leads to them.
 // 4. A link that is not complete says so.
+//
+// Designs for a contact, without a link passed on by hand (src/lib/card/design-offer.js).
+// Nico and Anna are contacts. Her app is closed.
+// 1. On her page Nico chooses "Send designs": the dialog has her chosen, and no link. The set
+//    lies in the mailbox of a link as before; the key of that link goes with his card into
+//    her book, which the relay keeps. His page of her says what he sent. His app is gone.
+// 2. Anna opens her app: it says that Nico made designs for her, My business card has a line
+//    that leads to them, and so has his page. She sees them with her own card and takes one.
+//    Once looked at, the line on My business card is gone.
+// 3. Nico takes the designs back: his card in her book says nothing of them any more.
 
 /** as long as the app keeps handing a mailbox to the relays (p2p-operations.js RELAY_ROUNDS, half a minute each) */
 const RELAY_WAIT = 150000;
@@ -34,6 +44,172 @@ const ownCard = (person) =>
 				.find((it) => it.owner === did && it.own === true),
 		person.did
 	);
+
+/** the documents of a book this page has that the relay does not hold yet (tests/CardChangeOffline.spec.js) */
+const relayHttp = `http://127.0.0.1:${process.env.E2E_RELAY_HTTP_PORT || '29300'}`;
+async function missingOnRelay(page, address) {
+	const hashes = await page.evaluate(
+		async (address) => (await window.__decontactE2E.all(address)).map((doc) => doc.hash),
+		address
+	);
+	if (hashes.length === 0) return ['(the page has no document)'];
+	const held = await Promise.all(
+		hashes.map(async (entryHash) => {
+			const response = await fetch(`${relayHttp}/pinning/has-entry`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ dbAddress: address, entryHash })
+			});
+			return response.ok && (await response.json()).hasEntry === true;
+		})
+	);
+	return hashes.filter((hash, index) => !held[index]);
+}
+/** the card of `did` in this person's book */
+const cardOf = (person, did) =>
+	person.page.evaluate(
+		async (did) => (await window.mydb.all()).map((it) => it.value).find((it) => it.owner === did && !it.own),
+		did
+	);
+
+test('designs for a contact: sent without a link while her app is closed, shown on her business card page', async ({
+	browser
+}) => {
+	test.setTimeout(720000);
+	const nico = await newPerson(browser, people.nico);
+	const anna = await newPerson(browser, people.anna);
+	try {
+		await exchangeCards(nico, anna);
+		const annasBook = await anna.page.evaluate(() => window.mydb.address);
+
+		await test.step('Nico has a design of his own; without one, a contact\'s page offers nothing to send', async () => {
+			const { page } = nico;
+			await openContact(page, people.anna.last);
+			await expect(page.getByTestId('contact-send-designs')).toHaveCount(0);
+			await page.getByRole('link', { name: 'My business card' }).click();
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await page
+				.getByTestId('card-design-import-file')
+				.setInputFiles('docs/templates/harp-saiten.svg');
+			await expect(
+				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
+			).toBeChecked();
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
+		});
+
+		await test.step('her app is closed; on her page he sends the designs to her: no link', async () => {
+			await anna.page.goto('about:blank');
+			const { page } = nico;
+			await openContact(page, people.anna.last);
+			await expect(page.getByTestId('contact-designs-sent')).toHaveCount(0);
+			await page.getByTestId('contact-send-designs').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			const to = dialog.getByTestId('share-designs-to');
+			await expect(to).toHaveValue(anna.did);
+			await expect(to.locator('option')).toHaveText(['Anybody with the link', 'Anna Saite']);
+			await expect(dialog).toContainText(
+				'For Anna Saite: they see each design with their own card, and take what they like.'
+			);
+			await expect(dialog).toContainText(
+				'No link to pass on: the designs show on their business card page, on every device of theirs.'
+			);
+			await dialog.getByLabel('Name of the set (optional)').fill('Harp cards');
+			await dialog.getByLabel('Name of this design').fill('Strings');
+			await dialog.getByRole('button', { name: 'Send to Anna Saite' }).click();
+			await expect(dialog.getByTestId('share-designs-sent')).toHaveText(
+				'The designs are on their way to Anna Saite. They show on their business card page.',
+				{ timeout: 60000 }
+			);
+			await expect(dialog.getByTestId('share-designs-link')).toHaveCount(0);
+			await expect(dialog.getByTestId('share-designs-held')).toHaveText(
+				'A relay keeps the designs: Anna Saite can look at them while this device is offline.',
+				{ timeout: RELAY_WAIT }
+			);
+			await dialog.getByTestId('share-designs-done').click();
+			await expect(dialog).toBeHidden();
+			await expect(page.getByTestId('contact-designs-sent')).toContainText(
+				'You made business card designs for this contact: “Harp cards”.'
+			);
+			expect(nico.saw(`offered 1 designs to ${anna.did}`)).toBe(true);
+			// his card in her book, as the relay keeps it for her; then his app is gone
+			await expect
+				.poll(() => missingOnRelay(page, annasBook), { timeout: RELAY_WAIT, message: "Nico's card in Anna's book on the relay" })
+				.toEqual([]);
+			await page.goto('about:blank');
+		});
+
+		await test.step('Anna opens her app: it says so, and My business card leads to the designs', async () => {
+			const { page } = anna;
+			await page.goto(process.env.PAGE_URL);
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await expect(
+				page.getByText('Nico Macher made business card designs for you. They wait on My business card.')
+			).toBeVisible({ timeout: DESIGNS_WAIT });
+			const offer = (await cardOf(anna, nico.did)).designs;
+			expect(offer).toMatchObject({ name: 'Harp cards', count: 1 });
+			expect(offer.k).toMatch(/^[A-Za-z0-9_-]{22}$/);
+			await page.getByRole('link', { name: 'My business card' }).click();
+			const offered = page.getByTestId('designs-offered');
+			await expect(offered).toContainText('Nico Macher made business card designs for you.');
+			// his page says so too, with the name of the set
+			await openContact(page, people.nico.last);
+			await expect(page.getByTestId('contact-designs')).toContainText(
+				'Nico made business card designs for you: “Harp cards”.'
+			);
+			await page.getByTestId('contact-designs').getByRole('link', { name: 'Look at them' }).click();
+			const set = page.getByTestId('design-set');
+			await expect(set.getByRole('heading', { level: 2 })).toHaveText(
+				'Designs for your business card: Harp cards',
+				{ timeout: DESIGNS_WAIT }
+			);
+			const designs = set.getByTestId('design-set-design');
+			await expect(designs).toHaveCount(1, { timeout: DESIGNS_WAIT });
+			// he is her contact: the page names him
+			await expect(set.getByTestId('design-set-from')).toContainText('Nico Macher');
+			const svg = await svgOf(designs.nth(0).getByTestId('design-set-card'));
+			expect(svg).toContain(STRINGS);
+			expect(svg).toContain('Anna Saite');
+			expect(svg).not.toContain('Macher');
+		});
+
+		await test.step('she takes it; looked at, the line on My business card is gone, his page keeps its own', async () => {
+			const { page } = anna;
+			const design = page.getByTestId('design-set-design').nth(0);
+			await design.getByTestId('design-set-where').selectOption({ label: 'My main business card' });
+			await design.getByTestId('design-set-take').click();
+			await expect(design.getByTestId('design-set-taken')).toContainText(
+				'Your main business card has this design now.'
+			);
+			await design.getByRole('link', { name: 'Show my business cards' }).click();
+			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
+			await expect(page.getByTestId('designs-offered')).toHaveCount(0);
+			await openContact(page, people.nico.last);
+			await expect(page.getByTestId('contact-designs')).toBeVisible();
+			// what she made of it is hers: she offered him nothing
+			await expect(page.getByTestId('contact-designs-sent')).toHaveCount(0);
+		});
+
+		await test.step('Nico takes the designs back: his card in her book says nothing of them any more', async () => {
+			const { page } = nico;
+			await page.goto(process.env.PAGE_URL);
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await openContact(page, people.anna.last);
+			await page.getByTestId('contact-designs-withdraw').click();
+			await expect(page.getByTestId('contact-designs-sent')).toHaveCount(0);
+			await expect
+				.poll(async () => (await cardOf(anna, nico.did))?.designs, { timeout: 120000, message: "the offer on Nico's card in Anna's book" })
+				.toBeUndefined();
+			await expect(anna.page.getByTestId('contact-designs')).toHaveCount(0);
+			// her card keeps the design she took
+			expect((await ownCard(anna)).template.variants[0]).toContain(STRINGS);
+		});
+	} finally {
+		await nico.close();
+		await anna.close();
+	}
+});
 
 test('designs for somebody else: shared by a link, shown with her own card, taken as business cards', async ({
 	browser

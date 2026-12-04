@@ -9,12 +9,14 @@
      * - A design taken becomes a new business card of ours (like the main one, in this
      *   design), or the design of one we have. The picture shows the card it would be: a
      *   business card puts its work entries first.
+     * - Designs a contact offered us without a link (design-offer.js) open here too, by the
+     *   key their card carries; once they are on screen, the offer counts as looked at.
      * - Without a card of our own there is nothing to show the designs with: the page says so,
      *   and My business card says that designs wait, once the card is saved (design-link.js).
      */
     import { Button, InlineLoading, Select, SelectItem, TextInput } from "carbon-components-svelte";
     import BusinessCard from "./BusinessCard.svelte";
-    import { takeDesign, watchDesignSet } from "#lib/network/p2p-operations.js";
+    import { designsSeen, takeDesign, watchDesignSet } from "#lib/network/p2p-operations.js";
     import { ownCardOf } from "#lib/card/own.js";
     import { businessCardsOf, cardWithBusinessCard } from "#lib/card/business-cards.js";
     import { MAX_DESIGN_NAME, roomFor, withDesignAsBusinessCard, withDesignFor } from "#lib/card/design-set.js";
@@ -46,6 +48,11 @@
     // designs wait for a card; with one, they are on screen
     $effect(() => {
         if (key) waitingDesigns.set(card ? undefined : key);
+    });
+
+    // designs a contact offered us (design-offer.js), on screen now: looked at
+    $effect(() => {
+        if (key && set && card) void designsSeen(key).catch((error) => console.log("could not note the designs as seen:", error?.message));
     });
 
     const text = (value) => (typeof value === "string" ? value.trim() : "");

@@ -8,6 +8,7 @@
  *   known, and nothing is made up.
  * - After that, a card that is new, or differs from the one noted, arrived now.
  * - What the owner's app keeps on the card by itself, their devices (devices.js), is no change.
+ *   Nor are designs they offer us (card/design-offer.js).
  * - Our own card, a contact kept by hand, a placeholder and a "request canceled" are no
  *   contact's card.
  *
@@ -31,10 +32,14 @@ function fingerprintOf(text) {
     return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
 }
 
-/** the card as far as its owner made it: without the devices their app lists by itself */
+/**
+ * The card as far as its owner made it: without the devices their app lists by itself, and
+ * without designs they offer us (card/design-offer.js), which are for us and no change of
+ * their card.
+ */
 function printOf(card) {
     // eslint-disable-next-line no-unused-vars
-    const { devices: _devices, ...content } = card
+    const { devices: _devices, designs: _designs, ...content } = card
     return fingerprintOf(JSON.stringify(content))
 }
 

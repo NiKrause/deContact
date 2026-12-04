@@ -5,7 +5,7 @@
  * A contact's card is written by the contact, so a note cannot live in it: their next update
  * would overwrite it, and it would travel back to them. It is a document of its own in our
  * own book, sealed to us like every document there (cards.js): `{ _id, about, note,
- * circle, business card, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
+ * circle, business card, designs, seenDesigns, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
  * them; a contact cannot write it, the access controller lets them write only
  * `contact:<their DID>`.
  *
@@ -104,6 +104,38 @@ export function withWithheld(about, did, withheld, { now = Date.now(), key = new
     if (withheld) next.withheld = true
     else delete next.withheld
     return next
+}
+
+/**
+ * The document about `did` with the designs we offer them (design-offer.js): the key of the
+ * set's link, its name and size. Our card carries it into their book, at every write.
+ * Undefined: nothing offered (any more).
+ *
+ * @param {object | undefined} about the document we have about them
+ * @param {string} did
+ * @param {{ k: string, name: string, count: number, at: number } | undefined} offer
+ * @param {{ now?: number, key?: () => string }} options
+ */
+export function withOffer(about, did, offer, { now = Date.now(), key = newAboutKey } = {}) {
+    if (typeof did !== 'string' || did === '') throw new TypeError('Designs are offered to a DID')
+    const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
+    if (offer) next.designs = offer
+    else delete next.designs
+    return next
+}
+
+/**
+ * The document about `did` saying which designs of theirs we looked at: the key of that set's
+ * link. Their next offer has another key, and counts as new.
+ *
+ * @param {object | undefined} about the document we have about them
+ * @param {string} did
+ * @param {string} k the key of the link of the set we opened
+ * @param {{ now?: number, key?: () => string }} options
+ */
+export function withOfferSeen(about, did, k, { now = Date.now(), key = newAboutKey } = {}) {
+    if (typeof did !== 'string' || did === '') throw new TypeError('Designs are offered by a DID')
+    return { ...about, _id: about?._id ?? key(), about: did, seenDesigns: k, changedAt: now }
 }
 
 /**

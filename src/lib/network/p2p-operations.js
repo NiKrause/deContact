@@ -41,7 +41,8 @@ import { t } from "#lib/i18n/index.js";
 import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOrbitDB.js";
 import AddressBookAccessController, { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { sealedBook } from "../encryption/sealed-book.js";
-import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withWithheld } from "#lib/card/about.js";
+import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withOffer, withOfferSeen, withWithheld } from "#lib/card/about.js";
+import { newOffer, offerOf, offersFor } from "#lib/card/design-offer.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, businessCardOfContact, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
@@ -993,6 +994,7 @@ async function readAddressRecords() {
         myAddressBook.set(withOneOwnCard(transformedRecords, _orbitdb?.identity?.id));
         showWaiting()
         showGiven()
+        tellOfOffers()
         // a merge chosen in the request dialog whose card arrived now
         void settlePendingMerges()
         console.log("records in dbMyAddressBook ",addressRecords)
@@ -1401,6 +1403,81 @@ export async function takeDesign(design, { into } = {}) {
     if (!changed) return undefined
     await saveOwnCard(changed)
     return into
+}
+
+/**
+ * Designs of ours, offered to a contact without a link passed on by hand (#215,
+ * card/design-offer.js): the set goes into the mailbox of a new link as for anybody
+ * (shareDesignSet), and the key of that link into our document about them, from where our
+ * card carries it into their book, now and at every later write. Their book is sealed to
+ * them and kept by the relays, so the offer reaches every device of theirs, also while
+ * either of us is offline. A book that cannot be written now stays owed (writeOwedCards).
+ *
+ * @param {string} did the contact
+ * @param {{ name: string, designs: { name: string, template: object }[] }} set
+ * @returns {Promise<{ key: string, held: Promise<boolean> }>} as shareDesignSet
+ */
+export async function offerDesignsTo(did, set) {
+    if (typeof did !== 'string' || did === '' || did === _orbitdb?.identity?.id) throw new TypeError('Designs are offered to a contact')
+    const shared = await shareDesignSet(set)
+    await _dbMyAddressBook.put(withOffer(_aboutContact?.get(did), did, newOffer({ key: shared.key, name: set.name, count: set.designs.length })))
+    await getAddressRecords()
+    const card = ownCard()
+    if (card) await writeMyCardIntoFollowedBooks(card, { only: did })
+    console.log(`offered ${set.designs.length} designs to ${did}`)
+    return shared
+}
+
+/**
+ * Takes back what we offered a contact (offerDesignsTo): our card in their book says nothing
+ * of designs any more. Whoever opened the set before keeps what they took, and its link.
+ *
+ * @param {string} did the contact
+ */
+export async function withdrawDesigns(did) {
+    const about = _aboutContact?.get(did)
+    if (!offerOf(about?.designs)) return
+    await _dbMyAddressBook.put(withOffer(about, did, undefined))
+    await getAddressRecords()
+    const card = ownCard()
+    if (card) await writeMyCardIntoFollowedBooks(card, { only: did })
+}
+
+/**
+ * We looked at the designs of a link: where a contact offered them to us (design-offer.js),
+ * our document about that contact says so, for all our devices. A set opened by a link
+ * nobody offered leaves nothing.
+ *
+ * @param {string} key the link's key
+ */
+export async function designsSeen(key) {
+    const offered = offersFor(_myAddressBook ?? [], _aboutContact, _orbitdb?.identity?.id).find(({ offer }) => offer.k === key)
+    if (!offered || offered.seen || !_dbMyAddressBook) return
+    toldOffers.add(key)
+    await _dbMyAddressBook.put(withOfferSeen(_aboutContact?.get(offered.did), offered.did, key))
+    await getAddressRecords()
+}
+
+/** the offers of designs this app saw since it started, by the key of their link */
+const toldOffers = new Set()
+/** whether our book was read with something in it: what it held then is not news */
+let offersPrimed = false
+
+/**
+ * Says that a contact offers us designs (design-offer.js), once, when the offer arrives while
+ * the app is open: also the one that waited on a relay while the app was closed, since the
+ * book is read from this device first. An offer the book held as the app started is not said
+ * again; the line on My business card stays until the designs were looked at.
+ */
+function tellOfOffers() {
+    const quiet = !offersPrimed
+    if ((_myAddressBook?.length ?? 0) > 0) offersPrimed = true
+    for (const { name, offer, seen } of offersFor(_myAddressBook ?? [], _aboutContact, _orbitdb?.identity?.id)) {
+        if (seen || toldOffers.has(offer.k)) continue
+        toldOffers.add(offer.k)
+        if (quiet) continue
+        notify(name ? t('notify.designsOffered', { name }) : t('notify.designsOfferedNameless'), 'success', 6000)
+    }
 }
 
 /** the invitations left in mailboxes since the app started, by "<invitee> <token>": one for each is enough */
@@ -2435,7 +2512,9 @@ function cardFor(ownCard, invitation, bookOwner) {
     // the business card chosen for them and what their circle shows; never our other business cards
     // eslint-disable-next-line no-unused-vars
     const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles) })
-    return { ...card, _id: contactKey(me), owner: me, invitation }
+    // designs we offer them (design-offer.js): the key of their set's link travels with our card
+    const designs = offerOf(about?.designs)
+    return { ...card, ...(designs ? { designs } : {}), _id: contactKey(me), owner: me, invitation }
 }
 
 /**

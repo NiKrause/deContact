@@ -32,6 +32,14 @@ describe('when a contact\'s card arrived on this device', () => {
         expect(times.look([{ ...bob, devices: [{ peer: 'p1' }, { peer: 'p2' }] }], { me, now: 200 })).toEqual(new Map())
     })
 
+    it('is not moved by designs they offer us, or take back (card/design-offer.js)', () => {
+        const times = createCardTimes(memory())
+        times.look([bob], { me, now: 100 })
+        const offering = { ...bob, designs: { k: 'k'.repeat(22), name: 'Harp cards', count: 1, at: 150 } }
+        expect(times.look([offering], { me, now: 200 })).toEqual(new Map())
+        expect(times.look([bob], { me, now: 300 })).toEqual(new Map())
+    })
+
     it('outlives a reload, per identity', () => {
         const storage = memory()
         createCardTimes(storage).look([], { me, now: 100 })
