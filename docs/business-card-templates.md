@@ -427,8 +427,30 @@ receiver's own card, and a tap to take one.
 - **Limits.** A design with its fonts has to fit a mail (400 KB sealed); one that does not is
   refused before anything is written. Nothing is deleted from a relay yet, so the link stays
   good. A design changed later does not reach those who took it. A cover and a melody are the
-  app's own templates' only, so a set has neither. **Open**: handing designs to a contact
-  without a link (a second kind of sealed message beside the request; an older app drops it).
+  app's own templates' only, so a set has neither.
+
+**To a contact, without a link** (`card/design-offer.js`). Where the receiver is a contact,
+there is no link to pass on. In the dialog *For* lists the contacts our card goes to, beside
+*Anybody with the link*; a contact's page has *Send designs*, with that contact chosen.
+
+- **How it reaches them.** The set goes into the mailbox of a new link, as above. The key of
+  that link goes with our card: the copy of our card in their book carries
+  `designs: { k, name, count, at }`. Their book is sealed to them, the relays keep it and all
+  their devices replicate it, so the offer arrives while either app is closed, on each of
+  their devices, and a relay reads neither the offer nor the designs. No new kind of message:
+  an app from before this leaves the field alone and shows nothing.
+- **What we offered whom** is in our document about them (`about.js withOffer`), so every
+  later write of our card into their book carries it again, from any of our devices. Their
+  page says *You made business card designs for this contact*, with *Take them back*: our card
+  there says nothing of them any more. What they took before stays theirs.
+- **The receiver** is told once, when the offer arrives while the app is open. *My business
+  card* has a line, *… made business card designs for you*, that leads to them, until they
+  were looked at; which set was looked at is in her document about the maker
+  (`withOfferSeen`), so the line goes on all her devices. The maker's page keeps its line,
+  with the name of the set. The designs open like a link's: with her own card, to take or
+  not. The maker is not told whether she looked or took one.
+- **Checked as it is read** (`offerOf`): the key of a link's form, the name cut, the rest put
+  right. One offer per contact: a new one replaces the one before.
 
 ## Making a template
 

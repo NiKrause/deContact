@@ -12,6 +12,10 @@
      * Two tabs: "Card", their business card large (a tap: the whole screen, to look at it),
      * and "Details", everything else, with their card as a vCard and to share. The tab chosen stays while leafing through the contacts (contactTab).
      * A contact without a card yet (a placeholder) shows the details alone.
+     *
+     * Designs (#215, card/design-offer.js): where their card offers us designs, a line leads to
+     * them. With a design of our own, "Send designs" opens the dialog with them chosen
+     * (ShareDesigns.svelte); what we sent has a line with "Take them back".
      */
     import { Accordion, AccordionItem, Button, Checkbox, ConfirmModal, InlineNotification } from "carbon-components-svelte";
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
@@ -27,9 +31,14 @@
     import VCardButton from "./VCardButton.svelte";
     import { entriesOf } from "#lib/card/entries.js";
     import { languageFor, languagesIn } from "#lib/card/languages.js";
+    import { offerOf } from "#lib/card/design-offer.js";
+    import { designLink } from "#lib/card/design-link.js";
+    import { designsOfCard } from "#lib/card/design-set.js";
+    import { ownCardOf } from "#lib/card/own.js";
+    import ShareDesigns from "./ShareDesigns.svelte";
     import { isPhoto } from "#lib/photo/photo.js";
     import { isWithheld } from "#lib/card/about.js";
-    import { stopSharing } from "#lib/network/p2p-operations.js";
+    import { stopSharing, withdrawDesigns } from "#lib/network/p2p-operations.js";
     import { aboutContact, cardArrivedAt, contactTab, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
     import { updatedAtOf } from "#lib/card/updated.js";
     import { deleteContact } from "../../operations.js";
@@ -65,6 +74,18 @@
         await stopSharing(text(card.owner));
         notify(name ? t("notify.sharingStopped", { name }) : t("notify.sharingStoppedNameless"));
     }
+    /**
+     * Designs between us and them (card/design-offer.js): what their card offers us, what we
+     * offered them, and whether we have designs of our own to send.
+     */
+    const theirDesigns = $derived(placeholder ? undefined : offerOf(card.designs));
+    const ourDesigns = $derived(offerOf($aboutContact.get(text(card.owner))?.designs));
+    const ownCard = $derived(ownCardOf($myAddressBook, $orbitdb?.identity?.id));
+    const canSendDesigns = $derived(shares && card.owner !== $orbitdb?.identity?.id && designsOfCard(ownCard).length > 0);
+    let sendingDesigns = $state(false);
+    /** the designs we offered them, taken back: their page and their business card page drop the line */
+    const takeBack = () => withdrawDesigns(text(card.owner)).catch((error) => console.warn("the designs could not be taken back", error));
+
     /** the same person under another DID, likely (duplicates.js): an email in common or the same name */
     const duplicates = $derived(placeholder ? [] : duplicatesOf($myAddressBook, card.owner, $orbitdb?.identity?.id));
     let merging = $state(false);
@@ -159,6 +180,20 @@
 
     <CardEntries {card} reach testid="contact-details" />
 
+    {#if theirDesigns}
+        <!-- designs they made for us (#215): their card carries where they lie -->
+        <p class="designs" data-testid="contact-designs">
+            {theirDesigns.name ? $_("designs.offeredNamed", { name: text(card.firstName) || name, set: theirDesigns.name }) : $_("designs.offered", { name: text(card.firstName) || name })}
+            <a href={designLink("", theirDesigns.k)}>{$_("designs.look")}</a>
+        </p>
+    {/if}
+    {#if ourDesigns}
+        <p class="designs" data-testid="contact-designs-sent">
+            {ourDesigns.name ? $_("designs.sentNamed", { set: ourDesigns.name }) : $_("designs.sent")}
+            <Button kind="ghost" size="small" on:click={takeBack} data-testid="contact-designs-withdraw">{$_("designs.withdraw")}</Button>
+        </p>
+    {/if}
+
     {#if withheld}
         <div class="withheld" data-testid="contact-withheld">
             <p>{name ? $_("contacts.withheld", { name }) : $_("contacts.withheldNameless")}</p>
@@ -192,6 +227,9 @@
                  vCard: the first of what can be done with the contact -->
             <div class="export"><VCardButton {card} share label={$_("vcard.export")} testid="export-vcard" /></div>
         {/if}
+        {#if canSendDesigns}
+            <Button kind="tertiary" on:click={() => (sendingDesigns = true)} data-testid="contact-send-designs">{$_("designs.sendDesigns")}</Button>
+        {/if}
         {#if shares}
             <Button kind="tertiary" on:click={() => (confirmStop = true)}>{$_("contacts.stopSharing")}</Button>
         {/if}
@@ -201,6 +239,9 @@
     {/if}
 </article>
 
+{#if canSendDesigns}
+    <ShareDesigns bind:open={sendingDesigns} card={ownCard} contact={text(card.owner)} />
+{/if}
 {#if viewing}
     <CardViewer {card} bind:language={() => cardLanguage, (tag) => (chosenLanguage = { of: card.id, tag })} onclose={() => (viewing = false)} />
 {/if}
@@ -272,6 +313,20 @@
         color: var(--cds-text-secondary, #c6c6c6);
         font-size: 0.875rem;
         text-align: center;
+    }
+    /* designs between us and them: a notice, like the one on My business card */
+    .designs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        padding: 0.75rem 1rem;
+        background: var(--cds-layer-01, #262626);
+        border-left: 3px solid var(--cds-interactive-01, #0f62fe);
+    }
+    /* "Take them back" begins where the text does, also on a line of its own */
+    .designs :global(.bx--btn--ghost) {
+        margin-left: -1rem;
     }
     .business-card {
         align-self: flex-start;

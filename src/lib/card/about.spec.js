@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_NOTE_LENGTH, aboutContacts, circleOnly, isAbout, isWithheld, newAboutKey, noteOf, withNote, withBusinessCard, withWithheld } from './about.js';
+import { MAX_NOTE_LENGTH, aboutContacts, circleOnly, isAbout, isWithheld, newAboutKey, noteOf, withNote, withBusinessCard, withOffer, withOfferSeen, withWithheld } from './about.js';
 
 const bob = 'did:key:z6MkBob';
 const carol = 'did:key:z6MkCarol';
@@ -96,5 +96,30 @@ describe('the businessCard a contact gets (docs/business-card-templates.md)', ()
 		const about = { _id: 'about:x', about: 'did:key:z6MkBob', circle: 'business', changedAt: 1 };
 		expect(withBusinessCard(about, 'did:key:z6MkBob', '', { now: 2 })).toEqual({ ...about, businessCard: '', changedAt: 2 });
 		expect(circleOnly({ _id: 'about:x', about: 'did:key:z6MkBob', businessCard: '' }, { now: 9 })).toEqual({ _id: 'about:x', about: 'did:key:z6MkBob', businessCard: '', changedAt: 9 });
+	});
+});
+
+describe('designs offered to a contact, and theirs we looked at (design-offer.js)', () => {
+	const offer = { k: 'k'.repeat(43), name: 'Harp cards', count: 2, at: 5 };
+
+	it('an offer is kept with the note and the circle, and goes again', () => {
+		const about = { _id: 'about:x', about: bob, note: 'met at the stand', circle: 'business', changedAt: 1 };
+		const offered = withOffer(about, bob, offer, { now: 2 });
+		expect(offered).toEqual({ ...about, designs: offer, changedAt: 2 });
+		expect(withOffer(offered, bob, undefined, { now: 3 })).toEqual({ ...about, changedAt: 3 });
+		expect(withOffer(undefined, carol, offer, { now: 4, key: () => 'about:new' })).toEqual({ _id: 'about:new', about: carol, designs: offer, changedAt: 4 });
+		expect(() => withOffer(about, '', offer)).toThrow(TypeError);
+	});
+
+	it('which set of theirs we opened, beside what we offered them', () => {
+		const about = { _id: 'about:x', about: bob, designs: offer, changedAt: 1 };
+		expect(withOfferSeen(about, bob, 'their-key', { now: 2 })).toEqual({ ...about, seenDesigns: 'their-key', changedAt: 2 });
+		expect(withOfferSeen(undefined, carol, 'their-key', { now: 3, key: () => 'about:new' })).toEqual({ _id: 'about:new', about: carol, seenDesigns: 'their-key', changedAt: 3 });
+		expect(() => withOfferSeen(about, '', 'their-key')).toThrow(TypeError);
+	});
+
+	it('neither stays for a contact we removed who keeps our card', () => {
+		const about = { _id: 'about:x', about: bob, circle: 'business', designs: offer, seenDesigns: 'their-key', changedAt: 1 };
+		expect(circleOnly(about, { now: 9 })).toEqual({ _id: 'about:x', about: bob, circle: 'business', changedAt: 9 });
 	});
 });

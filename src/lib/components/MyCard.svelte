@@ -17,7 +17,8 @@
      * Designs (#215, card/design-set.js): with a design of our own on one of our business
      * cards, "Share designs" hands them to somebody by a link (ShareDesigns.svelte). And where
      * a link to designs was opened before there was a card to show them with, a line says that
-     * they wait.
+     * they wait. So does a line for each contact who offered us designs we have not looked at
+     * (card/design-offer.js).
      */
     import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
     import { makeMainBusinessCard } from "#lib/network/p2p-operations.js";
@@ -41,7 +42,8 @@
     import VCardButton from "./VCardButton.svelte";
     import { cardView } from "#lib/card/card-view.js";
     import { isPhoto } from "#lib/photo/photo.js";
-    import { editingCard, myAddressBook, orbitdb } from "../../stores.js";
+    import { offersFor } from "#lib/card/design-offer.js";
+    import { aboutContact, editingCard, myAddressBook, orbitdb } from "../../stores.js";
     import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
     import { _ } from "#lib/i18n/index.js";
 
@@ -60,6 +62,8 @@
     /** whether a business card of ours has a design of our own: those can be handed to somebody */
     const hasOwnDesigns = $derived(designsOfCard(card).length > 0);
     let sharingDesigns = $state(false);
+    /** designs our contacts offer us and we have not looked at (design-offer.js) */
+    const offered = $derived(offersFor($myAddressBook, $aboutContact, me).filter((it) => !it.seen));
 
     /** our business card on the whole screen (CardViewer.svelte) */
     let viewing = $state(false);
@@ -124,6 +128,12 @@
                 <a href={designLink("", $waitingDesigns)}>{$_("designs.look")}</a>
             </p>
         {/if}
+        {#each offered as it (it.offer.k)}
+            <p class="waiting" role="status" data-testid="designs-offered">
+                {it.name ? $_("designs.offered", { name: it.name }) : $_("designs.offeredNameless")}
+                <a href={designLink("", it.offer.k)}>{$_("designs.look")}</a>
+            </p>
+        {/each}
         <!-- the business card, or the photo, name and details: one of them (card-view.js) -->
         <div class="top">
             <p class="hint">{$_("card.asOthersSeeIt")}</p>
