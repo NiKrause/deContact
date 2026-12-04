@@ -5,9 +5,13 @@
  * Exchange.svelte).
  *
  * Alice shows her code, Bob opens the link (contact-messages.js, exchanges.js):
- * - 'given': Bob's app asked with the code's token and Alice's app took it: her card is in
- *   his book now. Once per token: his app resends until her card has arrived, and each
- *   resend is taken again. The dialog that still shows this token closes.
+ * - 'taken': Bob's app asked with the code's token, from his phone or with an answer in the
+ *   link's mailbox, and Alice's app took it. The code did its job: the dialog that still
+ *   shows this token closes. Nothing has gone to him yet: sending him her invitation and
+ *   writing her card into his book can take a minute on a slow network, and his card can be
+ *   in her book before that. Once per token.
+ * - 'given': her card is in his book now. Once per token: his app resends until her card
+ *   has arrived, and each resend is taken again.
  * - 'complete': the token allowed a two-way exchange, Alice's app sent Bob an invitation,
  *   and his card arrived in her book: one that was not there when the token was taken, or
  *   one that changed since.
@@ -37,7 +41,8 @@ export function isCardOf(card, did) {
 const fingerprint = (card) => (card ? JSON.stringify(card) : undefined)
 
 /**
- * @typedef {{ kind: 'given', token: string, did: string, name?: string, twoWay: boolean }
+ * @typedef {{ kind: 'taken', token: string, did: string, name?: string, twoWay: boolean }
+ *   | { kind: 'given', token: string, did: string, name?: string, twoWay: boolean }
  *   | { kind: 'complete', token: string, did: string, name?: string, id?: string }
  *   | { kind: 'asked', did: string, token?: string }} LinkEvent
  */
@@ -67,8 +72,8 @@ export function createLinkOutcomes() {
             return () => listeners.delete(listener)
         },
         /**
-         * We took the token of `did`'s request, before anything went to them. Again for each
-         * resend: a name or a two-way exchange it brings is kept.
+         * We took the token of `did`'s request, before anything went to them: 'taken', the
+         * first time. Again for each resend: a name or a two-way exchange it brings is kept.
          *
          * @param {string} token the token as the link carries it
          * @param {string} did the person who opened the link
@@ -87,7 +92,7 @@ export function createLinkOutcomes() {
                 }
                 return false
             }
-            links.set(token, {
+            const entry = {
                 did,
                 twoWay: Boolean(twoWay),
                 name: name || undefined,
@@ -95,7 +100,9 @@ export function createLinkOutcomes() {
                 expiresAt,
                 given: false,
                 complete: !twoWay
-            })
+            }
+            links.set(token, entry)
+            emit({ kind: 'taken', token, did, name: entry.name, twoWay: entry.twoWay })
             return true
         },
         /**

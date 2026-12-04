@@ -13,16 +13,25 @@ import {
 import { DEVICES, LOOKS, size } from './helpers/devices.js';
 
 // What the person who shows the code learns (link-outcomes.js, ExchangeNotices.svelte):
-// 1. Alice shows her code and keeps it open; Bob opens the link. Once her card is in his book
-//    the dialog closes by itself, the focus is back on "Show my code", the phone vibrates,
-//    and a notice names Bob. His card follows: a second notice links to it.
+// 1. Alice shows her code and keeps it open; Bob opens the link. Once her app took his request
+//    the dialog closes by itself and the focus is back on "Show my code"; once her card is in
+//    his book the phone vibrates, and a notice names Bob. His card follows: a second notice
+//    links to it.
 // 2. Only the code's own token closes the dialog: not the token of a code issued before
 //    another option was chosen, not a link somebody else used already. The new code's token
 //    does; and with "Let them ask first" the request dialog takes over.
+// 3. Bob opens the link at a moment Alice's phone does not answer: his app takes her card from
+//    the link's mailbox on the relay (#163), and her phone has not heard of him. His app asks
+//    her phone on: once it answers, her code closes, and the card her phone writes replaces
+//    the copy from the relay. He shares after that, and his card arrives.
+// 4. Bob's phone never reaches hers: his answer waits in the link's mailbox. Her app reads it,
+//    and her code closes then: before her card is in his book, and before his is in hers.
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 /** the width the test clicks at: a desktop's, with the places in a rail */
 const CLICK_AT = DEVICES.at(-1);
+/** as long as the app keeps handing a mailbox to the relays (p2p-operations.js RELAY_ROUNDS, half a minute each) */
+const RELAY_WAIT = 150000;
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -48,6 +57,40 @@ async function showCode(page) {
 	return qrCode(page).getAttribute('alt');
 }
 
+/** what the page writes to its console when "Share your contact" closes (noteWhenCodeCloses) */
+const CODE_CLOSED = 'e2e: the code closed';
+
+/**
+ * From now on the page says in its console when the dialog with the code closes: a line among
+ * the app's own, in the order things happened there.
+ */
+function noteWhenCodeCloses(page) {
+	return page.evaluate((line) => {
+		const dialog = [...document.querySelectorAll('.bx--modal')].find((modal) =>
+			modal.textContent.includes('Share your contact')
+		);
+		let open = dialog.classList.contains('is-visible');
+		new MutationObserver(() => {
+			const now = dialog.classList.contains('is-visible');
+			if (open && !now) console.log(line);
+			open = now;
+		}).observe(dialog, { attributes: true, attributeFilter: ['class'] });
+	}, CODE_CLOSED);
+}
+
+/**
+ * The code closed when Alice's app took Bob's request, before her card was in his book: the
+ * two lines of her console, in that order.
+ */
+function expectClosedBeforeGiven(alice, bob) {
+	const closed = alice.lines.indexOf(CODE_CLOSED);
+	const given = alice.lines.findIndex((line) =>
+		line.includes(`${bob.did} has our card: the code did its job`)
+	);
+	expect(closed, 'the code closed').toBeGreaterThan(-1);
+	expect(given, "Alice's card in Bob's book, after the code closed").toBeGreaterThan(closed);
+}
+
 /** "Also ask for their contact details" off, in the dialog already open: a new code, with a new token */
 async function issueAgainOneWay(page) {
 	const before = await qrCode(page).getAttribute('alt');
@@ -56,6 +99,16 @@ async function issueAgainOneWay(page) {
 	await expect(qrCode(page)).not.toHaveAttribute('alt', before);
 	await expect(qrCode(page)).toHaveAttribute('alt', /onBoardingToken=/);
 	return qrCode(page).getAttribute('alt');
+}
+
+/** Alice's card for whoever opens the link on screen, sealed to the link, waits on the relay (#163) */
+function cardOnTheRelay(alice) {
+	return expect
+		.poll(() => alice.saw('a relay holds our card for the invitation link'), {
+			timeout: RELAY_WAIT,
+			message: "Alice's card in the link's mailbox, on the relay"
+		})
+		.toBe(true);
 }
 
 /** everybody's console in this test: attached when it fails */
@@ -105,7 +158,11 @@ test("the code closes by itself once Bob has Alice's card, names him, and his ca
 	try {
 		const { page } = alice;
 		await recordVibrations(page);
-		const link = await showCode(page);
+		// without the key of the link's mailbox, as links before #163 were: nothing waits on the
+		// relay, her phone has to answer (the mailbox: the last two tests)
+		const link = (await showCode(page)).replace(/&k=[A-Za-z0-9_-]+/, '');
+		expect(link).not.toContain('k=');
+		await noteWhenCodeCloses(page);
 
 		await test.step("Bob opens the link and shares while Alice's app is not answering yet", async () => {
 			// so that his request carries his name: one sent before he typed it carries none
@@ -133,6 +190,8 @@ test("the code closes by itself once Bob has Alice's card, names him, and his ca
 				.toBe(true);
 			await expect(page.getByRole('heading', { name: 'Share your contact' })).toBeHidden();
 			await expect(showCodeButton(page)).toBeFocused();
+			// it did not wait for her invitation to go out and her card to be written
+			expectClosedBeforeGiven(alice, bob);
 			const given = notice(page, 'given');
 			await expect(given).toContainText(`${fullName(people.bob)} has your business card`);
 			// in the live region that was there before it
@@ -307,5 +366,133 @@ test('only the code on screen closes the dialog: not one issued before, not a us
 		});
 	} finally {
 		await Promise.all([alice, bob, carol, dave].filter(Boolean).map((person) => person.close()));
+	}
+});
+
+test("the code closes although Bob's app took Alice's card from the relay before her phone answered", async ({
+	browser
+}) => {
+	test.setTimeout(480000);
+	const alice = await newPerson(browser, people.alice);
+	consoles.push({ name: 'Alice', lines: alice.lines });
+	let bob;
+	try {
+		const { page } = alice;
+		const link = await showCode(page);
+		await cardOnTheRelay(alice);
+
+		await test.step('Bob opens the link while her phone does not answer: her card comes from the relay, and her code stays', async () => {
+			await answerRequests(page, false);
+			bob = await openLink(browser, link);
+			consoles.push({ name: 'Bob', lines: bob.lines });
+			await expect(bob.page.getByTestId('inviter-card')).toHaveText(
+				`${fullName(people.alice)} was added to your address book`,
+				{ timeout: 120000 }
+			);
+			expect(bob.saw(`took the card of ${alice.did} from the mailbox of the link`)).toBe(true);
+			// her phone has not heard of him: nothing could close the code
+			expect(alice.saw(`accepted the invitation link of ${bob.did}`)).toBe(false);
+			await expect(qrCode(page)).toBeVisible();
+		});
+
+		await test.step('her phone answers again: his app asks on, the code closes, and her own card replaces the copy', async () => {
+			await answerRequests(page, true);
+			// his app asks again every 15 seconds (exchanges.js EXCHANGE_RETRY_MS)
+			await expect(page.getByRole('heading', { name: 'Share your contact' })).toBeHidden({
+				timeout: 90000
+			});
+			await expect(showCodeButton(page)).toBeFocused();
+			// he has typed nothing yet: no name
+			await expect(notice(page, 'given')).toContainText('Your business card was received', {
+				timeout: 60000
+			});
+			expect(alice.saw(`${bob.did} has our card: the code did its job`)).toBe(true);
+			// the card her phone wrote into his book, which updates itself: no longer the copy
+			await expect
+				.poll(
+					() =>
+						bob.page.evaluate(async (did) => {
+							const card = (await window.mydb.all())
+								.map((record) => record.value)
+								.find((card) => card.owner === did);
+							return { there: Boolean(card), copy: card?.snapshot === true };
+						}, alice.did),
+					{ timeout: 60000, message: "Alice's own card in Bob's book" }
+				)
+				.toEqual({ there: true, copy: false });
+			// she asked for his card too: her invitation waits for his choice
+			await expect
+				.poll(() => bob.saw(`holding the request of ${alice.did} until we chose`), { timeout: 60000 })
+				.toBe(true);
+		});
+
+		await test.step('Bob saves and shares: his card arrives, and nobody was asked', async () => {
+			await fillOnboardingCard(bob.page, people.bob);
+			await bob.page.getByRole('button', { name: /^Save and share/ }).click();
+			await expect(bob.page.getByRole('link', { name: 'Contacts' })).toBeVisible();
+			await expect(notice(page, 'complete')).toContainText(
+				`${fullName(people.bob)}'s business card is in your contacts`,
+				{ timeout: 120000 }
+			);
+			expect(await names(page)).toContain(fullName(people.bob));
+			expect(await names(bob.page)).toContain(fullName(people.alice));
+			for (const person of [alice, bob]) {
+				expect(person.saw('asking to confirm the request')).toBe(false);
+			}
+		});
+	} finally {
+		await Promise.all([alice, bob].filter(Boolean).map((person) => person.close()));
+	}
+});
+
+test("the code closes on Bob's answer in the link's mailbox, before his card is in Alice's book", async ({
+	browser
+}) => {
+	test.setTimeout(480000);
+	const alice = await newPerson(browser, people.alice);
+	consoles.push({ name: 'Alice', lines: alice.lines });
+	let bob;
+	try {
+		const { page } = alice;
+		const link = await showCode(page);
+		await cardOnTheRelay(alice);
+		await noteWhenCodeCloses(page);
+		// her phone takes no request of his, to the end: whatever he sends waits on the relay
+		await answerRequests(page, false);
+
+		await test.step('Bob opens the link, gets her card from the relay, and saves and shares', async () => {
+			bob = await openLink(browser, link);
+			consoles.push({ name: 'Bob', lines: bob.lines });
+			await expect(bob.page.getByTestId('inviter-card')).toHaveText(
+				`${fullName(people.alice)} was added to your address book`,
+				{ timeout: 120000 }
+			);
+			await expect(qrCode(page)).toBeVisible();
+			await fillOnboardingCard(bob.page, people.bob);
+			await bob.page.getByRole('button', { name: /^Save and share/ }).click();
+			await expect(bob.page.getByRole('link', { name: 'Contacts' })).toBeVisible();
+		});
+
+		await test.step('her app reads his answer: the code closes, and then the cards arrive', async () => {
+			await expect
+				.poll(() => names(page), { timeout: 180000, message: "Bob's card in Alice's book" })
+				.toContain(fullName(people.bob));
+			// his card is here: the code is not on screen any more
+			await expect(page.getByRole('heading', { name: 'Share your contact' })).toBeHidden({
+				timeout: 1000
+			});
+			await expect(showCodeButton(page)).toBeFocused();
+			expect(alice.saw(`an answer of ${bob.did} waited in the mailbox of our link`)).toBe(true);
+			const complete = notice(page, 'complete');
+			await expect(complete).toContainText(
+				`${fullName(people.bob)}'s business card is in your contacts`,
+				{ timeout: 120000 }
+			);
+			// it closed when her app took his answer, not when her card was in his book
+			expectClosedBeforeGiven(alice, bob);
+			expect(alice.saw('asking to confirm the request')).toBe(false);
+		});
+	} finally {
+		await Promise.all([alice, bob].filter(Boolean).map((person) => person.close()));
 	}
 });

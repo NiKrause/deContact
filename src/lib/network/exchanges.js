@@ -32,22 +32,31 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
  * person shares: the inviter's phone answers once, while it is in their hand. After
  * "Save and share", it is asked for until it arrives.
  *
+ * The inviter's card may be here as a copy from the link's mailbox, taken while their phone
+ * did not answer (#163). The person has a card to look at and waits for nothing. But the
+ * copy is not the card their phone writes: it does not update itself, and their phone has
+ * not heard of us, so their code is still on their screen. Their phone is asked on, as if no
+ * card had come, until its own card replaces the copy.
+ *
  * @param {{ twoWay: boolean, choice?: string, shared?: boolean }} exchange
- * @param {{ cardArrived: boolean, invitationHeld?: boolean, declinedByInviter?: boolean }} state
- *   cardArrived: the inviter's card is in our book; invitationHeld: an invitation of theirs
+ * @param {{ cardArrived: boolean, cardIsCopy?: boolean, invitationHeld?: boolean, declinedByInviter?: boolean }} state
+ *   cardArrived: the inviter's card is in our book; cardIsCopy: it is the copy from the
+ *   link's mailbox, not written by their phone; invitationHeld: an invitation of theirs
  *   waits for our choice; declinedByInviter: they canceled our request instead
  * @returns {{ send: boolean, twoWay: boolean, waiting: boolean }}
  *   send: resend the request; twoWay: ask for an invitation in it;
  *   waiting: show "Waiting for <name>'s phone…"
  */
-export function exchangeNeeds(exchange, { cardArrived, invitationHeld = false, declinedByInviter = false }) {
+export function exchangeNeeds(exchange, { cardArrived, cardIsCopy = false, invitationHeld = false, declinedByInviter = false }) {
     if (declinedByInviter) return { send: false, twoWay: false, waiting: false }
     const sharing = exchange.choice === 'share'
     const undecided = exchange.choice === undefined
+    // the card their phone wrote into our book
+    const theirOwn = cardArrived && !cardIsCopy
     const wantsInvitation =
-        exchange.twoWay && !exchange.shared && !invitationHeld && (sharing || (undecided && !cardArrived))
+        exchange.twoWay && !exchange.shared && !invitationHeld && (sharing || (undecided && !theirOwn))
     return {
-        send: !cardArrived || wantsInvitation,
+        send: !theirOwn || wantsInvitation,
         twoWay: wantsInvitation,
         // he waits for what he asked for himself, not for an invitation he may not use
         waiting: !cardArrived || (sharing && wantsInvitation)

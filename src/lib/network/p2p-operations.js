@@ -113,9 +113,9 @@ const replayGuard = createReplayGuard();
 const linkOutcomes = createLinkOutcomes();
 
 /**
- * What became of the codes we showed (link-outcomes.js): whoever scanned one has our card
- * ('given'), their card arrived back ('complete'), or a request went into the request dialog
- * ('asked'). The QR dialog and the notices listen.
+ * What became of the codes we showed (link-outcomes.js): we took the code of whoever scanned
+ * one ('taken'), they have our card ('given'), their card arrived back ('complete'), or a
+ * request went into the request dialog ('asked'). The QR dialog and the notices listen.
  *
  * @param {(event: import('./link-outcomes.js').LinkEvent) => void} listener
  * @returns {() => void} stops listening
@@ -375,7 +375,11 @@ async function handleMessage(text, from, { maxAgeMs, claim } = {}) {
     // whichever is answered first (each sender's is answered on its own, #163)
     if (claim !== undefined && request.onBoardingToken === claim) {
         const claimed = await redeemOnboardingToken(claim, { inviter: _orbitdb?.identity?.id, invitee: request.sender, store: onboardingTokens() })
-        if (claimed.ok) noteLinkUser(request)
+        if (claimed.ok) {
+            noteLinkUser(request)
+            // the link is theirs from here on: the dialog that still shows its code closes
+            tookLink(request, claimed)
+        }
     }
     // keep only the newest request of each sender
     const queued = pendingRequests.get(request.sender)
@@ -561,14 +565,8 @@ async function answerRequest(request) {
         if (redeemed.ok) {
             console.log(`accepted the invitation link of ${sender}`)
             noteLinkUser(request)
-            const twoWay = Boolean(request.twoWay && redeemed.twoWay)
             // before the invitation goes out: their card may come back before ours is written
-            linkOutcomes.accepted(request.onBoardingToken, sender, {
-                name: nameOf(request.from),
-                twoWay,
-                card: cardOf(sender),
-                expiresAt: redeemed.expiresAt
-            })
+            const twoWay = tookLink(request, redeemed)
             // the circle chosen for the code (#100) and the business card, before our card goes to them
             await circleForNewContact(sender, redeemed.circle)
             await businessCardForNewContact(sender, redeemed.businessCard, redeemed.circle)
@@ -609,6 +607,28 @@ async function answerRequest(request) {
     }
 
     await askToConfirm(request, requesterBook)
+}
+
+/**
+ * We took the token of a link of ours for the sender of `request`: nobody else gets our card
+ * with it without being asked. Told to link-outcomes.js, whose 'taken' closes the dialog that
+ * still shows this code (QRCodeModal.svelte): the first time for a token, before our card is
+ * written into their book, which can take a minute; again for each resend, for the name or
+ * the two-way exchange it brings.
+ *
+ * @param {{ sender: string, onBoardingToken: string, twoWay?: boolean, from?: object }} request
+ * @param {{ twoWay: boolean, expiresAt: number }} redeemed what redeemOnboardingToken gave
+ * @returns {boolean} whether they asked for an invitation the token allows (#86)
+ */
+function tookLink(request, redeemed) {
+    const twoWay = Boolean(request.twoWay && redeemed.twoWay)
+    linkOutcomes.accepted(request.onBoardingToken, request.sender, {
+        name: nameOf(request.from),
+        twoWay,
+        card: cardOf(request.sender),
+        expiresAt: redeemed.expiresAt
+    })
+    return twoWay
 }
 
 /**
@@ -1632,6 +1652,8 @@ function exchangeStates() {
         const card = _myAddressBook?.find((it) => it.owner === exchange.inviter && !isPlaceholder(it, exchange.inviter))
         const needs = exchangeNeeds(exchange, {
             cardArrived: Boolean(card),
+            // the copy from the link's mailbox (readMailNow): their phone is asked on
+            cardIsCopy: card?.snapshot === true,
             invitationHeld: heldInvitations.has(exchange.inviter),
             declinedByInviter: card?.firstName === 'request canceled'
         })

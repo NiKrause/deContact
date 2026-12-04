@@ -42,6 +42,23 @@ describe('what the invitee asks for (#86)', () => {
 	it('stops when the inviter canceled our request', () => {
 		expect(needs({ choice: 'share' }, { cardArrived: true, declinedByInviter: true })).toEqual({ send: false, twoWay: false, waiting: false });
 	});
+
+	it("asks their phone on while their card is only the copy from the link's mailbox (#163)", () => {
+		const copy = { cardArrived: true, cardIsCopy: true };
+		// a card to look at: the person waits for nothing. Their phone has not heard of us, and
+		// still shows its code: it is asked as if no card had come, for an invitation too
+		expect(needs({}, copy)).toEqual({ send: true, twoWay: true, waiting: false });
+		expect(needs({}, { ...copy, invitationHeld: true })).toEqual({ send: true, twoWay: false, waiting: false });
+		expect(needs({ twoWay: false }, copy)).toEqual({ send: true, twoWay: false, waiting: false });
+		// whatever was chosen: until the card their phone writes replaces the copy
+		expect(needs({ choice: 'only' }, copy)).toEqual({ send: true, twoWay: false, waiting: false });
+		expect(needs({ twoWay: false, choice: 'save' }, copy)).toEqual({ send: true, twoWay: false, waiting: false });
+		expect(needs({ choice: 'share' }, copy)).toEqual({ send: true, twoWay: true, waiting: true });
+		expect(needs({ choice: 'share', shared: true }, copy)).toEqual({ send: true, twoWay: false, waiting: false });
+		// their own card is here: as before
+		expect(needs({}, { cardArrived: true, cardIsCopy: false })).toEqual({ send: false, twoWay: false, waiting: false });
+		expect(needs({ choice: 'share' }, { ...copy, declinedByInviter: true }).send).toBe(false);
+	});
 });
 
 describe('the exchanges of this device', () => {

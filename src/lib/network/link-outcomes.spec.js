@@ -34,11 +34,11 @@ describe('the name a request or a card carries', () => {
 });
 
 describe('what became of a code we showed', () => {
-	it('says once that they have our card, however often their app resends', () => {
+	it('says that the code was taken, then that they have our card, each once however often their app resends', () => {
 		const { outcomes, events } = track();
 		expect(outcomes.accepted(token, bob, { name: 'Bob Stromwerk' })).toBe(true);
-		// nothing before our card went to them
-		expect(events).toEqual([]);
+		// the code did its job, before our card went to them: the dialog that shows it closes
+		expect(events).toEqual([{ kind: 'taken', token, did: bob, name: 'Bob Stromwerk', twoWay: false }]);
 		expect(outcomes.given(token)).toEqual({
 			kind: 'given',
 			token,
@@ -48,6 +48,17 @@ describe('what became of a code we showed', () => {
 		});
 		expect(outcomes.accepted(token, bob, { name: 'Bob Stromwerk' })).toBe(false);
 		expect(outcomes.given(token)).toBeUndefined();
+		expect(events.map((event) => event.kind)).toEqual(['taken', 'given']);
+	});
+
+	it('says that the code was taken before their card or ours arrived anywhere', () => {
+		const { outcomes, events } = track();
+		outcomes.accepted(token, bob, { twoWay: true });
+		// their card was quicker than ours: said once ours is in their book
+		expect(outcomes.bookChanged([bobsCard()])).toEqual([]);
+		expect(events).toEqual([{ kind: 'taken', token, did: bob, name: undefined, twoWay: true }]);
+		// a resend that brings the name, or asks for the invitation after all, is the same code
+		outcomes.accepted(token, bob, { name: 'Bob Stromwerk', twoWay: true });
 		expect(events).toHaveLength(1);
 	});
 
@@ -75,9 +86,11 @@ describe('what became of a code we showed', () => {
 		outcomes.given(token);
 		outcomes.accepted(later, bob, { name: 'Bob Stromwerk' });
 		outcomes.given(later);
-		expect(events.map((event) => [event.token, event.did])).toEqual([
-			[token, dave],
-			[later, bob]
+		expect(events.map((event) => [event.kind, event.token, event.did])).toEqual([
+			['taken', token, dave],
+			['given', token, dave],
+			['taken', later, bob],
+			['given', later, bob]
 		]);
 	});
 });
@@ -101,7 +114,7 @@ describe('a two-way exchange', () => {
 		// once
 		expect(outcomes.bookChanged([bobsCard({ city: 'Musterstadt' })], now)).toEqual([]);
 		expect(outcomes.waiting(now)).toEqual([]);
-		expect(events.map((event) => event.kind)).toEqual(['given', 'complete']);
+		expect(events.map((event) => event.kind)).toEqual(['taken', 'given', 'complete']);
 	});
 
 	it('waits for a new card when one of theirs was there before', () => {
@@ -118,7 +131,7 @@ describe('a two-way exchange', () => {
 		expect(outcomes.bookChanged([bobsCard()])).toEqual([]);
 		outcomes.given(token);
 		expect(outcomes.bookChanged([bobsCard()])).toHaveLength(1);
-		expect(events.map((event) => event.kind)).toEqual(['given', 'complete']);
+		expect(events.map((event) => event.kind)).toEqual(['taken', 'given', 'complete']);
 	});
 
 	it('is nothing to wait for without an invitation, until a resend brings one', () => {
