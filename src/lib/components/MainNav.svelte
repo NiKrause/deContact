@@ -44,7 +44,7 @@
                         <item.icon size={24} aria-hidden="true" />
                         {#if item.place === "card" && $unsavedCard && place !== "card"}<span class="dot" data-testid="nav-unsaved"></span>{/if}
                     </span>
-                    <span>{$_(item.label)}{#if item.place === "card" && $unsavedCard && place !== "card"}<span class="visually-hidden">: {$_("nav.unsaved")}</span>{/if}</span>
+                    <span class="label">{$_(item.label)}{#if item.place === "card" && $unsavedCard && place !== "card"}<span class="visually-hidden">: {$_("nav.unsaved")}</span>{/if}</span>
                 </a>
             </li>
         {/each}
