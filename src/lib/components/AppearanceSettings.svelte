@@ -1,15 +1,14 @@
 <script>
     /**
-     * @component Settings → Appearance (#110): the language, light or dark, and the accent colour.
-     * Each applies at once and is kept in this browser.
+     * @component Settings → Appearance (#110): light or dark, and the accent colour. Each
+     * applies at once and is kept in this browser. The language is in the header
+     * (HeaderLanguage.svelte), on every screen.
      */
-    import LanguageSwitch from "./LanguageSwitch.svelte";
     import ThemeSwitch from "./ThemeSwitch.svelte";
     import AccentSwitch from "./AccentSwitch.svelte";
 </script>
 
 <div class="appearance">
-    <LanguageSwitch />
     <!-- light or dark, else as the system is set -->
     <ThemeSwitch />
     <!-- the colour of buttons, links and marks -->

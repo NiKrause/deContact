@@ -15,6 +15,7 @@ import {
 	intlLocale,
 	keysOf,
 	passkeyStepStrings,
+	readerLanguages,
 	setLocale,
 	startLocale,
 	t,
@@ -172,6 +173,12 @@ describe('the catalogues (#89)', () => {
 		expect(initialLocale({ stored: 'en', languages: ['de-DE'] })).toBe('en');
 		expect(initialLocale({ stored: 'de', languages: ['en-US'] })).toBe('de');
 		expect(initialLocale({ stored: 'xx', languages: ['en-US'] })).toBe('en');
+	});
+
+	it('lists what a reader reads: a language chosen in the app, then the browser’s, then the one on screen', () => {
+		expect(readerLanguages({ stored: null, languages: ['ar-EG', 'en-US'], current: 'en' })).toEqual(['ar-EG', 'en-US', 'en']);
+		expect(readerLanguages({ stored: 'de', languages: ['en-US', 'de-DE'], current: 'de' })).toEqual(['de', 'en-US', 'de-DE']);
+		expect(readerLanguages({ stored: 'xx', languages: [], current: 'en' })).toEqual(['en']);
 	});
 
 	it('keeps the choice in this browser; a start reads it back', () => {

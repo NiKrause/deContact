@@ -151,6 +151,18 @@ export function initialLocale({ stored = readStored(), languages = browserLangua
 	return first.startsWith('de') ? 'de' : 'en';
 }
 
+/**
+ * The languages this reader reads, the dearest first, for what comes in more than one (a
+ * bilingual card, card/languages.js languageFor): a language chosen in the app, then the
+ * browser's, then the one on screen.
+ *
+ * @param {{ stored?: string | null, languages?: readonly string[], current?: string }} [env]
+ * @returns {string[]}
+ */
+export function readerLanguages({ stored = readStored(), languages = browserLanguages(), current = locale.current } = {}) {
+	return [...new Set([isLocale(stored) ? stored : '', ...languages.map(String), current].filter(Boolean))];
+}
+
 function readStored() {
 	try {
 		return typeof localStorage === 'undefined' ? null : localStorage.getItem(LOCALE_KEY);

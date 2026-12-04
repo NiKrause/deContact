@@ -26,6 +26,7 @@
     import { duplicatesOf } from "#lib/card/duplicates.js";
     import VCardButton from "./VCardButton.svelte";
     import { entriesOf } from "#lib/card/entries.js";
+    import { languageFor, languagesIn } from "#lib/card/languages.js";
     import { isPhoto } from "#lib/photo/photo.js";
     import { isWithheld } from "#lib/card/about.js";
     import { stopSharing } from "#lib/network/p2p-operations.js";
@@ -33,7 +34,7 @@
     import { updatedAtOf } from "#lib/card/updated.js";
     import { deleteContact } from "../../operations.js";
     import { notify } from "../../utils/utils.js";
-    import { _, t, formatDateTime } from "#lib/i18n/index.js";
+    import { _, t, formatDateTime, language, readerLanguages } from "#lib/i18n/index.js";
 
     /** the card as the book has it now: a change of theirs shows while the page is open */
     const card = $derived(($myAddressBook ?? []).find((row) => row.id === $selectedRowIds[0]) ?? $selectedAddr ?? {});
@@ -69,6 +70,16 @@
     let merging = $state(false);
     /** their business card on the whole screen (CardViewer.svelte) */
     let viewing = $state(false);
+    /**
+     * The language their card shows in (card/languages.js): ours where their card has it,
+     * else its default; a language button of the whole-screen view chooses another, for this
+     * contact, while their page is open.
+     */
+    let chosenLanguage = $state({ of: "", tag: "" });
+    const cardLanguage = $derived.by(() => {
+        const chosen = chosenLanguage.of === card.id && (chosenLanguage.tag === "" || languagesIn(entries.alt).includes(chosenLanguage.tag));
+        return chosen ? chosenLanguage.tag : languageFor(entries, readerLanguages({ current: $language }));
+    });
 
     /**
      * When they changed their card (their clock, card/updated.js) and when it arrived on this
@@ -117,7 +128,7 @@
         <div class="panel" role="tabpanel" id="contact-panel-card" aria-labelledby="contact-tab-card">
             <!-- their business card, as their template shows it (docs/business-card-templates.md); a tap: the whole screen -->
             <button type="button" class="business-card" onclick={() => (viewing = true)} aria-label={$_("viewer.open", { name })} data-testid="contact-business-card">
-                <BusinessCard {card} testid="contact-business-card-image" />
+                <BusinessCard {card} language={cardLanguage} testid="contact-business-card-image" />
             </button>
             <p class="hint">{$_("contacts.tabs.cardHint")}</p>
             {@render times()}
@@ -191,7 +202,7 @@
 </article>
 
 {#if viewing}
-    <CardViewer {card} onclose={() => (viewing = false)} />
+    <CardViewer {card} bind:language={() => cardLanguage, (tag) => (chosenLanguage = { of: card.id, tag })} onclose={() => (viewing = false)} />
 {/if}
 
 <ConfirmModal

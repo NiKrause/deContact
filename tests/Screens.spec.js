@@ -195,11 +195,11 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 			await openTab(page, 'Settings');
 			await columnBesideRail(page, 'Settings');
 			// the longer German labels (Meine Visitenkarte) fit the rail and the navigation below
-			await page.getByTestId('language-de').click();
+			await page.getByTestId('header-language').selectOption('de');
 			await expect(page.getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('aria-current', 'page');
 			await shoot(page, '07b-settings-de', 'Settings, in German');
 			await labelsFit(page, 'German');
-			await page.getByTestId('language-en').click();
+			await page.getByTestId('header-language').selectOption('en');
 			await labelsFit(page, 'English');
 			// the accent colour (#110): Settings with Teal chosen, then Blue again
 			await page.getByTestId('accent-teal').click();

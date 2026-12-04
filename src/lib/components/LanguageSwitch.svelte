@@ -1,8 +1,9 @@
 <script>
     /**
-     * @component English / Deutsch (#89): at once, kept in this browser, offline (both
-     * catalogues are in the bundle). In Settings, and on the first screen, which comes before
-     * Settings can be reached (an invitation link opens there).
+     * @component English / Deutsch (#89), as two buttons in plain sight: on the first screen
+     * and on an invitation, where somebody new reads the app for the first time. At once, kept
+     * in this browser, offline (both catalogues are in the bundle). Everywhere else the
+     * language is in the header (HeaderLanguage.svelte).
      */
     import { LOCALES, _, language, setLocale } from '#lib/i18n/index.js'
 

@@ -58,7 +58,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 📱 **Multiple devices.** Every passkey you add opens the same vault and writes as the same DID. A synced passkey restores everything on a new device; one that does not sync joins with a device link or your recovery words.
 - 🧾 **Recovery words.** Optionally 24 words on paper open the vault when no passkey is at hand.
 - 🔍 **Contact list with search.** A Progressive Web App built with SvelteKit and Carbon.
-- 🗣️ **English and German.** The app follows your browser's language and can be switched under **Settings** (or on the first screen); both work offline.
+- 🗣️ **English and German.** The app follows your browser's language and can be switched in the header, on every screen; both work offline. A business card in more than one language reaches a contact in theirs.
 - 🌗 **Light and dark, and your colour.** The app follows your system's setting; **Settings → Appearance** picks *Light* or *Dark* instead, and an accent colour: *Blue*, *Teal* or *Purple*.
 
 ## Screens
