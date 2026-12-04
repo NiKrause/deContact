@@ -10,7 +10,9 @@ jobs:
   test:
     # any other label put on a pull request starts nothing
     if: github.event.action != 'labeled' || github.event.label.name == 'full-tests'
-    timeout-minutes: 30
+    # a run of every test takes about 26 minutes; the download of Chromium's system packages
+    # took up to 24 more on a slow day, and the run was cancelled before a test started
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
