@@ -24,7 +24,6 @@ export function sectionOf(subpage) {
 /**
  * The line under each section in the list.
  * @param {{
- *   language: string,
  *   theme: string,
  *   accent: string,
  *   session?: { temporary?: boolean, slots?: { words?: boolean }[] } | null,
@@ -43,7 +42,6 @@ export function sectionStates(state, t) {
     return {
         appearance: {
             text: t('settings.state.appearance', {
-                language: t(`language.${state.language}`),
                 theme: t(`settings.state.theme.${state.theme}`),
                 accent: t(`accent.${state.accent}`)
             })

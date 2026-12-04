@@ -32,7 +32,7 @@ test('Settings: a list of sections, each at its own address', async ({ browser }
 			await expect(list).toBeVisible();
 			await expect(section).toBeHidden();
 			await expect(list.getByRole('link')).toHaveCount(5);
-			await expect(page.getByTestId('settings-state-appearance')).toHaveText('English · light or dark as the device · Blue');
+			await expect(page.getByTestId('settings-state-appearance')).toHaveText('light or dark as the device · Blue');
 			await expect(page.getByTestId('settings-state-security')).toHaveText('1 passkey · no recovery words');
 			await expect(page.getByTestId('settings-state-circles')).toHaveText('4 circles · new codes: your whole card');
 			await expect(page.getByTestId('settings-state-network')).toHaveText(/relay.* · WebRTC on$/, { timeout: 60000 });
@@ -92,7 +92,7 @@ test('Settings: a list of sections, each at its own address', async ({ browser }
 		await test.step('a change shows in the list at once', async () => {
 			await openSettings(page, 'appearance');
 			await page.getByTestId('accent-purple').click();
-			await expect(page.getByTestId('settings-state-appearance')).toHaveText('English · light or dark as the device · Purple');
+			await expect(page.getByTestId('settings-state-appearance')).toHaveText('light or dark as the device · Purple');
 			await page.getByTestId('accent-blue').click();
 			await openSettings(page, 'network');
 			await page.locator('label[for="webrtc-toggle"]').click();

@@ -295,7 +295,7 @@
     <fieldset class="section" data-testid="card-languages">
         <legend class="bx--label">{$_("form.languages.legend")}</legend>
         <p class="help">{$_("form.languages.help")}</p>
-        <Select size="xl" labelText={$_("form.languages.default")} bind:selected={$selectedAddr.lang} data-testid="card-language">
+        <Select size="xl" labelText={$_("form.languages.default")} helperText={$_("form.languages.defaultHelp")} bind:selected={$selectedAddr.lang} data-testid="card-language">
             <SelectItem value="" text={$_("form.languages.notSet")} />
             {#each defaultChoices as tag (tag)}<SelectItem value={tag} text={nameOf(tag)} />{/each}
         </Select>

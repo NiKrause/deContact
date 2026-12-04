@@ -482,8 +482,10 @@ export default {
 		// a bilingual card (docs/business-card-templates.md, decision 4)
 		languages: {
 			legend: 'Your card in other languages',
-			help: 'For a bilingual business card. A field left empty shows what you entered above.',
+			help: 'For a bilingual business card. Contacts get it in their own language automatically if you add it here; everybody else sees what you entered above. On the card, anyone can switch by hand. A field left empty shows what you entered above.',
 			default: 'Language of what you entered above',
+			// under that select: why it is worth choosing
+			defaultHelp: 'Choose it, so that the app knows who reads what you entered above.',
 			notSet: 'Not set',
 			another: 'Another language',
 			add: 'Add language',
@@ -878,7 +880,7 @@ export default {
 		back: 'All settings',
 		// the line under each section in the list: where it stands
 		state: {
-			appearance: '{language} · {theme} · {accent}',
+			appearance: '{theme} · {accent}',
 			theme: {
 				system: 'light or dark as the device',
 				light: 'Light',

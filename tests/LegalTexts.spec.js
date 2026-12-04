@@ -60,7 +60,7 @@ test('the terms of use before the first address book; privacy and imprint always
 			await page.getByTestId('legal-privacy').getByRole('link', { name: 'Back' }).click();
 			await expect(page.getByTestId('legal-privacy')).toHaveCount(0);
 			await page.getByRole('link', { name: 'Settings' }).click();
-			await page.getByTestId('language-de').click();
+			await page.getByTestId('header-language').selectOption('de');
 			await page.getByTestId('legal-links').getByRole('link', { name: 'Nutzungsbedingungen' }).click();
 			await expect(page.getByTestId('legal-terms').getByRole('heading', { level: 2 })).toHaveText('Nutzungsbedingungen');
 			await expect(page.getByTestId('legal-terms')).toContainText('Es gilt deutsches Recht.');

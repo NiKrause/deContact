@@ -16,6 +16,7 @@
     import { keepInstallPrompt } from "#lib/pwa/install.js";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
+    import HeaderLanguage from "#lib/components/HeaderLanguage.svelte";
     import { qrCodeOpen, qrCodeData, helia, orbitdb, myAddressBook, unsavedCard } from "../stores.js";
 
     import { startNetwork, startAddressBook, close } from "../lib/network/p2p-operations.js"
@@ -161,6 +162,8 @@
         href="./#/">
 
         <HeaderUtilities>
+            <!-- the language of the app, on every screen -->
+            <HeaderLanguage />
             <!-- the peers, and how each is connected, in a toggletip -->
             <PeersStatus />
         </HeaderUtilities>

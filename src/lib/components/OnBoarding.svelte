@@ -51,7 +51,8 @@
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
-    import { _, t } from '#lib/i18n/index.js'
+    import { _, t, language, readerLanguages } from '#lib/i18n/index.js'
+    import { languageFor } from '#lib/card/languages.js'
 
     // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
     const inviter = ($did ?? '').trim()
@@ -191,6 +192,12 @@
     /** the inviter's first name once their card is here; until then nobody's: the DID is no name (#110) */
     const inviterName = $derived(inviterCard?.firstName || inviterCard?.lastName || inviterCard?.email || '')
     /**
+     * The language their card shows in (card/languages.js): the reader's where the card has
+     * it, else its default, until a language button of the whole-screen view chooses another.
+     */
+    let chosenLanguage = $state(/** @type {string | undefined} */ (undefined))
+    const inviterLanguage = $derived(chosenLanguage ?? (inviterCard ? languageFor(entriesOf(inviterCard), readerLanguages({ current: $language })) : ''))
+    /**
      * How far the request for the inviter's card got, under "on its way" (#86): a wait of a
      * minute says why, instead of a spinner alone.
      */
@@ -322,7 +329,7 @@
             <!-- beside the person's own card: theirs small, a tap away, so the step's fields have the screen -->
             <div class="inviter beside">
                 <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
-                    <BusinessCard card={inviterCard} size="small" testid="inviter-business-card-image" />
+                    <BusinessCard card={inviterCard} language={inviterLanguage} size="small" testid="inviter-business-card-image" />
                 </button>
                 <h3 data-testid="inviter-card">
                     {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
@@ -341,7 +348,7 @@
             {#if $cardView === 'card'}
                 <!-- their business card (docs/business-card-templates.md); a tap: the whole screen -->
                 <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
-                    <BusinessCard card={inviterCard} testid="inviter-business-card-image" />
+                    <BusinessCard card={inviterCard} language={inviterLanguage} testid="inviter-business-card-image" />
                 </button>
             {/if}
         {/if}
@@ -505,7 +512,7 @@
 
 {#if viewing && inviterCard}
     <!-- opened by itself as the card arrives: no full screen over the form (CardViewer `tapped`) -->
-    <CardViewer card={inviterCard} onclose={closeViewer} tapped={viewerOpened}>
+    <CardViewer card={inviterCard} bind:language={() => inviterLanguage, (tag) => (chosenLanguage = tag)} onclose={closeViewer} tapped={viewerOpened}>
         {#snippet cta(close)}
             <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-next">
                 {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}

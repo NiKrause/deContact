@@ -447,8 +447,9 @@ export default {
 		addressIn: 'Adresse auf {language}',
 		languages: {
 			legend: 'Deine Karte in weiteren Sprachen',
-			help: 'Für eine zweisprachige Visitenkarte. Ein leeres Feld zeigt, was du oben eingetragen hast.',
+			help: 'Für eine zweisprachige Visitenkarte. Kontakte bekommen sie automatisch in ihrer Sprache, wenn du sie hier hinzufügst; alle anderen sehen, was du oben eingetragen hast. Auf der Karte kann jeder von Hand umschalten. Ein leeres Feld zeigt, was du oben eingetragen hast.',
 			default: 'Sprache deiner Angaben oben',
+			defaultHelp: 'Wähle sie aus, damit die App weiß, wer deine Angaben oben lesen kann.',
 			notSet: 'Nicht angegeben',
 			another: 'Weitere Sprache',
 			add: 'Sprache hinzufügen',
@@ -826,7 +827,7 @@ export default {
 		sectionsLabel: 'Bereiche der Einstellungen',
 		back: 'Alle Einstellungen',
 		state: {
-			appearance: '{language} · {theme} · {accent}',
+			appearance: '{theme} · {accent}',
 			theme: {
 				system: 'hell oder dunkel wie das Gerät',
 				light: 'Hell',

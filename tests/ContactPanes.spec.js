@@ -169,7 +169,7 @@ test('Contacts: the list and a contact side by side on the open Fold and a deskt
 
 		await test.step('in German', async () => {
 			await page.getByRole('link', { name: 'Settings' }).click();
-			await page.getByTestId('language-de').click();
+			await page.getByTestId('header-language').selectOption('de');
 			await page.getByRole('link', { name: 'Kontakte' }).click();
 			await expect(page.getByTestId('contacts-choose')).toHaveText(
 				'Wähle links einen Kontakt, um die Visitenkarte zu sehen.'
@@ -179,7 +179,7 @@ test('Contacts: the list and a contact side by side on the open Fold and a deskt
 			await expect(page.getByPlaceholder('Nachname eingeben …')).toHaveValue('Stromwerk');
 			await checkEveryWidth(page, 'Contacts with Bob open (de)');
 			await page.getByRole('link', { name: 'Einstellungen' }).click();
-			await page.getByTestId('language-en').click();
+			await page.getByTestId('header-language').selectOption('en');
 		});
 	} finally {
 		await alice.close();

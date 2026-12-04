@@ -98,6 +98,17 @@ card = {
 - **Languages.** Every field has its default value; `alt.<lang>` holds the same field in
   another language, a field missing there falls back to the default. A placeholder without a
   language takes the default; one with a language (`dc-fn@ar`) takes that language.
+- **Which language a contact sees.** Nobody has to switch it on: a contact's page and the
+  invitation show the card in the reader's language where the card has it, else in its
+  default (`languages.js languageFor`). The reader's languages are walked in their order: a
+  language chosen in the app's header, then the browser's (`navigator.languages`), so a
+  reader of German and English gets an Arabic and English card in English. `de-AT` reads
+  `de`; Chinese is told apart by script or region (`zh-TW` reads `zh-hant`). A card whose
+  owner did not say which language the default is in (_Not set_) changes only for the
+  reader's first language: any other of theirs may be the default's. The buttons of the
+  whole-screen view switch by hand, and the contact's page keeps that choice while it is
+  open. One's own card shows in its default; the list of contacts, a contact's details and
+  the search use the default too.
 - **A contact never sees `businessCards`.** The copy written into their book
   (`business-cards.js cardForContact`) is a plain card: the default card, or the one a business card
   makes of it. A business card replaces the organisation, the title (and their other languages),
@@ -308,7 +319,8 @@ invitation and from a contact's page.
   included, is turned 90° in CSS, so the card fills the screen and Bob turns his phone. With
   two variants the view follows the device.
 - **Nothing but the card.** The view has the card, a close button (Escape closes too) and
-  what the card itself brings: a button for each of its languages, by its code (_DE_, _EN_),
+  what the card itself brings: a button for each of its languages, by its code (_DE_, _EN_;
+  a contact's card starts in the reader's, see _Which language a contact sees_),
   and for a design with two sides and a melody the buttons to turn it over and to play it.
   On the invitation _Your card for Alice_ comes in under the card, the way to the form. A
   sheet that a tap brought up from below, with _Share_ and the vCard, was there at first:

@@ -83,7 +83,7 @@ test("the app's screens, the QR code and the invitation form", async ({ browser 
 				const page = alice.page;
 				if (language === 'de') {
 					await page.getByRole('link', { name: tabs.en[3] }).click();
-					await page.getByTestId('language-de').click();
+					await page.getByTestId('header-language').selectOption('de');
 					await expect(page.getByRole('link', { name: tabs.de[3] })).toBeVisible();
 				}
 				for (const name of tabs[language]) {
@@ -129,7 +129,7 @@ test("the app's screens, the QR code and the invitation form", async ({ browser 
 		await test.step('the invitation form, in English and German', async () => {
 			// back to English for the helper that reads the link
 			await alice.page.getByRole('link', { name: tabs.de[3] }).click();
-			await alice.page.getByTestId('language-en').click();
+			await alice.page.getByTestId('header-language').selectOption('en');
 			await expect(alice.page.getByRole('link', { name: tabs.en[3] })).toBeVisible();
 			bob = await openLink(browser, await invitationLink(alice.page));
 			await checkEveryWidth(bob.page, 'the invitation form (en)');

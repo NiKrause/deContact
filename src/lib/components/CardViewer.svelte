@@ -40,15 +40,18 @@
 
     /**
      * @type {{ card: any, onclose: () => void, cta?: import('svelte').Snippet<[() => void]>,
-     *   testid?: string, tapped?: boolean }}
+     *   testid?: string, tapped?: boolean, language?: string }}
      *   cta: the one thing to do next, under the card, given a function that closes the view.
      *   It comes in by itself a moment after the card, so somebody here for the first time
      *   sees a way on (OnBoarding.svelte);
      *   tapped: opened by a tap. A view that opened by itself (the inviter's card as it
      *   arrives, OnBoarding.svelte) asks for no full screen: it would take the screen from
-     *   whatever the person is doing, the form they type in
+     *   whatever the person is doing, the form they type in;
+     *   language: the language the card is shown in, '' its default. A contact's card comes
+     *   in the reader's language where it has it (languages.js languageFor); a button here
+     *   chooses another, and whoever opened the view hears of it (bindable)
      */
-    let { card, onclose, cta, testid = "card-viewer", tapped = true } = $props();
+    let { card, onclose, cta, testid = "card-viewer", tapped = true, language: shownLanguage = $bindable("") } = $props();
 
     const measure = canvasMeasure();
     /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
@@ -60,8 +63,6 @@
     /** the device, as it is held now */
     let device = $state(portraitNow() ? "portrait" : "landscape");
     let locked = $state(false);
-    /** the language the card is shown in: '' its default */
-    let shownLanguage = $state("");
     /** @type {HTMLButtonElement | undefined} */
     let turnButton = $state();
     /** @type {HTMLButtonElement | undefined} */

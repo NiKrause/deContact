@@ -335,7 +335,7 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 			expect(svg).not.toContain('Nico Krause');
 		});
 
-		await test.step('Bob gets her card in that design, and reads it in English', async () => {
+		await test.step('Bob gets her card in that design, in English by itself, and reads it in German', async () => {
 			bob = await openLink(browser, await invitationLink(alice.page));
 			await fillOnboardingCard(bob.page, people.bob);
 			await bob.page
@@ -349,21 +349,31 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 			await keepCardViewer(bob.page);
 			await openContact(bob.page, people.alice.last);
 			await showCard(bob.page);
+			// her card is German and English, his browser reads English: it comes in English
+			// by itself (languages.js languageFor), nothing to switch on
+			const small = bob.page.getByTestId('contact-business-card-image');
+			const textOf = async (image) => decodeURIComponent(await image.getAttribute('src'));
+			await expect.poll(() => textOf(small)).toContain('>Managing director<');
+			// the app in German: her card in German, and back
+			await bob.page.getByTestId('header-language').selectOption('de');
+			await expect.poll(() => textOf(small)).toContain('>Geschäftsführerin<');
+			await bob.page.getByTestId('header-language').selectOption('en');
+			await expect.poll(() => textOf(small)).toContain('>Managing director<');
+
 			await bob.page.getByTestId('contact-business-card').click();
 			const viewer = bob.page.getByTestId('card-viewer');
 			const image = viewer.getByTestId('card-viewer-image');
-			await expect
-				.poll(async () => decodeURIComponent(await image.getAttribute('src')))
-				.toContain('>Geschäftsführerin<');
-			// a button for each language of the card, by its code
+			await expect.poll(() => textOf(image)).toContain('>Managing director<');
+			// a button for each language of the card, by its code: his is the one pressed
 			const languages = viewer.getByTestId('card-viewer-languages').getByRole('button');
 			await expect(languages).toHaveText([/^DE\s*German$/, /^EN\s*English$/]);
-			await expect(languages.first()).toHaveAttribute('aria-pressed', 'true');
-			await viewer.getByRole('button', { name: 'English' }).click();
 			await expect(languages.last()).toHaveAttribute('aria-pressed', 'true');
-			await expect
-				.poll(async () => decodeURIComponent(await image.getAttribute('src')))
-				.toContain('>Managing director<');
+			// by hand: German, and her card on his page of her stays as he chose it
+			await viewer.getByRole('button', { name: 'German' }).click();
+			await expect(languages.first()).toHaveAttribute('aria-pressed', 'true');
+			await expect.poll(() => textOf(image)).toContain('>Geschäftsführerin<');
+			await viewer.getByTestId('card-viewer-close').click();
+			await expect.poll(() => textOf(small)).toContain('>Geschäftsführerin<');
 		});
 	} finally {
 		await Promise.all([alice.close(), bob?.close()]);

@@ -186,12 +186,12 @@ test('Settings: Dark, Light or System, kept after a reload, in English and Germa
 		expect(await bars(page)).toEqual(SYSTEM_BARS);
 
 		// in German
-		await page.getByTestId('language-de').click();
+		await page.getByTestId('header-language').selectOption('de');
 		const gruppe = page.getByRole('group', { name: 'Farbschema' });
 		await expect(gruppe.getByRole('button')).toHaveText(['System', 'Hell', 'Dunkel']);
 		await gruppe.getByRole('button', { name: 'Dunkel' }).click();
 		await expectLook(page, 'dark');
-		await page.getByTestId('language-en').click();
+		await page.getByTestId('header-language').selectOption('en');
 	} finally {
 		await alice.close();
 	}
@@ -252,13 +252,13 @@ test('Settings: the accent colour, Blue by default, Teal or Purple, in light and
 		);
 
 		// in German, and back to Blue
-		await page.getByTestId('language-de').click();
+		await page.getByTestId('header-language').selectOption('de');
 		const gruppe = page.getByRole('group', { name: 'Akzentfarbe' });
 		await expect(gruppe.getByRole('button')).toHaveText(['Blau', 'Petrol', 'Violett']);
 		await gruppe.getByRole('button', { name: 'Blau' }).click();
 		await expectAccent(page, 'blue', 'light');
 		expect(await page.evaluate(() => localStorage.getItem('decontact.accent'))).toBe('blue');
-		await page.getByTestId('language-en').click();
+		await page.getByTestId('header-language').selectOption('en');
 	} finally {
 		await alice.close();
 	}

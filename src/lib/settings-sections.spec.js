@@ -10,7 +10,6 @@ const de = (key, values) => textIn('de', key, values);
 
 const relay = { id: 'relay', short: '12D3Koo…AbCd', kind: 'relay', best: { transport: 'wss', relayed: false }, connections: [] };
 const state = {
-	language: 'en',
 	theme: 'system',
 	accent: 'blue',
 	session: { did: 'did:key:z6MkExample', slots: [{ kid: 'a' }] },
@@ -32,7 +31,7 @@ describe('the sections of Settings', () => {
 
 	it('each row says where its section stands', () => {
 		const lines = sectionStates(state, en);
-		expect(lines.appearance.text).toBe('English · light or dark as the device · Blue');
+		expect(lines.appearance.text).toBe('light or dark as the device · Blue');
 		expect(lines.security).toEqual({ text: '1 passkey · no recovery words' });
 		expect(lines.circles.text).toBe('4 circles · new codes: your whole card');
 		expect(lines.network.text).toBe('1 peer: 1 relay · WebRTC on');
@@ -43,7 +42,6 @@ describe('the sections of Settings', () => {
 		const lines = sectionStates(
 			{
 				...state,
-				language: 'de',
 				theme: 'dark',
 				accent: 'teal',
 				session: { slots: [{ kid: 'a' }, { kid: 'b' }, { kid: 'w', words: true }] },
@@ -53,7 +51,7 @@ describe('the sections of Settings', () => {
 			},
 			de
 		);
-		expect(lines.appearance.text).toBe('Deutsch · Dunkel · Petrol');
+		expect(lines.appearance.text).toBe('Dunkel · Petrol');
 		expect(lines.security.text).toBe('2 Passkeys · Wiederherstellungswörter eingerichtet');
 		expect(lines.circles.text).toBe('4 Kreise · neue Codes: Geschäftlich');
 		expect(lines.network.text).toMatch(/· WebRTC aus$/);

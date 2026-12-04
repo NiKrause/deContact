@@ -11,7 +11,7 @@
     import Network from "carbon-icons-svelte/lib/Network_3.svelte";
     import Code from "carbon-icons-svelte/lib/Code.svelte";
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
-    import { _, language } from "#lib/i18n/index.js";
+    import { _ } from "#lib/i18n/index.js";
     import { accent, theme } from "#lib/theme.js";
     import { session } from "#lib/identity/session.js";
     import { SECTIONS, sectionStates } from "#lib/settings-sections.js";
@@ -24,7 +24,7 @@
 
     const states = $derived(
         sectionStates(
-            { language: $language, theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC },
+            { theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC },
             $_
         )
     );

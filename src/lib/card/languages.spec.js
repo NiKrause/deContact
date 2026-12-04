@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_LANGUAGES, altOf, inLanguage, languageOf, languagesIn, withAlt } from './languages.js'
+import { MAX_LANGUAGES, altOf, inLanguage, languageFor, languageOf, languagesIn, withAlt } from './languages.js'
 
 const FIELDS = ['firstName', 'lastName', 'organization', 'title']
 const LENGTH = { firstName: 5, lastName: 100, organization: 100, title: 100 }
@@ -60,5 +60,50 @@ describe('the languages the form offers', () => {
         expect(languageName('ar', 'en')).toBe('Arabic')
         expect(languageName('ar', 'de')).toBe('Arabisch')
         expect(languageName('x-not-a-tag!', 'en')).toBe('x-not-a-tag!')
+    })
+})
+
+describe('the language a reader gets a card in first', () => {
+    const german = { lang: 'de', alt: { en: { title: 'Managing director' } } }
+
+    it('is the reader’s own where the card has it, the default being one of them', () => {
+        expect(languageFor(german, ['en-US'])).toBe('en')
+        expect(languageFor(german, ['de-AT', 'en'])).toBe('')
+        expect(languageFor(german, ['en', 'de'])).toBe('en')
+    })
+
+    it('walks the reader’s languages in their order: Arabic or English for a reader of German and English', () => {
+        const card = { lang: 'ar', alt: { en: { firstName: 'Mohammed' } } }
+        expect(languageFor(card, ['de-DE', 'en'])).toBe('en')
+        expect(languageFor(card, ['ar-EG', 'en'])).toBe('')
+    })
+
+    it('is the default where the card has none of the reader’s languages, or only one language', () => {
+        expect(languageFor(german, ['fr-FR', 'it'])).toBe('')
+        expect(languageFor(german, [])).toBe('')
+        expect(languageFor(german, undefined)).toBe('')
+        expect(languageFor({ lang: 'de' }, ['en'])).toBe('')
+        expect(languageFor({ lang: 'de', alt: {} }, ['en'])).toBe('')
+        expect(languageFor(undefined, ['en'])).toBe('')
+    })
+
+    it('lets only the reader’s first language choose where the owner did not say what the default is in', () => {
+        const card = { lang: '', alt: { en: { title: 'Director' } } }
+        expect(languageFor(card, ['en-GB', 'de'])).toBe('en')
+        // German may well be what the default is in
+        expect(languageFor(card, ['de', 'en'])).toBe('')
+    })
+
+    it('tells Chinese in its two scripts apart, by the script or the region', () => {
+        const card = { lang: 'zh-hans', alt: { 'zh-hant': { firstName: '陳' }, en: { firstName: 'Chan' } } }
+        expect(languageFor(card, ['zh-TW'])).toBe('zh-hant')
+        expect(languageFor(card, ['zh-Hant-HK'])).toBe('zh-hant')
+        expect(languageFor(card, ['zh-CN'])).toBe('')
+        expect(languageFor(card, ['zh'])).toBe('')
+        expect(languageFor({ lang: 'en', alt: { 'zh-hant': { firstName: '陳' } } }, ['zh-CN', 'en'])).toBe('zh-hant')
+    })
+
+    it('ignores what is no language tag', () => {
+        expect(languageFor(german, ['', null, 'not a tag', 'en'])).toBe('en')
     })
 })

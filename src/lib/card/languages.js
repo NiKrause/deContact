@@ -102,6 +102,52 @@ export function inLanguage(record, language) {
 /** the languages a record's `alt` holds, in their order */
 export const languagesIn = (alt) => (isRecord(alt) ? Object.keys(alt) : [])
 
+/** a tag's language without script and region: 'zh' of 'zh-hant' */
+const primaryOf = (tag) => tag.split('-')[0]
+
+/**
+ * How a tag is written, where a language has two ways: its script subtag (`sr-latn`), and
+ * for Chinese without one the region's (`zh-tw` is written as `zh-hant`).
+ */
+function scriptOf(tag) {
+    const [language, ...rest] = tag.split('-')
+    const script = rest.find((part) => /^[a-z]{4}$/.test(part))
+    if (script) return script
+    if (language !== 'zh') return ''
+    return rest.some((part) => ['tw', 'hk', 'mo'].includes(part)) ? 'hant' : 'hans'
+}
+
+/** the one of `tags` a reader of `wanted` reads: the same tag, else the same language, in their script where two are */
+function matchOf(wanted, tags) {
+    if (tags.includes(wanted)) return wanted
+    const same = tags.filter((tag) => primaryOf(tag) === primaryOf(wanted))
+    return same.find((tag) => scriptOf(tag) === scriptOf(wanted)) ?? same[0]
+}
+
+/**
+ * The language a reader gets a card in first: '' its default, or one of its other languages.
+ * The reader's languages are walked in their order (i18n readerLanguages: the app's, the
+ * browser's); the first the card has decides. Nothing of theirs on the card: its default.
+ *
+ * A card whose owner did not say which language the default is in: any of the reader's
+ * languages may be that one, so only their first language chooses another.
+ *
+ * @param {{ lang?: string, alt?: Record<string, Record<string, string>> }} card
+ * @param {readonly string[]} readers BCP 47 tags, the dearest first (`de-AT`, `en`)
+ * @returns {string}
+ */
+export function languageFor(card, readers) {
+    const others = languagesIn(card?.alt).map(languageOf).filter(Boolean)
+    if (others.length === 0) return ''
+    const own = languageOf(card?.lang)
+    const wanted = (Array.isArray(readers) ? readers : []).map(languageOf).filter(Boolean)
+    for (const tag of own ? wanted : wanted.slice(0, 1)) {
+        const found = matchOf(tag, own ? [own, ...others] : others)
+        if (found !== undefined) return found === own ? '' : found
+    }
+    return ''
+}
+
 /**
  * The languages the form offers for a card, by their tags: the most spoken ones and those of
  * the scripts business cards are printed in. A card may hold any other tag; it shows by its

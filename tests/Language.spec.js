@@ -4,10 +4,10 @@ import { openSettings } from './helpers/settings.js';
 import { onboardingStep } from './helpers/onboarding.js';
 
 // The app in English and German (#89). The suite runs its browsers in en-US
-// (playwright.config.js); here the language comes from the browser, from the switch in
-// Settings, and from the switch on the first screen.
+// (playwright.config.js); here the language comes from the browser, from the list in the
+// header, and from the switch on the first screen.
 // 1. A browser in German starts in German: the start screen's text and the seed-migration notice.
-// 2. Alice switches to German in Settings; it stays after a reload. Bob's request reaches her
+// 2. Alice switches to German in the header; it stays after a reload. Bob's request reaches her
 //    as a German dialog, and its German button sends her card.
 // 3. Carol opens Alice's invitation link and switches to German on the first screen, the
 //    form (#97): the onboarding is German, sharing works, and so do the passkey steps of
@@ -23,12 +23,12 @@ const fullName = (person) => `${person.first} ${person.last}`;
 /** the language on <html lang> */
 const htmlLang = (page) => page.evaluate(() => document.documentElement.lang);
 
-/** to German with the switch in Settings */
+/** to German with the list in the header, from Settings (the list is on every screen) */
 async function switchToGermanInSettings(page) {
 	await page.getByRole('link', { name: 'Settings' }).click();
-	await page.getByTestId('language-de').click();
+	await page.getByTestId('header-language').selectOption('de');
 	await expect(page.getByRole('link', { name: 'Einstellungen' })).toBeVisible();
-	await expect(page.getByTestId('language-de')).toHaveAttribute('aria-pressed', 'true');
+	await expect(page.getByTestId('header-language')).toHaveValue('de');
 	expect(await htmlLang(page)).toBe('de');
 }
 
@@ -67,7 +67,7 @@ test('a browser in German starts in German: the text of the start screen and the
 	}
 });
 
-test('German after switching in Settings: kept after a reload, and in the request dialog', async ({ browser }) => {
+test('German after switching in the header: kept after a reload, and in the request dialog', async ({ browser }) => {
 	test.setTimeout(300000);
 	const alice = await newPerson(browser, people.alice);
 	let bob;
