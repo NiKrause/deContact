@@ -42,3 +42,25 @@ export const IHR_KINDERLEIN_KOMMET = Object.freeze({
         'A4:.5 G4:1 G4:.5 G4:.5 C5:1 G4:.5 E4:.5 G4:1 F4:.5 D4:.5 C4:2'
     ].join(' ')
 })
+
+/**
+ * "The First Nowell": an English carol whose composer nobody knows, from Cornwall, in print
+ * since 1823 (Davies Gilbert) and 1833 (William Sandys). The tune alone, without the
+ * harmonies John Stainer set to it in 1871 (he died in 1901). In C major, 3/4: the line of
+ * the verse twice, then the refrain, each beginning on its two upbeat notes.
+ *
+ * @type {import('../music-box.js').Melody}
+ */
+export const THE_FIRST_NOWELL = Object.freeze({
+    v: 1,
+    bpm: 112,
+    transpose: 12,
+    notes: [
+        'E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:2',
+        'A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:1 A4:1 B4:1 C5:1 G4:1 F4:1 E4:2',
+        'E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:2',
+        'A4:.5 B4:.5 C5:1 B4:1 A4:1 G4:1 A4:1 B4:1 C5:1 G4:1 F4:1 E4:2',
+        'E4:.5 D4:.5 C4:1.5 D4:.5 E4:.5 F4:.5 G4:2 C5:.5 B4:.5 A4:2 A4:1 G4:3',
+        'C5:1 B4:1 A4:1 G4:1 A4:1 B4:1 C5:1 G4:1 F4:1 E4:3'
+    ].join(' ')
+})

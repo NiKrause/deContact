@@ -407,7 +407,8 @@ export default {
 				minimal: 'Schlicht',
 				// zwei Seiten und eine Melodie (card-template/builtins.js EXTRAS)
 				'christmas-pyramid': 'Weihnachtspyramide (zwei Seiten, Melodie)',
-				'christmas-nativity': 'Weihnachtskrippe (zwei Seiten, Melodie)'
+				'christmas-nativity': 'Weihnachtskrippe (zwei Seiten, Melodie)',
+				'christmas-robin': 'Rotkehlchen zur Weihnacht (zwei Seiten, Melodie)'
 			},
 			own: 'Dein eigenes Design',
 			import: 'Eigenes Design importieren (SVG)',

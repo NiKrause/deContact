@@ -29,6 +29,10 @@ describe('a melody for the music box', () => {
         expect(() => scheduleOf(undefined)).toThrow(/no melody/)
     })
 
+    it('"The First Nowell" has its three lines of eight bars in 3/4, and the upbeat before the first', () => {
+        expect(scheduleOf({ ...EXTRAS['christmas-robin'].melody, bpm: 60 }).seconds).toBe(1 + 3 * 8 * 3)
+    })
+
     it('is neither endless nor huge', () => {
         expect(() => scheduleOf({ v: 1, bpm: 100, notes: Array(MAX_NOTES + 1).fill('C4:.25').join(' ') })).toThrow(/too many/)
         expect(() => scheduleOf({ v: 1, bpm: 30, notes: Array(40).fill('C4:4').join(' ') })).toThrow(/too long/)
