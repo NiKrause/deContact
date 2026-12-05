@@ -432,6 +432,8 @@ receiver's own card, and a tap to take one.
 **To a contact, without a link** (`card/design-offer.js`). Where the receiver is a contact,
 there is no link to pass on. In the dialog *For* lists the contacts our card goes to, beside
 *Anybody with the link*; a contact's page has *Send designs*, with that contact chosen.
+Without a design of our own the dialog says what is missing, and *To the design of my card*
+opens the form of our card on *Design* (`operations.js editMyDesign`).
 
 - **How it reaches them.** The set goes into the mailbox of a new link, as above. The key of
   that link goes with our card: the copy of our card in their book carries

@@ -11,6 +11,7 @@ import {
     selectedAddr,
     addingContact,
     editingCard,
+    formStartTab,
     selectedRowIds,
     blankCard,
     qrCodeData,
@@ -61,6 +62,24 @@ export function editMyCard() {
     showMyCard()
     formBaseline.set({ id: formIdOf(_selectedAddr), key: draftKey(_selectedAddr) })
     editingCard.set(true)
+}
+
+/**
+ * From anywhere to the design of our own card (ShareDesigns.svelte, where there is no design
+ * of our own to send yet): My business card, its form open on Design. Changes of our card
+ * that wait come back with the form (backToMyCard); else the form opens on the card as saved.
+ */
+export function editMyDesign() {
+    formStartTab.set('design')
+    // asked before the place changes: coming back to My business card takes what waited
+    const fresh = !waiting
+    const open = () => {
+        if (fresh) editMyCard()
+    }
+    if (location.hash === '#/card') return open()
+    // once My business card is the place: the form of a contact's page is not the one meant
+    window.addEventListener('hashchange', open, { once: true })
+    location.hash = '#/card'
 }
 
 /**

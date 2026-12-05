@@ -117,6 +117,8 @@ export const contactTab = writable('card')
 export const addingContact = writable(false)
 /** My card: the form open on our own card, after Edit (#110) */
 export const editingCard = writable(false)
+/** the part of our own card's form that shows as it opens next on My business card (MyCard.svelte): 'details' unless something leads to another (operations.js editMyDesign) */
+export const formStartTab = writable('details')
 /**
  * The card a form started from (card/draft.js): `{ id, key }`, `id` the card's `_id` or what
  * stands for a new one, `key` its draftKey. The form says with it whether there is something

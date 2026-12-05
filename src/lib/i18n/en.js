@@ -1016,6 +1016,8 @@ export default {
 		share: 'Share designs',
 		shareTitle: 'Share your designs',
 		shareLead: 'For somebody whose business card you designed. They get a link, see each design with their own card, and take what they like. Only the designs go along, nothing of your card.',
+		noDesigns: 'You have no design of your own yet. What you can send is a business card design you made yourself, imported as an SVG under “{where}”. The designs of the app everybody has already.',
+		toDesign: 'To the design of my card',
 		shareLeadContact: 'For {name}: they see each design with their own card, and take what they like. Only the designs go along, nothing of your card.',
 		to: 'For',
 		toAnybody: 'Anybody with the link',

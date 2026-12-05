@@ -956,6 +956,8 @@ export default {
 		share: 'Designs teilen',
 		shareTitle: 'Deine Designs teilen',
 		shareLead: 'Für jemanden, dessen Visitenkarte du gestaltet hast. Die Person bekommt einen Link, sieht jedes Design mit ihrer eigenen Karte und nimmt, was ihr gefällt. Nur die Designs gehen mit, nichts von deiner Karte.',
+		noDesigns: 'Du hast noch kein eigenes Design. Schicken kannst du ein Visitenkarten-Design, das du selbst gemacht und unter „{where}“ als SVG importiert hast. Die Designs der App hat jeder schon.',
+		toDesign: 'Zum Design meiner Karte',
 		shareLeadContact: 'Für {name}: die Person sieht jedes Design mit ihrer eigenen Karte und nimmt, was ihr gefällt. Nur die Designs gehen mit, nichts von deiner Karte.',
 		to: 'Für',
 		toAnybody: 'Alle mit dem Link',

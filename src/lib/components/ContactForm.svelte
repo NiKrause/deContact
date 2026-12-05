@@ -51,13 +51,17 @@
     import { lengthOf } from "#lib/card/text.js";
     import { _, language } from "#lib/i18n/index.js";
 
-    /** @type {{ oncancel?: () => void }} oncancel: the form can be left without saving (Edit on My card) */
-    let { oncancel } = $props();
+    /**
+     * @type {{ oncancel?: () => void, start?: string }}
+     *   oncancel: the form can be left without saving (Edit on My card);
+     *   start: the part of our own card that shows first (MyCard.svelte), the details without it
+     */
+    let { oncancel, start } = $props();
 
     /** our own business card: its parts are behind tabs */
     const own = $derived(Boolean($selectedAddr.own));
     const TABS = ["details", "design", "languages", "cards"];
-    let tab = $state("details");
+    let tab = $state(untrack(() => (TABS.includes(start) ? start : "details")));
     /** @type {HTMLFormElement | undefined} */
     let formElement = $state();
     /** another part, or another card, takes the place of a longer one: its top comes into view */

@@ -43,7 +43,15 @@
     import { cardView } from "#lib/card/card-view.js";
     import { isPhoto } from "#lib/photo/photo.js";
     import { offersFor } from "#lib/card/design-offer.js";
-    import { aboutContact, editingCard, myAddressBook, orbitdb } from "../../stores.js";
+    import { get } from "svelte/store";
+    import { aboutContact, editingCard, formStartTab, myAddressBook, orbitdb } from "../../stores.js";
+
+    /** the part of the form something led to (operations.js editMyDesign): once, then the details again */
+    function startTab() {
+        const tab = get(formStartTab);
+        formStartTab.set("details");
+        return tab;
+    }
     import { cancelCardEdit, editMyCard, saveMyPhoto } from "../../operations.js";
     import { _ } from "#lib/i18n/index.js";
 
@@ -119,7 +127,7 @@
     <a class="later" href="#/" data-testid="card-later">{$_("card.later")}</a>
 {:else if $editingCard}
     <!-- Cancel is in the form's bar, beside Update -->
-    <ContactForm oncancel={cancelCardEdit} />
+    <ContactForm oncancel={cancelCardEdit} start={startTab()} />
 {:else}
     <article class="my-card" data-testid="my-card">
         {#if $waitingDesigns}

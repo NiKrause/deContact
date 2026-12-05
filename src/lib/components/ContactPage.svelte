@@ -14,8 +14,9 @@
      * A contact without a card yet (a placeholder) shows the details alone.
      *
      * Designs (#215, card/design-offer.js): where their card offers us designs, a line leads to
-     * them. With a design of our own, "Send designs" opens the dialog with them chosen
-     * (ShareDesigns.svelte); what we sent has a line with "Take them back".
+     * them. "Send designs" opens the dialog with them chosen (ShareDesigns.svelte); without a
+     * design of our own the dialog says so and leads to our card's design. What we sent has a
+     * line with "Take them back".
      */
     import { Accordion, AccordionItem, Button, Checkbox, ConfirmModal, InlineNotification } from "carbon-components-svelte";
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
@@ -33,7 +34,6 @@
     import { languageFor, languagesIn } from "#lib/card/languages.js";
     import { offerOf } from "#lib/card/design-offer.js";
     import { designLink } from "#lib/card/design-link.js";
-    import { designsOfCard } from "#lib/card/design-set.js";
     import { ownCardOf } from "#lib/card/own.js";
     import ShareDesigns from "./ShareDesigns.svelte";
     import { isPhoto } from "#lib/photo/photo.js";
@@ -81,7 +81,8 @@
     const theirDesigns = $derived(placeholder ? undefined : offerOf(card.designs));
     const ourDesigns = $derived(offerOf($aboutContact.get(text(card.owner))?.designs));
     const ownCard = $derived(ownCardOf($myAddressBook, $orbitdb?.identity?.id));
-    const canSendDesigns = $derived(shares && card.owner !== $orbitdb?.identity?.id && designsOfCard(ownCard).length > 0);
+    // offered also without a design of our own: the dialog then says what is missing and leads there
+    const canSendDesigns = $derived(shares && card.owner !== $orbitdb?.identity?.id);
     let sendingDesigns = $state(false);
     /** the designs we offered them, taken back: their page and their business card page drop the line */
     const takeBack = () => withdrawDesigns(text(card.owner)).catch((error) => console.warn("the designs could not be taken back", error));
