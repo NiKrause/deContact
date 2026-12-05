@@ -449,6 +449,20 @@ the rules it would follow:
 - **Played by the app, outside the picture**: the bytes become a `blob:` URL for an
   `<audio>` or `<video>` element of the viewer, next to the turn and melody buttons. The
   policy would gain `media-src blob:` and nothing else.
+- **Never run, only played.** A sound or a film is no program: an `<audio>` or `<video>`
+  element decodes it and runs nothing of it. The danger is another file under the CID, an
+  HTML page or an SVG: opened as a page it would run its script as the app and could read
+  what the app reads, its keys included. So three rules, each enough by itself:
+  1. the bytes are only ever the source of an `<audio>` or `<video>` element, never opened
+     in a frame, a new tab, a link or a download the app starts;
+  2. the app sets the type of the `blob:`, from its short list, and refuses a file whose
+     first bytes are not of that type; neither the card nor the file chooses it;
+  3. the policy allows `blob:` for media alone: no script, frame, object or worker from a
+     `blob:`, as today.
+  What is left is a fault in the browser's own decoder, which every page with a film
+  shares, inside the browser's sandbox; the size limit and the tap keep it small.
+- **No links to tap** in a design, now or then: a link is how somebody is led to a page that
+  only looks like the right one.
 - **Only after a tap**, never by itself, like the melody; and only fetched after a tap, so
   that looking at a card costs no data.
 - **Limits**: a size the reader is told before the fetch (for example 2 MB of sound, 10 MB
