@@ -33,7 +33,15 @@ export default {
 	language: {
 		label: 'Language',
 		en: 'English',
-		de: 'Deutsch'
+		de: 'Deutsch',
+		// the list's last entry, and the dialog it opens (LanguageMissing.svelte)
+		missing: {
+			ask: 'Your language is missing?',
+			text: 'deContact speaks English and German so far. One more language is one file of texts to translate, without any programming. Send it to us as a pull request or by email.',
+			guide: 'How to add a language',
+			mail: 'Write an email',
+			subject: 'deContact in one more language'
+		}
 	},
 	// light or dark (#110, ThemeSwitch.svelte): as the system is set, or a choice
 	theme: {
@@ -73,6 +81,8 @@ export default {
 	// (lib/network/peer-list.js, PeerList.svelte)
 	peers: {
 		title: 'Connected peers',
+		// to Settings → Network, where the address of a relay of one's own is entered
+		addRelay: 'Add your own relay',
 		none: 'No peer yet: deContact keeps looking for a relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} peer', other: '{count} peers' },

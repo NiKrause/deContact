@@ -33,7 +33,14 @@ export default {
 	language: {
 		label: 'Sprache',
 		en: 'English',
-		de: 'Deutsch'
+		de: 'Deutsch',
+		missing: {
+			ask: 'Deine Sprache fehlt?',
+			text: 'deContact gibt es bisher auf Englisch und Deutsch. Eine weitere Sprache ist eine Datei mit Texten, die übersetzt wird, ganz ohne Programmieren. Schick sie uns als Pull Request oder per E-Mail.',
+			guide: 'So fügst du eine Sprache hinzu (Anleitung auf Englisch)',
+			mail: 'E-Mail schreiben',
+			subject: 'deContact in einer weiteren Sprache'
+		}
 	},
 	theme: {
 		label: 'Farbschema',
@@ -69,6 +76,7 @@ export default {
 	},
 	peers: {
 		title: 'Verbundene Peers',
+		addRelay: 'Eigenes Relay hinzufügen',
 		none: 'Noch kein Peer: deContact sucht weiter nach einem Relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} Peer', other: '{count} Peers' },
