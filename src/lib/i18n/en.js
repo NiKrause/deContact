@@ -440,7 +440,7 @@ export default {
 				'christmas-robin': 'Christmas robin (two sides, melody)',
 				'christmas-pipers': 'Christmas pipers (two sides, melody)',
 				'christmas-santons': 'Christmas santons (two sides, melody)',
-				'christmas-kings': 'Three Kings (two sides, melody)',
+				'christmas-kings': 'Three Kings (two sides)',
 				'christmas-koliada': 'Koliada: Russian Christmas (two sides, melody)'
 			},
 			own: 'Your own design',

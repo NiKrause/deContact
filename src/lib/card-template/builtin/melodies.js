@@ -1,9 +1,6 @@
 /**
  * The melodies of the app's own templates (music-box.js), each a tune that is free to use:
  * its composer died more than seventy years ago, or nobody knows one.
- *
- * "Campana sobre campana" was set from memory, and no score nor a date of its first print
- * could be found: both its notes and its rights are to be checked before a release.
  */
 
 /**
@@ -112,27 +109,6 @@ export const LES_ANGES_DANS_NOS_CAMPAGNES = Object.freeze({
         'C4:1 D4:1 E4:1 F4:1 E4:2 D4:2',
         'G4:2 A4:.5 G4:.5 F4:.5 E4:.5 F4:2 G4:.5 F4:.5 E4:.5 D4:.5 E4:2 F4:.5 E4:.5 D4:.5 C4:.5 D4:1.5 G3:.5 G3:2',
         'C4:1 D4:1 E4:1 F4:1 E4:2 D4:2 C4:4'
-    ].join(' ')
-})
-
-/**
- * "Campana sobre campana": a villancico from Andalusia whose composer nobody knows. In C
- * major, 2/4, played a fourth higher: the four lines of the verse, then the refrain
- * ("Belén, campanas de Belén").
- *
- * @type {import('../music-box.js').Melody}
- */
-export const CAMPANA_SOBRE_CAMPANA = Object.freeze({
-    v: 1,
-    bpm: 100,
-    transpose: 5,
-    notes: [
-        'C5:.5 C5:.5 C5:.5 C5:.5 B4:.5 C5:.5 D5:.5 B4:.5 G4:2',
-        'D5:.5 D5:.5 E5:.5 F5:.5 E5:.5 D5:.5 E5:1 C5:2',
-        'C5:.5 C5:.5 C5:.5 C5:.5 B4:.5 C5:.5 D5:.5 B4:.5 G4:2',
-        'D5:.5 D5:.5 E5:.5 F5:.5 E5:.5 D5:.5 E5:1 C5:2',
-        'E4:.5 G4:1.5 G4:.5 A4:.5 G4:.5 F4:.5 A4:.5 G4:1.5',
-        'G4:.5 A4:.5 G4:.5 A4:.5 B4:.5 C5:.5 G4:1 G4:.5 F4:.5 E4:.5 D4:.5 C4:2'
     ].join(' ')
 })
 

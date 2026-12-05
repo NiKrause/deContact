@@ -261,13 +261,13 @@ test('the nativity scene: its own cover and melody, a long name fits, a phone on
 	}
 });
 
-test('the Christmas designs of the regions: each offered, moving, with its own greeting and a melody', async ({ browser }) => {
+test('the Christmas designs of the regions: each offered, moving, with its own greeting, and a melody where it has one', async ({ browser }) => {
 	test.setTimeout(600000);
 	const designs = [
 		['christmas-robin', 'Christmas robin (two sides, melody)', 'Merry Christmas', 'tilt'],
 		['christmas-pipers', 'Christmas pipers (two sides, melody)', 'Buon Natale', 'swell'],
 		['christmas-santons', 'Christmas santons (two sides, melody)', 'Joyeux Noël', 'mill'],
-		['christmas-kings', 'Three Kings (two sides, melody)', '¡Feliz Navidad', 'amble'],
+		['christmas-kings', 'Three Kings (two sides)', '¡Feliz Navidad', 'amble', false],
 		['christmas-koliada', 'Koliada: Russian Christmas (two sides, melody)', 'С Рождеством Христовым!', 'spin']
 	];
 	const anna = await newPerson(browser, { first: 'Anna', last: 'Wolkenfabrik', city: 'Seiffen' }, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
@@ -276,8 +276,8 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 		const viewer = page.getByTestId('my-card-viewer');
 		const stage = viewer.locator('.stage');
 		const mine = page.getByTestId('my-business-card');
-		for (const [id, name, greeting, motion] of designs) {
-			await test.step(`${id}: chosen, it moves; the cover greets, the card is behind it, the melody plays`, async () => {
+		for (const [id, name, greeting, motion, melodious = true] of designs) {
+			await test.step(`${id}: chosen, it moves; the cover greets, the card is behind it, its melody plays`, async () => {
 				await editMyCard(page);
 				await formTab(page, 'design');
 				await page.getByTestId('card-design').getByText(name, { exact: true }).click();
@@ -306,11 +306,15 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 				await expect.poll(() => facing(viewer.getByTestId('my-card-viewer-image'))).toBe(true);
 				await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
 				await page.screenshot({ path: test.info().outputPath(`${id}-card.png`) });
+				// the Three Kings have no melody yet: no button that would play nothing
 				const melody = viewer.getByTestId('my-card-viewer-melody');
-				await melody.click();
-				await expect(melody).toHaveAttribute('aria-pressed', 'true');
-				await melody.click();
-				await expect(melody).toHaveAttribute('aria-pressed', 'false');
+				await expect(melody).toHaveCount(melodious ? 1 : 0);
+				if (melodious) {
+					await melody.click();
+					await expect(melody).toHaveAttribute('aria-pressed', 'true');
+					await melody.click();
+					await expect(melody).toHaveAttribute('aria-pressed', 'false');
+				}
 				await viewer.getByTestId('my-card-viewer-close').click();
 				await expect(viewer).toHaveCount(0);
 			});
