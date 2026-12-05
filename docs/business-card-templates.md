@@ -209,7 +209,9 @@ placeholder shows), `fill.js`, `render.js`, `builtins.js` and `builtin/*.svg`.
   data and is filled only with what the circle shows. A business card without a design of
   its own uses the default card's.
 - **The app's own templates:** _Classic_ (landscape), _Bold_ (landscape and portrait: turns
-  with the phone) and _Minimal_ (portrait), in the system's fonts until phase 5. A card names
+  with the phone) and _Minimal_ (portrait), in the system's fonts until phase 5; and seven for
+  Christmas, one for a region each (portrait, see
+  [Two sides and a melody](#two-sides-and-a-melody)). A card names
   one by its id (`{ v: 1, builtin: 'bold' }`); an app that does not know the id shows
   _Classic_.
 
@@ -344,6 +346,21 @@ A sample, built in December 2026: the design **Christmas pyramid**
 the Erzgebirge. Its wheel, its plates with their figures and its candles move, the card has
 a cover with a greeting, and a music box plays "O du fröhliche".
 
+The designs built this way, each a card, a cover and a melody, portrait:
+
+| Design (`builtin/…`)                               | The picture                                                                                                                                                                  | What moves                                                                                                | The cover says                                    | The melody                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Christmas pyramid** (`christmas-pyramid`)        | a Weihnachtspyramide from the Erzgebirge                                                                                                                                     | the wheel, the plates with their figures, the candles, stars, snow                                        | "Frohe Weihnachten und Glück auf im neuen Jahr!"  | "O du fröhliche" (the hymn "O sanctissima", in print since 1792)       |
+| **Christmas nativity scene** (`christmas-nativity`) | a carved crib from Bavaria: the stable under snow with Mary, Joseph and the child, ox and donkey, a shepherd in his hat with his sheep, a village church with an onion dome, the Alps | the star of Bethlehem and its light, the lantern, the angel over the roof, the donkey's ears, the sheep grazing, stars, snow | "Gesegnete Weihnachten und a guads neis Jahr!"    | "Ihr Kinderlein, kommet" (J. A. P. Schulz, 1794; he died in 1800)      |
+| **Christmas robin** (`christmas-robin`) | England: a robin on a branch of holly under the moon, a village with its spire under snow | the robin's head, eye and tail, its hop, the branch, the windows, stars, snow | "Merry Christmas and a Happy New Year!" | "The First Nowell" (traditional, in print since 1823) |
+| **Christmas pipers** (`christmas-pipers`) | Italy: two zampognari, the shepherds who come down from the mountains to play, before a town on its hill | the pipers, the bag of the zampogna, the notes they play, the star, the windows, stars, snow | "Buon Natale e felice anno nuovo!" | "Tu scendi dalle stelle" (Alfonso Maria de' Liguori, 1754; he died in 1787) |
+| **Christmas santons** (`christmas-santons`) | France: santons, the painted clay figures of a crib in Provence (the ravi, a woman of Arles, the tambourinaire, a shepherd), a windmill, a farmhouse | the sails of the mill, the ravi's arms, the drummer's hand, the sheep, the star, the windows, stars, a little snow | "Joyeux Noël et bonne année !" | "Les anges dans nos campagnes" (traditional, in print since 1842) |
+| **Three Kings** (`christmas-kings`) | Spain, where the kings bring the presents on 6 January: three kings on camels over the dunes, the star over a town, palms | the camels' steps, the star and its light, the palms, the windows, stars; no snow | "¡Feliz Navidad y felices Reyes!" | "El cant dels ocells" (traditional, Catalonia; older than 1705) |
+| **Koliada** (`christmas-koliada`) | the Russian Orthodox Christmas: a wooden church with golden domes and the cross of three bars, birches, singers in sheepskin with a star on a pole | the star turning on its pole, the singers, their notes, the windows, stars, snow | "С Рождеством Христовым! и с Новым годом!" (Russian) | the "Dance of the Sugar Plum Fairy" from "The Nutcracker" (Tchaikovsky, 1892; he died in 1893) |
+
+A design for a region is made of what the region puts up at Christmas, greets in its own
+words on the cover, and plays a carol from there whose tune is free.
+
 **A template that moves.** By CSS alone: `@keyframes` in the template's `style`, which the
 cleaner has always let through, and which a browser runs in an SVG shown as an image. No
 script, no SMIL (`animate` goes), nothing loaded.
@@ -387,7 +404,78 @@ not know the id shows its default, without either. **Open**: a cover and a melod
 design of one's own (two more fields of `template`, the cover cleaned like a variant, the
 melody read by `scheduleOf` and nothing else), the greeting as a text of the owner's, and
 more designs: other regions were sketched with Nico on 2026-12-03 (Bavaria, Spain, France,
-Italy, England, the Orthodox Christmas).
+Italy, England, the Orthodox Christmas). All six are built (the table above). Neither the
+cover nor the greeting follows the language of the app or the card yet: each design greets
+in the language of its region, and the Orthodox one in Russian (decided with Nico on
+2026-12-05; other languages, Ukrainian, Serbian, Greek, Georgian, are for whoever wants
+them). Every melody but the pyramid's was checked against a score: Wikipedia's for the nativity
+scene, the pipers, the santons and the Three Kings, a print of 1879 for the robin, and a
+piano arrangement in print (not the orchestral score) for the koliada. Every design is in
+the app's bundle, about 35 KB of SVG each before compression; loading them only when a card
+names one is **open** too.
+
+### Sound, video and links: what a design may bring from outside
+
+Asked by Nico on 2026-12-05. What holds today, and what could be built.
+
+**Today: nothing from outside, and no sound or video file.**
+
+- A design is shown as an image (`<img>` with the SVG as a `data:` URL). A browser loads
+  nothing for such an image and plays nothing in it: no `<audio>`, no `<video>`, no
+  `foreignObject`, no script. A link in it (`<a href>`) cannot be tapped.
+- The cleaner (`clean.js`) takes every reference to outside out on import anyway: an `href`
+  stays only to a fragment of the same file (`#logo`) or, on an `image`, to an embedded
+  bitmap; `url()` only to a `data:` URL. `https:`, `ipfs:` and everything else go.
+- The page's policy (`src/lib/csp.js`) has no `media-src`: the app itself can play no sound
+  or video file either, from anywhere. The melody is notes, played with Web Audio.
+- So an MP3 or MP4 cannot be part of a design now, neither embedded (a card is small: a
+  template at most 128 KB a format) nor linked.
+
+**What could be built: media by IPFS address only, never by a web address.** Not built;
+the rules it would follow:
+
+- **Named by CID, in the template, beside the SVG**: a field such as
+  `template.media: [{ cid, type, size, role }]` (`role`: the sound of the card, a film on its
+  other side), never inside the SVG, which stays an image that loads nothing. An `http(s):`
+  address is refused: it would tell a server who looks at whose card and when, and what it
+  serves could change after the card was given. A CID names the bytes themselves.
+- **Fetched by the app's own Helia over bitswap**, from the owner's devices and the relays
+  that pin it; **no HTTP gateway**, so no third host learns of it. Every block is checked
+  against its CID as it arrives. (Fonts are planned the same way, decisions 5 and 6, with
+  the relays' own `/ipfs/` endpoint as a fallback; for media that fallback is left out.)
+- **Played by the app, outside the picture**: the bytes become a `blob:` URL for an
+  `<audio>` or `<video>` element of the viewer, next to the turn and melody buttons. The
+  policy would gain `media-src blob:` and nothing else.
+- **Never run, only played.** A sound or a film is no program: an `<audio>` or `<video>`
+  element decodes it and runs nothing of it. The danger is another file under the CID, an
+  HTML page or an SVG: opened as a page it would run its script as the app and could read
+  what the app reads, its keys included. So three rules, each enough by itself:
+  1. the bytes are only ever the source of an `<audio>` or `<video>` element, never opened
+     in a frame, a new tab, a link or a download the app starts;
+  2. the app sets the type of the `blob:`, from its short list, and refuses a file whose
+     first bytes are not of that type; neither the card nor the file chooses it;
+  3. the policy allows `blob:` for media alone: no script, frame, object or worker from a
+     `blob:`, as today.
+  What is left is a fault in the browser's own decoder, which every page with a film
+  shares, inside the browser's sandbox; the size limit and the tap keep it small.
+- **No links to tap** in a design, now or then: a link is how somebody is led to a page that
+  only looks like the right one.
+- **Only after a tap**, never by itself, like the melody; and only fetched after a tap, so
+  that looking at a card costs no data.
+- **Limits**: a size the reader is told before the fetch (for example 2 MB of sound, 10 MB
+  of film), the types a browser plays (`audio/mpeg`, `audio/ogg`, `audio/mp4`, `video/mp4`,
+  `video/webm`), one of each a card.
+- **Who keeps it**: the owner's app adds the file to its blockstore; a relay pins it within
+  a quota per DID, as planned for own fonts. Without a pin the media plays only while a
+  device of the owner is online: the card says so instead of waiting.
+- **What it gives away**: a public CID is given to anyone who asks for it, so the file is
+  public in effect (unlike the card, which is sealed), and peers that serve it see who
+  fetches. A file only for one's contacts would have to be sealed like own fonts.
+- **Rights and content** are the owner's: the app can check a size and a type, not a
+  licence. A design in this repository brings no media.
+
+**Open**: whether this is wanted for 0.7; the quota on the relays (orbitdb-relay); sealed
+media for contacts only; whether a design set (below) may carry media.
 
 ## Designs for somebody else
 
@@ -457,7 +545,10 @@ opens the form of our card on *Design* (`operations.js editMyDesign`).
 ## Making a template
 
 1. **The app's own templates**: three to five, landscape and portrait.
-2. **SVG import** (built in phase 6, `card-template/import.js`, `DesignPicker.svelte`). The
+2. **SVG import** (built in phase 6, `card-template/import.js`, `DesignPicker.svelte`). Under
+   the import button the form says where designs are and how one is built: two links to this
+   repository on GitHub, [`docs/templates`](templates/README.md) and
+   [its guide](templates/CONTRIBUTING.md). The
    file is cleaned and kept as it renders. Its texts are bound three ways: by id (layers
    named `dc-…`); by value, a text that says what the owner's card says (her name, also as
    "Krause, Nico", a phone number written with spaces or brackets, an email in capitals, a

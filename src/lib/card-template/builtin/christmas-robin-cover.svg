@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- deContact's own template "Christmas robin", the cover, the side with the greeting: a robin on a branch of holly over an English village under snow, portrait, 55 × 85 mm.
+     The ids dc-… are placeholders (docs/business-card-templates.md); everything moves by CSS alone. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 850" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
+  <style>
+    /* every motion is CSS: an SVG shown as an image runs no script. Without it (the app's
+       still picture, "reduce motion") each part stays where its attributes put it. */
+    @keyframes tilt { 0%, 38%, 100% { transform: rotate(0) } 44%, 62% { transform: rotate(-11deg) } 70%, 84% { transform: rotate(7deg) } }
+    @keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1) } 48% { transform: scaleY(.1) } }
+    @keyframes flick { 0%, 72%, 100% { transform: rotate(0) } 76% { transform: rotate(-14deg) } 80% { transform: rotate(5deg) } 84% { transform: rotate(-8deg) } }
+    @keyframes hop { 0%, 20%, 30%, 100% { transform: translateY(0) } 25% { transform: translateY(-9px) } }
+    @keyframes sway { 0%, 100% { transform: rotate(-1.6deg) } 50% { transform: rotate(1.6deg) } }
+    @keyframes glow { 0%, 100% { opacity: .75 } 50% { opacity: 1 } }
+    @keyframes twinkle { 0%, 100% { opacity: .9 } 50% { opacity: .25 } }
+    @keyframes fall { from { transform: translate(0, 0) } 50% { transform: translate(14px, 450px) } to { transform: translate(-8px, 900px) } }
+    .tilt { animation: tilt 8s ease-in-out infinite }
+    .blink { animation: blink 5s linear infinite }
+    .flick { animation: flick 6s ease-in-out infinite }
+    .hop { animation: hop 9s ease-in-out infinite }
+    .sway { animation: sway 7s ease-in-out infinite }
+    .glow { animation: glow 2.3s ease-in-out infinite }
+    .star { animation: twinkle 4s ease-in-out infinite }
+    .snow { animation: fall 13s linear infinite }
+    .a { animation-delay: -.4s } .b { animation-delay: -.9s } .c { animation-delay: -1.3s } .d { animation-delay: -2.1s }
+    .e { animation-delay: -3.7s } .f { animation-delay: -5.2s } .g { animation-delay: -7.9s } .h { animation-delay: -10.4s }
+    .slow { animation-duration: 17s } .fast { animation-duration: 10s }
+  </style>
+  <defs>
+    <linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b2622"/><stop offset=".6" stop-color="#14463a"/><stop offset="1" stop-color="#0f342c"/></linearGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#fff3c9" stop-opacity=".55"/><stop offset="1" stop-color="#fff3c9" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a5636"/><stop offset="1" stop-color="#4a3220"/></linearGradient>
+    <!-- holly: a leaf, a sprig of two leaves with its berries -->
+    <g id="leaf"><path d="M0,0 Q8,-6 12,-17 Q18,-8 27,-19 Q33,-9 43,-16 Q47,-7 62,0 Q47,7 43,16 Q33,9 27,19 Q18,8 12,17 Q8,6 0,0Z" fill="#1f6b3f"/><path d="M3,0 H56" stroke="#3a8f5b" stroke-width="1.6" stroke-linecap="round"/></g>
+    <g id="berries">
+      <circle cx="-6" cy="2" r="7.5" fill="#c81e2b"/><circle cx="7" cy="-3" r="7.5" fill="#d92a34"/><circle cx="2" cy="10" r="7.5" fill="#b3161f"/>
+      <circle cx="-8" cy="0" r="1.8" fill="#ffd9d0"/><circle cx="5" cy="-5.5" r="1.8" fill="#ffd9d0"/><circle cx="0" cy="8" r="1.8" fill="#ffd9d0"/>
+    </g>
+    <g id="sprig">
+      <use href="#leaf" transform="rotate(-150)"/><use href="#leaf" transform="rotate(-28)"/><use href="#leaf" transform="rotate(84) scale(.9)"/>
+      <use href="#berries"/>
+    </g>
+    <g id="cottage">
+      <rect x="-20" y="-22" width="40" height="22" fill="#0a211d"/>
+      <path d="M-25,-21 L0,-40 L25,-21Z" fill="#0a211d"/>
+      <path d="M-25,-21 L0,-40 L25,-21 L20,-21 L0,-36 L-20,-21Z" fill="#eef4fb"/>
+      <rect x="9" y="-44" width="6" height="12" fill="#0a211d"/>
+    </g>
+  </defs>
+  <rect width="550" height="850" fill="url(#dusk)"/>
+  <g>
+    <circle class="star a" cx="464" cy="149" r="1.4" fill="#fff8dc"/>
+    <circle class="star b" cx="417" cy="205" r="1.0" fill="#fff8dc"/>
+    <circle class="star c" cx="303" cy="202" r="1.5" fill="#fff8dc"/>
+    <circle class="star d" cx="412" cy="36" r="1.5" fill="#fff8dc"/>
+    <circle class="star e" cx="362" cy="130" r="1.0" fill="#fff8dc"/>
+    <circle class="star f" cx="507" cy="171" r="2.1" fill="#fff8dc"/>
+    <circle class="star g" cx="477" cy="153" r="1.3" fill="#fff8dc"/>
+    <circle class="star h" cx="488" cy="55" r="1.9" fill="#fff8dc"/>
+    <circle class="star a" cx="475" cy="82" r="1.9" fill="#fff8dc"/>
+    <circle class="star b" cx="391" cy="205" r="1.5" fill="#fff8dc"/>
+    <circle class="star c" cx="141" cy="77" r="1.4" fill="#fff8dc"/>
+    <circle class="star d" cx="161" cy="86" r="1.1" fill="#fff8dc"/>
+    <circle class="star e" cx="394" cy="28" r="1.5" fill="#fff8dc"/>
+    <circle class="star f" cx="190" cy="204" r="1.1" fill="#fff8dc"/>
+    <circle class="star g" cx="256" cy="112" r="1.6" fill="#fff8dc"/>
+    <circle class="star h" cx="448" cy="165" r="1.7" fill="#fff8dc"/>
+    <circle class="star a" cx="414" cy="23" r="1.4" fill="#fff8dc"/>
+    <circle class="star b" cx="407" cy="151" r="1.6" fill="#fff8dc"/>
+  </g>
+  <g transform="translate(272,460) scale(1.25)">
+      <!-- the moon -->
+      <circle class="glow b" cx="-168" cy="-196" r="74" fill="url(#halo)"/>
+      <circle cx="-168" cy="-196" r="40" fill="#f6efd4"/>
+      <circle cx="-180" cy="-206" r="7" fill="#e6dcb6"/><circle cx="-156" cy="-184" r="10" fill="#e6dcb6"/><circle cx="-150" cy="-212" r="4" fill="#e6dcb6"/>
+      <!-- the branch of holly, snow on it -->
+      <g transform="translate(-330,40)"><g class="sway">
+        <path d="M0,0 C110,-26 230,-18 330,-34 C400,-46 470,-76 540,-128" fill="none" stroke="url(#bark)" stroke-width="15" stroke-linecap="round"/>
+        <path d="M150,-22 C176,-52 190,-80 196,-116 M420,-58 C440,-28 470,-10 510,-4 M250,-28 C258,-12 274,2 294,8" fill="none" stroke="#5f4229" stroke-width="8" stroke-linecap="round"/>
+        <path d="M18,-10 C80,-26 150,-28 214,-28 M262,-33 C300,-36 340,-42 380,-54 M452,-78 C476,-90 500,-106 524,-124" fill="none" stroke="#f5f9fd" stroke-width="8" stroke-linecap="round"/>
+        <use href="#sprig" transform="translate(196,-120) rotate(-20)"/>
+        <use href="#sprig" transform="translate(86,-22) rotate(160) scale(.9)"/>
+        <use href="#sprig" transform="translate(512,-2) rotate(40) scale(.95)"/>
+        <use href="#sprig" transform="translate(296,10) rotate(100) scale(.72)"/>
+        <use href="#sprig" transform="translate(544,-132) rotate(-60) scale(.8)"/>
+        <!-- the robin -->
+        <g transform="translate(330,-40)"><g class="hop">
+          <path d="M-8,-12 L-10,0 M-10,0 l-9,3 M-10,0 l8,4 M14,-12 L14,0 M14,0 l-8,4 M14,0 l9,3" fill="none" stroke="#4a3220" stroke-width="3" stroke-linecap="round"/>
+          <g transform="translate(-44,-36)"><path class="flick" d="M4,-14 L-52,26 L-44,6 L-58,4 L-2,-2Z" fill="#6b4a2e"/></g>
+          <ellipse cx="-4" cy="-54" rx="52" ry="45" fill="#8a6a48"/>
+          <ellipse cx="6" cy="-38" rx="42" ry="30" fill="#efe6d6"/>
+          <ellipse cx="20" cy="-62" rx="36" ry="33" fill="#e2572b"/>
+          <path d="M-52,-62 C-44,-84 -14,-82 2,-58 C10,-44 2,-26 -20,-24 C-40,-22 -56,-40 -52,-62Z" fill="#6b4a2e"/>
+          <path d="M-42,-54 C-28,-52 -14,-44 -6,-34 M-44,-44 C-32,-42 -22,-36 -16,-28" fill="none" stroke="#8a6a48" stroke-width="2" stroke-linecap="round"/>
+          <g transform="translate(14,-80)"><g class="tilt">
+            <circle cx="8" cy="-18" r="31" fill="#8a6a48"/>
+            <circle cx="15" cy="-11" r="21.5" fill="#e2572b"/>
+            <path d="M36,-18 L54,-12 L36,-7Z" fill="#3b2a1a"/>
+            <g transform="translate(18,-24)"><g class="blink"><circle cx="0" cy="0" r="4.8" fill="#16130f"/><circle cx="1.6" cy="-1.6" r="1.5" fill="#ffffff"/></g></g>
+          </g></g>
+        </g></g>
+      </g></g>
+  </g>
+  <g text-anchor="middle">
+    <text x="275" y="650" font-family="Georgia, 'Times New Roman', 'Noto Serif', serif" font-style="italic" font-size="50" fill="#f3d58a">Merry Christmas</text>
+    <text x="275" y="690" font-size="22" fill="#fff3d6">and a Happy New Year!</text>
+    <g data-dc-stack="">
+      <text id="dc-fn" x="275" y="742" font-size="28" font-weight="600" fill="#ffffff" data-dc-width="350">Max Mustermann</text>
+      <text id="dc-org" x="275" y="776" font-size="20" fill="#e8c98f" data-dc-width="350">Example Ltd</text>
+    </g>
+  </g>
+  <path d="M0,812 C90,786 190,800 275,812 C370,826 470,790 550,806 L550,850 L0,850Z" fill="#dfe9f5"/>
+  <use href="#cottage" transform="translate(74,806)"/>
+  <rect class="glow a" x="62" y="798" width="7" height="8" fill="#ffd36b"/><rect class="glow d" x="79" y="798" width="7" height="8" fill="#ffd36b"/>
+  <use href="#cottage" transform="translate(132,808) scale(.8)"/>
+  <rect class="glow c" x="128" y="796" width="7" height="7" fill="#ffd36b"/>
+  <g transform="translate(456,800)">
+    <rect x="-8" y="-34" width="16" height="34" fill="#0a211d"/><path d="M-10,-34 L0,-78 L10,-34Z" fill="#0a211d"/><path d="M-4,-60 L0,-78 L4,-60Z" fill="#eef4fb"/>
+    <rect x="8" y="-20" width="38" height="20" fill="#0a211d"/><path d="M6,-20 L27,-34 L48,-20Z" fill="#0a211d"/><path d="M6,-20 L27,-34 L48,-20 L43,-20 L27,-30 L11,-20Z" fill="#eef4fb"/>
+    <rect class="glow b" x="-3" y="-28" width="6" height="10" rx="3" fill="#ffd36b"/><rect class="glow e" x="15" y="-14" width="5" height="9" rx="2.5" fill="#ffd36b"/><rect class="glow f" x="25" y="-14" width="5" height="9" rx="2.5" fill="#ffd36b"/><rect class="glow c" x="35" y="-14" width="5" height="9" rx="2.5" fill="#ffd36b"/>
+  </g>
+  <use href="#cottage" transform="translate(398,812) scale(.75)"/>
+  <rect class="glow h" x="394" y="801" width="6" height="6" fill="#ffd36b"/>
+  <path d="M0,828 C120,808 230,838 340,826 C430,816 500,828 550,822 L550,850 L0,850Z" fill="#f5f9fd"/>
+  <g>
+    <circle class="snow a slow" cx="52" cy="-12" r="2.5" fill="#ffffff" fill-opacity=".7" transform="translate(0,379)"/>
+    <circle class="snow d fast" cx="504" cy="-12" r="2.4" fill="#ffffff" fill-opacity=".7" transform="translate(0,514)"/>
+    <circle class="snow g" cx="367" cy="-12" r="1.9" fill="#ffffff" fill-opacity=".7" transform="translate(0,798)"/>
+    <circle class="snow b slow" cx="362" cy="-12" r="2.9" fill="#ffffff" fill-opacity=".7" transform="translate(0,235)"/>
+    <circle class="snow e fast" cx="475" cy="-12" r="2.1" fill="#ffffff" fill-opacity=".7" transform="translate(0,130)"/>
+    <circle class="snow h" cx="314" cy="-12" r="3.3" fill="#ffffff" fill-opacity=".7" transform="translate(0,535)"/>
+    <circle class="snow c slow" cx="345" cy="-12" r="2.5" fill="#ffffff" fill-opacity=".7" transform="translate(0,51)"/>
+    <circle class="snow f fast" cx="321" cy="-12" r="2.2" fill="#ffffff" fill-opacity=".7" transform="translate(0,98)"/>
+    <circle class="snow a" cx="265" cy="-12" r="2.1" fill="#ffffff" fill-opacity=".7" transform="translate(0,440)"/>
+    <circle class="snow d slow" cx="332" cy="-12" r="3.3" fill="#ffffff" fill-opacity=".7" transform="translate(0,794)"/>
+    <circle class="snow g fast" cx="311" cy="-12" r="1.7" fill="#ffffff" fill-opacity=".7" transform="translate(0,294)"/>
+    <circle class="snow b" cx="115" cy="-12" r="3.5" fill="#ffffff" fill-opacity=".7" transform="translate(0,193)"/>
+    <circle class="snow e slow" cx="326" cy="-12" r="2.4" fill="#ffffff" fill-opacity=".7" transform="translate(0,41)"/>
+    <circle class="snow h fast" cx="63" cy="-12" r="2.1" fill="#ffffff" fill-opacity=".7" transform="translate(0,83)"/>
+    <circle class="snow c" cx="178" cy="-12" r="3.3" fill="#ffffff" fill-opacity=".7" transform="translate(0,796)"/>
+    <circle class="snow f slow" cx="151" cy="-12" r="2.9" fill="#ffffff" fill-opacity=".7" transform="translate(0,310)"/>
+    <circle class="snow a fast" cx="132" cy="-12" r="3.3" fill="#ffffff" fill-opacity=".7" transform="translate(0,580)"/>
+    <circle class="snow d" cx="269" cy="-12" r="2.2" fill="#ffffff" fill-opacity=".7" transform="translate(0,540)"/>
+  </g>
+</svg>

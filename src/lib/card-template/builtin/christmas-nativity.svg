@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- deContact's own template "Christmas nativity scene", the side with the card: a carved crib (Weihnachtskrippe) from Bavaria before the Alps, portrait, 55 × 85 mm.
+     The ids dc-… are placeholders (docs/business-card-templates.md); everything moves by CSS alone. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 850" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
+  <style>
+    /* every motion is CSS: an SVG shown as an image runs no script. Without it (the app's
+       still picture, "reduce motion") each part stays where its attributes put it. */
+    @keyframes flicker { 0%, 100% { transform: scale(1, 1) } 30% { transform: scale(.9, 1.1) skewX(4deg) } 60% { transform: scale(1.06, .93) skewX(-3deg) } 80% { transform: scale(.96, 1.05) } }
+    @keyframes glow { 0%, 100% { opacity: .75 } 50% { opacity: 1 } }
+    @keyframes shine { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.12) } }
+    @keyframes beam { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+    @keyframes hover { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+    @keyframes ear { 0%, 84%, 100% { transform: rotate(0) } 88% { transform: rotate(-18deg) } 92% { transform: rotate(7deg) } 96% { transform: rotate(-6deg) } }
+    @keyframes graze { 0%, 55%, 100% { transform: rotate(0) } 65%, 90% { transform: rotate(24deg) } }
+    @keyframes twinkle { 0%, 100% { opacity: .9 } 50% { opacity: .25 } }
+    @keyframes fall { from { transform: translate(0, 0) } 50% { transform: translate(14px, 450px) } to { transform: translate(-8px, 900px) } }
+    .flame { animation: flicker 1.7s ease-in-out infinite }
+    .glow { animation: glow 2.3s ease-in-out infinite }
+    .shine { animation: shine 3.6s ease-in-out infinite }
+    .beam { animation: beam 3.6s ease-in-out infinite }
+    .hover { animation: hover 5.5s ease-in-out infinite }
+    .ear { animation: ear 7s ease-in-out infinite }
+    .graze { animation: graze 11s ease-in-out infinite }
+    .star { animation: twinkle 4s ease-in-out infinite }
+    .snow { animation: fall 13s linear infinite }
+    .a { animation-delay: -.4s } .b { animation-delay: -.9s } .c { animation-delay: -1.3s } .d { animation-delay: -2.1s }
+    .e { animation-delay: -3.7s } .f { animation-delay: -5.2s } .g { animation-delay: -7.9s } .h { animation-delay: -10.4s }
+    .slow { animation-duration: 17s } .fast { animation-duration: 10s }
+  </style>
+  <defs>
+    <radialGradient id="halo"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".6"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient>
+    <radialGradient id="warm"><stop offset="0" stop-color="#ffcf7a" stop-opacity=".95"/><stop offset=".55" stop-color="#c9843a" stop-opacity=".55"/><stop offset="1" stop-color="#3a2414" stop-opacity="0"/></radialGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1030"/><stop offset=".55" stop-color="#1b2f63"/><stop offset="1" stop-color="#132447"/></linearGradient>
+    <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5690"/><stop offset=".7" stop-color="#2a3f72" stop-opacity=".8"/><stop offset="1" stop-color="#1b2f63" stop-opacity="0"/></linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8c5d2a"/><stop offset=".5" stop-color="#b9813f"/><stop offset="1" stop-color="#8c5d2a"/></linearGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".5"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></linearGradient>
+    <linearGradient id="tail" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".85"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></linearGradient>
+    <!-- the figures, carved and painted: Mary, Joseph, the child in the manger, ox and donkey, a shepherd with his sheep, an angel -->
+    <g id="mary">
+      <circle cx="0" cy="-31" r="10" fill="none" stroke="#ffd36b" stroke-width="1.4" stroke-opacity=".8"/>
+      <path d="M-12,0 L12,0 L6,-26 L-6,-26Z" fill="#2f5fa8"/>
+      <path d="M-2,0 L6,0 L3,-24 L0,-24Z" fill="#b3261e"/>
+      <circle cx="0" cy="-31.5" r="6.6" fill="#2f5fa8"/>
+      <circle cx="1.4" cy="-30.6" r="4.4" fill="#f1c9a5"/>
+      <path d="M3,-20 L9,-17" stroke="#2f5fa8" stroke-width="3.4" stroke-linecap="round"/>
+      <circle cx="10" cy="-16.6" r="1.8" fill="#f1c9a5"/>
+    </g>
+    <g id="joseph">
+      <circle cx="0" cy="-39" r="10" fill="none" stroke="#ffd36b" stroke-width="1.4" stroke-opacity=".8"/>
+      <path d="M-10,0 L10,0 L6,-34 L-6,-34Z" fill="#7a4a25"/>
+      <path d="M-8,-12 L8,-12 L7.4,-16 L-7.4,-16Z" fill="#d8b25a"/>
+      <circle cx="0" cy="-39" r="5" fill="#f1c9a5"/>
+      <path d="M-4.6,-38 A4.6,6 0 0 0 4.6,-38 L0,-36Z" fill="#6b5a4a"/>
+      <path d="M-5,-41 A5,5 0 0 1 5,-41Z" fill="#4a3320"/>
+      <path d="M-13,0 L-13,-46 a4,4 0 0 1 8,0" fill="none" stroke="#a8743a" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <g id="manger">
+      <path d="M-15,0 L11,-17 M15,0 L-11,-17" stroke="#8c5d2a" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-19,-18 L19,-18 L14,-9 L-14,-9Z" fill="#a8743a"/>
+      <path d="M-19,-18 l3,-6 l3,5 l3,-7 l3,6 l3,-6 l3,6 l3,-7 l3,6 l3,-6 l3,6 l3,-5 l3,6Z" fill="#f2cf5b"/>
+      <ellipse cx="1.5" cy="-21.5" rx="11" ry="4.6" fill="#fdf6e3"/>
+      <path d="M-4,-25 L0,-18 M3,-26 L7,-18" stroke="#e6d9b8" stroke-width="1.2"/>
+      <circle cx="-9" cy="-23.5" r="3.8" fill="#f1c9a5"/>
+    </g>
+    <g id="ox">
+      <ellipse cx="0" cy="-10" rx="21" ry="10" fill="#8a5a33"/>
+      <path d="M12,-26 q4,-7 9,-4 M24,-26 q-1,-7 6,-7" fill="none" stroke="#f4efe6" stroke-width="2.2" stroke-linecap="round"/>
+      <ellipse cx="19" cy="-19" rx="8" ry="7.4" fill="#9c6a3e"/>
+      <ellipse cx="23" cy="-15.5" rx="5" ry="3.8" fill="#e8c9a3"/>
+      <circle cx="17.5" cy="-21" r="1.1" fill="#1d1d22"/>
+    </g>
+    <g id="sheep">
+      <rect x="-6" y="-5" width="2.4" height="6" fill="#3b3b40"/><rect x="4" y="-5" width="2.4" height="6" fill="#3b3b40"/>
+      <ellipse cx="0" cy="-9" rx="11" ry="6.6" fill="#f5f2ea"/>
+      <circle cx="-8" cy="-11" r="4" fill="#f5f2ea"/><circle cx="-2" cy="-14" r="4.4" fill="#f5f2ea"/><circle cx="5" cy="-13.4" r="4.2" fill="#f5f2ea"/>
+    </g>
+    <g id="shepherd">
+      <rect x="-5" y="-12" width="10" height="12" fill="#4a3320"/>
+      <path d="M-8,-11 L8,-11 L6,-31 L-6,-31Z" fill="#3f6b46"/>
+      <path d="M-2,-31 L2,-31 L1.4,-13 L-1.4,-13Z" fill="#f4efe6"/>
+      <circle cx="0" cy="-36" r="5" fill="#f1c9a5"/>
+      <path d="M-8,-39.5 L8,-39.5 L4.6,-41 L3.6,-46 L-3.6,-46 L-4.6,-41Z" fill="#2c4a31"/>
+      <path d="M4,-45 q5,-7 2,-12" fill="none" stroke="#f4efe6" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M12,0 L12,-46 a4,4 0 0 0 -8,0" fill="none" stroke="#a8743a" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <g id="angel">
+      <ellipse cx="-9" cy="-24" rx="5" ry="10" fill="#e6b84f"/>
+      <ellipse cx="9" cy="-24" rx="5" ry="10" fill="#e6b84f"/>
+      <path d="M-10,0 L10,0 L4,-30 L-4,-30Z" fill="#fdf6e3"/>
+      <path d="M-8,-8 L8,-8" stroke="#e6b84f" stroke-width="1.5"/>
+      <circle cx="0" cy="-35" r="5" fill="#f1c9a5"/>
+      <path d="M-5,-37 A5,5 0 0 1 5,-37" fill="none" stroke="#e6b84f" stroke-width="2.4"/>
+    </g>
+    <clipPath id="inside"><rect x="-104" y="-170" width="208" height="170"/></clipPath>
+    <g id="fir"><rect x="-2" y="-6" width="4" height="8" fill="#5b3b1c"/><path d="M0,-44 L10,-28 L5,-28 L13,-15 L7,-15 L16,-4 L-16,-4 L-7,-15 L-13,-15 L-5,-28 L-10,-28Z" fill="#1f5a3c"/><path d="M0,-44 L5,-36 L-5,-36Z" fill="#eef4fb"/></g>
+  </defs>
+  <rect width="550" height="850" fill="url(#night)"/>
+  <g>
+    <circle class="star a" cx="283" cy="203" r="1.6" fill="#fff8dc"/>
+    <circle class="star b" cx="457" cy="203" r="1.9" fill="#fff8dc"/>
+    <circle class="star c" cx="21" cy="148" r="1.1" fill="#fff8dc"/>
+    <circle class="star d" cx="163" cy="52" r="1.6" fill="#fff8dc"/>
+    <circle class="star e" cx="227" cy="203" r="1.8" fill="#fff8dc"/>
+    <circle class="star f" cx="224" cy="146" r="2.1" fill="#fff8dc"/>
+    <circle class="star g" cx="185" cy="182" r="1.7" fill="#fff8dc"/>
+    <circle class="star h" cx="534" cy="96" r="1.5" fill="#fff8dc"/>
+    <circle class="star a" cx="174" cy="73" r="1.1" fill="#fff8dc"/>
+    <circle class="star b" cx="30" cy="178" r="1.2" fill="#fff8dc"/>
+    <circle class="star c" cx="360" cy="223" r="2.0" fill="#fff8dc"/>
+    <circle class="star d" cx="102" cy="156" r="1.3" fill="#fff8dc"/>
+    <circle class="star e" cx="334" cy="213" r="1.3" fill="#fff8dc"/>
+    <circle class="star f" cx="333" cy="211" r="1.5" fill="#fff8dc"/>
+    <circle class="star g" cx="116" cy="60" r="1.3" fill="#fff8dc"/>
+    <circle class="star h" cx="172" cy="223" r="1.3" fill="#fff8dc"/>
+  </g>
+  <g transform="translate(275,322) scale(0.9)">
+      <!-- the Alps, and a village church with its onion dome -->
+      <path d="M-420,24 L-420,-70 L-372,-118 L-340,-92 L-292,-158 L-262,-120 L-236,-140 L-176,-74 L-128,-112 L-84,-66 L-30,-128 L18,-84 L64,-150 L104,-108 L132,-126 L196,-62 L246,-122 L290,-80 L336,-134 L380,-90 L420,-112 L420,24Z" fill="url(#rock)"/>
+      <path d="M-292,-158 L-262,-120 L-274,-126 L-284,-116 L-296,-128 L-310,-118Z M64,-150 L104,-108 L88,-116 L76,-104 L62,-118 L44,-108Z M-30,-128 L-6,-106 L-20,-110 L-30,-100 L-42,-108 L-56,-98Z M246,-122 L270,-100 L256,-104 L246,-94 L234,-102 L224,-96Z M336,-134 L362,-108 L346,-112 L336,-102 L322,-110 L312,-104Z M-372,-118 L-348,-98 L-362,-102 L-372,-92 L-386,-100 L-396,-94Z" fill="#dfe9f5" fill-opacity=".85"/>
+      <g transform="translate(-196,-6)">
+        <path d="M-2,0 L-2,-22 L30,-22 L30,0Z" fill="#e9e3d6"/>
+        <path d="M-5,-21 L14,-36 L33,-21Z" fill="#7b2f22"/>
+        <path d="M-5,-21 L14,-36 L33,-21 L28,-21 L14,-32 L0,-21Z" fill="#eef4fb"/>
+        <rect x="-16" y="-50" width="14" height="50" fill="#f4efe6"/>
+        <path d="M-17,-50 L-1,-50 L-1,-53 C3,-60 -2,-70 -7,-73 L-9,-82 L-11,-73 C-16,-70 -21,-60 -17,-53Z" fill="#3f6b5e"/>
+        <path d="M-9,-82 L-9,-90 M-12,-87 L-6,-87" stroke="#d8b25a" stroke-width="1.4"/>
+        <rect class="glow c" x="-11.5" y="-42" width="5" height="9" rx="2.5" fill="#ffd36b"/>
+        <rect class="glow a" x="5" y="-16" width="4.4" height="9" rx="2.2" fill="#ffd36b"/><rect class="glow d" x="16" y="-16" width="4.4" height="9" rx="2.2" fill="#ffd36b"/>
+      </g>
+      <!-- the star of Bethlehem and its light on the stable -->
+      <path class="beam" d="M-5,-268 L5,-268 L64,-150 L-64,-150Z" fill="url(#ray)"/>
+      <g transform="translate(0,-272)">
+        <path d="M-2,-4 C-40,-30 -84,-46 -128,-50 C-88,-34 -44,-16 -4,3Z" fill="url(#tail)"/>
+        <circle class="glow b" cx="0" cy="0" r="46" fill="url(#halo)"/>
+        <g class="shine">
+          <path d="M0,-30 L4.5,-4.5 L30,0 L4.5,4.5 L0,30 L-4.5,4.5 L-30,0 L-4.5,-4.5Z" fill="#ffd36b"/>
+          <path d="M0,-13 L2.6,-2.6 L13,0 L2.6,2.6 L0,13 L-2.6,2.6 L-13,0 L-2.6,-2.6Z" fill="#fff6d6" transform="rotate(45)"/>
+        </g>
+      </g>
+      <!-- snow on the ground -->
+      <path d="M-262,22 C-230,-2 -150,-10 -60,-6 C40,-12 160,-10 232,2 C252,8 262,16 266,22 C150,32 -150,32 -262,22Z" fill="#dfe9f5"/>
+      <!-- the stable: its back wall in the lantern's light, posts, the roof under snow -->
+      <rect x="-104" y="-116" width="208" height="116" fill="#2b1a0e"/>
+      <ellipse cx="0" cy="-58" rx="118" ry="84" fill="url(#warm)"/>
+      <path d="M-104,-116 L0,-170 L104,-116Z" fill="#23150b"/>
+      <path d="M-78,-116 V0 M-52,-116 V0 M52,-116 V0 M78,-116 V0" stroke="#23150b" stroke-width="1.2" stroke-opacity=".6"/>
+      <g clip-path="url(#inside)">
+      <g transform="translate(-106,0) scale(1.4)"><use href="#ox"/></g>
+      <g transform="translate(114,0) scale(1.4)">
+        <rect x="-10" y="-12" width="4" height="12" fill="#6f6f77"/><rect x="6" y="-12" width="4" height="12" fill="#6f6f77"/>
+        <ellipse cx="0" cy="-19" rx="19" ry="10" fill="#8d8d94"/>
+        <path d="M-12,-24 L-22,-40 L-12,-44 L-4,-26Z" fill="#8d8d94"/>
+        <g transform="translate(-17,-43)"><path class="ear" d="M0,0 C-5,-8 -4,-16 -1,-20 C3,-15 4,-7 3,0Z" fill="#77777f"/></g>
+        <g transform="translate(-12,-44)"><path class="ear b" d="M0,0 C-3,-8 -1,-16 3,-19 C6,-13 5,-6 4,0Z" fill="#8d8d94"/></g>
+        <ellipse cx="-22" cy="-37" rx="9" ry="6" fill="#8d8d94" transform="rotate(-28 -22 -37)"/>
+        <ellipse cx="-28.5" cy="-33.5" rx="4.4" ry="3.6" fill="#e9e3d6"/>
+        <circle cx="-20" cy="-39.5" r="1.1" fill="#1d1d22"/>
+      </g>
+      </g>
+      <rect x="-110" y="-124" width="10" height="124" rx="2" fill="url(#wood)"/>
+      <rect x="100" y="-124" width="10" height="124" rx="2" fill="url(#wood)"/>
+      <rect x="-112" y="-124" width="224" height="9" rx="2" fill="url(#wood)"/>
+      <path d="M-110,-116 L-84,-116 L-106,-92Z M110,-116 L84,-116 L106,-92Z" fill="#8c5d2a"/>
+      <path d="M-134,-112 L0,-184 L134,-112 L124,-104 L0,-170 L-124,-104Z" fill="#8c5d2a"/>
+      <path d="M-138,-114 C-132,-124 -122,-122 -116,-128 C-104,-136 -96,-134 -86,-142 C-74,-150 -64,-148 -54,-156 C-42,-164 -32,-164 -22,-172 C-12,-180 -6,-186 0,-190 C6,-186 12,-180 22,-172 C32,-164 42,-164 54,-156 C64,-148 74,-150 86,-142 C96,-134 104,-136 116,-128 C122,-122 132,-124 138,-114 L130,-108 L0,-178 L-130,-108Z" fill="#f5f9fd"/>
+      <path d="M-118,-110 q3,9 6,0 M-64,-139 q3,10 6,0 M70,-136 q3,9 6,0 M112,-113 q3,8 6,0" fill="#f5f9fd"/>
+      <!-- the lantern under the ridge -->
+      <path d="M0,-170 V-146" stroke="#1d1d22" stroke-width="1.2"/>
+      <g transform="translate(0,-132)">
+        <circle class="glow a" cx="0" cy="0" r="30" fill="url(#halo)"/>
+        <path d="M-6,-13 L6,-13 L4,-16 L-4,-16Z" fill="#1d1d22"/>
+        <rect x="-6" y="-13" width="12" height="18" rx="1.5" fill="#ffe7a3" fill-opacity=".35" stroke="#1d1d22" stroke-width="1.4"/>
+        <rect x="-7" y="5" width="14" height="3" rx="1" fill="#1d1d22"/>
+        <g transform="translate(0,3)"><path class="flame c" d="M0,0 C-4,-3.4 -2.6,-8.6 0,-13 C2.6,-8.6 4,-3.4 0,0Z" fill="#ffd36b"/><path class="flame c" d="M0,-.6 C-2,-2.6 -1.4,-5.4 0,-7.4 C1.4,-5.4 2,-2.6 0,-.6Z" fill="#fff6d6"/></g>
+      </g>
+      <!-- the holy family -->
+      <path d="M-96,0 C-70,-7 -30,-3 0,-5 C36,-3 72,-7 96,0Z" fill="#d9b24a"/>
+      <g transform="translate(-40,0) scale(1.3)"><use href="#mary"/></g>
+      <g transform="translate(40,0) scale(-1.3,1.3)"><use href="#joseph"/></g>
+      <g transform="translate(1,0) scale(1.2)">
+        <circle class="glow d" cx="-9" cy="-23.5" r="13" fill="url(#halo)"/>
+        <use href="#manger"/>
+      </g>
+      <!-- outside: a shepherd, his sheep, firs -->
+      <use href="#fir" transform="translate(-240,8) scale(1.4)"/>
+      <use href="#fir" transform="translate(236,12) scale(1.25)"/>
+      <use href="#fir" transform="translate(262,16) scale(.8)"/>
+      <g transform="translate(150,9) scale(1.3)"><use href="#shepherd"/></g>
+      <g transform="translate(-146,10) scale(1.15)">
+        <use href="#sheep"/>
+        <g transform="translate(9,-12)"><g class="graze"><ellipse cx="4" cy="0" rx="4.6" ry="3.4" fill="#3b3b40"/><path d="M0,-2.4 l-3,-2.4 l3.4,.4Z" fill="#3b3b40"/></g></g>
+      </g>
+      <g transform="translate(188,14) scale(-.9,.9)">
+        <use href="#sheep"/>
+        <g transform="translate(9,-12)"><g class="graze e"><ellipse cx="4" cy="0" rx="4.6" ry="3.4" fill="#3b3b40"/><path d="M0,-2.4 l-3,-2.4 l3.4,.4Z" fill="#3b3b40"/></g></g>
+      </g>
+      <!-- the angel over the roof -->
+      <g transform="translate(-96,-176) rotate(-10)"><g class="hover"><use href="#angel" transform="scale(1.5)"/></g></g>
+  </g>
+  <defs><clipPath id="round"><circle cx="462" cy="96" r="56"/></clipPath></defs>
+  <g id="dc-if-photo">
+    <circle cx="462" cy="96" r="61" fill="#d8b25a"/>
+    <image id="dc-photo" x="406" y="40" width="112" height="112" clip-path="url(#round)" preserveAspectRatio="xMidYMid slice" href="data:image/png;base64,iVBORw0KGgo="/>
+  </g>
+  <g text-anchor="middle">
+    <text id="dc-fn" x="275" y="404" font-size="42" font-weight="700" fill="#fff3d6" data-dc-width="480">Max Mustermann</text>
+    <g data-dc-stack="">
+      <text id="dc-title" x="275" y="444" font-size="24" fill="#e8c98f" data-dc-width="480">Managing director</text>
+      <text id="dc-org" x="275" y="482" font-size="24" font-weight="600" fill="#ffffff" data-dc-width="480">Example Ltd</text>
+    </g>
+    <path d="M165,522 H250 M300,522 H385" stroke="#d8b25a" stroke-width="1.5"/>
+    <path d="M275,507 L277.6,519.4 L290,522 L277.6,524.6 L275,537 L272.4,524.6 L260,522 L272.4,519.4Z" fill="#ffd36b"/>
+    <g font-size="22" fill="#f4f6fa" data-dc-stack="">
+      <text id="dc-tel" x="275" y="582" data-dc-width="480">+49 30 1234567</text>
+      <text id="dc-email" x="275" y="628" data-dc-width="480">max@example.com</text>
+      <text id="dc-adr" x="275" y="674" data-dc-width="480">Example street 1, 12345 Example town</text>
+      <text id="dc-social-website" x="275" y="720" data-dc-width="480">example.com</text>
+    </g>
+  </g>
+  <path d="M0,812 C90,786 190,800 275,812 C370,826 470,790 550,806 L550,850 L0,850Z" fill="#dfe9f5"/>
+  <path d="M0,828 C120,808 230,838 340,826 C430,816 500,828 550,822 L550,850 L0,850Z" fill="#f5f9fd"/>
+  <use href="#fir" transform="translate(52,818)"/>
+  <use href="#fir" transform="translate(500,812) scale(1.1)"/>
+  <use href="#fir" transform="translate(468,822) scale(.7)"/>
+  <g>
+    <circle class="snow a slow" cx="69" cy="-12" r="1.9" fill="#ffffff" fill-opacity=".7" transform="translate(0,511)"/>
+    <circle class="snow d fast" cx="329" cy="-12" r="3.0" fill="#ffffff" fill-opacity=".7" transform="translate(0,722)"/>
+    <circle class="snow g" cx="342" cy="-12" r="2.0" fill="#ffffff" fill-opacity=".7" transform="translate(0,192)"/>
+    <circle class="snow b slow" cx="144" cy="-12" r="3.1" fill="#ffffff" fill-opacity=".7" transform="translate(0,742)"/>
+    <circle class="snow e fast" cx="216" cy="-12" r="2.6" fill="#ffffff" fill-opacity=".7" transform="translate(0,340)"/>
+    <circle class="snow h" cx="387" cy="-12" r="1.6" fill="#ffffff" fill-opacity=".7" transform="translate(0,787)"/>
+    <circle class="snow c slow" cx="361" cy="-12" r="2.6" fill="#ffffff" fill-opacity=".7" transform="translate(0,528)"/>
+    <circle class="snow f fast" cx="529" cy="-12" r="2.6" fill="#ffffff" fill-opacity=".7" transform="translate(0,219)"/>
+    <circle class="snow a" cx="150" cy="-12" r="2.1" fill="#ffffff" fill-opacity=".7" transform="translate(0,149)"/>
+    <circle class="snow d slow" cx="369" cy="-12" r="2.7" fill="#ffffff" fill-opacity=".7" transform="translate(0,487)"/>
+    <circle class="snow g fast" cx="151" cy="-12" r="1.7" fill="#ffffff" fill-opacity=".7" transform="translate(0,239)"/>
+    <circle class="snow b" cx="511" cy="-12" r="3.0" fill="#ffffff" fill-opacity=".7" transform="translate(0,51)"/>
+    <circle class="snow e slow" cx="134" cy="-12" r="1.6" fill="#ffffff" fill-opacity=".7" transform="translate(0,213)"/>
+    <circle class="snow h fast" cx="267" cy="-12" r="3.0" fill="#ffffff" fill-opacity=".7" transform="translate(0,40)"/>
+  </g>
+</svg>

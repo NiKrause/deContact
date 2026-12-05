@@ -29,6 +29,21 @@ describe('a melody for the music box', () => {
         expect(() => scheduleOf(undefined)).toThrow(/no melody/)
     })
 
+    it('"The First Nowell" has its three lines of eight bars in 3/4, and the upbeat before the first', () => {
+        expect(scheduleOf({ ...EXTRAS['christmas-robin'].melody, bpm: 60 }).seconds).toBe(1 + 3 * 8 * 3)
+    })
+
+    it('the melodies in bars: after its upbeat, none ends in the middle of one', () => {
+        // the beats of a bar, and of the upbeat the melody begins on
+        const bars = { 'christmas-pipers': [3, 0.5], 'christmas-santons': [4, 0], 'christmas-kings': [4, 1], 'christmas-koliada': [2, 0] }
+        for (const [id, [beats, upbeat]] of Object.entries(bars)) {
+            const { seconds } = scheduleOf({ ...EXTRAS[id].melody, bpm: 60 })
+            expect((seconds - upbeat) % beats, id).toBe(0)
+        }
+        expect(scheduleOf({ ...EXTRAS['christmas-pipers'].melody, bpm: 60 }).seconds).toBe(0.5 + 18 * 3)
+        expect(scheduleOf({ ...EXTRAS['christmas-koliada'].melody, bpm: 60 }).seconds).toBe(2 * 8 * 2)
+    })
+
     it('is neither endless nor huge', () => {
         expect(() => scheduleOf({ v: 1, bpm: 100, notes: Array(MAX_NOTES + 1).fill('C4:.25').join(' ') })).toThrow(/too many/)
         expect(() => scheduleOf({ v: 1, bpm: 30, notes: Array(40).fill('C4:4').join(' ') })).toThrow(/too long/)
@@ -49,6 +64,17 @@ describe('a melody for the music box', () => {
     it('"O du fröhliche" has its sixteen bars of four beats', () => {
         const { seconds } = scheduleOf({ ...EXTRAS['christmas-pyramid'].melody, bpm: 60 })
         expect(seconds).toBe(64)
+    })
+
+    it('"Ihr Kinderlein, kommet" has its four lines of eight bars in 2/4, each from its upbeat to the next', () => {
+        const melody = EXTRAS['christmas-nativity'].melody
+        // the last note and the upbeat the carol begins on make one bar
+        expect(scheduleOf({ ...melody, bpm: 60 }).seconds).toBe(4 * 8)
+        const lines = melody.notes.split(/(?<=-:\.5) /)
+        expect(lines).toHaveLength(4)
+        for (const line of lines.slice(0, 3)) expect(scheduleOf({ ...melody, bpm: 60, notes: line }).seconds).toBe(8)
+        // it ends where it is at home, an octave above the transposed C
+        expect(scheduleOf(melody).notes.at(-1).frequency).toBeCloseTo(523.25, 1)
     })
 })
 

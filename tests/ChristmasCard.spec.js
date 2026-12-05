@@ -16,6 +16,13 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 //    the note plays the melody and stops it.
 // 2. Where the system asks for less motion, her card stands still.
 // 3. Bob opens her invitation link: the cover first, and under it how to turn it over.
+//
+// The design "Christmas nativity scene" is built the same way: its own cover and melody, a
+// long name and organisation fit both sides, and a phone held on its side turns the view.
+//
+// Every other Christmas design (a robin for England, pipers for Italy, santons for France,
+// the Three Kings for Spain, the koliada of the Russian Christmas) is offered, moves, and
+// greets on its cover in the words of its region.
 
 const people = { alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Seiffen' } };
 const PHONE = { width: 412, height: 915 };
@@ -170,5 +177,157 @@ test('a Christmas card: the cover first, turned over to the card, with a melody'
 	} finally {
 		await alice.close();
 		await bob?.close();
+	}
+});
+
+test('the nativity scene: its own cover and melody, a long name fits, a phone on its side turns it', async ({ browser }) => {
+	test.setTimeout(300000);
+	const person = { first: 'Maximiliane', last: 'von Oberammergau', city: 'Oberammergau' };
+	const name = `${person.first} ${person.last}`;
+	const organization = 'Holzschnitzerei & Krippenbau Oberammergau GmbH';
+	// a phone: a screen one turns in the hand
+	const maxi = await newPerson(browser, person, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
+	try {
+		const { page } = maxi;
+		// A phone whose browser cannot lock the screen to the card's format (an iPhone): the view
+		// is turned in CSS instead. Where the lock works (CardViewer.svelte lockToFormat), the
+		// screen stays upright in full screen and there is nothing to turn.
+		await page.evaluate(() => {
+			ScreenOrientation.prototype.lock = () => Promise.reject(new DOMException('no lock here', 'NotSupportedError'));
+		});
+		const viewer = page.getByTestId('my-card-viewer');
+		const stage = viewer.locator('.stage');
+		const cover = viewer.getByTestId('my-card-viewer-cover');
+		const card = viewer.getByTestId('my-card-viewer-image');
+		/** the font size the name was given on a side: smaller than the template's when it is long */
+		const nameSize = (svg) => Number(/<text id="dc-fn"[^>]* font-size="([\d.]+)"/.exec(svg)?.[1]);
+
+		await test.step('the design is offered beside the pyramid, its preview stands still', async () => {
+			await editMyCard(page);
+			await page.getByLabel('Organization (optional)').fill(organization);
+			await formTab(page, 'design');
+			await expect(page.getByTestId('card-design').getByText('Christmas pyramid (two sides, melody)', { exact: true })).toBeVisible();
+			await page.getByTestId('card-design').getByText('Christmas nativity scene (two sides, melody)', { exact: true }).click();
+			expect(await svgOf(page.getByTestId('card-design-christmas-nativity'))).toContain('animation:none!important');
+			await page.screenshot({ path: test.info().outputPath('nativity-design-picker.png') });
+			await page.getByRole('button', { name: 'Update' }).click();
+			const mine = page.getByTestId('my-business-card');
+			await expect(mine).toBeVisible();
+			const svg = await svgOf(mine);
+			expect(svg).toContain('@keyframes flicker');
+			expect(svg).not.toContain('animation:none');
+			// the long name is whole, in a smaller size
+			expect(svg).toContain(name);
+			expect(nameSize(svg)).toBeLessThan(42);
+			expect(nameSize(svg)).toBeGreaterThanOrEqual(21);
+			const first = await mine.screenshot();
+			await page.waitForTimeout(700);
+			expect((await mine.screenshot()).equals(first)).toBe(false);
+		});
+
+		await test.step('the whole screen: its own greeting first, then the card, and its own melody', async () => {
+			await page.getByTestId('my-business-card-open').click();
+			await expect(viewer).toBeVisible();
+			await expect(stage).toHaveAttribute('data-side', 'cover');
+			await expect(stage).toHaveAttribute('data-turned', 'false');
+			const svg = await svgOf(cover);
+			expect(svg).toContain('Gesegnete Weihnachten');
+			expect(svg).not.toContain('Frohe Weihnachten');
+			expect(svg).toContain(name);
+			expect(svg).toContain('Holzschnitzerei &amp; Krippenbau Oberammergau GmbH');
+			await expect.poll(() => viewer.evaluate((element) => element.getAnimations().length)).toBe(0);
+			await page.screenshot({ path: test.info().outputPath('nativity-cover.png') });
+			await viewer.getByTestId('my-card-viewer-card').click();
+			await expect(stage).toHaveAttribute('data-side', 'card');
+			await expect.poll(() => facing(card)).toBe(true);
+			await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
+			await page.screenshot({ path: test.info().outputPath('nativity-card.png') });
+			const melody = viewer.getByTestId('my-card-viewer-melody');
+			await melody.click();
+			await expect(melody).toHaveAttribute('aria-pressed', 'true');
+			await melody.click();
+			await expect(melody).toHaveAttribute('aria-pressed', 'false');
+		});
+
+		await test.step('the phone on its side: the view is turned, the card as large as the screen lets it', async () => {
+			// the full screen asked for with the lock is left again once the lock failed
+			await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+			await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
+			await expect(stage).toHaveAttribute('data-shown', 'portrait');
+			await expect(stage).toHaveAttribute('data-turned', 'true');
+			const box = await card.boundingBox();
+			// turned, the upright card lies along the screen
+			expect(box.width).toBeGreaterThan(box.height);
+			expect(box.width).toBeLessThanOrEqual(PHONE.height);
+			expect(box.height).toBeLessThanOrEqual(PHONE.width);
+			await page.screenshot({ path: test.info().outputPath('nativity-card-phone-on-its-side.png') });
+			await page.setViewportSize(PHONE);
+			await expect(stage).toHaveAttribute('data-turned', 'false');
+		});
+	} finally {
+		await maxi.close();
+	}
+});
+
+test('the Christmas designs of the regions: each offered, moving, with its own greeting, and a melody where it has one', async ({ browser }) => {
+	test.setTimeout(600000);
+	const designs = [
+		['christmas-robin', 'Christmas robin (two sides, melody)', 'Merry Christmas', 'tilt'],
+		['christmas-pipers', 'Christmas pipers (two sides, melody)', 'Buon Natale', 'swell'],
+		['christmas-santons', 'Christmas santons (two sides, melody)', 'Joyeux Noël', 'mill'],
+		['christmas-kings', 'Three Kings (two sides, melody)', '¡Feliz Navidad', 'amble'],
+		['christmas-koliada', 'Koliada: Russian Christmas (two sides, melody)', 'С Рождеством Христовым!', 'spin']
+	];
+	const anna = await newPerson(browser, { first: 'Anna', last: 'Wolkenfabrik', city: 'Seiffen' }, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
+	try {
+		const { page } = anna;
+		const viewer = page.getByTestId('my-card-viewer');
+		const stage = viewer.locator('.stage');
+		const mine = page.getByTestId('my-business-card');
+		for (const [id, name, greeting, motion, melodious = true] of designs) {
+			await test.step(`${id}: chosen, it moves; the cover greets, the card is behind it, its melody plays`, async () => {
+				await editMyCard(page);
+				await formTab(page, 'design');
+				await page.getByTestId('card-design').getByText(name, { exact: true }).click();
+				expect(await svgOf(page.getByTestId(`card-design-${id}`))).toContain('animation:none!important');
+				await page.getByRole('button', { name: 'Update' }).click();
+				await expect(mine).toBeVisible();
+				// what moves in this design and in no other
+				await expect.poll(() => svgOf(mine)).toContain(`@keyframes ${motion} `);
+				const svg = await svgOf(mine);
+				expect(svg).not.toContain('animation:none');
+				expect(svg).toContain('Anna Wolkenfabrik');
+				const first = await mine.screenshot();
+				await page.waitForTimeout(700);
+				expect((await mine.screenshot()).equals(first)).toBe(false);
+
+				await page.getByTestId('my-business-card-open').click();
+				await expect(viewer).toBeVisible();
+				await expect(stage).toHaveAttribute('data-side', 'cover');
+				const cover = await svgOf(viewer.getByTestId('my-card-viewer-cover'));
+				expect(cover).toContain(greeting);
+				expect(cover).toContain('Anna Wolkenfabrik');
+				await expect.poll(() => viewer.evaluate((element) => element.getAnimations().length)).toBe(0);
+				await page.screenshot({ path: test.info().outputPath(`${id}-cover.png`) });
+				await viewer.getByTestId('my-card-viewer-card').click();
+				await expect(stage).toHaveAttribute('data-side', 'card');
+				await expect.poll(() => facing(viewer.getByTestId('my-card-viewer-image'))).toBe(true);
+				await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
+				await page.screenshot({ path: test.info().outputPath(`${id}-card.png`) });
+				// a design without a melody would have no button that plays nothing
+				const melody = viewer.getByTestId('my-card-viewer-melody');
+				await expect(melody).toHaveCount(melodious ? 1 : 0);
+				if (melodious) {
+					await melody.click();
+					await expect(melody).toHaveAttribute('aria-pressed', 'true');
+					await melody.click();
+					await expect(melody).toHaveAttribute('aria-pressed', 'false');
+				}
+				await viewer.getByTestId('my-card-viewer-close').click();
+				await expect(viewer).toHaveCount(0);
+			});
+		}
+	} finally {
+		await anna.close();
 	}
 });

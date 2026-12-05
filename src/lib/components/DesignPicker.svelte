@@ -15,6 +15,9 @@
      * a field below or stay fixed text. A second file of the other format makes it turn with
      * the phone.
      *
+     * Under the import: where designs to import are, and how one is built, both in the app's
+     * repository (docs/templates). They are links to GitHub, which open in a new tab.
+     *
      * A design and a font of one's own are folded below the templates: few people bring
      * them, and those who did find them open.
      */
@@ -33,6 +36,10 @@
     import { variantFor } from "#lib/card-template/render.js";
     import { templateOf } from "#lib/card/template.js";
     import { _ } from "#lib/i18n/index.js";
+
+    /** designs to import, and how a design is built: in the app's repository */
+    const DESIGNS = "https://github.com/NiKrause/deContact/tree/main/docs/templates#readme";
+    const GUIDE = "https://github.com/NiKrause/deContact/blob/main/docs/templates/CONTRIBUTING.md";
 
     /**
      * @type {{ card: any, template: any, onchange: (template: any) => void, name: string, testid?: string }}
@@ -219,6 +226,12 @@
         {/if}
         {#if own}<Button kind="ghost" size="field" on:click={removeOwn}>{$_("form.design.removeOwn")}</Button>{/if}
     </div>
+    <p class="where" data-testid="{testid}-where">
+        {$_("form.design.where")}
+        <a href={DESIGNS} target="_blank" rel="noopener noreferrer" data-testid="{testid}-designs-link">{$_("form.design.whereDesigns")}</a>
+        ·
+        <a href={GUIDE} target="_blank" rel="noopener noreferrer" data-testid="{testid}-guide-link">{$_("form.design.whereGuide")}</a>
+    </p>
     {#if designNote}<p class:problem={designNote.key === "form.design.problem"} role="status" data-testid="{testid}-import-note">{$_(designNote.key, designNote.values)}</p>{/if}
     {#if own && chosen === "own"}
         <fieldset class="bindings" data-testid="{testid}-bindings">
@@ -330,6 +343,14 @@
     }
     .own-design :global(.bx--btn) {
         margin: 0;
+    }
+    .where {
+        margin: 0.5rem 0 0;
+        font-size: 0.75rem;
+        color: var(--cds-text-secondary, #c6c6c6);
+    }
+    .where a {
+        color: var(--cds-link-primary, #78a9ff);
     }
     .bindings {
         display: grid;

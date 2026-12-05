@@ -19,7 +19,27 @@ import boldPortrait from './builtin/bold-portrait.svg?raw'
 import minimal from './builtin/minimal.svg?raw'
 import christmasPyramid from './builtin/christmas-pyramid.svg?raw'
 import christmasPyramidCover from './builtin/christmas-pyramid-cover.svg?raw'
-import { O_DU_FROEHLICHE } from './builtin/melodies.js'
+import christmasNativity from './builtin/christmas-nativity.svg?raw'
+import christmasNativityCover from './builtin/christmas-nativity-cover.svg?raw'
+import christmasRobin from './builtin/christmas-robin.svg?raw'
+import christmasRobinCover from './builtin/christmas-robin-cover.svg?raw'
+import christmasPipers from './builtin/christmas-pipers.svg?raw'
+import christmasPipersCover from './builtin/christmas-pipers-cover.svg?raw'
+import christmasSantons from './builtin/christmas-santons.svg?raw'
+import christmasSantonsCover from './builtin/christmas-santons-cover.svg?raw'
+import christmasKings from './builtin/christmas-kings.svg?raw'
+import christmasKingsCover from './builtin/christmas-kings-cover.svg?raw'
+import christmasKoliada from './builtin/christmas-koliada.svg?raw'
+import christmasKoliadaCover from './builtin/christmas-koliada-cover.svg?raw'
+import {
+    DANCE_OF_THE_SUGAR_PLUM_FAIRY,
+    EL_CANT_DELS_OCELLS,
+    IHR_KINDERLEIN_KOMMET,
+    LES_ANGES_DANS_NOS_CAMPAGNES,
+    O_DU_FROEHLICHE,
+    THE_FIRST_NOWELL,
+    TU_SCENDI_DALLE_STELLE
+} from './builtin/melodies.js'
 import { templateOf } from '../card/template.js'
 import { renderCard, variantFor } from './render.js'
 
@@ -28,7 +48,13 @@ export const BUILTINS = Object.freeze({
     classic: Object.freeze([classic]),
     bold: Object.freeze([boldLandscape, boldPortrait]),
     minimal: Object.freeze([minimal]),
-    'christmas-pyramid': Object.freeze([christmasPyramid])
+    'christmas-pyramid': Object.freeze([christmasPyramid]),
+    'christmas-nativity': Object.freeze([christmasNativity]),
+    'christmas-robin': Object.freeze([christmasRobin]),
+    'christmas-pipers': Object.freeze([christmasPipers]),
+    'christmas-santons': Object.freeze([christmasSantons]),
+    'christmas-kings': Object.freeze([christmasKings]),
+    'christmas-koliada': Object.freeze([christmasKoliada])
 })
 
 /**
@@ -38,7 +64,13 @@ export const BUILTINS = Object.freeze({
  * @type {Readonly<Record<string, { cover?: readonly string[], melody?: import('./music-box.js').Melody }>>}
  */
 export const EXTRAS = Object.freeze({
-    'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE })
+    'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE }),
+    'christmas-nativity': Object.freeze({ cover: Object.freeze([christmasNativityCover]), melody: IHR_KINDERLEIN_KOMMET }),
+    'christmas-robin': Object.freeze({ cover: Object.freeze([christmasRobinCover]), melody: THE_FIRST_NOWELL }),
+    'christmas-pipers': Object.freeze({ cover: Object.freeze([christmasPipersCover]), melody: TU_SCENDI_DALLE_STELLE }),
+    'christmas-santons': Object.freeze({ cover: Object.freeze([christmasSantonsCover]), melody: LES_ANGES_DANS_NOS_CAMPAGNES }),
+    'christmas-kings': Object.freeze({ cover: Object.freeze([christmasKingsCover]), melody: EL_CANT_DELS_OCELLS }),
+    'christmas-koliada': Object.freeze({ cover: Object.freeze([christmasKoliadaCover]), melody: DANCE_OF_THE_SUGAR_PLUM_FAIRY })
 })
 
 /** the template of a card without one */
