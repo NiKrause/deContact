@@ -14,8 +14,8 @@
      * contact sees it: with its cover first and its melody, where its template has them.
      * The details have the card as a vCard and to share (VCardButton.svelte).
      *
-     * Designs (#215, card/design-set.js): with a design of our own on one of our business
-     * cards, "Share designs" hands them to somebody by a link (ShareDesigns.svelte). And where
+     * Designs (#215, card/design-set.js): "Share designs" hands our own designs, and the app's
+     * own recommended, to somebody by a link (ShareDesigns.svelte). And where
      * a link to designs was opened before there was a card to show them with, a line says that
      * they wait. So does a line for each contact who offered us designs we have not looked at
      * (card/design-offer.js).
@@ -26,7 +26,6 @@
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
     import ColorPalette from "carbon-icons-svelte/lib/ColorPalette.svelte";
     import ShareDesigns from "./ShareDesigns.svelte";
-    import { designsOfCard } from "#lib/card/design-set.js";
     import { designLink, waitingDesigns } from "#lib/card/design-link.js";
     import CardEntries from "./CardEntries.svelte";
     import ContactForm from "./ContactForm.svelte";
@@ -68,7 +67,6 @@
     const others = $derived(businessCardsOf(card).map((businessCard, i) => businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })));
 
     /** whether a business card of ours has a design of our own: those can be handed to somebody */
-    const hasOwnDesigns = $derived(designsOfCard(card).length > 0);
     let sharingDesigns = $state(false);
     /** designs our contacts offer us and we have not looked at (design-offer.js) */
     const offered = $derived(offersFor($myAddressBook, $aboutContact, me).filter((it) => !it.seen));
@@ -204,7 +202,7 @@
         {/if}
         <div class="actions">
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
-            {#if hasOwnDesigns}
+            {#if card}
                 <Button kind="tertiary" icon={ColorPalette} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open">{$_("designs.share")}</Button>
             {/if}
         </div>
@@ -220,7 +218,7 @@
     {/if}
 {/if}
 
-{#if card && hasOwnDesigns}
+{#if card}
     <ShareDesigns bind:open={sharingDesigns} {card} />
 {/if}
 
