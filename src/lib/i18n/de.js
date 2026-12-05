@@ -408,7 +408,11 @@ export default {
 				// zwei Seiten und eine Melodie (card-template/builtins.js EXTRAS)
 				'christmas-pyramid': 'Weihnachtspyramide (zwei Seiten, Melodie)',
 				'christmas-nativity': 'Weihnachtskrippe (zwei Seiten, Melodie)',
-				'christmas-robin': 'Rotkehlchen zur Weihnacht (zwei Seiten, Melodie)'
+				'christmas-robin': 'Rotkehlchen zur Weihnacht (zwei Seiten, Melodie)',
+				'christmas-pipers': 'Zampognari: Hirten mit Dudelsack (zwei Seiten, Melodie)',
+				'christmas-santons': 'Santons aus der Provence (zwei Seiten, Melodie)',
+				'christmas-kings': 'Heilige Drei Könige (zwei Seiten, Melodie)',
+				'christmas-koliada': 'Koljada: orthodoxe Weihnacht (zwei Seiten, Melodie)'
 			},
 			own: 'Dein eigenes Design',
 			import: 'Eigenes Design importieren (SVG)',

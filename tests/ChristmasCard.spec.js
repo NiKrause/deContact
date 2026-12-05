@@ -19,6 +19,10 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 //
 // The design "Christmas nativity scene" is built the same way: its own cover and melody, a
 // long name and organisation fit both sides, and a phone held on its side turns the view.
+//
+// Every other Christmas design (a robin for England, pipers for Italy, santons for France,
+// the Three Kings for Spain, the koliada of the Orthodox Christmas) is offered, moves, and
+// greets on its cover in the words of its region.
 
 const people = { alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Seiffen' } };
 const PHONE = { width: 412, height: 915 };
@@ -254,5 +258,64 @@ test('the nativity scene: its own cover and melody, a long name fits, a phone on
 		});
 	} finally {
 		await maxi.close();
+	}
+});
+
+test('the Christmas designs of the regions: each offered, moving, with its own greeting and a melody', async ({ browser }) => {
+	test.setTimeout(600000);
+	const designs = [
+		['christmas-robin', 'Christmas robin (two sides, melody)', 'Merry Christmas', 'tilt'],
+		['christmas-pipers', 'Christmas pipers (two sides, melody)', 'Buon Natale', 'swell'],
+		['christmas-santons', 'Christmas santons (two sides, melody)', 'Joyeux Noël', 'mill'],
+		['christmas-kings', 'Three Kings (two sides, melody)', '¡Feliz Navidad', 'amble'],
+		['christmas-koliada', 'Koliada: the Orthodox Christmas (two sides, melody)', 'Христос народився!', 'spin']
+	];
+	const anna = await newPerson(browser, { first: 'Anna', last: 'Wolkenfabrik', city: 'Seiffen' }, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
+	try {
+		const { page } = anna;
+		const viewer = page.getByTestId('my-card-viewer');
+		const stage = viewer.locator('.stage');
+		const mine = page.getByTestId('my-business-card');
+		for (const [id, name, greeting, motion] of designs) {
+			await test.step(`${id}: chosen, it moves; the cover greets, the card is behind it, the melody plays`, async () => {
+				await editMyCard(page);
+				await formTab(page, 'design');
+				await page.getByTestId('card-design').getByText(name, { exact: true }).click();
+				expect(await svgOf(page.getByTestId(`card-design-${id}`))).toContain('animation:none!important');
+				await page.getByRole('button', { name: 'Update' }).click();
+				await expect(mine).toBeVisible();
+				// what moves in this design and in no other
+				await expect.poll(() => svgOf(mine)).toContain(`@keyframes ${motion} `);
+				const svg = await svgOf(mine);
+				expect(svg).not.toContain('animation:none');
+				expect(svg).toContain('Anna Wolkenfabrik');
+				const first = await mine.screenshot();
+				await page.waitForTimeout(700);
+				expect((await mine.screenshot()).equals(first)).toBe(false);
+
+				await page.getByTestId('my-business-card-open').click();
+				await expect(viewer).toBeVisible();
+				await expect(stage).toHaveAttribute('data-side', 'cover');
+				const cover = await svgOf(viewer.getByTestId('my-card-viewer-cover'));
+				expect(cover).toContain(greeting);
+				expect(cover).toContain('Anna Wolkenfabrik');
+				await expect.poll(() => viewer.evaluate((element) => element.getAnimations().length)).toBe(0);
+				await page.screenshot({ path: test.info().outputPath(`${id}-cover.png`) });
+				await viewer.getByTestId('my-card-viewer-card').click();
+				await expect(stage).toHaveAttribute('data-side', 'card');
+				await expect.poll(() => facing(viewer.getByTestId('my-card-viewer-image'))).toBe(true);
+				await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
+				await page.screenshot({ path: test.info().outputPath(`${id}-card.png`) });
+				const melody = viewer.getByTestId('my-card-viewer-melody');
+				await melody.click();
+				await expect(melody).toHaveAttribute('aria-pressed', 'true');
+				await melody.click();
+				await expect(melody).toHaveAttribute('aria-pressed', 'false');
+				await viewer.getByTestId('my-card-viewer-close').click();
+				await expect(viewer).toHaveCount(0);
+			});
+		}
+	} finally {
+		await anna.close();
 	}
 });

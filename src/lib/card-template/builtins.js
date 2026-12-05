@@ -23,6 +23,14 @@ import christmasNativity from './builtin/christmas-nativity.svg?raw'
 import christmasNativityCover from './builtin/christmas-nativity-cover.svg?raw'
 import christmasRobin from './builtin/christmas-robin.svg?raw'
 import christmasRobinCover from './builtin/christmas-robin-cover.svg?raw'
+import christmasPipers from './builtin/christmas-pipers.svg?raw'
+import christmasPipersCover from './builtin/christmas-pipers-cover.svg?raw'
+import christmasSantons from './builtin/christmas-santons.svg?raw'
+import christmasSantonsCover from './builtin/christmas-santons-cover.svg?raw'
+import christmasKings from './builtin/christmas-kings.svg?raw'
+import christmasKingsCover from './builtin/christmas-kings-cover.svg?raw'
+import christmasKoliada from './builtin/christmas-koliada.svg?raw'
+import christmasKoliadaCover from './builtin/christmas-koliada-cover.svg?raw'
 import { IHR_KINDERLEIN_KOMMET, O_DU_FROEHLICHE, THE_FIRST_NOWELL } from './builtin/melodies.js'
 import { templateOf } from '../card/template.js'
 import { renderCard, variantFor } from './render.js'
@@ -34,7 +42,11 @@ export const BUILTINS = Object.freeze({
     minimal: Object.freeze([minimal]),
     'christmas-pyramid': Object.freeze([christmasPyramid]),
     'christmas-nativity': Object.freeze([christmasNativity]),
-    'christmas-robin': Object.freeze([christmasRobin])
+    'christmas-robin': Object.freeze([christmasRobin]),
+    'christmas-pipers': Object.freeze([christmasPipers]),
+    'christmas-santons': Object.freeze([christmasSantons]),
+    'christmas-kings': Object.freeze([christmasKings]),
+    'christmas-koliada': Object.freeze([christmasKoliada])
 })
 
 /**
@@ -46,7 +58,11 @@ export const BUILTINS = Object.freeze({
 export const EXTRAS = Object.freeze({
     'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE }),
     'christmas-nativity': Object.freeze({ cover: Object.freeze([christmasNativityCover]), melody: IHR_KINDERLEIN_KOMMET }),
-    'christmas-robin': Object.freeze({ cover: Object.freeze([christmasRobinCover]), melody: THE_FIRST_NOWELL })
+    'christmas-robin': Object.freeze({ cover: Object.freeze([christmasRobinCover]), melody: THE_FIRST_NOWELL }),
+    'christmas-pipers': Object.freeze({ cover: Object.freeze([christmasPipersCover]) }),
+    'christmas-santons': Object.freeze({ cover: Object.freeze([christmasSantonsCover]) }),
+    'christmas-kings': Object.freeze({ cover: Object.freeze([christmasKingsCover]) }),
+    'christmas-koliada': Object.freeze({ cover: Object.freeze([christmasKoliadaCover]) })
 })
 
 /** the template of a card without one */

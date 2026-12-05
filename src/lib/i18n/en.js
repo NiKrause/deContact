@@ -437,7 +437,11 @@ export default {
 				// two sides and a melody (card-template/builtins.js EXTRAS)
 				'christmas-pyramid': 'Christmas pyramid (two sides, melody)',
 				'christmas-nativity': 'Christmas nativity scene (two sides, melody)',
-				'christmas-robin': 'Christmas robin (two sides, melody)'
+				'christmas-robin': 'Christmas robin (two sides, melody)',
+				'christmas-pipers': 'Christmas pipers (two sides, melody)',
+				'christmas-santons': 'Christmas santons (two sides, melody)',
+				'christmas-kings': 'Three Kings (two sides, melody)',
+				'christmas-koliada': 'Koliada: the Orthodox Christmas (two sides, melody)'
 			},
 			own: 'Your own design',
 			// a design of one's own (card-template/import.js)

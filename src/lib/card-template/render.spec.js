@@ -267,7 +267,7 @@ describe('a template that moves, with two sides and a melody', () => {
 	})
 
 	it('every design with two sides: a card and a cover that are whole pictures, filled, moving and still', () => {
-		const greetings = { 'christmas-pyramid': 'Frohe Weihnachten', 'christmas-nativity': 'Gesegnete Weihnachten', 'christmas-robin': 'Merry Christmas' }
+		const greetings = { 'christmas-pyramid': 'Frohe Weihnachten', 'christmas-nativity': 'Gesegnete Weihnachten', 'christmas-robin': 'Merry Christmas', 'christmas-pipers': 'Buon Natale', 'christmas-santons': 'Joyeux Noël', 'christmas-kings': '¡Feliz Navidad', 'christmas-koliada': 'Христос народився!' }
 		expect(Object.keys(EXTRAS)).toEqual(Object.keys(greetings))
 		for (const [id, greeting] of Object.entries(greetings)) {
 			const card = { ...alice, template: { v: 1, builtin: id } }
