@@ -3,7 +3,7 @@
     import { Button, Modal, Checkbox, RadioButtonGroup, RadioButton, Select, SelectItem } from 'carbon-components-svelte';
     import Share from "carbon-icons-svelte/lib/Share.svelte";
     import QrCodeImage from "./QrCodeImage.svelte"
-    import { circles, dbMyAddressBook, libp2p, myAddressBook, networkState, orbitdb } from "../../stores.js";
+    import { circles, dbMyAddressBook, libp2p, myAddressBook, myRelays, networkState, orbitdb } from "../../stores.js";
     import { circleName, fieldsOf } from "#lib/card/circles.js";
     import { ownCardOf } from "#lib/card/own.js";
     import { businessCardsOf, cardForContact } from "#lib/card/business-cards.js";
@@ -21,7 +21,7 @@
     import { issueOnboardingToken, onLinkOutcome } from "#lib/network/p2p-operations.js";
     import { _, language } from "#lib/i18n/index.js";
     import { appUrlIn } from "#lib/app-url.js";
-    import { contactAddress } from "#lib/network/contact-address.js";
+    import { contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
 
 
     /**
@@ -175,12 +175,15 @@
 
     // requests go to this device, peer to peer (contact-protocol.js): the code names it
     const peer = $derived($libp2p?.peerId?.toString())
+    // and our own relay, when we run one: whoever reads the code reaches this device through
+    // it, also when their app uses no relay of ours (#234, contact-address.js)
+    const codeRelay = $derived(relayForCode($myRelays))
     // the invitation link leads back to this app, wherever it runs, to the page of the
     // language on screen: a messenger's preview of it is in that language (app-url.js,
     // seo.js); with 'ask', the contact address for the Scan field (contact-address.js)
     const linkUrl = $derived((shareNow && onBoardingToken)
-        ? `${appUrlIn($language)}#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}`
-        : contactAddress(qrCodeData, peer))
+        ? `${appUrlIn($language)}#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}`
+        : contactAddress(qrCodeData, peer, codeRelay))
 </script>
 
 <!-- What the person shows: the code first and as large as the screen allows, what it does

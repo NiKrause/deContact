@@ -117,7 +117,8 @@
 		"patchedDependencies": {
 			"@orbitdb/core@4.0.2": "patches/@orbitdb__core@4.0.2.patch",
 			"@le-space/orbitdb-identity-provider-webauthn-did@0.14.0": "patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch",
-			"@helia/delegated-routing-v1-http-api-client@9.0.2": "patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch"
+			"@helia/delegated-routing-v1-http-api-client@9.0.2": "patches/@helia__delegated-routing-v1-http-api-client@9.0.2.patch",
+			"@helia/bitswap@4.0.20": "patches/@helia__bitswap@4.0.20.patch"
 		}
 	}
 }

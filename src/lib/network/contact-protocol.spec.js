@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { multiaddr } from '@multiformats/multiaddr';
 import { peerIdFromString } from '@libp2p/peer-id';
-import { circuitAddresses, deliveryTargets } from './contact-protocol.js';
+import { circuitAddresses, circuitsThrough, deliveryTargets } from './contact-protocol.js';
 
 const alice = '12D3KooWAekFAw4rmF3vpu6gXvdtF76JVoqba84xJAXGNXqoXi6V';
 const relayA = '12D3KooWQmMRcN42peG5wDCpEp4DyDfygxaArF3fN7CgzCra9sHf';
@@ -29,8 +29,27 @@ describe('deliveryTargets', () => {
 		expect(labels(targets)).toEqual(['open connection', `our relay ${relayB.slice(-6)}`]);
 	});
 
+	it('tries the relay she named after ours: hers may have to be dialled first', () => {
+		const targets = deliveryTargets({ peer, connected: false, announced: [], viaOurRelays: [viaB], viaNamedRelays: [viaA] });
+		expect(labels(targets)).toEqual([`our relay ${relayB.slice(-6)}`, `the relay she named ${relayA.slice(-6)}`, 'peer id']);
+		expect(targets[1].target).toBe(viaA);
+	});
+
+	it('names the relay she named once, when we are connected to it or she announces it', () => {
+		expect(labels(deliveryTargets({ peer, connected: false, announced: [], viaOurRelays: [viaA], viaNamedRelays: [viaA] }))).toEqual([`our relay ${relayA.slice(-6)}`, 'peer id']);
+		expect(labels(deliveryTargets({ peer, connected: false, announced: [viaA], viaOurRelays: [], viaNamedRelays: [viaA] }))).toEqual([`her relay ${relayA.slice(-6)}`, 'peer id']);
+	});
+
 	it('still has her peer id without any relay', () => {
 		expect(labels(deliveryTargets({ peer, connected: false, announced: [], viaOurRelays: [] }))).toEqual(['peer id']);
+	});
+});
+
+describe('circuitsThrough', () => {
+	it('goes through each address of the relays she named, and leaves out what is no address', () => {
+		const named = [`/ip4/127.0.0.1/tcp/29302/ws/p2p/${relayA}`, 'not an address', `/ip4/127.0.0.1/tcp/29306/ws/p2p/${relayB}`];
+		expect(circuitsThrough(named, alice).map(String)).toEqual([viaA.toString(), viaB.toString()]);
+		expect(circuitsThrough(undefined, alice)).toEqual([]);
 	});
 });
 

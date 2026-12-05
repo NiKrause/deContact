@@ -1,5 +1,5 @@
 diff --git a/src/sync.js b/src/sync.js
-index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89278a7013 100644
+index e256cd350ce8f4e2d23911eed80f95013ffea5f9..c44bb4bacf651bf7586f31293719f120a1439764 100644
 --- a/src/sync.js
 +++ b/src/sync.js
 @@ -138,11 +138,28 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
@@ -80,7 +80,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
      }
    }
  
-@@ -175,53 +224,141 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -175,53 +224,144 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
          sendHeads(stream).then(() => stream.close())
        ])
      } catch (e) {
@@ -154,7 +154,10 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
 +    let retry = false
 +    try {
 +      peers.add(peerId)
-+      const stream = await libp2p.dialProtocol(remotePeer, headsSyncAddress, { signal })
++      // deContact: also over a limited (relayed) connection. Its bitswap runs there too, so
++      // the entries the heads point to can follow, and two browsers that reach each other
++      // through a relay only exchange their heads without a relay that keeps the database.
++      const stream = await libp2p.dialProtocol(remotePeer, headsSyncAddress, { signal, runOnLimitedConnection: true })
 +      await Promise.all([
 +        receiveHeads(peerId, stream),
 +        sendHeads(stream).then(() => stream.close())
@@ -178,12 +181,11 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
 +      if (dialing.get(peerId) === timeoutController) {
 +        dialing.delete(peerId)
 +        retryAfterFailure.delete(peerId)
-+      }
+       }
 +      if (timeoutController) {
 +        timeoutController.clear()
-       }
-     }
--    queue.add(task)
++      }
++    }
 +    if (retry) {
 +      startExchange(remotePeer)
 +    }
@@ -258,11 +260,12 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
 +      callOff(peerId)
 +      forgetPeer(peerId)
 +      events.emit('leave', peerId)
-+    }
+     }
+-    queue.add(task)
    }
  
    const handleUpdateMessage = async message => {
-@@ -244,7 +381,8 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -244,7 +384,8 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
    }
  
    const handlePeerDisconnected = async event => {
@@ -272,7 +275,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
    }
  
    /**
-@@ -276,7 +414,12 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -276,7 +417,12 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
        await libp2p.unhandle(headsSyncAddress)
        await pubsub.unsubscribe(address)
        libp2p.removeEventListener('peer:disconnect', handlePeerDisconnected)
@@ -285,7 +288,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
      }
    }
  
-@@ -290,13 +433,26 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -290,13 +436,26 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
      if (!started) {
        pubsub.addEventListener('subscription-change', handlePeerSubscribed)
        pubsub.addEventListener('message', handleUpdateMessage)
@@ -293,7 +296,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..25d59123b53effc5383ac775216bdf89
 +      // subscribing: a peer that sees the subscription dials at once, and a
 +      // dial that meets no handler is dropped as "does not have this database"
 +      // and never retried.
-+      await libp2p.handle(headsSyncAddress, handleReceiveHeads)
++      await libp2p.handle(headsSyncAddress, handleReceiveHeads, { runOnLimitedConnection: true })
        // Subscribe to the pubsub channel for this database through which updates are sent
        await pubsub.subscribe(address)
 -      // Exchange head entries with peers when connected

@@ -103,6 +103,19 @@ describe('contactRelays', () => {
 		]);
 	});
 
+	it('puts the relay of a card we still wait for first, whoever else names relays (#234)', () => {
+		// the placeholder of somebody whose code we read names the relay of that code
+		const placeholder = { owner: 'did:key:erin', firstName: 'invited', lastName: 'did:key:erin', relays: [relay(c)] };
+		const cards = [card('did:key:bob', [relay(b)]), card('did:key:carol', [relay(a), relay(b)]), placeholder];
+		const waiting = (it) => it.firstName === 'invited' && it.lastName === it.owner;
+		expect(contactRelays(cards, { me, pageProtocol: https, waiting }).map((it) => it.id)).toEqual([c, b, a]);
+		expect(contactRelays(cards, { me, pageProtocol: https, waiting, max: 1 }).map((it) => it.id)).toEqual([c]);
+		// and marks it: this device takes a place there
+		expect(contactRelays(cards, { me, pageProtocol: https, waiting }).map((it) => it.awaited)).toEqual([true, undefined, undefined]);
+		// without that, it is one relay among those a single contact names
+		expect(contactRelays(cards, { me, pageProtocol: https }).map((it) => it.id)).toEqual([b, c, a]);
+	});
+
 	it('leaves out our own cards, and the relays this device uses anyway', () => {
 		const cards = [card(me, [relay(a)]), card('did:key:bob', [relay(b), relay(c)]), { relays: [relay(d)] }];
 		expect(contactRelays(cards, { me, known: [b], pageProtocol: https }).map((it) => it.id)).toEqual([c]);
