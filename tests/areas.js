@@ -58,6 +58,7 @@ export const SPEC_AREAS = {
 	'Onboarding.spec.js': ['exchange'],
 	'OnboardingToInstalledApp.spec.js': ['identity', 'exchange', 'shell'],
 	'OwnCard.spec.js': ['card'],
+	'OwnRelay.spec.js': ['network'],
 	'Passkeys.spec.js': ['identity'],
 	'PeersToggletip.spec.js': ['network'],
 	'PhotoCrop.spec.js': ['card'],
@@ -259,6 +260,7 @@ export const SOURCE_AREAS = [
 	['src/lib/card-template/**', ['card', 'exchange']],
 	['src/lib/fonts/**', ['card']],
 	['tests/fixtures/fonts/**', ['card']],
+	['tests/fixtures/plain-relay.mjs', ['network']],
 	['src/lib/card/entries.js', ['card', 'exchange']],
 	['src/lib/card/own.js', ['card', 'exchange']],
 	['src/lib/card/**', ['card']],
@@ -299,7 +301,7 @@ export const SOURCE_AREAS = [
 	['src/config.js', ['network', 'exchange']],
 	...components(
 		['network'],
-		['PeerList.svelte', 'PeersStatus.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
+		['OwnRelays.svelte', 'PeerList.svelte', 'PeersStatus.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
 	),
 	...components(['network', 'shell'], ['NetworkSettings.svelte']),
 

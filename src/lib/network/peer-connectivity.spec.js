@@ -92,6 +92,23 @@ describe('relaysToReserve', () => {
 		expect(MAX_RELAY_RESERVATIONS).toBe(2);
 		expect(relaysToReserve(state({ connected: ['a', 'b', 'c'], max: 1 }))).toEqual(['a']);
 	});
+
+	it("asks a relay of the person's own first, and beside the two others", () => {
+		const always = new Set(['own']);
+		expect(relaysToReserve(state({ connected: ['a', 'b', 'own', 'c'], always }))).toEqual(['own', 'a', 'b']);
+		// the two others are held: the own one is still asked, and no third of the others
+		expect(relaysToReserve(state({ reserved: new Set(['a', 'b']), connected: ['a', 'b', 'c', 'own'], always }))).toEqual(['own']);
+		// held or asked, it takes none of the others' two places
+		expect(relaysToReserve(state({ reserved: new Set(['own']), connected: ['own', 'a', 'b', 'c'], always }))).toEqual(['a', 'b']);
+		expect(relaysToReserve(state({ pending: new Set(['own']), connected: ['own', 'a', 'b', 'c'], always }))).toEqual(['a', 'b']);
+	});
+
+	it("waits out a relay of the person's own that refused, as any other", () => {
+		const always = new Set(['own']);
+		const retryAt = new Map([['own', 5000]]);
+		expect(relaysToReserve(state({ connected: ['own', 'a'], retryAt, always }))).toEqual(['a']);
+		expect(relaysToReserve(state({ connected: ['own', 'a'], retryAt, always, now: 5000 }))).toEqual(['own', 'a']);
+	});
 });
 
 describe('reserveBackoffMs', () => {

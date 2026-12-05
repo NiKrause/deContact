@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store'
 import { circlesOf } from '#lib/card/circles.js'
+import { ownRelays } from '#lib/network/own-relays.js'
 
 /**
  * The libp2p node instance
@@ -83,6 +84,13 @@ export const useWebRTC = writable(window.localStorage.getItem('useWebRTC') !== n
  * @type {Writable<boolean | undefined>}
  */
 export const webRTCRunning = writable(undefined);
+/**
+ * The relays the person entered in Settings → Network (#228, lib/network/own-relays.js), kept
+ * on this device: dialled at every start, and changed by p2p-operations.js addOwnRelay and
+ * removeOwnRelay.
+ * @type {Writable<import('./lib/network/own-relays.js').OwnRelay[]>}
+ */
+export const myRelays = writable(ownRelays());
 
 export const followList = writable([] )
 /**

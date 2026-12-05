@@ -1,12 +1,14 @@
 <script>
     /**
-     * @component Settings → Network (#110): the peers and how each is connected (Statistics), and
+     * @component Settings → Network (#110): the peers and how each is connected (Statistics),
+     * the relays of the person's own (OwnRelays, #228), and
      * WebRTC, which the network reads only when it starts. Once the switch says otherwise than
      * the network runs, *Reload now* applies it; while the address book lives in this tab only
      * (#97) a reload would lose it, so securing it comes first, as for an update (#121).
      */
     import { Button, Toggle } from "carbon-components-svelte";
     import Statistics from "./Statistics.svelte";
+    import OwnRelays from "./OwnRelays.svelte";
     import { _ } from "#lib/i18n/index.js";
     import { session } from "#lib/identity/session.js";
     import { useWebRTC, webRTCRunning } from "../../stores.js";
@@ -20,6 +22,7 @@
 
 <div class="network">
     <Statistics />
+    <OwnRelays />
     <div class="webrtc">
         <!-- off: other browsers are reached only through the relay -->
         <Toggle id="webrtc-toggle" labelText={$_("settings.webrtc")} labelA={$_("common.off")} labelB={$_("common.on")} bind:toggled={$useWebRTC} />

@@ -815,6 +815,35 @@ export default {
 		webrtcAfterReload: 'Gilt nach dem Neuladen.',
 		reloadNow: 'Jetzt neu laden',
 		webrtcSecureFirst: 'Gilt nach dem Neuladen. Sichere zuerst dein Adressbuch: Bis dahin lebt es nur in diesem Tab, und Neuladen würde es verlieren.',
+		// ein eigenes Relay (#228, OwnRelays.svelte, lib/network/own-relays.js)
+		ownRelay: {
+			title: 'Eigenes Relay',
+			help: 'Ein Relay verbindet deine Geräte mit denen deiner Kontakte und bewahrt dein Adressbuch auf, während deine Geräte aus sind. Neben den eingebauten Relays kann deContact eines nutzen, das du selbst betreibst oder jemand, dem du vertraust.',
+			address: 'Adresse des Relays',
+			addressHelp: 'Füge ein, was das Relay ausgibt. Die Adresse beginnt mit /dns4/ oder /ip4/ und endet mit /p2p/ und der Peer-ID des Relays. Mehrere Adressen sind in Ordnung: deContact nimmt die, die ein Browser anwählen kann.',
+			add: 'Prüfen und speichern',
+			step: {
+				dialling: 'Das Relay wird angewählt…',
+				asking: 'Das Relay wird gebeten, dein Adressbuch aufzubewahren…'
+			},
+			saved: 'Auf diesem Gerät gespeichert. deContact wählt dieses Relay ab jetzt zuerst an.',
+			waiting: 'noch nicht verbunden',
+			remove: 'Entfernen',
+			removeOf: 'Relay {id} entfernen',
+			full: 'Dieses Gerät merkt sich höchstens {max} eigene Relays. Entferne eines, um ein anderes einzutragen.',
+			error: {
+				empty: 'Trag die Adresse des Relays ein.',
+				notAddress: 'Das ist keine Relay-Adresse. Sie beginnt mit /dns4/ oder /ip4/ und endet mit /p2p/ und einer Peer-ID.',
+				noPeerId: 'Die Adresse sagt nicht, welches Relay es ist: Am Ende fehlen /p2p/ und die Peer-ID des Relays.',
+				notWebSocket: 'Diese Adresse kann ein Browser nicht anwählen. Nimm die mit /tls/ws oder /wss darin.',
+				insecure: 'Diese Adresse ist nicht verschlüsselt (/ws). deContact wählt ein Relay nur über eine verschlüsselte an, mit /tls/ws oder /wss darin: Das Relay braucht ein Zertifikat.',
+				full: 'Dieses Gerät merkt sich höchstens {max} eigene Relays. Entferne eines, um ein anderes einzutragen.',
+				notStarted: 'Das Netzwerk ist noch nicht gestartet. Versuch es gleich noch einmal.',
+				unreachable: 'Das Relay hat unter dieser Adresse nicht geantwortet.',
+				notRelay: 'Unter dieser Adresse antwortet etwas, aber es vermittelt keine Verbindungen.',
+				noBooks: 'Das Relay antwortet, bewahrt aber keine deContact-Adressbücher auf. Es muss mit dem Access Controller von deContact laufen.'
+			}
+		},
 		dropFollowers: 'Gefolgte und Follower-DBs löschen',
 		dropAddressBook: 'Adress-DB löschen',
 		sections: {
