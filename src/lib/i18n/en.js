@@ -435,7 +435,8 @@ export default {
 				bold: 'Bold',
 				minimal: 'Minimal',
 				// two sides and a melody (card-template/builtins.js EXTRAS)
-				'christmas-pyramid': 'Christmas pyramid (two sides, melody)'
+				'christmas-pyramid': 'Christmas pyramid (two sides, melody)',
+				'christmas-nativity': 'Christmas nativity scene (two sides, melody)'
 			},
 			own: 'Your own design',
 			// a design of one's own (card-template/import.js)

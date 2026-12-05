@@ -19,7 +19,9 @@ import boldPortrait from './builtin/bold-portrait.svg?raw'
 import minimal from './builtin/minimal.svg?raw'
 import christmasPyramid from './builtin/christmas-pyramid.svg?raw'
 import christmasPyramidCover from './builtin/christmas-pyramid-cover.svg?raw'
-import { O_DU_FROEHLICHE } from './builtin/melodies.js'
+import christmasNativity from './builtin/christmas-nativity.svg?raw'
+import christmasNativityCover from './builtin/christmas-nativity-cover.svg?raw'
+import { IHR_KINDERLEIN_KOMMET, O_DU_FROEHLICHE } from './builtin/melodies.js'
 import { templateOf } from '../card/template.js'
 import { renderCard, variantFor } from './render.js'
 
@@ -28,7 +30,8 @@ export const BUILTINS = Object.freeze({
     classic: Object.freeze([classic]),
     bold: Object.freeze([boldLandscape, boldPortrait]),
     minimal: Object.freeze([minimal]),
-    'christmas-pyramid': Object.freeze([christmasPyramid])
+    'christmas-pyramid': Object.freeze([christmasPyramid]),
+    'christmas-nativity': Object.freeze([christmasNativity])
 })
 
 /**
@@ -38,7 +41,8 @@ export const BUILTINS = Object.freeze({
  * @type {Readonly<Record<string, { cover?: readonly string[], melody?: import('./music-box.js').Melody }>>}
  */
 export const EXTRAS = Object.freeze({
-    'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE })
+    'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE }),
+    'christmas-nativity': Object.freeze({ cover: Object.freeze([christmasNativityCover]), melody: IHR_KINDERLEIN_KOMMET })
 })
 
 /** the template of a card without one */

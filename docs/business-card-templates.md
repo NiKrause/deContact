@@ -209,7 +209,9 @@ placeholder shows), `fill.js`, `render.js`, `builtins.js` and `builtin/*.svg`.
   data and is filled only with what the circle shows. A business card without a design of
   its own uses the default card's.
 - **The app's own templates:** _Classic_ (landscape), _Bold_ (landscape and portrait: turns
-  with the phone) and _Minimal_ (portrait), in the system's fonts until phase 5. A card names
+  with the phone) and _Minimal_ (portrait), in the system's fonts until phase 5; and two for
+  Christmas, _Christmas pyramid_ and _Christmas nativity scene_ (portrait, see
+  [Two sides and a melody](#two-sides-and-a-melody)). A card names
   one by its id (`{ v: 1, builtin: 'bold' }`); an app that does not know the id shows
   _Classic_.
 
@@ -344,6 +346,16 @@ A sample, built in December 2026: the design **Christmas pyramid**
 the Erzgebirge. Its wheel, its plates with their figures and its candles move, the card has
 a cover with a greeting, and a music box plays "O du fröhliche".
 
+The designs built this way, each a card, a cover and a melody, portrait:
+
+| Design (`builtin/…`)                               | The picture                                                                                                                                                                  | What moves                                                                                                | The cover says                                    | The melody                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Christmas pyramid** (`christmas-pyramid`)        | a Weihnachtspyramide from the Erzgebirge                                                                                                                                     | the wheel, the plates with their figures, the candles, stars, snow                                        | "Frohe Weihnachten und Glück auf im neuen Jahr!"  | "O du fröhliche" (the hymn "O sanctissima", in print since 1792)       |
+| **Christmas nativity scene** (`christmas-nativity`) | a carved crib from Bavaria: the stable under snow with Mary, Joseph and the child, ox and donkey, a shepherd in his hat with his sheep, a village church with an onion dome, the Alps | the star of Bethlehem and its light, the lantern, the angel over the roof, the donkey's ears, the sheep grazing, stars, snow | "Gesegnete Weihnachten und a guads neis Jahr!"    | "Ihr Kinderlein, kommet" (J. A. P. Schulz, 1794; he died in 1800)      |
+
+A design for a region is made of what the region puts up at Christmas, greets in its own
+words on the cover, and plays a carol from there whose tune is free.
+
 **A template that moves.** By CSS alone: `@keyframes` in the template's `style`, which the
 cleaner has always let through, and which a browser runs in an SVG shown as an image. No
 script, no SMIL (`animate` goes), nothing loaded.
@@ -387,7 +399,9 @@ not know the id shows its default, without either. **Open**: a cover and a melod
 design of one's own (two more fields of `template`, the cover cleaned like a variant, the
 melody read by `scheduleOf` and nothing else), the greeting as a text of the owner's, and
 more designs: other regions were sketched with Nico on 2026-12-03 (Bavaria, Spain, France,
-Italy, England, the Orthodox Christmas).
+Italy, England, the Orthodox Christmas). Bavaria is built (the nativity scene); the others
+are not, and neither the cover nor the greeting follows the language of the app or the card
+yet: each design greets in the language of its region.
 
 ## Designs for somebody else
 

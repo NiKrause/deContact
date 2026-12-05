@@ -266,6 +266,34 @@ describe('a template that moves, with two sides and a melody', () => {
 		}
 	})
 
+	it('every design with two sides: a card and a cover that are whole pictures, filled, moving and still', () => {
+		const greetings = { 'christmas-pyramid': 'Frohe Weihnachten', 'christmas-nativity': 'Gesegnete Weihnachten' }
+		expect(Object.keys(EXTRAS)).toEqual(Object.keys(greetings))
+		for (const [id, greeting] of Object.entries(greetings)) {
+			const card = { ...alice, template: { v: 1, builtin: id } }
+			const side = renderWithTemplate(card, { measure })
+			expect(side, id).toMatchObject({ orientation: 'portrait', width: 550, height: 850 })
+			expect(side.svg, id).toContain('@keyframes')
+			expect(side.svg, id).not.toContain('animation:none')
+			for (const value of ['Alice Wolkenfabrik', '+49 170 1', 'alice@example.com']) expect(side.svg, id).toContain(value)
+			const cover = renderCover(card, { measure })
+			expect(cover.svg, id).toContain(greeting)
+			expect(cover.svg, id).toContain('Alice Wolkenfabrik')
+			expect(cover.svg, id).not.toContain('+49 170 1')
+			for (const svg of [side.svg, cover.svg]) {
+				for (const sample of ['Mustermann', 'Example Ltd', 'Example street']) expect(svg, id).not.toContain(sample)
+				// nothing but CSS moves it, and nothing comes from outside
+				expect(svg, id).not.toMatch(/<script|<animate|<set\b|<foreignObject|https?:\/\/(?!www\.w3\.org)/)
+			}
+			// a part that moves stands in the picture without motion: none is hidden until its animation shows it,
+			// but for the figures of the pyramid on their way round behind the shaft
+			const hidden = (side.svg.match(/ opacity="0"/g) ?? []).length
+			expect(hidden, id).toBe(id === 'christmas-pyramid' ? 7 : 0)
+			for (const still of [renderWithTemplate(card, { still: true }), renderCover(card, { still: true })]) expect(still.svg, id).toContain('animation:none!important')
+			expect(melodyOf(card.template), id).toBe(EXTRAS[id].melody)
+		}
+	})
+
 	it('only the app\'s own templates have a cover or a melody: by their id, never from a card', () => {
 		expect(coverOf(pyramid)).toBe(EXTRAS['christmas-pyramid'].cover)
 		expect(melodyOf(pyramid)).toBe(EXTRAS['christmas-pyramid'].melody)

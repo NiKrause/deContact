@@ -22,3 +22,23 @@ export const O_DU_FROEHLICHE = Object.freeze({
         'C5:1.5 B4:.5 A4:1 G4:1 C5:1.5 A4:.5 G4:1 F4:1 E4:2 D4:2 C4:4'
     ].join(' ')
 })
+
+/**
+ * "Ihr Kinderlein, kommet": the tune is by Johann Abraham Peter Schulz, who wrote it in 1794
+ * for another song and died in 1800; the words that made it a carol are by Christoph von
+ * Schmid, a priest from Bavaria (died 1854). In C major, 2/4, one line of the carol per line
+ * here, each beginning on the upbeat.
+ *
+ * @type {import('../music-box.js').Melody}
+ */
+export const IHR_KINDERLEIN_KOMMET = Object.freeze({
+    v: 1,
+    bpm: 80,
+    transpose: 12,
+    notes: [
+        'G4:.5 G4:1 E4:.5 G4:.5 G4:1 E4:.5 G4:.5 F4:1 D4:.5 F4:.5 E4:1 -:.5',
+        'G4:.5 G4:1 E4:.5 G4:.5 G4:1 E4:.5 G4:.5 F4:1 D4:.5 F4:.5 E4:1 -:.5',
+        'E4:.5 D4:1 D4:.5 D4:.5 F4:1 F4:.5 F4:.5 E4:1 E4:.5 E4:.5 A4:1 -:.5',
+        'A4:.5 G4:1 G4:.5 G4:.5 C5:1 G4:.5 E4:.5 G4:1 F4:.5 D4:.5 C4:2'
+    ].join(' ')
+})

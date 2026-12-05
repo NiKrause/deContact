@@ -50,6 +50,17 @@ describe('a melody for the music box', () => {
         const { seconds } = scheduleOf({ ...EXTRAS['christmas-pyramid'].melody, bpm: 60 })
         expect(seconds).toBe(64)
     })
+
+    it('"Ihr Kinderlein, kommet" has its four lines of eight bars in 2/4, each from its upbeat to the next', () => {
+        const melody = EXTRAS['christmas-nativity'].melody
+        // the last line ends on a long note instead of the next upbeat
+        expect(scheduleOf({ ...melody, bpm: 60 }).seconds).toBe(3 * 8 + 8.5)
+        const lines = melody.notes.split(/(?<=-:\.5) /)
+        expect(lines).toHaveLength(4)
+        for (const line of lines.slice(0, 3)) expect(scheduleOf({ ...melody, bpm: 60, notes: line }).seconds).toBe(8)
+        // it ends where it is at home, an octave above the transposed C
+        expect(scheduleOf(melody).notes.at(-1).frequency).toBeCloseTo(523.25, 1)
+    })
 })
 
 describe('the music box', () => {
