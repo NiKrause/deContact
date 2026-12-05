@@ -354,9 +354,9 @@ The designs built this way, each a card, a cover and a melody, portrait:
 | **Christmas nativity scene** (`christmas-nativity`) | a carved crib from Bavaria: the stable under snow with Mary, Joseph and the child, ox and donkey, a shepherd in his hat with his sheep, a village church with an onion dome, the Alps | the star of Bethlehem and its light, the lantern, the angel over the roof, the donkey's ears, the sheep grazing, stars, snow | "Gesegnete Weihnachten und a guads neis Jahr!"    | "Ihr Kinderlein, kommet" (J. A. P. Schulz, 1794; he died in 1800)      |
 | **Christmas robin** (`christmas-robin`) | England: a robin on a branch of holly under the moon, a village with its spire under snow | the robin's head, eye and tail, its hop, the branch, the windows, stars, snow | "Merry Christmas and a Happy New Year!" | "The First Nowell" (traditional, in print since 1823) |
 | **Christmas pipers** (`christmas-pipers`) | Italy: two zampognari, the shepherds who come down from the mountains to play, before a town on its hill | the pipers, the bag of the zampogna, the notes they play, the star, the windows, stars, snow | "Buon Natale e felice anno nuovo!" | "Tu scendi dalle stelle" (Alfonso Maria de' Liguori, 1754; he died in 1787) |
-| **Christmas santons** (`christmas-santons`) | France: santons, the painted clay figures of a crib in Provence (the ravi, a woman of Arles, the tambourinaire, a shepherd), a windmill, a farmhouse | the sails of the mill, the ravi's arms, the drummer's hand, the sheep, the star, the windows, stars, a little snow | "Joyeux Noël et bonne année !" | "Il est né, le divin enfant" (traditional, in print since 1862) |
+| **Christmas santons** (`christmas-santons`) | France: santons, the painted clay figures of a crib in Provence (the ravi, a woman of Arles, the tambourinaire, a shepherd), a windmill, a farmhouse | the sails of the mill, the ravi's arms, the drummer's hand, the sheep, the star, the windows, stars, a little snow | "Joyeux Noël et bonne année !" | "Les anges dans nos campagnes" (traditional, in print since 1842) |
 | **Three Kings** (`christmas-kings`) | Spain, where the kings bring the presents on 6 January: three kings on camels over the dunes, the star over a town, palms | the camels' steps, the star and its light, the palms, the windows, stars; no snow | "¡Feliz Navidad y felices Reyes!" | "Campana sobre campana" (traditional, Andalusia) |
-| **Koliada** (`christmas-koliada`) | the Orthodox Christmas: a wooden church with golden domes and the cross of three bars, birches, singers in sheepskin with a star on a pole | the star turning on its pole, the singers, their notes, the windows, stars, snow | "Христос народився! Славімо Його!" (Ukrainian) | "Shchedryk" (Mykola Leontovych, 1916; he died in 1921) |
+| **Koliada** (`christmas-koliada`) | the Russian Orthodox Christmas: a wooden church with golden domes and the cross of three bars, birches, singers in sheepskin with a star on a pole | the star turning on its pole, the singers, their notes, the windows, stars, snow | "С Рождеством Христовым! и с Новым годом!" (Russian) | the "Dance of the Sugar Plum Fairy" from "The Nutcracker" (Tchaikovsky, 1892; he died in 1893) |
 
 A design for a region is made of what the region puts up at Christmas, greets in its own
 words on the cover, and plays a carol from there whose tune is free.
@@ -406,8 +406,10 @@ melody read by `scheduleOf` and nothing else), the greeting as a text of the own
 more designs: other regions were sketched with Nico on 2026-12-03 (Bavaria, Spain, France,
 Italy, England, the Orthodox Christmas). All six are built (the table above). Neither the
 cover nor the greeting follows the language of the app or the card yet: each design greets
-in the language of its region, and the Orthodox one in Ukrainian, as its melody is; whether
-it should have other languages (Serbian, Greek, Georgian) is **open**. Every design is in
+in the language of its region, and the Orthodox one in Russian (decided with Nico on
+2026-12-05; other languages, Ukrainian, Serbian, Greek, Georgian, are for whoever wants
+them). The melodies of the pipers, the santons, the Three Kings and the koliada were set
+from memory: checking them against a score is **open**. Every design is in
 the app's bundle, about 35 KB of SVG each before compression; loading them only when a card
 names one is **open** too.
 

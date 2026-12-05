@@ -21,7 +21,7 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 // long name and organisation fit both sides, and a phone held on its side turns the view.
 //
 // Every other Christmas design (a robin for England, pipers for Italy, santons for France,
-// the Three Kings for Spain, the koliada of the Orthodox Christmas) is offered, moves, and
+// the Three Kings for Spain, the koliada of the Russian Christmas) is offered, moves, and
 // greets on its cover in the words of its region.
 
 const people = { alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Seiffen' } };
@@ -268,7 +268,7 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 		['christmas-pipers', 'Christmas pipers (two sides, melody)', 'Buon Natale', 'swell'],
 		['christmas-santons', 'Christmas santons (two sides, melody)', 'Joyeux Noël', 'mill'],
 		['christmas-kings', 'Three Kings (two sides, melody)', '¡Feliz Navidad', 'amble'],
-		['christmas-koliada', 'Koliada: the Orthodox Christmas (two sides, melody)', 'Христос народився!', 'spin']
+		['christmas-koliada', 'Koliada: Russian Christmas (two sides, melody)', 'С Рождеством Христовым!', 'spin']
 	];
 	const anna = await newPerson(browser, { first: 'Anna', last: 'Wolkenfabrik', city: 'Seiffen' }, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
 	try {

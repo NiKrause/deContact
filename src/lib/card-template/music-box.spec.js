@@ -33,6 +33,15 @@ describe('a melody for the music box', () => {
         expect(scheduleOf({ ...EXTRAS['christmas-robin'].melody, bpm: 60 }).seconds).toBe(1 + 3 * 8 * 3)
     })
 
+    it('the melodies in bars: none ends in the middle of one', () => {
+        // the beats of a bar; a melody that begins on an upbeat ends a bar short of it or on a full one
+        const bars = { 'christmas-pipers': 3, 'christmas-santons': 4, 'christmas-kings': 2, 'christmas-koliada': 2 }
+        for (const [id, beats] of Object.entries(bars)) {
+            const { seconds } = scheduleOf({ ...EXTRAS[id].melody, bpm: 60 })
+            expect(seconds % beats, id).toBe(0)
+        }
+    })
+
     it('is neither endless nor huge', () => {
         expect(() => scheduleOf({ v: 1, bpm: 100, notes: Array(MAX_NOTES + 1).fill('C4:.25').join(' ') })).toThrow(/too many/)
         expect(() => scheduleOf({ v: 1, bpm: 30, notes: Array(40).fill('C4:4').join(' ') })).toThrow(/too long/)

@@ -31,7 +31,15 @@ import christmasKings from './builtin/christmas-kings.svg?raw'
 import christmasKingsCover from './builtin/christmas-kings-cover.svg?raw'
 import christmasKoliada from './builtin/christmas-koliada.svg?raw'
 import christmasKoliadaCover from './builtin/christmas-koliada-cover.svg?raw'
-import { IHR_KINDERLEIN_KOMMET, O_DU_FROEHLICHE, THE_FIRST_NOWELL } from './builtin/melodies.js'
+import {
+    CAMPANA_SOBRE_CAMPANA,
+    DANCE_OF_THE_SUGAR_PLUM_FAIRY,
+    IHR_KINDERLEIN_KOMMET,
+    LES_ANGES_DANS_NOS_CAMPAGNES,
+    O_DU_FROEHLICHE,
+    THE_FIRST_NOWELL,
+    TU_SCENDI_DALLE_STELLE
+} from './builtin/melodies.js'
 import { templateOf } from '../card/template.js'
 import { renderCard, variantFor } from './render.js'
 
@@ -59,10 +67,10 @@ export const EXTRAS = Object.freeze({
     'christmas-pyramid': Object.freeze({ cover: Object.freeze([christmasPyramidCover]), melody: O_DU_FROEHLICHE }),
     'christmas-nativity': Object.freeze({ cover: Object.freeze([christmasNativityCover]), melody: IHR_KINDERLEIN_KOMMET }),
     'christmas-robin': Object.freeze({ cover: Object.freeze([christmasRobinCover]), melody: THE_FIRST_NOWELL }),
-    'christmas-pipers': Object.freeze({ cover: Object.freeze([christmasPipersCover]) }),
-    'christmas-santons': Object.freeze({ cover: Object.freeze([christmasSantonsCover]) }),
-    'christmas-kings': Object.freeze({ cover: Object.freeze([christmasKingsCover]) }),
-    'christmas-koliada': Object.freeze({ cover: Object.freeze([christmasKoliadaCover]) })
+    'christmas-pipers': Object.freeze({ cover: Object.freeze([christmasPipersCover]), melody: TU_SCENDI_DALLE_STELLE }),
+    'christmas-santons': Object.freeze({ cover: Object.freeze([christmasSantonsCover]), melody: LES_ANGES_DANS_NOS_CAMPAGNES }),
+    'christmas-kings': Object.freeze({ cover: Object.freeze([christmasKingsCover]), melody: CAMPANA_SOBRE_CAMPANA }),
+    'christmas-koliada': Object.freeze({ cover: Object.freeze([christmasKoliadaCover]), melody: DANCE_OF_THE_SUGAR_PLUM_FAIRY })
 })
 
 /** the template of a card without one */

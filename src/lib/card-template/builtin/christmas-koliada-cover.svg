@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- deContact's own template "Koliada", the cover, the side with the greeting: the Orthodox Christmas: a wooden church with its domes under snow, and singers who carry a star from house to house, portrait, 55 × 85 mm.
+<!-- deContact's own template "Koliada", the cover, the side with the greeting: the Russian Orthodox Christmas: a wooden church with its domes under snow, and singers who carry a star from house to house, portrait, 55 × 85 mm.
      The ids dc-… are placeholders (docs/business-card-templates.md); everything moves by CSS alone. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 850" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif">
   <style>
@@ -122,8 +122,8 @@
       </g>
   </g>
   <g text-anchor="middle">
-    <text x="275" y="650" font-family="Georgia, 'Times New Roman', 'Noto Serif', serif" font-style="italic" font-size="44" fill="#f3d58a">Христос народився!</text>
-    <text x="275" y="690" font-size="22" fill="#fff3d6">Славімо Його!</text>
+    <text x="275" y="650" font-family="Georgia, 'Times New Roman', 'Noto Serif', serif" font-style="italic" font-size="40" fill="#f3d58a">С Рождеством Христовым!</text>
+    <text x="275" y="690" font-size="22" fill="#fff3d6">и с Новым годом!</text>
     <g data-dc-stack="">
       <text id="dc-fn" x="275" y="742" font-size="28" font-weight="600" fill="#ffffff" data-dc-width="350">Max Mustermann</text>
       <text id="dc-org" x="275" y="776" font-size="20" fill="#e8c98f" data-dc-width="350">Example Ltd</text>

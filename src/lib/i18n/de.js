@@ -412,7 +412,7 @@ export default {
 				'christmas-pipers': 'Zampognari: Hirten mit Dudelsack (zwei Seiten, Melodie)',
 				'christmas-santons': 'Santons aus der Provence (zwei Seiten, Melodie)',
 				'christmas-kings': 'Heilige Drei Könige (zwei Seiten, Melodie)',
-				'christmas-koliada': 'Koljada: orthodoxe Weihnacht (zwei Seiten, Melodie)'
+				'christmas-koliada': 'Koljada: russische Weihnacht (zwei Seiten, Melodie)'
 			},
 			own: 'Dein eigenes Design',
 			import: 'Eigenes Design importieren (SVG)',
