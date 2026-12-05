@@ -14,9 +14,7 @@
     import { relaySearch } from "#lib/network/relay-search.js";
     import { addOwnRelay, removeOwnRelay } from "#lib/network/p2p-operations.js";
     import { myRelays, peerList } from "../../stores.js";
-
-    /** from a rented server to a relay the app uses (docs/run-a-relay.md) */
-    const GUIDE = "https://github.com/NiKrause/deContact/blob/main/docs/run-a-relay.md";
+    import { RELAY_GUIDE } from "#lib/guides.js";
 
     let text = $state("");
     /** @type {'dialling' | 'asking' | undefined} what is being asked of the relay now */
@@ -70,7 +68,7 @@
     <h4>{$_("settings.ownRelay.title")}</h4>
     <p class="hint">
         {$_("settings.ownRelay.help")}
-        <a href={GUIDE} target="_blank" rel="noopener noreferrer" data-testid="own-relay-guide">{$_("settings.ownRelay.guide")}</a>
+        <a href={RELAY_GUIDE} target="_blank" rel="noopener noreferrer" data-testid="own-relay-guide">{$_("settings.ownRelay.guide")}</a>
     </p>
 
     {#if $myRelays.length > 0}

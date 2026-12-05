@@ -8,10 +8,27 @@
      *
      * The list is a native select, laid over what shows: a phone opens its own picker, and a
      * keyboard and a screen reader have a select named "Language".
+     *
+     * Its last entry is not a language: "Your language is missing?" opens a dialog that says
+     * how to add one (LanguageMissing.svelte), and the list shows the language on screen again.
      */
     import Language from "carbon-icons-svelte/lib/Language.svelte";
     import ChevronDown from "carbon-icons-svelte/lib/ChevronDown.svelte";
     import { LOCALES, _, language, setLocale } from "#lib/i18n/index.js";
+    import LanguageMissing from "./LanguageMissing.svelte";
+
+    /** the value of the list's last entry: no language has this code */
+    const MISSING = "missing";
+    let missingOpen = $state(false);
+
+    /** @param {Event & { currentTarget: HTMLSelectElement }} event */
+    function choose(event) {
+        const select = event.currentTarget;
+        if (select.value !== MISSING) return setLocale(select.value);
+        // not a language: the list goes back to the one on screen
+        select.value = $language;
+        missingOpen = true;
+    }
 </script>
 
 <label class="language" data-testid="header-language-switch">
@@ -19,12 +36,14 @@
     <span class="code" aria-hidden="true">{$language.toUpperCase()}</span>
     <ChevronDown size={16} aria-hidden="true" />
     <span class="visually-hidden">{$_("language.label")}</span>
-    <select value={$language} onchange={(event) => setLocale(event.currentTarget.value)} data-testid="header-language">
+    <select value={$language} onchange={choose} data-testid="header-language">
         {#each LOCALES as code (code)}
             <option value={code} lang={code}>{$_(`language.${code}`)}</option>
         {/each}
+        <option value={MISSING}>{$_("language.missing.ask")}</option>
     </select>
 </label>
+<LanguageMissing bind:open={missingOpen} />
 
 <style>
     .language {

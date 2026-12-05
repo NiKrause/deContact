@@ -4,6 +4,8 @@ import { get } from 'svelte/store';
 import de from './de.js';
 import en from './en.js';
 import {
+	CATALOGUES,
+	LOCALES,
 	LOCALE_KEY,
 	_,
 	language,
@@ -46,18 +48,21 @@ describe('the catalogues (#89)', () => {
 		delete (/** @type {any} */ (globalThis).localStorage);
 	});
 
-	it('English and German have the same keys, the same placeholders and no empty value', () => {
+	// what a new language has to bring (docs/add-a-language.md): this fails until it does
+	it('every language is in the list, has the keys and placeholders of English, and its name in each catalogue', () => {
+		expect(Object.keys(CATALOGUES).sort()).toEqual([...LOCALES].sort());
+		expect(LOCALES[0]).toBe('en');
 		const english = keysOf(/** @type {any} */ (en));
-		const german = keysOf(/** @type {any} */ (de));
-		expect(german).toEqual(english);
-		for (const key of english) {
-			const a = at(en, key);
-			const b = at(de, key);
-			expect(typeof a, key).toBe('string');
-			expect(typeof b, key).toBe('string');
-			expect(a.trim(), key).not.toBe('');
-			expect(b.trim(), key).not.toBe('');
-			expect(placeholders(b), key).toEqual(placeholders(a));
+		for (const [code, catalogue] of Object.entries(CATALOGUES)) {
+			expect(keysOf(/** @type {any} */ (catalogue)), code).toEqual(english);
+			for (const key of english) {
+				const text = at(catalogue, key);
+				expect(typeof text, `${code}: ${key}`).toBe('string');
+				expect(text.trim(), `${code}: ${key}`).not.toBe('');
+				expect(placeholders(text), `${code}: ${key}`).toEqual(placeholders(at(en, key)));
+			}
+			// the list in the header names each language in every language
+			for (const other of LOCALES) expect(typeof at(catalogue, `language.${other}`), `${code}: language.${other}`).toBe('string');
 		}
 	});
 
@@ -168,7 +173,11 @@ describe('the catalogues (#89)', () => {
 		expect(initialLocale({ stored: null, languages: ['de-AT', 'en'] })).toBe('de');
 		expect(initialLocale({ stored: null, languages: ['de'] })).toBe('de');
 		expect(initialLocale({ stored: null, languages: ['en-US', 'de-DE'] })).toBe('en');
-		expect(initialLocale({ stored: null, languages: ['fr-FR'] })).toBe('en');
+		// a language the app does not have; `xx` is no language, so none added later breaks this
+		expect(initialLocale({ stored: null, languages: ['xx-XX'] })).toBe('en');
+		// the language itself, not what its code starts with: "den" is not German
+		expect(initialLocale({ stored: null, languages: ['den'] })).toBe('en');
+		expect(initialLocale({ stored: null, languages: ['DE-ch'] })).toBe('de');
 		expect(initialLocale({ stored: null, languages: [] })).toBe('en');
 		expect(initialLocale({ stored: 'en', languages: ['de-DE'] })).toBe('en');
 		expect(initialLocale({ stored: 'de', languages: ['en-US'] })).toBe('de');
@@ -184,7 +193,7 @@ describe('the catalogues (#89)', () => {
 	it('keeps the choice in this browser; a start reads it back', () => {
 		setLocale('de');
 		expect(localStorage.getItem(LOCALE_KEY)).toBe('de');
-		setLocale('fr');
+		setLocale('xx');
 		expect(currentLocale()).toBe('de');
 		setLocale('en');
 		expect(localStorage.getItem(LOCALE_KEY)).toBe('en');
