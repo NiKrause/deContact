@@ -11,6 +11,7 @@ import {
 	MAX_DESIGN_NAME,
 	MAX_SET_DESIGNS,
 	MAX_SET_NAME,
+	builtinDesigns,
 	designOf,
 	designsOfCard,
 	roomFor,
@@ -161,13 +162,20 @@ describe('a design that came from outside', () => {
 		]);
 	});
 
-	it("is none when it is no design of its maker's own", () => {
+	it("is one of the app's own designs, recommended: by its id alone, without fonts", () => {
+		expect(designOf({ name: 'Robin', template: { v: 1, builtin: 'christmas-robin', fonts: [FONT] } })).toEqual({
+			name: 'Robin',
+			template: { v: 1, builtin: 'christmas-robin' }
+		});
+	});
+
+	it('is none when it is no design: not its maker\'s own, and none of the app\'s this app knows', () => {
 		for (const no of [
 			undefined,
 			'text',
 			{},
 			{ name: 'A' },
-			{ name: 'A', template: { v: 1, builtin: 'bold' } },
+			{ name: 'A', template: { v: 1, builtin: 'from-a-newer-app' } },
 			{ name: 'A', template: { v: 1, variants: ['<html>no</html>'] } },
 			{ name: 'A', template: { v: 2, variants: [svg('#000')] } }
 		]) {
@@ -276,7 +284,7 @@ describe('a design taken', () => {
 		expect(roomFor(card)).toBe(0);
 		expect(withDesignAsBusinessCard(card, { name: 'Harp', template: concert })).toBeUndefined();
 		expect(
-			withDesignAsBusinessCard(anna, { name: 'Harp', template: { v: 1, builtin: 'bold' } })
+			withDesignAsBusinessCard(anna, { name: 'Harp', template: { v: 1, builtin: 'from-a-newer-app' } })
 		).toBeUndefined();
 		expect(
 			withDesignAsBusinessCard(undefined, { name: 'Harp', template: concert })
@@ -293,7 +301,43 @@ describe('a design taken', () => {
 		expect(main.template.variants).toEqual(harp.variants);
 		expect(businessCardsOf(main)[0].template.variants).toEqual(concert.variants);
 		expect(withDesignFor(card, 'gone', { template: harp })).toBeUndefined();
-		expect(withDesignFor(card, id, { template: { v: 1, builtin: 'bold' } })).toBeUndefined();
+		expect(withDesignFor(card, id, { template: { v: 1, builtin: 'from-a-newer-app' } })).toBeUndefined();
+	});
+
+	it("one of the app's own designs, recommended: for a new business card or the main one", () => {
+		const robin = { name: 'Christmas robin', template: { v: 1, builtin: 'christmas-robin' } };
+		const { card, id } = withDesignAsBusinessCard(anna, robin);
+		expect(businessCardsOf(card)[0]).toMatchObject({ id, name: 'Christmas robin', template: robin.template });
+		expect(withDesignFor(anna, '', robin).template).toEqual(robin.template);
+	});
+});
+
+describe("the app's own designs, to recommend", () => {
+	it('are every one of them, each by its id, apart from the business cards', () => {
+		const designs = builtinDesigns();
+		expect(designs.map((it) => it.id)).toContain('christmas-robin');
+		expect(designs.map((it) => it.id)).toContain('classic');
+		for (const design of designs) {
+			expect(design.template).toEqual({ v: 1, builtin: design.id });
+			expect(design.of).toBe(`app:${design.id}`);
+		}
+	});
+
+	it('travel in a set by their id, beside designs of one\'s own; one the reader\'s app does not know is left out', () => {
+		const mails = [
+			{ sender: 'did:key:z6MkMaker', at: 1, body: setPart({ set: 'Christmas', of: 3, n: 0, design: { name: 'Robin', template: { v: 1, builtin: 'christmas-robin' } } }) },
+			{ sender: 'did:key:z6MkMaker', at: 2, body: setPart({ set: 'Christmas', of: 3, n: 1, design: { name: 'Harp', template: concert } }) },
+			{ sender: 'did:key:z6MkMaker', at: 3, body: { set: 'Christmas', of: 3, n: 2, name: 'New', template: { v: 1, builtin: 'from-a-newer-app' } } }
+		];
+		expect(mails[0].body.template).toEqual({ v: 1, builtin: 'christmas-robin' });
+		const set = setOf(mails);
+		expect(set.of).toBe(3);
+		expect(set.designs.map((it) => it.name)).toEqual(['Robin', 'Harp']);
+		expect(set.designs[0].template).toEqual({ v: 1, builtin: 'christmas-robin' });
+	});
+
+	it("are no design of one's own: a card in one of them has nothing to share of its own", () => {
+		expect(designsOfCard({ own: true, firstName: 'A', template: { v: 1, builtin: 'christmas-robin' } })).toEqual([]);
 	});
 });
 

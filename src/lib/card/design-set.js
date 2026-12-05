@@ -9,7 +9,9 @@
  * - A design carries no personal data (template.js): it is filled on the reader's device. What
  *   goes into a set is the template alone, never the maker's card. Of its fonts the cut goes
  *   along, not where the whole font lies on the maker's devices.
- * - Only designs of one's own go into a set: the app's own templates every app has already.
+ * - Designs of one's own go into a set, and the app's own designs, recommended: those go by
+ *   their id alone (`{ v: 1, builtin }`), as every app has them. An app that does not know the
+ *   id (an older one) leaves that design out.
  * - A design taken is an ordinary business card of hers (business-cards.js), or the design of
  *   one she has.
  *
@@ -21,6 +23,7 @@ import { entriesOf } from './entries.js'
 import { clean, cut } from './text.js'
 import { templateOf } from './template.js'
 import { importDesign } from '../card-template/import.js'
+import { BUILTIN_IDS } from '../card-template/builtins.js'
 
 /** the most designs of a set: as many as a card has business cards, the main one counted */
 export const MAX_SET_DESIGNS = MAX_BUSINESS_CARDS + 1
@@ -32,7 +35,7 @@ export const MAX_SET_NAME = 60
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** a template of one's own as a set carries it: checked, without where its fonts lie; undefined for anything else */
-function templateForSet(value) {
+function ownTemplateForSet(value) {
     const template = templateOf(value)
     if (!template || !('variants' in template)) return undefined
     // eslint-disable-next-line no-unused-vars
@@ -40,17 +43,36 @@ function templateForSet(value) {
     return { v: 1, variants: template.variants, ...(fonts.length > 0 ? { fonts } : {}) }
 }
 
+/** one of the app's own designs as a set carries it: by its id, without fonts; undefined for an id this app does not know */
+function builtinForSet(value) {
+    const template = templateOf(value)
+    if (!template || !('builtin' in template) || !BUILTIN_IDS.includes(template.builtin)) return undefined
+    return { v: 1, builtin: template.builtin }
+}
+
+/** a template as a set carries it: a design of one's own, or one of the app's */
+const templateForSet = (value) => ownTemplateForSet(value) ?? builtinForSet(value)
+
+/**
+ * The app's own designs, to recommend in a set: each by its id. Their names are the app's,
+ * in the reader's language (form.design.templates).
+ *
+ * @returns {{ of: string, id: string, template: { v: 1, builtin: string } }[]} of: a key of its own, apart from a business card's id
+ */
+export const builtinDesigns = () => BUILTIN_IDS.map((id) => ({ of: `app:${id}`, id, template: { v: 1, builtin: id } }))
+
 /**
  * A design as it came from outside: its name cut, its template checked, every variant cleaned
  * again. Never throws.
  *
  * @param {unknown} value `{ name, template }`
- * @returns {{ name: string, template: { v: 1, variants: string[], fonts?: { family: string, data: string }[] } } | undefined}
+ * @returns {{ name: string, template: { v: 1, variants: string[], fonts?: { family: string, data: string }[] } | { v: 1, builtin: string } } | undefined}
  */
 export function designOf(value) {
     if (!isRecord(value)) return undefined
     const template = templateForSet(value.template)
     if (!template) return undefined
+    if ('builtin' in template) return { name: cut(value.name, MAX_DESIGN_NAME), template }
     try {
         return { name: cut(value.name, MAX_DESIGN_NAME), template: { ...template, variants: template.variants.map((variant) => importDesign(variant).svg) } }
     } catch {
@@ -69,7 +91,7 @@ export function designOf(value) {
 export function designsOfCard(card) {
     const designs = []
     const add = (of, name, value) => {
-        const template = templateForSet(value)
+        const template = ownTemplateForSet(value)
         if (!template || designs.length === MAX_SET_DESIGNS) return
         const same = JSON.stringify(template.variants)
         if (designs.some((it) => JSON.stringify(it.template.variants) === same)) return

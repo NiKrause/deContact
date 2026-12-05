@@ -15,7 +15,8 @@
      *
      * Designs (#215, card/design-offer.js): where their card offers us designs, a line leads to
      * them. "Send designs" opens the dialog with them chosen (ShareDesigns.svelte); without a
-     * design of our own the dialog says so and leads to our card's design. What we sent has a
+     * design of our own the dialog says so, leads to our card's design and offers the app's
+     * designs to recommend. What we sent has a
      * line with "Take them back".
      */
     import { Accordion, AccordionItem, Button, Checkbox, ConfirmModal, InlineNotification } from "carbon-components-svelte";

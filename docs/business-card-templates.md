@@ -486,9 +486,14 @@ them there. A **design set** hands them over: one link, each design shown with t
 receiver's own card, and a tap to take one.
 
 - **The maker** has the designs on business cards of his own, each text bound and looked at
-  with his own details. *Share designs* on My business card (shown once a business card has a
-  design of his own): which designs go along, a name for the set and for each design, and a
-  link, `<app>#/designs?k=<key>`.
+  with his own details. *Share designs* on My business card: which designs go along, a name
+  for the set and for each design, and a link, `<app>#/designs?k=<key>`.
+- **The app's own designs, recommended** (built in December 2026): under his own designs the
+  dialog lists the app's, none ticked; without a design of his own it says so and opens
+  that list. One of them goes by its id alone (`{ v: 1, builtin: 'christmas-robin' }`,
+  `design-set.js builtinDesigns`): every app has it, and an app that does not know the id (an
+  older one) leaves that design out. Taken, the receiver's card names the app's design, with
+  its cover and melody. At most `MAX_SET_DESIGNS` designs, his own and the app's together.
 - **What travels** is the template alone (`{ name, template }`), never the maker's card: a
   design carries no personal data. One mail per design goes into the mailbox of the link
   ([how it works](how-it-works.md#while-alices-phone-is-off-the-links-mailbox)), signed by the

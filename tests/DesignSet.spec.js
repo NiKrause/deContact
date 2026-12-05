@@ -16,8 +16,8 @@ import { newBrowser } from './helpers/onboarding.js';
 //
 // Designs for a contact, without a link passed on by hand (src/lib/card/design-offer.js).
 // Nico and Anna are contacts. Her app is closed.
-// 0. Nico has no design of his own yet: "Send designs" on her page says so, and leads to the
-//    form of his card, on Design, where he imports one.
+// 0. Nico has no design of his own yet: "Send designs" on her page says so, offers the app's
+//    designs to recommend, and leads to the form of his card, on Design, where he imports one.
 // 1. On her page Nico chooses "Send designs": the dialog has her chosen, and no link. The set
 //    lies in the mailbox of a link as before; the key of that link goes with his card into
 //    her book, which the relay keeps. His page of her says what he sent. His app is gone.
@@ -25,6 +25,10 @@ import { newBrowser } from './helpers/onboarding.js';
 //    that leads to them, and so has his page. She sees them with her own card and takes one.
 //    Once looked at, the line on My business card is gone.
 // 3. Nico takes the designs back: his card in her book says nothing of them any more.
+//
+// One of the app's own designs, recommended: Nico, without a design of his own, ticks the
+// Christmas robin and gets a link. Only its id goes along. Anna opens the link, sees the robin
+// with her own card, and takes it for her main card: her card names the app's design.
 
 /** as long as the app keeps handing a mailbox to the relays (p2p-operations.js RELAY_ROUNDS, half a minute each) */
 const RELAY_WAIT = 150000;
@@ -90,10 +94,12 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 			await page.getByTestId('contact-send-designs').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			await expect(dialog.getByTestId('share-designs-none')).toHaveText(
-				'You have no design of your own yet. What you can send is a business card design you made yourself, imported as an SVG under “Your own design and font”. The designs of the app everybody has already.'
+				'You have no design of your own yet: one you made yourself is imported as an SVG under “Your own design and font”. You can recommend one of the app’s designs below.'
 			);
-			await expect(dialog.getByTestId('share-designs-to')).toHaveCount(0);
-			await expect(dialog.getByTestId('share-designs-create')).toHaveCount(0);
+			// the app's designs, none of them chosen: nothing to send yet
+			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(0);
+			await expect(dialog.getByTestId('share-designs-app-design').first()).toBeVisible();
+			await expect(dialog.getByTestId('share-designs-create')).toBeDisabled();
 			await dialog.getByRole('button', { name: 'To the design of my card' }).click();
 			await expect(dialog).toBeHidden();
 			// My business card, its form open on Design
@@ -232,9 +238,9 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 		let link;
 		await test.step('Nico has two designs of his own: on his main card and on another business card', async () => {
 			const { page } = nico;
-			// before: nothing to share
+			// before: nothing of his own to share, only the app's designs to recommend
 			await page.getByRole('link', { name: 'My business card' }).click();
-			await expect(page.getByTestId('share-designs-open')).toHaveCount(0);
+			await expect(page.getByTestId('share-designs-open')).toBeVisible();
 			await editMyCard(page);
 			await formTab(page, 'design');
 			await page
@@ -395,5 +401,63 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 		await nico.close();
 		await anna.close();
 		await bea?.close();
+	}
+});
+
+test("one of the app's designs, recommended by a link: only its id goes along, she takes it", async ({ browser }) => {
+	test.setTimeout(480000);
+	const nico = await newPerson(browser, people.nico);
+	const anna = await newPerson(browser, people.anna);
+	try {
+		let link;
+		await test.step('Nico, without a design of his own, ticks the Christmas robin and gets a link', async () => {
+			const { page } = nico;
+			await page.getByRole('link', { name: 'My business card' }).click();
+			await page.getByTestId('share-designs-open').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			const app = dialog.getByTestId('share-designs-app');
+			await expect(app).toHaveAttribute('open', '');
+			await expect(app).toContainText('Every deContact has them: only which one goes along.');
+			// each shown with his own card, standing still
+			expect(await svgOf(app.getByTestId('share-designs-app-card-christmas-robin'))).toContain('Nico Macher');
+			await app.getByText('Recommend “Christmas robin”', { exact: true }).click();
+			await expect(app.getByLabel('Name of this design')).toHaveValue('Christmas robin');
+			await dialog.getByLabel('Name of the set (optional)').fill('Christmas');
+			await page.screenshot({ path: test.info().outputPath('recommend.png') });
+			await dialog.getByTestId('share-designs-create').click();
+			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(/#\/designs\?k=[A-Za-z0-9_-]{22}$/, { timeout: 60000 });
+			link = await dialog.getByTestId('share-designs-link').inputValue();
+			expect(nico.saw('left 1 designs in the mailbox of their link')).toBe(true);
+			await expect(dialog.getByTestId('share-designs-held')).toHaveText(
+				'A relay keeps the designs: the link works while this device is offline.',
+				{ timeout: RELAY_WAIT }
+			);
+			await dialog.getByTestId('share-designs-done').click();
+			// his own card is as it was
+			expect((await ownCard(nico)).template).toBeUndefined();
+		});
+
+		await test.step('Anna opens the link: the robin with her own card; she takes it for her main card', async () => {
+			const { page } = anna;
+			await page.goto(link);
+			const set = page.getByTestId('design-set');
+			await expect(set.getByRole('heading', { level: 2 })).toHaveText('Designs for your business card: Christmas', { timeout: DESIGNS_WAIT });
+			const design = set.getByTestId('design-set-design');
+			await expect(design).toHaveCount(1, { timeout: DESIGNS_WAIT });
+			await expect(design.getByRole('heading', { level: 3 })).toHaveText('Christmas robin');
+			const svg = await svgOf(design.getByTestId('design-set-card'));
+			expect(svg).toContain('Anna Saite');
+			expect(svg).not.toContain('Macher');
+			await page.screenshot({ path: test.info().outputPath('received.png') });
+			await design.getByTestId('design-set-where').selectOption({ label: 'My main business card' });
+			await design.getByTestId('design-set-take').click();
+			await expect(design.getByTestId('design-set-taken')).toContainText('Your main business card has this design now.');
+			expect((await ownCard(anna)).template).toEqual({ v: 1, builtin: 'christmas-robin' });
+			await design.getByRole('link', { name: 'Show my business cards' }).click();
+			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain('@keyframes tilt');
+		});
+	} finally {
+		await nico.close();
+		await anna.close();
 	}
 });
