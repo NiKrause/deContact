@@ -8,7 +8,7 @@ This page takes you from a rented server to a relay your app uses. You need no d
 
 ## What you need
 
-- **A server with a public IPv4 address.** A small virtual server from any hoster, running Linux. A computer at home behind a router does not work without port forwarding.
+- **A server with a public IPv4 address.** A small virtual server from any hoster, running Linux. A computer at home behind a router does not work without port forwarding. 1 GB of memory is enough for about 300 address books, 2 GB for about 1,000 ([measured](relays.md#how-large-a-server)); your relay keeps the books of you, your contacts and their contacts that reach it.
 - **Docker** on it, with Docker Compose. Most hosters offer an image with Docker installed; otherwise see [Docker's instructions](https://docs.docker.com/engine/install/).
 - **Two ports open to the internet**: `9091` and `12345`, both TCP. If your hoster has a firewall in front of the server, open them there too.
 - **deContact on your phone or computer**, with your address book.

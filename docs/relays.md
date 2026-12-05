@@ -95,4 +95,56 @@ deContact has no server that holds everybody's data, so there is nothing central
 - **What every relay keeps for anybody.** Vault records and the mailboxes of invitation links carry no owner, so a relay with owners keeps them for whoever brings them, and it relays connections for whoever asks, within orbitdb-relay's limits.
 - **Two steps can be many people.** Each step of `RELAY_CIRCLE_DEPTH` multiplies the circle: a hundred contacts with a hundred contacts each are ten thousand address books. `1` keeps a relay to its owners' contacts.
 - **Eight relays of contacts.** An app follows the relays of at most eight contacts' cards, the ones most contacts name first. The books of the other contacts reach it over the relays the two have in common.
-- **Not measured.** No load test has been run: how many address books a relay of a given size keeps, and how many apps it serves at once, is not known. Relays do not know each other and pass nothing on between them.
+- **Measured on one machine, not on a server.** How many address books one relay keeps is [below](#what-one-relay-carries). How many apps it serves at once is known only up to about 25. Relays do not know each other and pass nothing on between them.
+
+## What one relay carries
+
+A load test ([`scripts/relay-load.mjs`](../scripts/relay-load.mjs), [#234](https://github.com/NiKrause/deContact/issues/234) step 2) starts `src/relay.js` and scripted people who do what the app does. Each has an address book, writes their own card and a placeholder for each contact, and writes their card, sealed and with the owner's invitation, into each contact's book. They reach the relay over WebSockets, one after the other, and only the relay connects them. Then one card changes while its contact's device is off, the device comes back, and the same again after the relay restarts.
+
+Measured on 2026-12-05 in a container with 4 cores (Xeon, 2.3 GHz) and 16 GB, Node 22, orbitdb-relay 0.11.2, the relay with nobody as its owner. Each person has 20 contacts, so each book holds 41 entries. The cards have no photo unless the row says so.
+
+| People (books) | Memory of the relay | Disk | Open files | Every card exchanged |
+| --- | --- | --- | --- | --- |
+| none | 185 MB | 0 | | |
+| 100 | 503 MB | 14 MB | 844 | 2,000 cards in 2 min, none lost |
+| 100, each card with a photo | 633 MB | 95 MB | 842 | 2,000 cards in 3 min, none lost |
+| 300 | 681 MB | 37 MB | | 6,000 cards in 5 min, none lost |
+| 1,000 | 1,165 MB | 124 MB | 8,058 | 20,000 cards in 25 min; 51 did not reach the relay within a minute (see below) |
+
+- **Memory.** About 200 MB for the relay itself and about 1 MB for each address book it holds. The relay keeps every book open from the first time it is brought until it stops. After a restart it holds none: it opens each book again when an app asks for it. Restarted on the 1,000 books, it used 201 MB, and 276 MB once the test had asked it for about twenty of them.
+- **Disk.** About 125 KB a book without photos. A photo goes into the book of each contact, sealed (below 60 KB), and again with every change of the card: about 950 KB a book where every card has one. Nothing is deleted.
+- **Open files.** Eight for each book the relay holds (two LevelDB stores of four files each). A relay that may open no more takes no new book, and says nothing about it; it goes on answering for the books it holds. Node raises its own limit to the system's hard limit, so this happens only where that limit is low. The Compose file of the guide sets 65,536, room for about 8,000 books. The test can run the relay with a limit (`--relay-open-files 1024`): with 1,024 it took 120 books and no more.
+- **Processor.** Taking in 1,000 books, ten at a time, kept the relay at about half a core. Writing 20,000 cards, ten people at a time, kept it busy for about three quarters of a core; the scripted people used the rest of the machine.
+- **A changed card.** On the relay 0.1 s after it was written, and on the contact's device 0.1 s after the device came back, with 100, 300 and 1,000 books, before and after the relay restarted. That is on one machine: over the internet add the way there and back.
+- **When something did not arrive.** With 1,000 books, 51 of 20,000 cards had not reached the relay a minute after they were written, and the test gave up on them; 589 others arrived only after the writer sent its heads again, as the app does when it hands a book to a relay ([`relay-heads.js`](../src/lib/network/relay-heads.js)). With 100 and 300 books there were none of either. Why is not known yet.
+- **A book the relay first sees empty.** A relay opens a book when the app subscribes to it, and keeps it only if it found entries within a few seconds. An app that subscribes and writes later is not looked at again by the relay: the book reaches it only when the app sends its heads, which the app does when it shows a code or opens a link. The test's people bring their books with their first entries in them.
+
+### How large a server
+
+From the table, with room for the system and for apps that are open at once:
+
+| Books the relay keeps | Memory of the server | |
+| --- | --- | --- |
+| up to 300 | 1 GB | measured: 681 MB |
+| up to 1,000 | 2 GB | measured: 1,165 MB |
+| up to about 3,000 | 4 GB | not measured: 200 MB and 1 MB a book, as far as 1,000 books went |
+
+Open apps come on top: 25 of them at once took about 500 MB more ([below](#what-is-not-measured)).
+
+A relay with owners keeps the books of their circle only ([above](#who-a-relay-keeps-address-books-for)), and only the books that are brought to it. At depth 1 that is the owners and their contacts: a family of four with 200 contacts each is at most about 800 books, a small server's worth. At depth 2, the default, their contacts' contacts may come too. Disk is no concern below a few GB unless many cards carry photos and change often.
+
+### What is not measured
+
+- **Many apps open at once.** An app that stays open dials every other deContact app it hears of on the discovery topic, which without WebRTC means through the relay. With 100 books and 25 such apps the relay used 1,009 MB instead of 503 MB and 60 % of a core, with 50 apps 1,284 MB. The machine running the scripted apps was then the limit, not the relay (they lagged by up to 3.6 s), so the times a change took to reach an open app in this step are not reported. Measuring more needs the scripted apps spread over several machines.
+- **Many apps reached through one relay share one IP address for gossipsub.** gossipsub scores down the peers behind one IP address once there are more than ten. An app reached through a relay counts at the relay's address, and so does the relay itself. With 20 open apps on one relay, a writing app had nobody left in its gossipsub mesh for the contact's book: a card it wrote reached neither the relay nor the open app of the contact, until the writer sent its heads. Without that score (`--one-address-ok`) it arrived within 7 s, and the measurements with 25 and 50 open apps above ran without it. The test's apps all ran on one machine, so their direct connections shared an address as well, and the apps had WebRTC off; whether real phones, which mostly reach each other over WebRTC, run into this has not been tried.
+- **A real server, the internet, real phones.** Everything above ran on one machine. The test starts a relay of its own; pointing it at a relay on a server is not built yet.
+
+To run it:
+
+```bash
+pnpm relay:load --people 300 --contacts 20       # the relay's numbers for 300 books
+pnpm relay:load --people 100 --photos 1          # every card with a photo
+pnpm relay:load --people 100 --online 10,25      # and then 10, then 25 apps open at once
+```
+
+It prints each step and writes `results.json` into `--out` (by default a folder in the system's temporary directory), the relay's log beside it.

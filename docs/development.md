@@ -35,6 +35,7 @@ pnpm test:unit       # unit tests only: Vitest, then the ones that need a real b
 pnpm test:e2e        # E2E: starts its own relay and a production build
 pnpm test:e2e:manual # E2E headed, with the Playwright inspector
 pnpm test:changed    # what this branch changed: the unit tests that import it, the E2E specs of its areas
+pnpm relay:load      # a load test of one relay: memory, disk and times for a number of people (docs/relays.md)
 ```
 
 | Suite | What it checks |

@@ -9,6 +9,14 @@ services:
     build:
       context: ..
     restart: unless-stopped
+    # the relay keeps eight files open for every address book it holds, and quietly takes no
+    # new one once it may open no more. Node raises its limit to the container's hard limit,
+    # which differs from server to server: here it is set, room for about 8000 address books
+    # (docs/relays.md, "What one relay carries")
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
     environment:
       # the server's public address: what the relay tells others to dial, and what its
       # certificate is made out for
