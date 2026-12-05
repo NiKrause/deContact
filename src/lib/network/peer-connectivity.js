@@ -90,16 +90,20 @@ export function reservedRelays(multiaddrs) {
  * Which of the connected peers to ask for a reservation now: as many as are missing to
  * `max`, counting those already asked, and none that is waiting out a failure. A relay of
  * the person's own (`always`, own-relays.js) is asked whenever it is connected, first and
- * beside the `max` others: whoever was told to reach us through it finds us there.
+ * beside the `max` others: whoever was told to reach us through it finds us there. A relay
+ * of a contact (`never`, card-relays.js) is not asked here and takes none of the places: we
+ * go there for the contact, and others look for us on the relays every app knows. (libp2p
+ * may take one of its own two general places on such a relay while one is free.)
  *
- * @param {{ reserved: Set<string>, connected: string[], pending: Set<string>, retryAt: Map<string, number>, now: number, max?: number, always?: Set<string> }} state
+ * @param {{ reserved: Set<string>, connected: string[], pending: Set<string>, retryAt: Map<string, number>, now: number, max?: number, always?: Set<string>, never?: Set<string> }} state
  *   reserved: relays we hold a reservation on; connected: peers we hold a direct connection
  *   to, in the order to ask them; pending: relays asked and not answered yet; retryAt: when
- *   a relay may be asked again; always: the relays of the person's own
+ *   a relay may be asked again; always: the relays of the person's own; never: the relays
+ *   of contacts
  * @returns {string[]}
  */
-export function relaysToReserve({ reserved, connected, pending, retryAt, now, max = MAX_RELAY_RESERVATIONS, always = new Set() }) {
-    const others = (relays) => [...relays].filter((relay) => !always.has(relay))
+export function relaysToReserve({ reserved, connected, pending, retryAt, now, max = MAX_RELAY_RESERVATIONS, always = new Set(), never = new Set() }) {
+    const others = (relays) => [...relays].filter((relay) => !always.has(relay) && !never.has(relay))
     const free = max - others(reserved).length - others(pending).filter((relay) => !reserved.has(relay)).length
     const ready = (relay) => !reserved.has(relay) && !pending.has(relay) && !((retryAt.get(relay) ?? 0) > now)
     const candidates = [...new Set(connected)].filter(ready)
@@ -131,16 +135,19 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
  *   relayTags?: string[],
  *   onRelay?: (event: { kind: 'relay', peer: string, state: 'unreachable' | 'refused' | 'no-hop', at: number, error?: string }) => void,
  *   relayBook?: { keepDialable(id: string): Promise<boolean> },
- *   ownRelays?: () => Set<string>
+ *   ownRelays?: () => Set<string>,
+ *   contactRelays?: () => Set<string>
  * }} options relayTags: peer store tags of relays that bootstrap or Aleph discovery dial
  *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why.
  *   relayBook: the relays whose addresses we were told (relay-book.js); before a lost one is
  *   dialled again, its record in the peer store is made new if it has lost them. ownRelays:
  *   the peer ids of the relays the person entered (own-relays.js), read each time: a
- *   reservation is kept on each beside the MAX_RELAY_RESERVATIONS others
+ *   reservation is kept on each beside the MAX_RELAY_RESERVATIONS others. contactRelays: the
+ *   peer ids of the relays our contacts' cards name (card-relays.js), read each time: kept
+ *   connected, not asked for a reservation here
  * @returns {() => void} stop
  */
-export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {}, relayBook, ownRelays = () => new Set() } = {}) {
+export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {}, relayBook, ownRelays = () => new Set(), contactRelays = () => new Set() } = {}) {
     const note = (peer, state, error) =>
         onRelay({ kind: 'relay', peer, state, at: Date.now(), ...(error ? { error: messageOf(error) } : {}) })
     const ownId = libp2p.peerId.toString()
@@ -286,17 +293,20 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
             if (relayTags.some((tag) => peer.tags?.has(tag))) relays.set(peer.id.toString(), peer.id)
         }
         // no more dials than reservations are missing: Aleph may list relays long gone. A relay
-        // of the person's own is dialled whatever the others give, and before them
+        // of the person's own, and one of a contact, is dialled whatever the others give, and
+        // before them
         const own = ownRelays()
-        let dials = MAX_RELAY_RESERVATIONS - [...reserved].filter((relay) => !own.has(relay)).length
-        const ownFirst = [...relays].sort(([a], [b]) => Number(own.has(b)) - Number(own.has(a)))
-        for (const [relayId, peerId] of ownFirst) {
-            if (dials <= 0 && !own.has(relayId)) break
+        const contact = contactRelays()
+        const kept = (relay) => own.has(relay) || contact.has(relay)
+        let dials = MAX_RELAY_RESERVATIONS - [...reserved].filter((relay) => !kept(relay)).length
+        const keptFirst = [...relays].sort(([a], [b]) => Number(kept(b)) - Number(kept(a)))
+        for (const [relayId, peerId] of keptFirst) {
+            if (dials <= 0 && !kept(relayId)) break
             if (reserved.has(relayId) || reservations.has(relayId)) continue
             if (libp2p.getConnections().some((c) => c.remotePeer.toString() === relayId) || (redialAt.get(relayId) ?? 0) > now) continue
             const count = (failures.get(relayId) ?? 0) + 1
             redialAt.set(relayId, now + reserveBackoffMs(count))
-            if (!own.has(relayId)) dials -= 1
+            if (!kept(relayId)) dials -= 1
             // its record made new first when the peer store no longer gives all the addresses we
             // were told (relay-book.js), then dialled by its peer id, as bootstrap and Aleph
             // discovery dial it: with a dial by address beside theirs, the relay did not take a
@@ -304,7 +314,11 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
             Promise.resolve(relayBook?.keepDialable(relayId))
                 .catch(() => false)
                 .then(() => libp2p.dial(peerId, { signal: AbortSignal.timeout(DIAL_TIMEOUT_MS) }))
-                .then(() => console.log(`dialled relay ${relayId} again`))
+                .then(() => {
+                    console.log(`dialled relay ${relayId} again`)
+                    // no reservation follows on a contact's relay to say that it answers again
+                    if (contact.has(relayId)) failures.delete(relayId)
+                })
                 .catch((e) => {
                     failures.set(relayId, count)
                     console.log(`relay ${relayId} is not reachable:`, e?.message)
@@ -316,16 +330,23 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
     const reserveOnRelays = () => {
         const reserved = reservedRelays(libp2p.getMultiaddrs())
         const own = ownRelays()
-        const wanted = [...own].filter((relay) => !reserved.has(relay)).length
-        if (wanted === 0 && reserved.size - [...reserved].filter((relay) => own.has(relay)).length >= MAX_RELAY_RESERVATIONS) return
+        const contact = contactRelays()
         const direct = libp2p.getConnections().filter((c) => !isLimited(c) && !isCircuitAddr(c.remoteAddr))
+        const connected = direct.map((c) => c.remotePeer.toString())
+        // nothing to do: every relay of our own holds our reservation, the others hold as many
+        // as we want, and no contact's relay is lost
+        const ownMissing = [...own].some((relay) => !reserved.has(relay))
+        const contactLost = [...contact].some((relay) => !connected.includes(relay))
+        const others = [...reserved].filter((relay) => !own.has(relay) && !contact.has(relay)).length
+        if (!ownMissing && !contactLost && others >= MAX_RELAY_RESERVATIONS) return
         const chosen = relaysToReserve({
             reserved,
-            connected: direct.map((c) => c.remotePeer.toString()),
+            connected,
             pending: new Set(reservations.keys()),
             retryAt,
             now: Date.now(),
-            always: own
+            always: own,
+            never: contact
         })
         for (const relayId of chosen) {
             const connection = direct.find((c) => c.remotePeer.toString() === relayId)

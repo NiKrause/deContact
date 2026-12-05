@@ -32,6 +32,14 @@ describe('when a contact\'s card arrived on this device', () => {
         expect(times.look([{ ...bob, devices: [{ peer: 'p1' }, { peer: 'p2' }] }], { me, now: 200 })).toEqual(new Map())
     })
 
+    it('is not moved by a relay their app names on the card, or no longer names (card-relays.js)', () => {
+        const times = createCardTimes(memory())
+        times.look([bob], { me, now: 100 })
+        const relays = [{ id: 'r1', addresses: ['/dns4/relay.example.org/tcp/443/tls/ws/p2p/r1'] }]
+        expect(times.look([{ ...bob, relays }], { me, now: 200 })).toEqual(new Map())
+        expect(times.look([{ ...bob, relays: [] }], { me, now: 300 })).toEqual(new Map())
+    })
+
     it('is not moved by designs they offer us, or take back (card/design-offer.js)', () => {
         const times = createCardTimes(memory())
         times.look([bob], { me, now: 100 })

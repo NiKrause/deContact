@@ -30,7 +30,7 @@ describe('relay scope on Aleph', () => {
 		expect(ALEPH_RELAY_REGISTRATION).toBe('relay:orbitdb-relay:orbitdb-relay');
 	});
 
-	it("recognises the relays both discoveries tag, and the person's own", () => {
-		expect(RELAY_TAGS).toEqual(['bootstrap', 'aleph-bootstrap', 'own-relay']);
+	it("recognises the relays both discoveries tag, the person's own and their contacts'", () => {
+		expect(RELAY_TAGS).toEqual(['bootstrap', 'aleph-bootstrap', 'own-relay', 'contact-relay']);
 	});
 });

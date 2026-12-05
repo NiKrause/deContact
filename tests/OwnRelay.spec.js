@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { newPerson } from './helpers/passkeys.js';
+import { addVirtualAuthenticator, browserSettings, didOf, editMyCard, exchangeCards, names, newPerson, recordCeremonies, showProfile } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 
 // A relay of one's own (#228), entered in Settings → Network. Alice's browser is given the
@@ -16,9 +16,15 @@ import { openSettings } from './helpers/settings.js';
 // 4. Removed, it is gone from the device, and its reservation with it.
 // 5. An orbitdb-relay without deContact's access controller relays connections but cannot keep
 //    an address book: it is refused, and nothing of it stays.
+// Her business card names the relay (step 2, lib/network/card-relays.js):
+// 6. Bob has her card: his app goes to her relay by itself, and keeps nothing of it in his settings.
+//    When it is the one relay his network reaches, her changed card still arrives, and his at hers.
+// 7. Her second device reads the relay from her card and uses it as its own; removed there,
+//    it is gone from the card and from the first device too.
 // WebRTC is off: everything goes through the relays.
 
 const alice = { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' };
+const bob = { first: 'Bob', last: 'Sternwarte', city: 'Beispielstadt' };
 const rootDir = process.cwd();
 const secondRelayHttpPort = process.env.E2E_RELAY2_HTTP_PORT || '29304';
 const plainPorts = {
@@ -64,6 +70,32 @@ async function enter(page, text) {
 	await page.getByTestId('own-relay-add').click();
 }
 
+const SAVED = 'Saved. deContact dials this relay first from now on, and your business card names it: your other devices use it too, and your contacts reach you through it.';
+
+/** the relays the card of `owner` names in this browser's address book, by id */
+function relaysOnCardOf(page, owner) {
+	return page.evaluate(async (owner) => {
+		if (!window.mydb) return undefined;
+		const cards = (await window.mydb.all()).map((record) => record.value).filter((card) => card.owner === owner && card.firstName !== 'invited');
+		const own = cards.find((card) => card.own) ?? cards[0];
+		return own ? (own.relays ?? []).map((relay) => relay.id) : undefined;
+	}, owner);
+}
+
+/** this person changes the city on their own card and saves it */
+async function changeCity(page, city) {
+	await editMyCard(page);
+	await page.getByPlaceholder('Enter city...').fill(city);
+	await page.getByRole('button', { name: 'Update' }).click();
+	await showProfile(page);
+	await expect(page.getByTestId('my-card-details')).toContainText(city, { timeout: 30000 });
+}
+
+/** the cities on the cards in this browser's own address book */
+function cities(page) {
+	return page.evaluate(async () => (window.mydb ? (await window.mydb.all()).map((record) => record.value.addresses?.[0]?.city ?? record.value.city) : []));
+}
+
 test('a relay of her own: entered in Settings, checked, reserved at once and at every start, and removed again', async ({ browser }) => {
 	test.setTimeout(240000);
 	const { a, b } = relays();
@@ -98,7 +130,7 @@ test('a relay of her own: entered in Settings, checked, reserved at once and at 
 			expect(printed).toContain(b.address);
 			expect(printed).toMatch(new RegExp(`/tcp/\\d+/p2p/${b.id}`));
 			await enter(page, printed);
-			await expect(page.getByTestId('own-relay-status')).toHaveText('Saved on this device. deContact dials this relay first from now on.', { timeout: 60000 });
+			await expect(page.getByTestId('own-relay-status')).toHaveText(SAVED, { timeout: 60000 });
 			await expect(kept).toHaveCount(1);
 			await expect(kept).toHaveAttribute('data-relay', b.id);
 			await expect(page.getByLabel("The relay's address")).toHaveValue('');
@@ -126,6 +158,116 @@ test('a relay of her own: entered in Settings, checked, reserved at once and at 
 		});
 	} finally {
 		await person.close();
+	}
+});
+
+test('her card names her relay: his app goes there by itself, and when it is the one relay he reaches, changed cards still arrive', async ({ browser }) => {
+	test.setTimeout(480000);
+	const { a, b } = relays();
+	const [her, him] = await Promise.all([
+		newPerson(browser, alice, { webRTC: false, relays: { use: [a.address] } }),
+		newPerson(browser, bob, { webRTC: false, relays: { use: [a.address] } })
+	]);
+	try {
+		await exchangeCards(her, him);
+		expect(await connectedTo(him.page)).not.toContain(b.id);
+
+		await test.step('she enters her relay: her card names it, on his device too', async () => {
+			await openSettings(her.page, 'network');
+			await enter(her.page, b.address);
+			await expect(her.page.getByTestId('own-relay-status')).toHaveText(SAVED, { timeout: 60000 });
+			expect(await relaysOnCardOf(her.page, her.did)).toEqual([b.id]);
+			await expect.poll(() => relaysOnCardOf(him.page, her.did), { timeout: 90000, message: "her relay on her card in Bob's address book" }).toEqual([b.id]);
+		});
+
+		await test.step('his app goes to her relay by itself, and keeps nothing of it in his settings', async () => {
+			await expect.poll(() => connectedTo(him.page), { timeout: 60000, message: "Bob's app connected to Alice's relay" }).toContain(b.id);
+			expect(him.saw(`relay ${b.id} is named by 1 of our contacts`)).toBe(true);
+			// it is read from her card at every start, not kept as a relay of his own
+			expect(await keptRelays(him.page)).toEqual([]);
+		});
+
+		await test.step('his network loses the first relay: her relay is the one he reaches', async () => {
+			await him.page.context().addInitScript((deny) => localStorage.setItem('decontact.e2e.relays', JSON.stringify({ use: [], deny })), [a.id]);
+			await him.page.reload();
+			await him.page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await expect.poll(() => names(him.page), { timeout: 60000, message: "Bob's address book open again" }).toContain(`${alice.first} ${alice.last}`);
+			await expect.poll(() => connectedTo(him.page), { timeout: 90000, message: "Bob's app connected to Alice's relay after the restart" }).toContain(b.id);
+			expect(await connectedTo(him.page)).not.toContain(a.id);
+		});
+
+		await test.step('her changed card arrives at his, and his at hers', async () => {
+			await changeCity(her.page, 'Neustadt');
+			await expect.poll(() => cities(him.page), { timeout: 120000, message: "Alice's new city in Bob's address book" }).toContain('Neustadt');
+			await changeCity(him.page, 'Altdorf');
+			await expect.poll(() => cities(her.page), { timeout: 120000, message: "Bob's new city in Alice's address book" }).toContain('Altdorf');
+			expect(await connectedTo(him.page)).not.toContain(a.id);
+		});
+
+		await test.step('she removes her relay: her card names none, and his app lets go of it', async () => {
+			await openSettings(her.page, 'network');
+			await her.page.getByTestId('own-relay-remove').click();
+			await expect(her.page.getByTestId('own-relay')).toHaveCount(0);
+			await expect.poll(() => relaysOnCardOf(her.page, her.did), { timeout: 30000 }).toEqual([]);
+			await expect.poll(() => connectedTo(him.page), { timeout: 120000, message: "Bob's app lets go of the relay her card no longer names" }).not.toContain(b.id);
+			expect(him.saw(`relay ${b.id} is named by none of our contacts any more`)).toBe(true);
+		});
+	} finally {
+		await Promise.all([her.close(), him.close()]);
+	}
+});
+
+test('her second device reads her relay from her card and uses it as its own; removed there, it is gone from both', async ({ browser }) => {
+	test.setTimeout(480000);
+	const { a, b } = relays();
+	const first = await newPerson(browser, alice, { webRTC: false, relays: { use: [a.address] } });
+	const context = await browser.newContext();
+	try {
+		let words;
+		let link;
+		await test.step('the first device: her relay, recovery words and a device link', async () => {
+			await openSettings(first.page, 'network');
+			await enter(first.page, b.address);
+			await expect(first.page.getByTestId('own-relay-status')).toHaveText(SAVED, { timeout: 60000 });
+			await openSettings(first.page, 'security');
+			await first.page.getByRole('button', { name: 'Set up recovery words' }).click();
+			words = await first.page.getByTestId('recovery-words').locator('ol li').allTextContents();
+			await first.page.getByLabel('I have written the words down').check();
+			await first.page.getByRole('button', { name: 'Keep these recovery words' }).click();
+			await first.page.getByRole('button', { name: 'Link another device' }).click();
+			link = await first.page.getByTestId('device-link').inputValue();
+		});
+
+		await browserSettings(context, { webRTC: false, relays: { use: [a.address] } });
+		const page = await context.newPage();
+		const lines = [];
+		page.on('console', (message) => lines.push(message.text()));
+		await addVirtualAuthenticator(page);
+		await recordCeremonies(page);
+
+		await test.step('the second device opens the address book: the relay comes with her card', async () => {
+			await page.goto(link);
+			await page.getByRole('button', { name: 'Restore with recovery words' }).click();
+			await page.getByLabel('Your 24 recovery words').fill(words.join(' '));
+			await page.getByRole('button', { name: 'Open with recovery words' }).click();
+			expect(await didOf(page)).toBe(first.did);
+			await expect.poll(() => names(page), { timeout: 90000, message: 'her card on the second device' }).toContain(`${alice.first} ${alice.last}`);
+			await expect.poll(() => keptRelays(page), { timeout: 60000, message: 'her relay kept on the second device' }).toEqual([{ id: b.id, addresses: [b.address] }]);
+			await expect.poll(() => reservedOn(page), { timeout: 90000, message: 'the second device holds a place on her relay' }).toContain(b.id);
+			await openSettings(page, 'network');
+			await expect(page.getByTestId('own-relay')).toHaveAttribute('data-relay', b.id);
+		});
+
+		await test.step('removed on the second device: gone from her card, and from the first device', async () => {
+			await page.getByTestId('own-relay-remove').click();
+			await expect(page.getByTestId('own-relay')).toHaveCount(0);
+			await expect.poll(() => keptRelays(first.page), { timeout: 120000, message: 'the first device gives the relay up' }).toEqual([]);
+			await expect.poll(() => reservedOn(first.page), { timeout: 60000, message: 'the first device holds a place on the first relay only' }).toEqual([a.id]);
+			await openSettings(first.page, 'network');
+			await expect(first.page.getByTestId('own-relay')).toHaveCount(0);
+		});
+	} finally {
+		await Promise.all([first.close(), context.close()]);
 	}
 });
 

@@ -18,6 +18,7 @@ import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announc
 import { observeAleph } from './lib/network/relay-search.js'
 import { tellRelays } from './lib/network/relay-book.js'
 import { OWN_RELAY_TAG } from './lib/network/own-relays.js'
+import { CONTACT_RELAY_TAG } from './lib/network/card-relays.js'
 
 const list = (value) => (value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
 const development = import.meta.env.MODE === 'development'
@@ -38,11 +39,14 @@ export const ALEPH_RELAY_PROFILE = 'orbitdb-relay'
 export const ALEPH_RELAY_REGISTRATION = 'relay:orbitdb-relay:orbitdb-relay'
 
 /**
- * Peer store tags of the relays libp2p dials by itself: the configured ones (@libp2p/bootstrap),
- * the ones found on Aleph (@le-space/aleph-bootstrap) and the ones the person entered
- * (Settings → Network, own-relays.js). Each is tagged before it is announced.
+ * Peer store tags of the relays the app uses: the configured ones (@libp2p/bootstrap), the
+ * ones found on Aleph (@le-space/aleph-bootstrap), the ones the person entered (Settings →
+ * Network, own-relays.js) and the ones their contacts' cards name (card-relays.js). The first
+ * three are tagged before libp2p announces them; the last by the app before it dials them.
  */
-export const RELAY_TAGS = ['bootstrap', 'aleph-bootstrap', OWN_RELAY_TAG]
+export const RELAY_TAGS = ['bootstrap', 'aleph-bootstrap', OWN_RELAY_TAG, CONTACT_RELAY_TAG]
+/** the relays every app knows: a contact's card that names one adds nothing */
+export const PUBLIC_RELAY_TAGS = ['bootstrap', 'aleph-bootstrap']
 
 /**
  * Topics on which browsers announce their addresses to each other. Defaults to the topic

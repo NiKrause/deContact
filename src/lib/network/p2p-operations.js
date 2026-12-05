@@ -6,12 +6,13 @@ import { IPFSBlockStorage, useAccessController } from '@orbitdb/core';
 import { LevelBlockstore } from "blockstore-level"
 import { LevelDatastore } from "datastore-level";
 import { get } from 'svelte/store';
-import { createLibp2pConfig, RELAY_TAGS, seedNodes } from "../../config.js";
+import { createLibp2pConfig, PUBLIC_RELAY_TAGS, RELAY_TAGS, seedNodes } from "../../config.js";
 import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from "./relay-book.js";
 import { startPeerConnectivity } from "./peer-connectivity.js";
 import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
 import { watchPeers, CIRCUIT_RELAY_HOP_PROTOCOL } from "./peer-watch.js";
 import { OWN_RELAY_TAG, addressesOf, hasRoomFor, relayIn, saveOwnRelays, withRelay, withoutOwn, withoutRelay } from "./own-relays.js";
+import { CONTACT_RELAY_TAG, contactRelays, relaysToAdopt, withRelays } from "./card-relays.js";
 import { multiaddr } from "@multiformats/multiaddr";
 import { peerIdFromString } from "@libp2p/peer-id";
 
@@ -251,13 +252,17 @@ export async function startNetwork() {
         onRelay: noteRelaySearch,
         relayBook,
         // as the list is now: a relay entered a moment ago gets its reservation without a reload
-        ownRelays: () => new Set(get(myRelays).map((relay) => relay.id))
+        ownRelays: () => new Set(get(myRelays).map((relay) => relay.id)),
+        // the relays our contacts' cards name: kept connected, no reservation (card-relays.js)
+        contactRelays: () => new Set(_contactRelays.keys())
     })
     _libp2p.services.alephRelays?.addEventListener('peer', (event) => {
         const id = event.detail.id.toString()
         console.log(`relay from Aleph: ${id} (${event.detail.multiaddrs.length} addresses)`)
         tellRelay(id, event.detail.multiaddrs)
         relayBook.keepDialable(id).catch((e) => console.log(`could not renew relay ${id}:`, e?.message))
+        // a relay every app knows is no contact's alone: it may hold our reservation
+        if (_contactRelays.has(id)) void followRelaysOfCards()
     })
 }
 
@@ -444,8 +449,9 @@ const OWN_RELAY_BOOK_TRIES = 6
  * (own-relays.js relayIn), then asked itself before anything is kept. It has to answer at one
  * of its addresses, offer the circuit relay's hop protocol, and hold our address book after we
  * sent it our heads (relay-heads.js relayHolding), which only a relay with deContact's access
- * controller does. Then it is kept on this device, tagged as a relay, and peer-connectivity.js
- * takes a reservation on it; from the next start on it is dialled first.
+ * controller does. Then our card names it (card-relays.js), it is kept on this device, tagged
+ * as a relay, and peer-connectivity.js takes a reservation on it; from the next start on it
+ * is dialled first.
  *
  * @param {string} text what the person pasted
  * @param {{ onStep?: (step: 'dialling' | 'asking') => void }} [options]
@@ -494,35 +500,149 @@ export async function addOwnRelay(text, { onStep = () => {} } = {}) {
         .catch(() => undefined)
     if (!holds) return refuse('noBooks')
 
-    tellRelay(relay.id, relay.addresses)
-    await _libp2p.peerStore.merge(peerId, { multiaddrs: relay.addresses.map((address) => multiaddr(address)), tags: { [OWN_RELAY_TAG]: { value: 50 } } })
-    const relays = withRelay(get(myRelays), relay)
-    saveOwnRelays(relays)
-    myRelays.set(relays)
+    await keepOwnRelays(withRelay(get(myRelays), relay))
     console.log(`relay ${relay.id} entered as our own`)
     return { relay }
 }
 
 /**
- * Gives up a relay of the person's own: off this device's list and no longer tagged, so
- * nothing is sent through it or asked of it. Its connection goes unless it is also one of the
- * configured relays or Le Space's.
+ * The relays of our own, as they are from now on: on our card first, so that our other
+ * devices and our contacts learn them (card-relays.js), then on this device, tagged and told
+ * to the relay book. The card first: wherever the card and the device differ, the card counts
+ * as the newer (followRelaysOfCards), and a look in between must not undo the change. A relay
+ * no longer among them is let go unless it is also a relay every app knows, or a contact's.
+ *
+ * @param {import('./own-relays.js').OwnRelay[]} relays
+ * @param {{ card?: boolean }} [options] card false: the card says so already (it told us)
+ */
+async function keepOwnRelays(relays, { card = true } = {}) {
+    if (card) await nameRelaysOnCard(relays)
+    const before = get(myRelays)
+    saveOwnRelays(relays)
+    myRelays.set(relays)
+    if (!_libp2p) return
+    for (const relay of relays) {
+        tellRelay(relay.id, relay.addresses)
+        await _libp2p.peerStore
+            .merge(peerIdFromString(relay.id), { multiaddrs: relay.addresses.map((address) => multiaddr(address)), tags: { [OWN_RELAY_TAG]: { value: 50 }, [CONTACT_RELAY_TAG]: undefined } })
+            .catch((error) => console.log(`could not note relay ${relay.id}:`, error?.message))
+        _contactRelays.delete(relay.id)
+    }
+    for (const { id } of before) {
+        if (!relays.some((relay) => relay.id === id)) await untagRelay(id, OWN_RELAY_TAG)
+    }
+}
+
+/**
+ * Our relays on our own card (card-relays.js withRelays): written into our book, and passed on
+ * to every book we keep our card in, when the card does not say so already. Without a card of
+ * our own nothing is written; the first one takes them along (saveOwnCard, followRelaysOfCards).
+ *
+ * @param {import('./own-relays.js').OwnRelay[]} relays
+ * @returns {Promise<boolean>} whether the card was written
+ */
+async function nameRelaysOnCard(relays) {
+    const me = _orbitdb?.identity?.id
+    if (!me || typeof _dbMyAddressBook?.put !== 'function') return false
+    // the card as our book holds it (ensureOwnDevice)
+    const own = ownCardOf((await countingRecords()).map((record) => record.value), me)
+    const next = own && withRelays(own, relays)
+    if (!next) return false
+    await _dbMyAddressBook.put(next)
+    await getAddressRecords()
+    void writeMyCardIntoFollowedBooks(next).catch((error) => console.log('could not write our card into the books we follow:', error?.message))
+    console.log(`our card names our relays now: ${relays.map((relay) => relay.id).join(', ') || 'none'}`)
+    return true
+}
+
+/** a relay loses `tag`; with none of the relays' tags left it is let go */
+async function untagRelay(id, tag) {
+    try {
+        const peerId = peerIdFromString(id)
+        await _libp2p.peerStore.merge(peerId, { tags: { [tag]: undefined } })
+        const peer = await _libp2p.peerStore.get(peerId)
+        if (!RELAY_TAGS.some((kept) => peer.tags.has(kept))) await letGoOf(peerId)
+    } catch (error) {
+        console.log(`could not let go of relay ${id}:`, error?.message)
+    }
+}
+
+/** the relays our contacts' cards name that this device dials: peer id → addresses (card-relays.js) */
+const _contactRelays = new Map()
+let followingRelays = false
+let followRelaysAgain = false
+
+/**
+ * What the cards of our book say about relays (card-relays.js), each time the book was read:
+ *
+ * - Our own card. It names other relays than this device keeps: another device of ours entered
+ *   or removed one, and this one takes the card's list. It says nothing about relays while
+ *   this device has some (entered before cards named them, or before we had a card): the card
+ *   is written.
+ * - Our contacts' cards. The relays they name are tagged and kept connected
+ *   (peer-connectivity.js dials them, and again when lost), so that their book is exchanged
+ *   with the relay that keeps it, and their device is reached through the relay it holds a
+ *   reservation on: relayPeerIds() counts them. A relay every app knows anyway, and one of
+ *   our own, is left as it is; one no card names any more is let go.
+ */
+async function followRelaysOfCards() {
+    if (!_libp2p || !_orbitdb?.identity?.id) return
+    if (followingRelays) {
+        followRelaysAgain = true
+        return
+    }
+    followingRelays = true
+    try {
+        do {
+            followRelaysAgain = false
+            const own = ownCard()
+            const named = relaysToAdopt(own, get(myRelays))
+            if (named) {
+                console.log(`our card names other relays than this device: taking ${named.map((relay) => relay.id).join(', ') || 'none'}`)
+                await keepOwnRelays(named, { card: false })
+            } else if (own && withRelays(own, get(myRelays))) {
+                await nameRelaysOnCard(get(myRelays))
+            }
+            await followContactRelays()
+        } while (followRelaysAgain)
+    } catch (error) {
+        console.log('could not follow the relays the cards name:', error?.message)
+    } finally {
+        followingRelays = false
+    }
+}
+
+async function followContactRelays() {
+    const ours = get(myRelays).map((relay) => relay.id)
+    const wanted = new Map()
+    for (const relay of contactRelays(_myAddressBook ?? [], { me: _orbitdb.identity.id, known: ours })) {
+        const peerId = peerIdFromString(relay.id)
+        const peer = await _libp2p.peerStore.get(peerId).catch(() => null)
+        if (PUBLIC_RELAY_TAGS.some((tag) => peer?.tags?.has(tag))) continue
+        wanted.set(relay.id, relay.addresses)
+        if (JSON.stringify(_contactRelays.get(relay.id)) === JSON.stringify(relay.addresses)) continue
+        tellRelay(relay.id, relay.addresses)
+        await _libp2p.peerStore.merge(peerId, { multiaddrs: relay.addresses.map((address) => multiaddr(address)), tags: { [CONTACT_RELAY_TAG]: { value: 50 } } })
+        _contactRelays.set(relay.id, relay.addresses)
+        console.log(`relay ${relay.id} is named by ${relay.contacts.length} of our contacts: dialling it`)
+    }
+    for (const id of [..._contactRelays.keys()]) {
+        if (wanted.has(id)) continue
+        _contactRelays.delete(id)
+        await untagRelay(id, CONTACT_RELAY_TAG)
+        console.log(`relay ${id} is named by none of our contacts any more`)
+    }
+}
+
+/**
+ * Gives up a relay of the person's own: off our card and this device's list and no longer
+ * tagged, so nothing is sent through it or asked of it. Its connection goes unless it is also
+ * one of the configured relays, Le Space's or a contact's.
  *
  * @param {string} id the relay's peer id
  */
 export async function removeOwnRelay(id) {
-    const relays = withoutRelay(get(myRelays), id)
-    saveOwnRelays(relays)
-    myRelays.set(relays)
-    if (!_libp2p) return
-    try {
-        const peerId = peerIdFromString(id)
-        await _libp2p.peerStore.merge(peerId, { tags: { [OWN_RELAY_TAG]: undefined } })
-        const peer = await _libp2p.peerStore.get(peerId)
-        if (!RELAY_TAGS.some((tag) => peer.tags.has(tag))) await letGoOf(peerId)
-    } catch (error) {
-        console.log(`could not let go of relay ${id}:`, error?.message)
-    }
+    await keepOwnRelays(withoutRelay(get(myRelays), id))
 }
 
 /**
@@ -1113,6 +1233,8 @@ async function readAddressRecords() {
         showWaiting()
         showGiven()
         tellOfOffers()
+        // the relays our own card and our contacts' cards name (card-relays.js)
+        void followRelaysOfCards()
         // a merge chosen in the request dialog whose card arrived now
         void settlePendingMerges()
         console.log("records in dbMyAddressBook ",addressRecords)
@@ -2108,7 +2230,10 @@ export async function saveOwnCard(card) {
     // with the time of this change (card/updated.js), and with this device in it, so that
     // contacts reach it (devices.js)
     const changed = stamped(card, ownCard())
-    const withThisDevice = withDevice(changed, _libp2p?.peerId?.toString()) ?? changed
+    const withDeviceNamed = withDevice(changed, _libp2p?.peerId?.toString()) ?? changed
+    // and with our relays as this device has them (card-relays.js): the form's copy of the
+    // card may be older than the list
+    const withThisDevice = withRelays(withDeviceNamed, get(myRelays)) ?? withDeviceNamed
     await _dbMyAddressBook.put(withThisDevice)
     await getAddressRecords()
     // over the network, in the background: the card is saved once our own book has it, and

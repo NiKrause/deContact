@@ -53,7 +53,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 🔄 **Updates follow you.** A changed card is rewritten in every book you were invited into.
 - 🛡️ **Signed invitations.** Only invited contacts may write, and only their own card (see [who may write](docs/how-it-works.md#who-may-write-into-an-address-book)).
 - 🔒 **End-to-end encrypted.** Every card is sealed to the owner of the book it sits in, every request to its recipient. Relays and the followers who keep a backup hold ciphertext only ([how](docs/how-it-works.md#encryption-sealed-to-the-reader)).
-- 🌐 **Direct and relayed.** WebRTC between browsers when possible, a circuit relay otherwise. Relays found through Aleph, or your own.
+- 🌐 **Direct and relayed.** WebRTC between browsers when possible, a circuit relay otherwise. Relays found through Aleph, or your own: enter it once in Settings, your business card names it, and your other devices and your contacts' apps use it too ([how](docs/relays.md#the-relay-on-your-business-card)).
 - 💾 **Offline-friendly.** The relay keeps a replica, so updates reach you after you've been offline.
 - 📱 **Multiple devices.** Every passkey you add opens the same vault and writes as the same DID. A synced passkey restores everything on a new device; one that does not sync joins with a device link or your recovery words.
 - 🧾 **Recovery words.** Optionally 24 words on paper open the vault when no passkey is at hand.

@@ -867,7 +867,7 @@ export default {
 		// a relay of the person's own (#228, OwnRelays.svelte, lib/network/own-relays.js)
 		ownRelay: {
 			title: 'Your own relay',
-			help: "A relay connects your devices with your contacts' devices and keeps your address book while your devices are off. Beside the built-in relays, deContact can use one that you run yourself, or somebody you trust.",
+			help: "A relay connects your devices with your contacts' devices and keeps your address book while your devices are off. Beside the built-in relays, deContact can use one that you run yourself, or somebody you trust. Your business card then names it, so that your other devices and your contacts' apps use it too.",
 			address: "The relay's address",
 			addressHelp: 'Paste what the relay prints. It starts with /dns4/ or /ip4/ and ends with /p2p/ and the relay\'s peer id. Several addresses are fine: deContact takes the ones a browser can dial.',
 			add: 'Check and save',
@@ -875,18 +875,18 @@ export default {
 				dialling: 'Dialling the relay…',
 				asking: 'Asking the relay to keep your address book…'
 			},
-			saved: 'Saved on this device. deContact dials this relay first from now on.',
+			saved: 'Saved. deContact dials this relay first from now on, and your business card names it: your other devices use it too, and your contacts reach you through it.',
 			waiting: 'not connected yet',
 			remove: 'Remove',
 			removeOf: 'Remove relay {id}',
-			full: 'This device keeps {max} relays of your own at most. Remove one to enter another.',
+			full: 'You can keep {max} relays of your own at most. Remove one to enter another.',
 			error: {
 				empty: "Enter the relay's address.",
 				notAddress: 'This is not a relay address. One starts with /dns4/ or /ip4/ and ends with /p2p/ and a peer id.',
 				noPeerId: "The address does not say which relay it is: /p2p/ and the relay's peer id are missing at its end.",
 				notWebSocket: 'A browser cannot dial this address. Take the one with /tls/ws or /wss in it.',
 				insecure: 'This address is not encrypted (/ws). deContact dials a relay only at an encrypted one, with /tls/ws or /wss in it: the relay needs a certificate.',
-				full: 'This device keeps {max} relays of your own at most. Remove one to enter another.',
+				full: 'You can keep {max} relays of your own at most. Remove one to enter another.',
 				notStarted: 'The network has not started yet. Try again in a moment.',
 				unreachable: 'The relay did not answer at this address.',
 				notRelay: 'Something answers at this address, but it does not relay connections.',

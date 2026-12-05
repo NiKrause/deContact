@@ -103,6 +103,15 @@ describe('relaysToReserve', () => {
 		expect(relaysToReserve(state({ pending: new Set(['own']), connected: ['own', 'a', 'b', 'c'], always }))).toEqual(['a', 'b']);
 	});
 
+	it("asks no relay of a contact, and counts none: the two others' places stay", () => {
+		const never = new Set(['theirs']);
+		expect(relaysToReserve(state({ connected: ['theirs', 'a', 'b', 'c'], never }))).toEqual(['a', 'b']);
+		// libp2p took a reservation there by itself: it takes none of the two places
+		expect(relaysToReserve(state({ reserved: new Set(['theirs']), connected: ['theirs', 'a', 'b'], never }))).toEqual(['a', 'b']);
+		expect(relaysToReserve(state({ reserved: new Set(['theirs', 'a', 'b']), connected: ['theirs', 'a', 'b', 'c'], never }))).toEqual([]);
+		expect(relaysToReserve(state({ connected: ['theirs'], never }))).toEqual([]);
+	});
+
 	it("waits out a relay of the person's own that refused, as any other", () => {
 		const always = new Set(['own']);
 		const retryAt = new Map([['own', 5000]]);
