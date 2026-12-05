@@ -65,6 +65,7 @@ export const SPEC_AREAS = {
 	'Pwa.spec.js': ['shell'],
 	'QrScan.spec.js': ['exchange'],
 	'RelayAfterAnHour.spec.js': ['network'],
+	'RelayCircle.spec.js': ['network'],
 	'RelaySearch.spec.js': ['network'],
 	'RemoveOrStopSharing.spec.js': ['exchange', 'card'],
 	'RemovedContactBook.spec.js': ['exchange', 'network'],
@@ -124,6 +125,7 @@ export const SOURCE_AREAS = [
 	['tests/helpers/**', EVERYTHING, 'the helpers of nearly every spec'],
 	['tests/start-e2e-server.mjs', EVERYTHING, 'the relay and the build every spec runs against'],
 	['src/relay.js', EVERYTHING, "the suite's relay"],
+	['src/relay-circle.js', EVERYTHING, "the suite's relay loads it"],
 	[
 		'packages/orbitdb-access-controller-decontact/index.js',
 		EVERYTHING,

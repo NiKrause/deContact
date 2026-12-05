@@ -841,7 +841,7 @@ export default {
 				notStarted: 'Das Netzwerk ist noch nicht gestartet. Versuch es gleich noch einmal.',
 				unreachable: 'Das Relay hat unter dieser Adresse nicht geantwortet.',
 				notRelay: 'Unter dieser Adresse antwortet etwas, aber es vermittelt keine Verbindungen.',
-				noBooks: 'Das Relay antwortet, bewahrt aber keine deContact-Adressbücher auf. Es muss mit dem Access Controller von deContact laufen.'
+				noBooks: 'Das Relay antwortet, bewahrt dein Adressbuch aber nicht auf. Entweder bewahrt es gar keine deContact-Adressbücher auf (es muss mit dem Access Controller von deContact laufen), oder nur die aus dem Kontaktkreis seines Betreibers, und du gehörst nicht dazu.'
 			}
 		},
 		dropFollowers: 'Gefolgte und Follower-DBs löschen',

@@ -890,7 +890,7 @@ export default {
 				notStarted: 'The network has not started yet. Try again in a moment.',
 				unreachable: 'The relay did not answer at this address.',
 				notRelay: 'Something answers at this address, but it does not relay connections.',
-				noBooks: "The relay answers, but it does not keep deContact address books. It has to run with deContact's access controller."
+				noBooks: "The relay answers, but it does not keep your address book. Either it keeps no deContact address books at all (it has to run with deContact's access controller), or only those of its operator's circle of contacts, and you are not in it."
 			}
 		},
 		dropFollowers: 'Drop Followed & Follower DBs',

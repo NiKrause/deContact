@@ -338,7 +338,7 @@ test.describe('a relay without deContact', () => {
 			await enter(page, printed);
 			const status = page.getByTestId('own-relay-status');
 			await expect(status).toContainText('Asking the relay to keep your address book…', { timeout: 30000 });
-			await expect(page.getByTestId('own-relays').getByText('it does not keep deContact address books', { exact: false })).toBeVisible({ timeout: 90000 });
+			await expect(page.getByTestId('own-relays').getByText('it does not keep your address book', { exact: false })).toBeVisible({ timeout: 90000 });
 			await expect(page.getByTestId('own-relay')).toHaveCount(0);
 			expect(await keptRelays(page)).toEqual([]);
 			// what she pasted is still there to look at
