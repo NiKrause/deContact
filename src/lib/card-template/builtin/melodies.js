@@ -27,7 +27,8 @@ export const O_DU_FROEHLICHE = Object.freeze({
  * "Ihr Kinderlein, kommet": the tune is by Johann Abraham Peter Schulz, who wrote it in 1794
  * for another song and died in 1800; the words that made it a carol are by Christoph von
  * Schmid, a priest from Bavaria (died 1854). In C major, 2/4, one line of the carol per line
- * here, each beginning on the upbeat.
+ * here, each beginning on the upbeat. Checked against the score of Wikipedia's article "Ihr
+ * Kinderlein, kommet" (in D major).
  *
  * @type {import('../music-box.js').Melody}
  */
@@ -39,7 +40,7 @@ export const IHR_KINDERLEIN_KOMMET = Object.freeze({
         'G4:.5 G4:1 E4:.5 G4:.5 G4:1 E4:.5 G4:.5 F4:1 D4:.5 F4:.5 E4:1 -:.5',
         'G4:.5 G4:1 E4:.5 G4:.5 G4:1 E4:.5 G4:.5 F4:1 D4:.5 F4:.5 E4:1 -:.5',
         'E4:.5 D4:1 D4:.5 D4:.5 F4:1 F4:.5 F4:.5 E4:1 E4:.5 E4:.5 A4:1 -:.5',
-        'A4:.5 G4:1 G4:.5 G4:.5 C5:1 G4:.5 E4:.5 G4:1 F4:.5 D4:.5 C4:2'
+        'A4:.5 G4:1 G4:.5 G4:.5 C5:1 G4:.5 E4:.5 F4:1 D4:.5 B3:.5 C4:1.5'
     ].join(' ')
 })
 
@@ -47,7 +48,8 @@ export const IHR_KINDERLEIN_KOMMET = Object.freeze({
  * "The First Nowell": an English carol whose composer nobody knows, from Cornwall, in print
  * since 1823 (Davies Gilbert) and 1833 (William Sandys). The tune alone, without the
  * harmonies John Stainer set to it in 1871 (he died in 1901). In C major, 3/4: the line of
- * the verse twice, then the refrain, each beginning on its two upbeat notes.
+ * the verse twice, then the refrain, each beginning on its two upbeat notes. Checked against
+ * the print in "Christmas Carols, New and Old" (Bramley and Stainer, 1879).
  *
  * @type {import('../music-box.js').Melody}
  */
@@ -109,6 +111,29 @@ export const LES_ANGES_DANS_NOS_CAMPAGNES = Object.freeze({
         'C4:1 D4:1 E4:1 F4:1 E4:2 D4:2',
         'G4:2 A4:.5 G4:.5 F4:.5 E4:.5 F4:2 G4:.5 F4:.5 E4:.5 D4:.5 E4:2 F4:.5 E4:.5 D4:.5 C4:.5 D4:1.5 G3:.5 G3:2',
         'C4:1 D4:1 E4:1 F4:1 E4:2 D4:2 C4:4'
+    ].join(' ')
+})
+
+/**
+ * "El cant dels ocells", the song of the birds: a Christmas carol from Catalonia whose
+ * composer nobody knows; a parody of it was in print in 1705, so the tune is older. The tune
+ * alone, not the arrangement for the cello by Pau Casals. In F minor, 4/4, played a fourth
+ * higher: its first part and its second, each line beginning on its upbeat. Checked against
+ * the melody as the Catalan Wikipedia's article "El cant dels ocells" prints it (in E minor).
+ *
+ * @type {import('../music-box.js').Melody}
+ */
+export const EL_CANT_DELS_OCELLS = Object.freeze({
+    v: 1,
+    bpm: 84,
+    transpose: 5,
+    notes: [
+        'C4:1 F4:1.5 G4:.5 Ab4:1 Bb4:1 C5:3',
+        'F5:1 E5:1.5 C5:.5 Db5:1 Eb5:1 C5:3',
+        'Db5:1 Eb5:1 Db5:1 F5:1.5 F5:.5 E5:1.5 Db5:.5 C5:4',
+        'C5:2 A4:1 Bb4:1 C5:1 Db5:1 Bb4:3',
+        'Bb4:1 Eb5:1 Db5:1 C5:1 Bb4:1 C5:3',
+        'Bb4:.5 Ab4:.5 G4:1 Ab4:1 Bb4:1 Ab4:1 C5:4 F4:8'
     ].join(' ')
 })
 

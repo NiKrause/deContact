@@ -267,7 +267,7 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 		['christmas-robin', 'Christmas robin (two sides, melody)', 'Merry Christmas', 'tilt'],
 		['christmas-pipers', 'Christmas pipers (two sides, melody)', 'Buon Natale', 'swell'],
 		['christmas-santons', 'Christmas santons (two sides, melody)', 'Joyeux Noël', 'mill'],
-		['christmas-kings', 'Three Kings (two sides)', '¡Feliz Navidad', 'amble', false],
+		['christmas-kings', 'Three Kings (two sides, melody)', '¡Feliz Navidad', 'amble'],
 		['christmas-koliada', 'Koliada: Russian Christmas (two sides, melody)', 'С Рождеством Христовым!', 'spin']
 	];
 	const anna = await newPerson(browser, { first: 'Anna', last: 'Wolkenfabrik', city: 'Seiffen' }, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
@@ -306,7 +306,7 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 				await expect.poll(() => facing(viewer.getByTestId('my-card-viewer-image'))).toBe(true);
 				await expect.poll(() => viewer.locator('.sides').evaluate((element) => element.getAnimations().length)).toBe(0);
 				await page.screenshot({ path: test.info().outputPath(`${id}-card.png`) });
-				// the Three Kings have no melody yet: no button that would play nothing
+				// a design without a melody would have no button that plays nothing
 				const melody = viewer.getByTestId('my-card-viewer-melody');
 				await expect(melody).toHaveCount(melodious ? 1 : 0);
 				if (melodious) {

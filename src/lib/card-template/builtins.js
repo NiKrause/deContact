@@ -33,6 +33,7 @@ import christmasKoliada from './builtin/christmas-koliada.svg?raw'
 import christmasKoliadaCover from './builtin/christmas-koliada-cover.svg?raw'
 import {
     DANCE_OF_THE_SUGAR_PLUM_FAIRY,
+    EL_CANT_DELS_OCELLS,
     IHR_KINDERLEIN_KOMMET,
     LES_ANGES_DANS_NOS_CAMPAGNES,
     O_DU_FROEHLICHE,
@@ -68,7 +69,7 @@ export const EXTRAS = Object.freeze({
     'christmas-robin': Object.freeze({ cover: Object.freeze([christmasRobinCover]), melody: THE_FIRST_NOWELL }),
     'christmas-pipers': Object.freeze({ cover: Object.freeze([christmasPipersCover]), melody: TU_SCENDI_DALLE_STELLE }),
     'christmas-santons': Object.freeze({ cover: Object.freeze([christmasSantonsCover]), melody: LES_ANGES_DANS_NOS_CAMPAGNES }),
-    'christmas-kings': Object.freeze({ cover: Object.freeze([christmasKingsCover]) }),
+    'christmas-kings': Object.freeze({ cover: Object.freeze([christmasKingsCover]), melody: EL_CANT_DELS_OCELLS }),
     'christmas-koliada': Object.freeze({ cover: Object.freeze([christmasKoliadaCover]), melody: DANCE_OF_THE_SUGAR_PLUM_FAIRY })
 })
 

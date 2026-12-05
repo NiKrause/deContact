@@ -35,7 +35,7 @@ describe('a melody for the music box', () => {
 
     it('the melodies in bars: after its upbeat, none ends in the middle of one', () => {
         // the beats of a bar, and of the upbeat the melody begins on
-        const bars = { 'christmas-pipers': [3, 0.5], 'christmas-santons': [4, 0], 'christmas-koliada': [2, 0] }
+        const bars = { 'christmas-pipers': [3, 0.5], 'christmas-santons': [4, 0], 'christmas-kings': [4, 1], 'christmas-koliada': [2, 0] }
         for (const [id, [beats, upbeat]] of Object.entries(bars)) {
             const { seconds } = scheduleOf({ ...EXTRAS[id].melody, bpm: 60 })
             expect((seconds - upbeat) % beats, id).toBe(0)
@@ -68,8 +68,8 @@ describe('a melody for the music box', () => {
 
     it('"Ihr Kinderlein, kommet" has its four lines of eight bars in 2/4, each from its upbeat to the next', () => {
         const melody = EXTRAS['christmas-nativity'].melody
-        // the last line ends on a long note instead of the next upbeat
-        expect(scheduleOf({ ...melody, bpm: 60 }).seconds).toBe(3 * 8 + 8.5)
+        // the last note and the upbeat the carol begins on make one bar
+        expect(scheduleOf({ ...melody, bpm: 60 }).seconds).toBe(4 * 8)
         const lines = melody.notes.split(/(?<=-:\.5) /)
         expect(lines).toHaveLength(4)
         for (const line of lines.slice(0, 3)) expect(scheduleOf({ ...melody, bpm: 60, notes: line }).seconds).toBe(8)
