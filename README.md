@@ -86,6 +86,13 @@ deContact gives every person a self-owned address book. It lives in the browser 
 
 → Step by step, with a sequence diagram and the architecture: [How it works](docs/how-it-works.md)
 
+## How deContact grows
+There is no central server to outgrow, and deContact does not need one relay that carries everybody. A relay does two things for a person: it connects their devices with their contacts' devices, and it keeps their address book while their devices are off. Anybody can run one, for themselves, a family, a club or a company ([guide](docs/run-a-relay.md)). Such a relay keeps the address books of its owners, of their contacts and of their contacts' contacts, and nobody else's. Its owner enters it once in the app; their business card then names it, and their contacts' apps go there by themselves.
+
+So what such a relay carries follows from the circle of the people who run it, not from how many people use deContact. What a phone carries follows from its own contacts: its own address book and a copy of each of theirs. More people can mean more relays instead of bigger ones.
+
+Not everything is spread out yet. The relays built into the app keep the address book of everybody who reaches them, also of people with a relay of their own. Two people who meet need a relay in common for the first exchange, because an invitation does not name a relay; the built-in ones are that. And no load test has measured how many address books one relay keeps. → [What grows with what, and what is still shared](docs/relays.md#how-decontact-grows-with-its-relays)
+
 ## Quick start
 ```bash
 git clone https://github.com/NiKrause/deContact.git

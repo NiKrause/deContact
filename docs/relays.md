@@ -75,3 +75,23 @@ docker run -p 12345:12345 -e RELAY_OWNER_DIDS=did:key:z6Mk… -v relay-data:/dat
 - **What it keeps for this.** `decontact-circle.json` in `DATASTORE_PATH`: per book, the keys above with the place of their latest entry in the log. OrbitDB shows the relay each entry once, so this file is what the relay goes by after a restart. It names who is whose contact, as the books beside it do.
 - **Turning it on for a relay that holds books already.** The relay cannot read the contacts out of what it stored before, and says so at the start. Delete the `orbitdb` folder in `DATASTORE_PATH` once (not the blocks beside it) and start it again: the apps hand their books over again and the relay checks every entry anew.
 - **What it does not limit.** Connections: the relay still relays for whoever dials it. And the small records that carry no owner: the vault records a new device opens the vault with, and the mailboxes of invitation links. Only address books are told apart.
+
+## How deContact grows with its relays
+
+deContact has no server that holds everybody's data, so there is nothing central that has to grow with the number of people. What there is, are relays, and since [#228](https://github.com/NiKrause/deContact/issues/228) nobody depends on the same few: a person, a family, a club or a company runs one ([Run a relay of your own](run-a-relay.md)), their cards name it, and it keeps the address books of their circle only.
+
+| | grows with | does not grow with |
+| --- | --- | --- |
+| **A phone** | its own contacts: it holds its own address book and a copy of each contact's | how many people use deContact |
+| **A relay with owners** (`RELAY_OWNER_DIDS`) | the circle of its owners: them, their contacts, their contacts' contacts | how many people use deContact |
+| **A relay without owners**, as the built-in ones | everybody whose app reaches it: it keeps every address book it is brought | |
+| **The relays an app stays connected to** | the built-in ones, up to three of its own, up to eight that its contacts' cards name | the number of its contacts |
+
+- **The built-in relays still carry everybody.** An app hands its address book to every relay it is connected to. Somebody with a relay of their own still reaches the built-in ones, so their book lies on both. The built-in relays carry less only where relays with owners stand in their place: in a copy of the app built with other relays (`VITE_SEED_NODES`). An app that keeps its book off the built-in relays once it has a relay of its own is not built.
+- **Reaching a contact needs no relay in common.** Your app reads your contact's relay from their card and goes there for them ([above](#the-relay-on-your-business-card)). The end-to-end tests run this with two separate relays: Bob reaches the one relay Alice's card names and no other, and changed cards still arrive in both directions (`tests/OwnRelay.spec.js`). A third relay, run for Alice, takes her contacts and theirs and refuses everybody else (`tests/RelayCircle.spec.js`).
+- **The first exchange still needs a relay in common.** An invitation link or a QR code does not name a relay yet. Two people who have never exchanged cards need a relay both their apps use, which the built-in ones are.
+- **Finding the built-in relays** goes through Aleph's list ([above](#finding-the-relays)). An app with a relay of its own does not wait for it: that relay is dialled first, from the device's own settings.
+- **What every relay keeps for anybody.** Vault records and the mailboxes of invitation links carry no owner, so a relay with owners keeps them for whoever brings them, and it relays connections for whoever asks, within orbitdb-relay's limits.
+- **Two steps can be many people.** Each step of `RELAY_CIRCLE_DEPTH` multiplies the circle: a hundred contacts with a hundred contacts each are ten thousand address books. `1` keeps a relay to its owners' contacts.
+- **Eight relays of contacts.** An app follows the relays of at most eight contacts' cards, the ones most contacts name first. The books of the other contacts reach it over the relays the two have in common.
+- **Not measured.** No load test has been run: how many address books a relay of a given size keeps, and how many apps it serves at once, is not known. Relays do not know each other and pass nothing on between them.
