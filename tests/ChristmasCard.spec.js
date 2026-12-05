@@ -189,6 +189,12 @@ test('the nativity scene: its own cover and melody, a long name fits, a phone on
 	const maxi = await newPerson(browser, person, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
 	try {
 		const { page } = maxi;
+		// A phone whose browser cannot lock the screen to the card's format (an iPhone): the view
+		// is turned in CSS instead. Where the lock works (CardViewer.svelte lockToFormat), the
+		// screen stays upright in full screen and there is nothing to turn.
+		await page.evaluate(() => {
+			ScreenOrientation.prototype.lock = () => Promise.reject(new DOMException('no lock here', 'NotSupportedError'));
+		});
 		const viewer = page.getByTestId('my-card-viewer');
 		const stage = viewer.locator('.stage');
 		const cover = viewer.getByTestId('my-card-viewer-cover');
@@ -244,6 +250,8 @@ test('the nativity scene: its own cover and melody, a long name fits, a phone on
 		});
 
 		await test.step('the phone on its side: the view is turned, the card as large as the screen lets it', async () => {
+			// the full screen asked for with the lock is left again once the lock failed
+			await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
 			await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
 			await expect(stage).toHaveAttribute('data-shown', 'portrait');
 			await expect(stage).toHaveAttribute('data-turned', 'true');
