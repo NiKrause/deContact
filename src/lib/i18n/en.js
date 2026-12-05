@@ -446,6 +446,10 @@ export default {
 			own: 'Your own design',
 			// a design of one's own (card-template/import.js)
 			import: 'Import your own design (SVG)',
+			// where designs are, and how one is built: links to the app's repository on GitHub
+			where: 'No design yet? On GitHub:',
+			whereDesigns: 'designs to import',
+			whereGuide: 'how to make your own',
 			addPortrait: 'Add a portrait version',
 			addLandscape: 'Add a landscape version',
 			removeOwn: 'Remove your own design',

@@ -302,6 +302,16 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 				.getByLabel('Job title (optional)')
 				.fill('Managing director');
 			await formTab(page, 'design');
+			// where designs to import are, and how one is built: the app's repository
+			await page.getByTestId('card-design-more').locator('summary').click();
+			const designs = page.getByTestId('card-design-designs-link');
+			await expect(designs).toHaveText('designs to import');
+			await expect(designs).toHaveAttribute('href', 'https://github.com/NiKrause/deContact/tree/main/docs/templates#readme');
+			const guide = page.getByTestId('card-design-guide-link');
+			await expect(guide).toHaveText('how to make your own');
+			await expect(guide).toHaveAttribute('href', 'https://github.com/NiKrause/deContact/blob/main/docs/templates/CONTRIBUTING.md');
+			for (const link of [designs, guide]) await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+			await page.screenshot({ path: test.info().outputPath('design-links.png') });
 			await page
 				.getByTestId('card-design-import-file')
 				.setInputFiles({

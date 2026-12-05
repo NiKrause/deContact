@@ -89,6 +89,10 @@ sans-serif"`. The reader's device may not have your font.
   address, `@import` and `url()` to anything but a data URL: the app takes them all out on
   import, and the design looks different from what you drew. The check script lists what was
   taken out.
+- **No sound, no video.** An SVG shown as an image plays neither, and an MP3 or MP4 cannot
+  be linked: a web address is taken out like every other. Media by IPFS address, fetched over
+  the IPFS network and played by the app, is a plan, not built:
+  [what a design may bring from outside](../business-card-templates.md#sound-video-and-links-what-a-design-may-bring-from-outside).
 - **Motion only by CSS, and only as an extra.** `@keyframes` in a `<style>` stay and run.
   Draw every part where it belongs without motion (the animation overrides `transform` and
   `opacity`): small pictures, the shared PNG and readers who asked for less motion get the
