@@ -406,10 +406,19 @@ export default {
 				bold: 'Kräftig',
 				minimal: 'Schlicht',
 				// zwei Seiten und eine Melodie (card-template/builtins.js EXTRAS)
-				'christmas-pyramid': 'Weihnachtspyramide (zwei Seiten, Melodie)'
+				'christmas-pyramid': 'Weihnachtspyramide (zwei Seiten, Melodie)',
+				'christmas-nativity': 'Weihnachtskrippe (zwei Seiten, Melodie)',
+				'christmas-robin': 'Rotkehlchen zur Weihnacht (zwei Seiten, Melodie)',
+				'christmas-pipers': 'Zampognari: Hirten mit Dudelsack (zwei Seiten, Melodie)',
+				'christmas-santons': 'Santons aus der Provence (zwei Seiten, Melodie)',
+				'christmas-kings': 'Heilige Drei Könige (zwei Seiten, Melodie)',
+				'christmas-koliada': 'Koljada: russische Weihnacht (zwei Seiten, Melodie)'
 			},
 			own: 'Dein eigenes Design',
 			import: 'Eigenes Design importieren (SVG)',
+			where: 'Noch kein Design? Auf GitHub:',
+			whereDesigns: 'Designs zum Importieren',
+			whereGuide: 'so baust du ein eigenes',
 			addPortrait: 'Hochformat-Version hinzufügen',
 			addLandscape: 'Querformat-Version hinzufügen',
 			removeOwn: 'Eigenes Design entfernen',

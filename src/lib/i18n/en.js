@@ -435,11 +435,21 @@ export default {
 				bold: 'Bold',
 				minimal: 'Minimal',
 				// two sides and a melody (card-template/builtins.js EXTRAS)
-				'christmas-pyramid': 'Christmas pyramid (two sides, melody)'
+				'christmas-pyramid': 'Christmas pyramid (two sides, melody)',
+				'christmas-nativity': 'Christmas nativity scene (two sides, melody)',
+				'christmas-robin': 'Christmas robin (two sides, melody)',
+				'christmas-pipers': 'Christmas pipers (two sides, melody)',
+				'christmas-santons': 'Christmas santons (two sides, melody)',
+				'christmas-kings': 'Three Kings (two sides, melody)',
+				'christmas-koliada': 'Koliada: Russian Christmas (two sides, melody)'
 			},
 			own: 'Your own design',
 			// a design of one's own (card-template/import.js)
 			import: 'Import your own design (SVG)',
+			// where designs are, and how one is built: links to the app's repository on GitHub
+			where: 'No design yet? On GitHub:',
+			whereDesigns: 'designs to import',
+			whereGuide: 'how to make your own',
 			addPortrait: 'Add a portrait version',
 			addLandscape: 'Add a landscape version',
 			removeOwn: 'Remove your own design',
