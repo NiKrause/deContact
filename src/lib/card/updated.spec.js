@@ -22,6 +22,13 @@ describe('when our card was changed', () => {
         expect(stamped({ ...card, devices: [{ peer: 'p1' }, { peer: 'p2' }] }, before, NOW).updatedAt).toBe(NOW - 1000)
     })
 
+    it('is not moved by the relays the app names on the card', () => {
+        const before = { ...card, updatedAt: NOW - 1000 }
+        const relays = [{ id: 'r1', addresses: ['/dns4/relay.example.org/tcp/443/tls/ws/p2p/r1'] }]
+        expect(stamped({ ...card, relays }, before, NOW).updatedAt).toBe(NOW - 1000)
+        expect(stamped({ ...card }, { ...before, relays }, NOW).updatedAt).toBe(NOW - 1000)
+    })
+
     it('takes no time typed into the card', () => {
         expect(stamped({ ...card, updatedAt: 1 }, { ...card, updatedAt: NOW - 1000 }, NOW).updatedAt).toBe(NOW - 1000)
     })

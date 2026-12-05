@@ -36,12 +36,21 @@ docker run -p 12345:12345 -e RELAY_PRIV_KEY=<hex protobuf private key> -v relay-
 
 ## A relay of your own in the app
 
-**Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), step 1 of 5).
+**Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), steps 1 and 2 of 5).
 
 - **What to paste.** Whatever the relay prints: one address, several lines, or the JSON of its `/multiaddrs` page. The app takes the addresses a browser can dial, which are the WebSocket ones that end in `/p2p/<peer id>`, and leaves out TCP and QUIC. From the published app (an https page) only an encrypted address counts, with `/tls/ws` or `/wss` in it: the relay needs a certificate, which orbitdb-relay's AutoTLS gets by itself on a server with a public address.
 - **What the app asks before it saves.** The relay has to answer at the address, offer the circuit relay's hop protocol, and hold your address book after the app sent it the book's heads. Only a relay that knows deContact's access controller does the last: `src/relay.js`, or orbitdb-relay 0.11 and later started with `RELAY_ACCESS_CONTROLLERS=@le-space/orbitdb-access-controller-decontact`. The check takes up to half a minute and says what failed.
-- **What is kept.** The relay's peer id and up to four addresses, in this device's `localStorage` under `decontact.relays`; up to three relays. Nothing is written into the address book, so each device is told by itself until the relay is named on the business card (step 2).
+- **What is kept.** The relay's peer id and up to four addresses, in this device's `localStorage` under `decontact.relays`, and on your business card ([below](#the-relay-on-your-business-card)); up to three relays.
 - **What it changes.** The relay is dialled at every start, a second before the built-in ones, and the app keeps a reservation on it beside the two it keeps on the others. A relay that is lost is dialled again whatever the others give. Your address book goes to it like to any relay you are connected to.
-- **Removing it.** *Remove* takes it off the device and closes the connection; what the relay holds of your book stays there.
+- **Removing it.** *Remove* takes it off the device and off your business card, and closes the connection; what the relay holds of your book stays there.
 
-A contact's app does not dial your relay yet: it reaches you through a relay both of you are connected to, as before. That is step 2.
+### The relay on your business card
+
+Your own card carries the relays you entered, as `relays: [{ id, addresses }]`. The card goes to every contact, whatever the circle, and to your other devices, so nobody has to be told the address.
+
+- **Your other devices.** A device that reads the card keeps the relays as its own: it dials them at every start and holds a reservation on them. The card decides. A relay removed on one device leaves the card, and the other devices give it up when the card reaches them. A device that has relays while the card names none yet (entered before this step) writes them onto the card.
+- **Your contacts.** A contact's app dials the relays your card names and stays connected to them. It hands them what it writes for you, fetches your changes from them, and reaches your devices through them, also when the two of you share no other relay. Nothing is kept in its settings: the relays are read from the cards at every start. The app does not ask them for a reservation of its own; when one of its two general places is free, libp2p may take it on such a relay, as on any relay it is connected to.
+- **How many.** A card names up to three relays. An app follows up to eight relays of its contacts, the ones most of them name first. A relay that is already one of the built-in ones, or the person's own, is not counted.
+- **What it does not change.** The relays are not part of what the card says about you: naming or removing one moves neither "last changed" nor "arrived here" at your contacts.
+- **What a card can make an app do.** A contact's card makes your app open a WebSocket connection to a host that contact chose. The host learns your IP address and your peer id, as any relay does. It cannot read or change an address book: books are encrypted and signed. Only the cards in your address book are read, those of people you exchanged cards with, and only WebSocket addresses with a peer id count, encrypted ones from the published app.
+- **Not yet.** An invitation link or QR code does not name a relay: for the first exchange both apps still need one relay in common. Who may use a relay is not checked yet either (step 3).
