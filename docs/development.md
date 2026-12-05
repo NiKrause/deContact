@@ -185,5 +185,6 @@ src/
 └── relay-circle.js              whose address books a relay keeps (RELAY_OWNER_DIDS)
 packages/
 └── orbitdb-access-controller-decontact/   the access controller, published to npm
+relay/                           Docker Compose file and settings for a relay on a server (docs/run-a-relay.md)
 tests/                           Playwright E2E tests, their server and helpers (generated test images with EXIF)
 ```

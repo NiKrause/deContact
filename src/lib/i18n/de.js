@@ -819,6 +819,7 @@ export default {
 		ownRelay: {
 			title: 'Eigenes Relay',
 			help: 'Ein Relay verbindet deine Geräte mit denen deiner Kontakte und bewahrt dein Adressbuch auf, während deine Geräte aus sind. Neben den eingebauten Relays kann deContact eines nutzen, das du selbst betreibst oder jemand, dem du vertraust. Deine Visitenkarte nennt es dann, damit deine anderen Geräte und die Apps deiner Kontakte es auch nutzen.',
+			guide: 'So betreibst du ein eigenes Relay (Anleitung auf Englisch)',
 			address: 'Adresse des Relays',
 			addressHelp: 'Füge ein, was das Relay ausgibt. Die Adresse beginnt mit /dns4/ oder /ip4/ und endet mit /p2p/ und der Peer-ID des Relays. Mehrere Adressen sind in Ordnung: deContact nimmt die, die ein Browser anwählen kann.',
 			add: 'Prüfen und speichern',

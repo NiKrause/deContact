@@ -53,7 +53,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 🔄 **Updates follow you.** A changed card is rewritten in every book you were invited into.
 - 🛡️ **Signed invitations.** Only invited contacts may write, and only their own card (see [who may write](docs/how-it-works.md#who-may-write-into-an-address-book)).
 - 🔒 **End-to-end encrypted.** Every card is sealed to the owner of the book it sits in, every request to its recipient. Relays and the followers who keep a backup hold ciphertext only ([how](docs/how-it-works.md#encryption-sealed-to-the-reader)).
-- 🌐 **Direct and relayed.** WebRTC between browsers when possible, a circuit relay otherwise. Relays found through Aleph, or your own: enter it once in Settings, your business card names it, and your other devices and your contacts' apps use it too ([how](docs/relays.md#the-relay-on-your-business-card)).
+- 🌐 **Direct and relayed.** WebRTC between browsers when possible, a circuit relay otherwise. Relays found through Aleph, or your own ([run one](docs/run-a-relay.md)): enter it once in Settings, your business card names it, and your other devices and your contacts' apps use it too ([how](docs/relays.md#the-relay-on-your-business-card)).
 - 💾 **Offline-friendly.** The relay keeps a replica, so updates reach you after you've been offline.
 - 📱 **Multiple devices.** Every passkey you add opens the same vault and writes as the same DID. A synced passkey restores everything on a new device; one that does not sync joins with a device link or your recovery words.
 - 🧾 **Recovery words.** Optionally 24 words on paper open the vault when no passkey is at hand.
@@ -104,7 +104,8 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 | Page | Contents |
 |---|---|
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
-| [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, running your own (also with Docker) |
+| [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
+| [Run a relay of your own](docs/run-a-relay.md) | from a rented server with Docker to a relay your app uses, step by step |
 | [Configuration](docs/configuration.md) | environment variables of the app and the relay, the WebRTC switch |
 | [Development](docs/development.md) | local setup with your own relay, build, tests, project structure |
 | [Access controller package](packages/orbitdb-access-controller-decontact) | `@le-space/orbitdb-access-controller-decontact` on npm |

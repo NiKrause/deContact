@@ -868,6 +868,7 @@ export default {
 		ownRelay: {
 			title: 'Your own relay',
 			help: "A relay connects your devices with your contacts' devices and keeps your address book while your devices are off. Beside the built-in relays, deContact can use one that you run yourself, or somebody you trust. Your business card then names it, so that your other devices and your contacts' apps use it too.",
+			guide: 'How to run a relay of your own',
 			address: "The relay's address",
 			addressHelp: 'Paste what the relay prints. It starts with /dns4/ or /ip4/ and ends with /p2p/ and the relay\'s peer id. Several addresses are fine: deContact takes the ones a browser can dial.',
 			add: 'Check and save',
