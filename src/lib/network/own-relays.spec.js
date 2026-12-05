@@ -20,6 +20,8 @@ const c = '12D3KooWGMYMmN1RGUYjWaSV6P3XtnBjwnosnJGNMnttfVCRnd6g';
 const d = '12D3KooWRBhwfeP2Y4TCx1SM6s9rUoHhR5STiGwxBhgFRcw3UERE';
 const secure = (id, host = 'relay.example.org') => `/dns4/${host}/tcp/443/tls/ws/p2p/${id}`;
 const plain = (id) => `/ip4/192.0.2.7/tcp/9092/ws/p2p/${id}`;
+/** as a relay with a certificate of its own prints it (AutoTLS: a name under libp2p.direct, by SNI) */
+const withCertificate = (id) => `/ip4/203.0.113.50/tcp/12345/tls/sni/203-0-113-50.k51qzi5uqu5dh5lkbjeyns4wgmrtf495z131oudamo1z1vkiuej2kid2ncgoph.libp2p.direct/ws/p2p/${id}`;
 
 const storageOf = (value) => {
 	const kept = new Map(value === undefined ? [] : [[OWN_RELAYS_KEY, value]]);
@@ -34,6 +36,12 @@ describe('relayAddress', () => {
 	it('takes a secure WebSocket address that names the relay', () => {
 		expect(relayAddress(secure(a), 'https:')).toEqual({ id: a, address: secure(a) });
 		expect(relayAddress(`  /dns4/relay.example.org/tcp/443/wss/p2p/${a}\n`, 'https:')).toEqual({ id: a, address: `/dns4/relay.example.org/tcp/443/wss/p2p/${a}` });
+	});
+
+	it('takes the address of a relay with a certificate of its own, also out of all the relay prints', () => {
+		expect(relayAddress(withCertificate(a), 'https:')).toEqual({ id: a, address: withCertificate(a) });
+		const printed = JSON.stringify({ all: [`/ip4/203.0.113.50/tcp/9091/p2p/${a}`, `/ip4/203.0.113.50/tcp/12345/ws/p2p/${a}`, withCertificate(a)] });
+		expect(relayIn(printed, 'https:')).toEqual({ relay: { id: a, addresses: [withCertificate(a)] } });
 	});
 
 	it('says what an address lacks', () => {

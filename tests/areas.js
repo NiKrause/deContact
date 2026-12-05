@@ -164,6 +164,8 @@ export const SOURCE_AREAS = [
 	['packages/*/LICENSE', NOTHING],
 	['packages/*/*.md', NOTHING],
 	['Dockerfile', NOTHING],
+	// the Compose file and settings for a relay on a server (docs/run-a-relay.md): no code
+	['relay/**', NOTHING],
 	['.env.example', NOTHING],
 	['.gitignore', NOTHING],
 	// formatting and lint are no step of the workflow

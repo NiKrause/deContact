@@ -37,7 +37,14 @@ import { DEPTH_ENV, OWNERS_ENV, circleAccessController, circleSettings, createCi
 // data, because the relay is shown each entry only once (relay-circle.js).
 const storageDir = process.env.DATASTORE_PATH || process.env.RELAY_DATASTORE_PATH || './orbitdb/relay'
 const circlePath = join(storageDir, 'decontact-circle.json')
-const settings = circleSettings(process.env)
+let settings
+try {
+	settings = circleSettings(process.env)
+} catch (error) {
+	// a relay that was meant to keep a circle must not run as an open one because of a typing mistake
+	console.error(`relay: not starting. ${error?.message}`)
+	process.exit(1)
+}
 let keepCircle = () => {}
 if (settings) {
 	let books = {}

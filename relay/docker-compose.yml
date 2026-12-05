@@ -1,0 +1,40 @@
+# A deContact relay on a server of your own: docs/run-a-relay.md
+#
+#   cp .env.example .env     # then set the two values in it
+#   docker compose up -d --build
+#
+# The image is built from this repository (../Dockerfile: src/relay.js).
+services:
+  relay:
+    build:
+      context: ..
+    restart: unless-stopped
+    environment:
+      # the server's public address: what the relay tells others to dial, and what its
+      # certificate is made out for
+      PUBLIC_IPV4: ${PUBLIC_IP:?set PUBLIC_IP in relay/.env to the public IPv4 address of this server}
+      VITE_APPEND_ANNOUNCE: /ip4/${PUBLIC_IP}/tcp/9091,/ip4/${PUBLIC_IP}/tcp/${RELAY_WS_PORT:-12345}/ws
+      RELAY_TCP_PORT: "9091"
+      RELAY_WS_PORT: ${RELAY_WS_PORT:-12345}
+      # the relay's own page with its addresses; inside the container it has to listen on every
+      # interface to be reached through the port published below, which is this server's alone
+      METRICS_PORT: "9090"
+      METRICS_HOST: 0.0.0.0
+      DATASTORE_PATH: /data/relay
+      # whom the relay keeps address books for (docs/relays.md)
+      RELAY_OWNER_DIDS: ${RELAY_OWNER_DIDS:?set RELAY_OWNER_DIDS in relay/.env to your DID}
+      RELAY_CIRCLE_DEPTH: ${RELAY_CIRCLE_DEPTH:-2}
+      # browsers reach the relay over its WebSocket port; these two would need UDP ports more
+      RELAY_DISABLE_WEBRTC: "1"
+      RELAY_DISABLE_QUIC: "1"
+    ports:
+      - "9091:9091/tcp"
+      - "${RELAY_WS_PORT:-12345}:${RELAY_WS_PORT:-12345}/tcp"
+      # the relay's own page with its addresses: for you on the server, not for the internet
+      - "127.0.0.1:9090:9090/tcp"
+    volumes:
+      # the relay's key (its address depends on it), its certificate and the address books
+      - relay-data:/data
+
+volumes:
+  relay-data:
