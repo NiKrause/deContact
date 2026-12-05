@@ -408,8 +408,11 @@ Italy, England, the Orthodox Christmas). All six are built (the table above). Ne
 cover nor the greeting follows the language of the app or the card yet: each design greets
 in the language of its region, and the Orthodox one in Russian (decided with Nico on
 2026-12-05; other languages, Ukrainian, Serbian, Greek, Georgian, are for whoever wants
-them). The melodies of the pipers, the santons, the Three Kings and the koliada were set
-from memory: checking them against a score is **open**. Every design is in
+them). The melodies of the pipers and the santons were checked against the scores in Wikipedia,
+the koliada's against a piano arrangement in print (not the orchestral score). For the
+Three Kings, neither a score of "Campana sobre campana" nor a date of its first print was
+found: its notes and its rights are **open**, and it is to be replaced or confirmed before a
+release. Every design is in
 the app's bundle, about 35 KB of SVG each before compression; loading them only when a card
 names one is **open** too.
 

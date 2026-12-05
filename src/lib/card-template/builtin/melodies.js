@@ -2,8 +2,8 @@
  * The melodies of the app's own templates (music-box.js), each a tune that is free to use:
  * its composer died more than seventy years ago, or nobody knows one.
  *
- * The four at the end (from "Tu scendi dalle stelle" on) were set from memory in a place
- * without a score at hand: to be checked against one, by ear at least, before a release.
+ * "Campana sobre campana" was set from memory, and no score nor a date of its first print
+ * could be found: both its notes and its rights are to be checked before a release.
  */
 
 /**
@@ -69,9 +69,10 @@ export const THE_FIRST_NOWELL = Object.freeze({
 })
 
 /**
- * "Tu scendi dalle stelle": words and tune by Alfonso Maria de' Liguori, written in 1754; he
- * died in 1787. In C major, 6/8, the first half of the stanza, its second line twice as it
- * is sung, each line beginning on the upbeat.
+ * "Tu scendi dalle stelle": words and tune by Alfonso Maria de' Liguori, of the 18th century;
+ * he died in 1787. In C major, 6/8, the whole stanza without its repeats, beginning on the
+ * upbeat. Checked against the score of the article "Tu scendi dalle stelle" of Wikipedia
+ * (which is in E flat major).
  *
  * @type {import('../music-box.js').Melody}
  */
@@ -80,19 +81,23 @@ export const TU_SCENDI_DALLE_STELLE = Object.freeze({
     bpm: 76,
     transpose: 12,
     notes: [
-        'G4:.5 G4:1 A4:.5 G4:1 F4:.5 F4:1.5 E4:1',
-        'D4:.5 E4:1 F4:.5 G4:1 F4:.5 E4:1.5 D4:1',
-        'E4:.5 D4:1 E4:.5 F4:1 E4:.5 D4:1.5 D4:1',
-        'G4:.5 A4:1 G4:.5 F4:1 E4:.5 D4:1.5 C4:1',
-        'E4:.5 D4:1 E4:.5 F4:1 E4:.5 D4:1.5 D4:1',
-        'G4:.5 A4:1 G4:.5 F4:1 E4:.5 D4:1.5 C4:4'
+        'G4:.5 G4:1 A4:.5 G4:1 F4:.5 F4:.5 E4:2',
+        'D4:.5 E4:.5 F4:.5 G4:.5 G4:.5 F4:.5 E4:.5 D4:2.5',
+        'E4:.5 D4:1 E4:.5 F4:1 E4:.5 D4:1.5 A4:1.5',
+        'G4:.5 A4:.5 G4:.5 F4:.5 E4:.5 D4:.5 C4:1.5',
+        'E4:.5 F4:.5 G4:.5 F4:1 F4:.5 D4:.5 E4:.5 F4:.5 E4:1 E4:.5',
+        'E4:.5 F4:.5 G4:.5 F4:1 F4:.5 D4:.5 E4:.5 F4:.5 E4:2.5',
+        'D4:.5 E4:.5 F4:.5 G4:.5 G4:.5 F4:.5 E4:.5 D4:2.5',
+        'E4:.5 D4:1 E4:.5 F4:1 E4:.5 D4:1.5 A4:1.5',
+        'G4:.5 A4:.5 G4:.5 F4:.5 E4:.5 D4:.5 C4:3'
     ].join(' ')
 })
 
 /**
  * "Les anges dans nos campagnes": a French carol from the Languedoc whose composer nobody
  * knows, of the 18th century, in print since 1842. In C major, 4/4: the two lines of the
- * verse, then the "Gloria in excelsis Deo" twice.
+ * verse, then the "Gloria in excelsis Deo" twice. Checked against the melody of the score
+ * in Wikipedia's article "Angels We Have Heard on High" (in F major).
  *
  * @type {import('../music-box.js').Melody}
  */
@@ -131,21 +136,26 @@ export const CAMPANA_SOBRE_CAMPANA = Object.freeze({
     ].join(' ')
 })
 
+/** the eight bars of the theme of the Dance of the Sugar Plum Fairy */
+const SUGAR_PLUM_THEME = [
+    '-:.5 G4:.25 E4:.25 G4:.5 F#4:.5 D#4:.5 E4:.5 D4:.25 D4:.25 D4:.5',
+    'C#4:.25 C#4:.25 C#4:.5 C4:.25 C4:.25 C4:.5 B3:.25 E4:.25 C4:.25 E4:.25 B3:.5 -:.5',
+    '-:.5 G3:.25 E3:.25 G3:.5 F#3:.5 C4:.5 B3:.5 G4:.25 G4:.25 G4:.5',
+    'F#4:.25 F#4:.25 F#4:.5 E4:.25 E4:.25 E4:.5 D#4:.25 F#4:.25 E4:.25 F#4:.25 D#4:.5 -:.5'
+].join(' ')
+
 /**
  * The "Dance of the Sugar Plum Fairy" from "The Nutcracker", the ballet of a Christmas Eve:
- * by Pyotr Ilyich Tchaikovsky, first played in 1892; he died in 1893. Its opening phrase,
- * which the celesta plays, twice; in E minor, 2/4.
+ * by Pyotr Ilyich Tchaikovsky, first played in 1892; he died in 1893. The eight bars of its
+ * theme, which the celesta plays, twice; in E minor, 2/4. Checked against the upper voice of
+ * a piano arrangement in print (E. Langer, G. Schirmer 1918, on Wikimedia Commons), not
+ * against the orchestral score.
  *
  * @type {import('../music-box.js').Melody}
  */
 export const DANCE_OF_THE_SUGAR_PLUM_FAIRY = Object.freeze({
     v: 1,
-    bpm: 76,
+    bpm: 72,
     transpose: 12,
-    notes: [
-        'G4:.5 E4:.5 G4:.5 F#4:.5 D#4:1 E4:1',
-        'D4:.25 D4:.25 D4:.5 C#4:.25 C#4:.25 C#4:.5 C4:.25 C4:.25 C4:.5 B3:.5 E4:.5 C4:.5 E4:.5 B3:1 -:1',
-        'G4:.5 E4:.5 G4:.5 F#4:.5 D#4:1 E4:1',
-        'D4:.25 D4:.25 D4:.5 C#4:.25 C#4:.25 C#4:.5 C4:.25 C4:.25 C4:.5 B3:.5 E4:.5 C4:.5 E4:.5 B3:2'
-    ].join(' ')
+    notes: `${SUGAR_PLUM_THEME} ${SUGAR_PLUM_THEME}`
 })
