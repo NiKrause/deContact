@@ -9,18 +9,88 @@
  *   RELAY_WS_PORT    WebSocket port the browsers dial (default 9092)
  *   DATASTORE_PATH   where blocks, keys and the OrbitDB replicas live
  *
+ * and deContact's own (relay-circle.js, docs/relays.md):
+ *   RELAY_OWNER_DIDS    the DIDs of the people the relay is run for, separated by commas.
+ *                       Set, the relay keeps the address books of these people, of their
+ *                       contacts and of their contacts' contacts, and no others. Not set, it
+ *                       keeps every address book.
+ *   RELAY_CIRCLE_DEPTH  how many steps from an owner a book may be: 0 the owners alone, 1
+ *                       their contacts too, 2 (when not set) their contacts' contacts too, 3
+ *
  * Run: node src/relay.js [--test]
  */
 import 'dotenv/config'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { useAccessController } from '@orbitdb/core'
 import { startRelay } from 'orbitdb-relay'
 import AddressBookAccessController from '@le-space/orbitdb-access-controller-decontact'
+import { DEPTH_ENV, OWNERS_ENV, circleAccessController, circleSettings, createCircle } from './relay-circle.js'
 
 // The relay opens an address book from its manifest and checks every entry with the
 // database's access controller, so it has to know deContact's: the owner writes
 // anything, an invited contact only their own card. (An orbitdb-relay that supports
 // RELAY_ACCESS_CONTROLLERS can load the same module from there instead.)
-useAccessController(AddressBookAccessController)
+//
+// With RELAY_OWNER_DIDS the controller is wrapped: a book outside the owners' circle is not
+// opened, and what the books say about who is whose contact is kept in a file beside the
+// data, because the relay is shown each entry only once (relay-circle.js).
+const storageDir = process.env.DATASTORE_PATH || process.env.RELAY_DATASTORE_PATH || './orbitdb/relay'
+const circlePath = join(storageDir, 'decontact-circle.json')
+const settings = circleSettings(process.env)
+let keepCircle = () => {}
+if (settings) {
+	let books = {}
+	if (existsSync(circlePath)) {
+		try {
+			books = JSON.parse(readFileSync(circlePath, 'utf8')).books ?? {}
+		} catch (error) {
+			console.warn(`relay: could not read ${circlePath}, starting with the owners alone: ${error?.message}`)
+		}
+	} else if (existsSync(join(storageDir, 'orbitdb')) && readdirSync(join(storageDir, 'orbitdb')).length > 0) {
+		// entries stored before are not shown to the access controller again
+		console.warn(
+			`relay: ${OWNERS_ENV} is set for the first time on a relay that holds address books already. ` +
+				`It cannot tell the owners' contacts from what it stored: delete ${join(storageDir, 'orbitdb')} once (not the blocks beside it) and start again; the apps hand their books over again.`
+		)
+	}
+	const circle = createCircle({ ...settings, books })
+	const people = () => circle.sizes().join(' + ')
+	let timer
+	keepCircle = () => {
+		clearTimeout(timer)
+		timer = undefined
+		try {
+			mkdirSync(storageDir, { recursive: true })
+			writeFileSync(`${circlePath}.tmp`, JSON.stringify(circle))
+			renameSync(`${circlePath}.tmp`, circlePath)
+		} catch (error) {
+			console.warn(`relay: could not write ${circlePath}: ${error?.message}`)
+		}
+	}
+	let counted = people()
+	const changed = () => {
+		timer ??= setTimeout(() => {
+			keepCircle()
+			if (counted !== people()) console.log(`relay: the circle is ${(counted = people())} people now (owners + their contacts + …)`)
+		}, 500)
+	}
+	// said once per book: the relay asks again whenever the book's topic shows up
+	const told = new Set()
+	const refused = (owner) => {
+		if (told.has(owner)) return
+		// a relay anybody can dial meets many books: the list must not grow for good
+		if (told.size >= 1000) told.clear()
+		told.add(owner)
+		console.log(`relay: not keeping the address book of ${owner}: outside the circle`)
+	}
+	useAccessController(circleAccessController(AddressBookAccessController, circle, { changed, refused }))
+	console.log(
+		`relay: keeps the address books of ${settings.owners.length} owner(s) and of whoever is up to ${settings.depth} step(s) from them (${OWNERS_ENV}, ${DEPTH_ENV}); ${counted} people so far`
+	)
+} else {
+	useAccessController(AddressBookAccessController)
+}
 
 // pubsub peer discovery: the app announces itself on orbitdb-relay's default topic
 // (todo._peer-discovery._p2p._pubsub), like on Le Space's relays; PUBSUB_TOPICS overrides it
@@ -37,6 +107,7 @@ let stopping = false
 const stop = async () => {
 	if (stopping) process.exit(1)
 	stopping = true
+	keepCircle()
 	await relay.stop().catch(() => {})
 	process.exit(0)
 }
