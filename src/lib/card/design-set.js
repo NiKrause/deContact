@@ -54,12 +54,18 @@ function builtinForSet(value) {
 const templateForSet = (value) => ownTemplateForSet(value) ?? builtinForSet(value)
 
 /**
- * The app's own designs, to recommend in a set: each by its id. Their names are the app's,
+ * The app's own designs, to recommend in a set: each by its id, the Christmas ones first (what
+ * one recommends in December), then the others in the app's order. Their names are the app's,
  * in the reader's language (form.design.templates).
  *
  * @returns {{ of: string, id: string, template: { v: 1, builtin: string } }[]} of: a key of its own, apart from a business card's id
  */
-export const builtinDesigns = () => BUILTIN_IDS.map((id) => ({ of: `app:${id}`, id, template: { v: 1, builtin: id } }))
+export const builtinDesigns = () =>
+    [...BUILTIN_IDS.filter((id) => id.startsWith('christmas-')), ...BUILTIN_IDS.filter((id) => !id.startsWith('christmas-'))].map((id) => ({
+        of: `app:${id}`,
+        id,
+        template: { v: 1, builtin: id }
+    }))
 
 /**
  * A design as it came from outside: its name cut, its template checked, every variant cleaned

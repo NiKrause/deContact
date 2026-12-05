@@ -489,7 +489,7 @@ receiver's own card, and a tap to take one.
   with his own details. *Share designs* on My business card: which designs go along, a name
   for the set and for each design, and a link, `<app>#/designs?k=<key>`.
 - **The app's own designs, recommended** (built in December 2026): under his own designs the
-  dialog lists the app's, none ticked; without a design of his own it says so and opens
+  dialog lists the app's, the Christmas ones first, none ticked; without a design of his own it says so and opens
   that list. One of them goes by its id alone (`{ v: 1, builtin: 'christmas-robin' }`,
   `design-set.js builtinDesigns`): every app has it, and an app that does not know the id (an
   older one) leaves that design out. Taken, the receiver's card names the app's design, with

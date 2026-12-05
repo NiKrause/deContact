@@ -22,6 +22,7 @@ import {
 } from './design-set.js';
 import { DESIGNS_PLACE, designKeyOf, designLink } from './design-link.js';
 import { entriesOf } from './entries.js';
+import { BUILTIN_IDS } from '../card-template/builtins.js';
 import { newLinkKey } from '../network/link-mail.js';
 
 const svg = (colour, more = '') =>
@@ -313,8 +314,13 @@ describe('a design taken', () => {
 });
 
 describe("the app's own designs, to recommend", () => {
-	it('are every one of them, each by its id, apart from the business cards', () => {
+	it('are every one of them, the Christmas ones first, each by its id, apart from the business cards', () => {
 		const designs = builtinDesigns();
+		expect(designs).toHaveLength(BUILTIN_IDS.length);
+		const christmas = designs.findIndex((it) => !it.id.startsWith('christmas-'));
+		expect(christmas).toBeGreaterThan(0);
+		expect(designs.slice(0, christmas).every((it) => it.id.startsWith('christmas-'))).toBe(true);
+		expect(designs.slice(christmas).some((it) => it.id.startsWith('christmas-'))).toBe(false);
 		expect(designs.map((it) => it.id)).toContain('christmas-robin');
 		expect(designs.map((it) => it.id)).toContain('classic');
 		for (const design of designs) {
