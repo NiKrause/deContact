@@ -6,14 +6,53 @@
  * - An invitation link: `<app>#/onboarding/<DID>?onBoardingToken=…&peer=<peer id>`.
  * - A contact address, for the Scan field: `<DID>?peer=<peer id>`.
  * - A DID alone is still read, and names no device: the app says so instead of asking.
+ *
+ * Both may name a relay too, `&relay=<its address>` (#234): the relay of the person's own
+ * that their device holds a place on. Whoever reads the code reaches the device through it,
+ * also when the two apps use no relay in common. One address, as a browser dials it
+ * (own-relays.js relayAddress); what is not such an address is left out when read.
  */
 import { isPeerId } from './contact-protocol.js'
+import { relayAddress } from './own-relays.js'
 
 const DID = /did:key:z[1-9A-HJ-NP-Za-km-z]{40,60}/
 
-/** the contact address of `did` on the device of `peer` */
-export function contactAddress(did, peer) {
-    return `${did}?peer=${peer}`
+/**
+ * The contact address of `did` on the device of `peer`, reached through `relay` when given.
+ *
+ * @param {string} did
+ * @param {string} peer
+ * @param {string} [relay] the address of a relay of theirs (relayForCode)
+ */
+export function contactAddress(did, peer, relay) {
+    return `${did}?peer=${peer}${relayPart(relay)}`
+}
+
+/** what a code says about a relay: `&relay=<address>`, or nothing */
+export const relayPart = (relay) => (relay ? `&relay=${relay}` : '')
+
+/**
+ * Which of our relays a code names: the first address of the first one (own-relays.js keeps
+ * the encrypted addresses first). One address keeps the QR code small.
+ *
+ * @param {Array<{ id: string, addresses: string[] }> | undefined} relays our own relays
+ * @returns {string | undefined}
+ */
+export const relayForCode = (relays) => relays?.find((relay) => relay?.addresses?.length > 0)?.addresses[0]
+
+/**
+ * The relay a code names, as the app keeps a relay: its peer id and the one address. Read by
+ * the rule for an address somebody pasted, so nothing else than a WebSocket address a browser
+ * may dial comes out, from an https page an encrypted one.
+ *
+ * @param {string | null | undefined} text
+ * @param {string} [pageProtocol]
+ * @returns {{ id: string, addresses: string[] } | undefined}
+ */
+export function relayOfCode(text, pageProtocol) {
+    if (typeof text !== 'string' || !text) return undefined
+    const read = relayAddress(text, pageProtocol)
+    return 'id' in read ? { id: read.id, addresses: [read.address] } : undefined
 }
 
 /**
@@ -21,7 +60,7 @@ export function contactAddress(did, peer) {
  * view, `hash`), a contact address or a DID becomes a request.
  *
  * @param {string} text what the camera read
- * @returns {{ kind: 'link', hash: string } | { kind: 'contact', did: string, peer?: string, onBoardingToken?: string } | null}
+ * @returns {{ kind: 'link', hash: string } | { kind: 'contact', did: string, peer?: string, onBoardingToken?: string, relay?: { id: string, addresses: string[] } } | null}
  */
 export function scanTarget(text) {
     if (typeof text !== 'string') return null
@@ -36,9 +75,10 @@ export function scanTarget(text) {
  * Reads a contact address, an invitation link or a DID.
  *
  * @param {string} text what was scanned or pasted
- * @returns {{ did: string, peer?: string, onBoardingToken?: string } | null}
+ * @param {string} [pageProtocol] of the page that would dial the relay (own-relays.js)
+ * @returns {{ did: string, peer?: string, onBoardingToken?: string, relay?: { id: string, addresses: string[] } } | null}
  */
-export function parseContactAddress(text) {
+export function parseContactAddress(text, pageProtocol) {
     if (typeof text !== 'string') return null
     const trimmed = text.trim()
     const found = trimmed.match(DID)
@@ -51,5 +91,7 @@ export function parseContactAddress(text) {
     if (isPeerId(peer)) result.peer = peer
     const token = params.get('onBoardingToken')
     if (token) result.onBoardingToken = token
+    const relay = relayOfCode(params.get('relay'), pageProtocol)
+    if (relay) result.relay = relay
     return result
 }

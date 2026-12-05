@@ -95,6 +95,25 @@ export function circuitAddresses(connections, relayPeers, peer) {
     return addresses
 }
 
+/**
+ * The addresses of `peer` through relays they named (a code, their card): one for each
+ * address of each relay. libp2p dials the relay first when it holds no connection to it.
+ *
+ * @param {string[]} relayAddresses addresses of relays, ending in /p2p/<relay>
+ * @param {string} peer
+ */
+export function circuitsThrough(relayAddresses, peer) {
+    const addresses = []
+    for (const address of relayAddresses ?? []) {
+        try {
+            addresses.push(multiaddr(`${address}/p2p-circuit/p2p/${peer}`))
+        } catch {
+            // not an address: left out
+        }
+    }
+    return addresses
+}
+
 /** the relay of a circuit address: `/…/p2p/<relay>/p2p-circuit…` */
 const relayOf = (ma) => {
     const address = ma.toString()
@@ -106,15 +125,19 @@ const short = (id) => (id ?? '').slice(-6)
 
 /**
  * The ways to Alice's peer, best first, each named for the log: a connection already open,
- * the circuits she announces (through her relays), the circuits through our relays, her
- * peer id. A relay comes once: her announced circuit through it is the one kept.
+ * the circuits she announces (through her relays), the circuits through our relays, the
+ * circuits through the relays she named (her code, her card), her peer id. A relay comes
+ * once: her announced circuit through it is the one kept. Our relays come before the ones she
+ * named: a relay we hold a connection to says at once when she has no place on it, while one
+ * we have to dial first, and which may be gone, costs the whole wait.
  *
- * @param {{ peer: any, connected: boolean, announced: any[], viaOurRelays: any[] }} ways
+ * @param {{ peer: any, connected: boolean, announced: any[], viaOurRelays: any[], viaNamedRelays?: any[] }} ways
  *   peer: her peer id; connected: we hold a connection to her; announced: her circuit
- *   addresses from the peer store, ending in /p2p/<her peer>; viaOurRelays: circuitAddresses()
+ *   addresses from the peer store, ending in /p2p/<her peer>; viaOurRelays: circuitAddresses();
+ *   viaNamedRelays: circuitsThrough()
  * @returns {{ label: string, target: any }[]}
  */
-export function deliveryTargets({ peer, connected, announced, viaOurRelays }) {
+export function deliveryTargets({ peer, connected, announced, viaOurRelays, viaNamedRelays = [] }) {
     const targets = []
     if (connected) targets.push({ label: 'open connection', target: peer })
     const relays = new Set()
@@ -129,6 +152,12 @@ export function deliveryTargets({ peer, connected, announced, viaOurRelays }) {
         if (!relay || relays.has(relay)) continue
         relays.add(relay)
         targets.push({ label: `our relay ${short(relay)}`, target: ma })
+    }
+    for (const ma of viaNamedRelays) {
+        const relay = relayOf(ma)
+        if (!relay || relays.has(relay)) continue
+        relays.add(relay)
+        targets.push({ label: `the relay she named ${short(relay)}`, target: ma })
     }
     if (!connected) targets.push({ label: 'peer id', target: peer })
     return targets
@@ -152,20 +181,22 @@ async function announcedCircuits(libp2p, peerId) {
  * @param {string | (() => string | Promise<string>)} text the sealed request (contact-messages.js
  *   sealMessage), or what makes it once her device is reached: reaching it can take seconds,
  *   and a request made only then says what is true then (the name typed meanwhile)
- * @param {{ relayPeers?: Set<string> }} options relayPeers: the relays to dial her through
- *   when libp2p knows no address of hers yet
+ * @param {{ relayPeers?: Set<string>, namedRelays?: string[] }} options relayPeers: the relays
+ *   to dial her through when libp2p knows no address of hers yet; namedRelays: the addresses
+ *   of the relays she named, in her code or on her card
  * @returns {Promise<{ delivered: boolean, received?: boolean, via?: string, error?: string }>}
  *   delivered: her app answered the protocol; received: it could open the request; via: the
  *   way it went (deliveryTargets); error: every way's error, `<way>: <error>; …`
  */
-export async function deliverContactRequest(libp2p, peer, text, { relayPeers = new Set() } = {}) {
+export async function deliverContactRequest(libp2p, peer, text, { relayPeers = new Set(), namedRelays = [] } = {}) {
     if (!isPeerId(peer)) return { delivered: false, error: 'no peer to deliver to' }
     const peerId = peerIdFromString(peer)
     const targets = deliveryTargets({
         peer: peerId,
         connected: libp2p.getConnections(peerId).length > 0,
         announced: await announcedCircuits(libp2p, peerId),
-        viaOurRelays: circuitAddresses(libp2p.getConnections(), relayPeers, peer)
+        viaOurRelays: circuitAddresses(libp2p.getConnections(), relayPeers, peer),
+        viaNamedRelays: circuitsThrough(namedRelays, peer)
     })
     const errors = []
     for (const { label, target } of targets) {

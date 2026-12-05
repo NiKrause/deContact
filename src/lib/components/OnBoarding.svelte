@@ -54,13 +54,15 @@
     import { _, t, language, readerLanguages } from '#lib/i18n/index.js'
     import { languageFor } from '#lib/card/languages.js'
 
-    // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>
+    // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>[&k=<key>][&relay=<address>]
     const inviter = ($did ?? '').trim()
     const onBoardingToken = new URLSearchParams($query ?? '').get('onBoardingToken') ?? undefined
     // the inviter's device: where our request goes (contact-protocol.js)
     const inviterPeer = new URLSearchParams($query ?? '').get('peer') ?? undefined
     // the link's key: its mailbox on the relay holds their card while their phone is offline (#163)
     const linkKey = new URLSearchParams($query ?? '').get('k') ?? undefined
+    // the inviter's relay, when they run one: their device is reached through it (#234)
+    const inviterRelay = new URLSearchParams($query ?? '').get('relay') ?? undefined
 
     const NAME_FIELDS = ['email', 'firstName', 'lastName']
     const ADDRESS_FIELDS = ['street', 'postalCode', 'city', 'countryRegion']
@@ -85,7 +87,7 @@
     let requested = false
     let prefilled = false
 
-    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey).then((link) => {
+    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey, inviterRelay).then((link) => {
         twoWay = link.twoWay
         linkChecked = true
     })

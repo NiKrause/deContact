@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { multiaddr } from '@multiformats/multiaddr'
-import { contactAddress, parseContactAddress, scanTarget } from './contact-address.js'
+import { contactAddress, parseContactAddress, relayForCode, relayOfCode, relayPart, scanTarget } from './contact-address.js'
 import { circuitAddresses, isPeerId } from './contact-protocol.js'
 
 // made-up, in the formats of a did:key and a libp2p peer id
@@ -19,6 +19,47 @@ describe('what a QR code holds and the Scan field takes (contact-address.js)', (
     it('an invitation link names the token too', () => {
         const link = `https://example.com/deContact/#/onboarding/${did}?onBoardingToken=${token}&peer=${peer}`
         expect(parseContactAddress(link)).toEqual({ did, peer, onBoardingToken: token })
+    })
+
+    describe('a relay in the code (#234)', () => {
+        const secure = `/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`
+        const certified = `/ip4/203.0.113.50/tcp/12345/tls/sni/203-0-113-50.k51qzi5uqu5dh5lkbjeyns4wgmrtf495z131oudamo1z1vkiuej2kid2ncgoph.libp2p.direct/ws/p2p/${relay}`
+        const plain = `/ip4/192.0.2.7/tcp/9092/ws/p2p/${relay}`
+
+        it('a contact address names the relay their device is reached through', () => {
+            expect(contactAddress(did, peer, secure)).toBe(`${did}?peer=${peer}&relay=${secure}`)
+            expect(parseContactAddress(contactAddress(did, peer, secure), 'https:')).toEqual({ did, peer, relay: { id: relay, addresses: [secure] } })
+            expect(parseContactAddress(contactAddress(did, peer, certified), 'https:').relay).toEqual({ id: relay, addresses: [certified] })
+            // without a relay of their own, the address is what it was
+            expect(contactAddress(did, peer, undefined)).toBe(`${did}?peer=${peer}`)
+            expect(relayPart(undefined)).toBe('')
+        })
+
+        it('an invitation link names it after the token, the device and the key', () => {
+            const link = `https://example.com/deContact/#/onboarding/${did}?onBoardingToken=${token}&peer=${peer}&k=abc${relayPart(secure)}`
+            expect(parseContactAddress(link, 'https:')).toEqual({ did, peer, onBoardingToken: token, relay: { id: relay, addresses: [secure] } })
+            // scanned, the link opens whole
+            expect(scanTarget(link)).toEqual({ kind: 'link', hash: link.slice(link.indexOf('#/onboarding/')) })
+        })
+
+        it('what a browser may not dial is not taken from a code', () => {
+            // from the published app (an https page), an address without TLS
+            expect(parseContactAddress(contactAddress(did, peer, plain), 'https:')).toEqual({ did, peer })
+            expect(parseContactAddress(contactAddress(did, peer, plain), 'http:').relay).toEqual({ id: relay, addresses: [plain] })
+            // no WebSocket address, no peer id, a circuit, no address at all
+            for (const text of [`/ip4/192.0.2.7/tcp/9091/p2p/${relay}`, '/dns4/relay.example.org/tcp/443/tls/ws', `${secure}/p2p-circuit/p2p/${peer}`, 'wss://relay.example.org', '']) {
+                expect(parseContactAddress(`${did}?peer=${peer}&relay=${text}`, 'https:')).toEqual({ did, peer })
+                expect(relayOfCode(text, 'https:')).toBeUndefined()
+            }
+            expect(relayOfCode(undefined, 'https:')).toBeUndefined()
+        })
+
+        it('a code names one address: the first of our first relay', () => {
+            expect(relayForCode([{ id: relay, addresses: [secure, plain] }, { id: peer, addresses: [certified] }])).toBe(secure)
+            expect(relayForCode([{ id: relay, addresses: [] }, { id: peer, addresses: [certified] }])).toBe(certified)
+            expect(relayForCode([])).toBeUndefined()
+            expect(relayForCode(undefined)).toBeUndefined()
+        })
     })
 
     it('a DID alone names no device', () => {

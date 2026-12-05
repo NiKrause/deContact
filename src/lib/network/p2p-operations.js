@@ -12,7 +12,8 @@ import { startPeerConnectivity } from "./peer-connectivity.js";
 import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
 import { watchPeers, CIRCUIT_RELAY_HOP_PROTOCOL } from "./peer-watch.js";
 import { OWN_RELAY_TAG, addressesOf, hasRoomFor, relayIn, saveOwnRelays, withRelay, withoutOwn, withoutRelay } from "./own-relays.js";
-import { CONTACT_RELAY_TAG, contactRelays, relaysToAdopt, withRelays } from "./card-relays.js";
+import { CONTACT_RELAY_TAG, contactRelays, relaysOfCard, relaysToAdopt, withRelays } from "./card-relays.js";
+import { relayOfCode } from "./contact-address.js";
 import { multiaddr } from "@multiformats/multiaddr";
 import { peerIdFromString } from "@libp2p/peer-id";
 
@@ -162,6 +163,30 @@ libp2p.subscribe((val) => {
  * (contact-protocol.js). Our answers and our own requests go there.
  */
 const peerOf = new Map();
+
+/**
+ * The relay a code named for a DID (#234, contact-address.js): an invitation link we opened,
+ * a contact address we scanned. Their device is asked through it, and the placeholder for
+ * their card names it, so that this device stays connected to it like to a relay a contact's
+ * card names (card-relays.js), until their card says where they are.
+ *
+ * @type {Map<string, import('./own-relays.js').OwnRelay>}
+ */
+const relayOf = new Map();
+
+/** notes the relay a code named for `did`; what is no relay address a browser may dial is left out */
+function noteRelayOf(did, relay) {
+    const named = typeof relay === 'string' ? relayOfCode(relay) : relay
+    if (named?.id && Array.isArray(named.addresses) && named.addresses.length > 0) relayOf.set(did, { id: named.id, addresses: named.addresses })
+    return relayOf.get(did)
+}
+
+/** the addresses of the relays `did` named: in a code, on their card, on our placeholder for it */
+function namedRelaysOf(did) {
+    const card = _myAddressBook?.find((it) => it.owner === did)
+    const relays = [relayOf.get(did), ...relaysOfCard(card)].filter(Boolean)
+    return [...new Set(relays.flatMap((relay) => relay.addresses))]
+}
 /** the recipients our request reached: the app resends no more (startInvitationCheckWorker) */
 const delivered = new Set();
 /** whether requests are answered (the end-to-end tests turn it off: an app in the background) */
@@ -252,9 +277,11 @@ export async function startNetwork() {
         onRelay: noteRelaySearch,
         relayBook,
         // as the list is now: a relay entered a moment ago gets its reservation without a reload
-        ownRelays: () => new Set(get(myRelays).map((relay) => relay.id)),
+        // and the relay of a code we read, while we wait for that person's card (#234): their
+        // answer comes through their own relay, so this device takes a place there
+        ownRelays: () => new Set([...get(myRelays).map((relay) => relay.id), ..._awaitedRelays]),
         // the relays our contacts' cards name: kept connected, no reservation (card-relays.js)
-        contactRelays: () => new Set(_contactRelays.keys())
+        contactRelays: () => new Set([..._contactRelays.keys()].filter((id) => !_awaitedRelays.has(id)))
     })
     _libp2p.services.alephRelays?.addEventListener('peer', (event) => {
         const id = event.detail.id.toString()
@@ -569,6 +596,8 @@ async function untagRelay(id, tag) {
 
 /** the relays our contacts' cards name that this device dials: peer id → addresses (card-relays.js) */
 const _contactRelays = new Map()
+/** those of them named by the placeholder of a card we still wait for: this device takes a place there */
+const _awaitedRelays = new Set()
 let followingRelays = false
 let followRelaysAgain = false
 
@@ -584,6 +613,11 @@ let followRelaysAgain = false
  *   with the relay that keeps it, and their device is reached through the relay it holds a
  *   reservation on: relayPeerIds() counts them. A relay every app knows anyway, and one of
  *   our own, is left as it is; one no card names any more is let go.
+ * - Our placeholders for cards we wait for. One names the relay of the code we read (#234):
+ *   it is followed like a contact's, and this device takes a place on it besides
+ *   (startPeerConnectivity, ownRelays), so that the answer of whoever showed the code reaches
+ *   us through their own relay, the one relay we know they use. Once their card is here, the
+ *   relay is one a contact's card names, or none.
  */
 async function followRelaysOfCards() {
     if (!_libp2p || !_orbitdb?.identity?.id) return
@@ -615,17 +649,21 @@ async function followRelaysOfCards() {
 async function followContactRelays() {
     const ours = get(myRelays).map((relay) => relay.id)
     const wanted = new Map()
-    for (const relay of contactRelays(_myAddressBook ?? [], { me: _orbitdb.identity.id, known: ours })) {
+    const awaited = new Set()
+    for (const relay of contactRelays(_myAddressBook ?? [], { me: _orbitdb.identity.id, known: ours, waiting: (card) => isPlaceholder(card, card.owner) })) {
         const peerId = peerIdFromString(relay.id)
         const peer = await _libp2p.peerStore.get(peerId).catch(() => null)
         if (PUBLIC_RELAY_TAGS.some((tag) => peer?.tags?.has(tag))) continue
         wanted.set(relay.id, relay.addresses)
+        if (relay.awaited) awaited.add(relay.id)
         if (JSON.stringify(_contactRelays.get(relay.id)) === JSON.stringify(relay.addresses)) continue
         tellRelay(relay.id, relay.addresses)
         await _libp2p.peerStore.merge(peerId, { multiaddrs: relay.addresses.map((address) => multiaddr(address)), tags: { [CONTACT_RELAY_TAG]: { value: 50 } } })
         _contactRelays.set(relay.id, relay.addresses)
-        console.log(`relay ${relay.id} is named by ${relay.contacts.length} of our contacts: dialling it`)
+        console.log(`relay ${relay.id} is named by ${relay.contacts.length} of our contacts${relay.awaited ? ', one of them by the code we read' : ''}: dialling it`)
     }
+    _awaitedRelays.clear()
+    for (const id of awaited) _awaitedRelays.add(id)
     for (const id of [..._contactRelays.keys()]) {
         if (wanted.has(id)) continue
         _contactRelays.delete(id)
@@ -686,9 +724,10 @@ async function deliver(did, peer, msg) {
     const targets = devicesFor(did, peer)
     if (targets.length === 0) return { delivered: false, error: 'we know no device of theirs' }
     const relayPeers = await relayPeerIds()
+    const namedRelays = namedRelaysOf(did)
     let result
     for (const target of targets) {
-        result = await deliverContactRequest(_libp2p, target, msg, { relayPeers })
+        result = await deliverContactRequest(_libp2p, target, msg, { relayPeers, namedRelays })
         if (result.delivered) {
             console.log(`reached the device of ${did} by ${result.via}`)
             peerOf.set(did, target)
@@ -1867,13 +1906,16 @@ function allowDialogs() {
  * @param onBoardingToken the token in the link
  * @param peer the inviter's device in the link: where requests go (contact-protocol.js)
  * @param key the link's key: its mailbox holds their card while their phone is offline (#163)
+ * @param relay the address of the inviter's relay in the link (#234): their device and the
+ *   link's mailbox are reached through it, also when we use no relay of theirs
  * @returns {Promise<{ twoWay: boolean }>} whether we may share our card back: the token
  *   is the inviter's, valid, and allows it
  */
-export async function openInvitationLink(inviter, onBoardingToken, peer, key) {
+export async function openInvitationLink(inviter, onBoardingToken, peer, key, relay) {
     onboardingWith = inviter
     holdDialogs()
     if (peer) peerOf.set(inviter, peer)
+    const named = noteRelayOf(inviter, relay)
     const verified = onBoardingToken === undefined
         ? { ok: false, reason: 'has no token' }
         : await verifyOnboardingToken(onBoardingToken, { inviter })
@@ -1882,7 +1924,7 @@ export async function openInvitationLink(inviter, onBoardingToken, peer, key) {
         console.log(`the invitation link of ${inviter} ${verified.reason}: they will be asked`)
         return { twoWay: false }
     }
-    const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer, ...(isLinkKey(key) ? { key } : {}) })
+    const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer, ...(isLinkKey(key) ? { key } : {}), ...(named ? { relay: named.addresses[0] } : {}) })
     return { twoWay: exchange.twoWay }
 }
 
@@ -1906,7 +1948,11 @@ export async function chooseExchange(inviter, choice) {
     const exchange = exchanges().chose(inviter, choice)
     if (!exchange) console.log(`no valid invitation link of ${inviter}: nothing chosen`)
     // saved before the network was up: the placeholder their card is to replace
-    else await writePlaceholder(inviter, exchange.token, exchange.peer)
+    else {
+        // after a reload the link's relay is known from the exchange alone
+        if (exchange.relay && !relayOf.has(inviter)) noteRelayOf(inviter, exchange.relay)
+        await writePlaceholder(inviter, exchange.token, exchange.peer)
+    }
     // their phone has not taken our request: the choice waits for them in the link's mailbox (#163)
     if (exchange?.key && get(invitationDelivery)[inviter]?.delivered !== true) {
         void leaveAnswer(exchange).catch((error) => console.log(`could not leave our answer for ${inviter}:`, error?.message))
@@ -2002,6 +2048,8 @@ async function retryExchanges() {
             // device is reached, which can take seconds: it then carries the name of a card saved
             // meanwhile, and their notice names us (ExchangeNotices.svelte)
             const msg = () => addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay })
+            // after a reload the link's relay is known from the exchange alone
+            if (exchange.relay && !relayOf.has(exchange.inviter)) noteRelayOf(exchange.inviter, exchange.relay)
             const result = await deliver(exchange.inviter, exchange.peer, msg)
             invitationDelivery.update((all) => ({
                 ...all,
@@ -2037,10 +2085,12 @@ async function retryExchanges() {
  * @param nopingpong set to true if Bob should not ask again to exchange the contacts if just happened (prevent the ping pong)
  * @param onBoardingToken if set we send an onBoardingToken back to Alice so she doesn't need a confirmation
  * @param peer their device (contact-address.js); else the one their own request came from
+ * @param relay the relay their code named (contact-address.js, #234): `{ id, addresses }` or its address
  * @returns {Promise<void>}
  */
-export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToken, peer) => {
+export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToken, peer, relay) => {
     const scannedAddress = _scannedAddress.trim()
+    if (relay) noteRelayOf(scannedAddress, relay)
 
     try {
         console.log("request requestAddress from", scannedAddress);
@@ -2077,6 +2127,8 @@ export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToke
 /**
  * A placeholder under the key their card will have, naming their device and when we
  * asked; a card we already have stays. A placeholder of an earlier request is renewed.
+ * It names the relay their code named too, as their card will name their relays: this
+ * device then stays connected to it (followContactRelays), also after a reload.
  */
 async function writePlaceholder(did, onBoardingToken, peer, askedAt) {
     const existing = await _dbMyAddressBook.get(contactKey(did))
@@ -2085,6 +2137,8 @@ async function writePlaceholder(did, onBoardingToken, peer, askedAt) {
     if (onBoardingToken !== undefined) dummyContact.onBoardingToken = onBoardingToken
     if (peer !== undefined) dummyContact.peer = peer
     if (askedAt !== undefined) dummyContact.requestedAt = askedAt
+    const relay = relayOf.get(did)
+    if (relay) dummyContact.relays = [{ id: relay.id, addresses: relay.addresses }]
     if (existing && JSON.stringify({ ...existing.value, ...dummyContact }) === JSON.stringify(existing.value)) return
     await _dbMyAddressBook.put({ ...(existing?.value ?? {}), ...dummyContact })
     await getAddressRecords()

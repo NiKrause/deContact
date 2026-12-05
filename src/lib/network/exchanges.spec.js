@@ -73,6 +73,15 @@ describe('the exchanges of this device', () => {
 		expect(reloaded.get(carol, now)).toBeUndefined();
 	});
 
+	it('remembers the relay a link names, across reloads (#234)', () => {
+		const storage = memoryStorage();
+		const relay = '/dns4/relay.example.org/tcp/443/tls/ws/p2p/12D3KooWQmMRcN42peG5wDCpEp4DyDfygxaArF3fN7CgzCra9sHf';
+		expect(createExchangeStore(storage).opened({ ...link(), relay }, now).relay).toBe(relay);
+		expect(createExchangeStore(storage).get(alice, now).relay).toBe(relay);
+		// a link without one names none
+		expect(createExchangeStore(memoryStorage()).opened(link(), now).relay).toBeUndefined();
+	});
+
 	it('keeps the choice when the same link is opened again, and starts over with a new one', () => {
 		const store = createExchangeStore(memoryStorage());
 		store.opened(link(), now);

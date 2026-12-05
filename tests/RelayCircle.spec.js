@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { circleRelay } from './helpers/circle-relay.js';
 import { exchangeCards, newPerson } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 
@@ -23,15 +23,8 @@ const people = {
 	dave: { first: 'Dave', last: 'Windrad', city: 'Altdorf' }
 };
 const rootDir = process.cwd();
-const ports = {
-	http: process.env.E2E_CIRCLE_RELAY_HTTP_PORT || '29312',
-	tcp: process.env.E2E_CIRCLE_RELAY_TCP_PORT || '29313',
-	ws: process.env.E2E_CIRCLE_RELAY_WS_PORT || '29314',
-	webrtc: process.env.E2E_CIRCLE_RELAY_WEBRTC_PORT || '29315'
-};
-const datastore = path.join(rootDir, 'test-results', 'e2e-circle-relay-datastore');
-const logPath = path.join(rootDir, 'test-results', 'circle-relay.log');
-const circlePath = path.join(datastore, 'decontact-circle.json');
+const relay = circleRelay('circle-relay');
+const { datastore, circlePath } = relay;
 const SAVED = 'Saved. deContact dials this relay first from now on';
 const REFUSED = 'it does not keep your address book';
 
@@ -41,64 +34,10 @@ function firstRelay() {
 	return info.first.address;
 }
 
-/** @type {import('node:child_process').ChildProcess | undefined} */
-let relay;
+const startRelayFor = relay.start;
+const stopRelay = relay.stop;
+const relayLog = relay.log;
 
-/** src/relay.js for `owner`, on the spec's ports and its own data; resolves with what its page prints of its addresses */
-async function startRelayFor(owner) {
-	relay = spawn('node', [path.join(rootDir, 'src', 'relay.js'), '--test'], {
-		cwd: datastore,
-		env: {
-			...process.env,
-			NODE_ENV: 'development',
-			RELAY_OWNER_DIDS: owner,
-			RELAY_TCP_PORT: ports.tcp,
-			RELAY_WS_PORT: ports.ws,
-			RELAY_WEBRTC_PORT: ports.webrtc,
-			METRICS_PORT: ports.http,
-			DATASTORE_PATH: datastore,
-			PUBSUB_TOPICS: 'todo._peer-discovery._p2p._pubsub',
-			RELAY_LISTEN_IPV4: '127.0.0.1',
-			RELAY_DISABLE_IPV6: 'true',
-			RELAY_DISABLE_QUIC: 'true',
-			RELAY_DISABLE_WEBRTC: 'true',
-			RELAY_DISABLE_BOOTSTRAP: 'true',
-			RELAY_DISABLE_DHT: 'true',
-			RELAY_DISABLE_AUTONAT: 'true',
-			disableAutoTLS: 'true',
-			STRUCTURED_LOGS: 'false',
-			ENABLE_GENERAL_LOGS: 'true',
-			DEBUG_COLORS: 'false',
-			ENABLE_SYNC_LOGS: 'true'
-		},
-		stdio: ['ignore', 'pipe', 'pipe']
-	});
-	for (const out of [relay.stdout, relay.stderr]) out?.on('data', (data) => writeFileSync(logPath, data, { flag: 'a' }));
-	let printed = '';
-	await expect
-		.poll(
-			async () => {
-				printed = await fetch(`http://127.0.0.1:${ports.http}/multiaddrs`)
-					.then((response) => response.text())
-					.catch(() => '');
-				return printed;
-			},
-			{ timeout: 60000, message: `the relay's addresses on port ${ports.http} (test-results/circle-relay.log)` }
-		)
-		.toContain('/ws/p2p/');
-	return printed;
-}
-
-async function stopRelay() {
-	const stopped = relay;
-	relay = undefined;
-	if (!stopped || stopped.exitCode !== null) return;
-	const gone = new Promise((resolve) => stopped.once('exit', resolve));
-	stopped.kill('SIGTERM');
-	await gone;
-}
-
-const relayLog = () => readFileSync(logPath, 'utf8');
 /** what the relay noted of the books, as it keeps it; undefined before it noted anything */
 function noted() {
 	try {
@@ -133,9 +72,7 @@ test.afterEach(stopRelay);
 
 test("a relay run for Alice keeps the books of her contacts and of theirs, and nobody else's", async ({ browser }) => {
 	test.setTimeout(900000);
-	rmSync(datastore, { recursive: true, force: true });
-	mkdirSync(datastore, { recursive: true });
-	writeFileSync(logPath, '');
+	relay.reset();
 	const settings = { webRTC: false, relays: { use: [firstRelay()] } };
 	const [alice, bob, carol, dave] = await Promise.all(Object.values(people).map((person) => newPerson(browser, person, settings)));
 	try {
@@ -173,7 +110,7 @@ test("a relay run for Alice keeps the books of her contacts and of theirs, and n
 			await carol.page.getByTestId('own-relay-remove').click();
 			await expect(carol.page.getByTestId('own-relay')).toHaveCount(0);
 			await stopRelay();
-			writeFileSync(logPath, '');
+			relay.clearLog();
 			printed = await startRelayFor(alice.did);
 			expect(relayLog()).toContain('1 + 1 + 1 people so far');
 			await taken(carol.page, printed, 'Carol');
@@ -184,7 +121,7 @@ test("a relay run for Alice keeps the books of her contacts and of theirs, and n
 			await stopRelay();
 			rmSync(circlePath);
 			rmSync(path.join(datastore, 'orbitdb'), { recursive: true });
-			writeFileSync(logPath, '');
+			relay.clearLog();
 			printed = await startRelayFor(alice.did);
 			expect(relayLog()).toContain('1 + 0 + 0 people so far');
 			// her app dials its relay again and hands her book over: every entry is checked anew

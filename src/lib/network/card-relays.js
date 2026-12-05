@@ -92,14 +92,21 @@ export function relaysToAdopt(card, relays, pageProtocol) {
  * most contacts name first, MAX_CONTACT_RELAYS at most. Not our own cards', and none of
  * `known`, the relays this device uses anyway.
  *
+ * A relay named by a card that `waiting` says we still wait for comes before all others: the
+ * placeholder of somebody whose code we just read names the relay of that code (#234), and
+ * without it their card may never arrive, while a contact's card is here already. Such a
+ * relay is marked `awaited`: this device takes a place on it, so that their answer reaches
+ * us through their own relay (p2p-operations.js followContactRelays).
+ *
  * @param {Array<Record<string, any>>} cards the cards of our address book
- * @param {{ me?: string, known?: Iterable<string>, max?: number, pageProtocol?: string }} [options]
- * @returns {Array<OwnRelay & { contacts: string[] }>}
+ * @param {{ me?: string, known?: Iterable<string>, max?: number, pageProtocol?: string, waiting?: (card: Record<string, any>) => boolean }} [options]
+ * @returns {Array<OwnRelay & { contacts: string[], awaited?: true }>}
  */
-export function contactRelays(cards, { me, known = [], max = MAX_CONTACT_RELAYS, pageProtocol } = {}) {
+export function contactRelays(cards, { me, known = [], max = MAX_CONTACT_RELAYS, pageProtocol, waiting = () => false } = {}) {
 	const skip = new Set(known);
 	/** @type {Map<string, OwnRelay & { contacts: string[] }>} */
 	const relays = new Map();
+	const awaited = new Set();
 	for (const card of cards ?? []) {
 		if (typeof card?.owner !== 'string' || card.owner === me) continue;
 		for (const relay of relaysOfCard(card, pageProtocol)) {
@@ -107,8 +114,12 @@ export function contactRelays(cards, { me, known = [], max = MAX_CONTACT_RELAYS,
 			const kept = relays.get(relay.id) ?? { ...relay, contacts: [] };
 			if (!kept.contacts.includes(card.owner)) kept.contacts.push(card.owner);
 			relays.set(relay.id, kept);
+			if (waiting(card)) awaited.add(relay.id);
 		}
 	}
-	// a stable order: most contacts first, then by id
-	return [...relays.values()].sort((a, b) => b.contacts.length - a.contacts.length || (a.id < b.id ? -1 : 1)).slice(0, max);
+	// a stable order: the ones we wait on first, then most contacts first, then by id
+	return [...relays.values()]
+		.map((relay) => (awaited.has(relay.id) ? { ...relay, awaited: /** @type {const} */ (true) } : relay))
+		.sort((a, b) => Number(awaited.has(b.id)) - Number(awaited.has(a.id)) || b.contacts.length - a.contacts.length || (a.id < b.id ? -1 : 1))
+		.slice(0, max);
 }
