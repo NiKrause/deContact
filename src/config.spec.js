@@ -16,6 +16,13 @@ describe('createLibp2pConfig', () => {
 		expect(config.services.alephRelays).toBeUndefined();
 		expect(config.peerDiscovery).toHaveLength(2);
 	});
+
+	it("dials the person's own relays through a discovery of their own, before the configured ones", () => {
+		const own = '/dns4/relay.example.org/tcp/443/tls/ws/p2p/12D3KooWAekFAw4rmF3vpu6gXvdtF76JVoqba84xJAXGNXqoXi6V';
+		const config = createLibp2pConfig({ relays: [relay], ownRelays: [own], alephRelays: false });
+		expect(config.peerDiscovery).toHaveLength(3);
+		expect(createLibp2pConfig({ relays: [], ownRelays: [own], alephRelays: false }).peerDiscovery).toHaveLength(2);
+	});
 });
 
 describe('relay scope on Aleph', () => {
@@ -23,7 +30,7 @@ describe('relay scope on Aleph', () => {
 		expect(ALEPH_RELAY_REGISTRATION).toBe('relay:orbitdb-relay:orbitdb-relay');
 	});
 
-	it('recognises the relays both discoveries tag', () => {
-		expect(RELAY_TAGS).toEqual(['bootstrap', 'aleph-bootstrap']);
+	it("recognises the relays both discoveries tag, and the person's own", () => {
+		expect(RELAY_TAGS).toEqual(['bootstrap', 'aleph-bootstrap', 'own-relay']);
 	});
 });

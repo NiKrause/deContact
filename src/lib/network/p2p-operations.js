@@ -10,7 +10,10 @@ import { createLibp2pConfig, RELAY_TAGS, seedNodes } from "../../config.js";
 import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from "./relay-book.js";
 import { startPeerConnectivity } from "./peer-connectivity.js";
 import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
-import { watchPeers } from "./peer-watch.js";
+import { watchPeers, CIRCUIT_RELAY_HOP_PROTOCOL } from "./peer-watch.js";
+import { OWN_RELAY_TAG, addressesOf, hasRoomFor, relayIn, saveOwnRelays, withRelay, withoutOwn, withoutRelay } from "./own-relays.js";
+import { multiaddr } from "@multiformats/multiaddr";
+import { peerIdFromString } from "@libp2p/peer-id";
 
 import {
     libp2p,
@@ -30,6 +33,7 @@ import {
     followList, dbMessages, syncedDevices,
     useWebRTC,
     webRTCRunning,
+    myRelays,
     exchangesWaiting,
     invitationDelivery,
     exchangesGiven
@@ -176,18 +180,23 @@ export async function startNetwork() {
     // defaults withLibp2p would add (public bootstrap nodes, DHT, delegated routing).
     // Two browsers often reach each other only through the relay (WebRTC may fail behind NAT),
     // so bitswap, like gossipsub, also runs on the limited relayed connection.
-    // Relays: the configured ones (VITE_SEED_NODES) and Le Space's on Aleph, which libp2p
-    // dials by itself once started; the app does not wait for Aleph to answer.
+    // Relays: the ones the person entered (Settings → Network, own-relays.js), the configured
+    // ones (VITE_SEED_NODES) and Le Space's on Aleph, which libp2p dials by itself once
+    // started, the person's own first; the app does not wait for Aleph to answer.
     const webRTCEnabled = get(useWebRTC)
     const relaySettings = testRelays()
+    const own = get(myRelays)
+    // a relay entered as the person's own is dialled once, as theirs
+    const configured = withoutOwn(relaySettings.relays ?? seedNodes, own)
     // libp2p's peer records of earlier starts only hid the relays' addresses after an hour
-    // (relay-book.js); the relays come again from Aleph and the configured list
+    // (relay-book.js); the relays come again from Aleph and the two lists
     await forgetPeersOfEarlierStarts(datastore).catch((e) => console.log('could not forget the peers of earlier starts:', e?.message))
-    for (const [id, addresses] of relaysOf(relaySettings.relays ?? seedNodes)) tellRelay(id, addresses)
+    for (const { id, addresses } of own) tellRelay(id, addresses)
+    for (const [id, addresses] of relaysOf(configured)) tellRelay(id, addresses)
     _helia = await withBitswap(
         withLibp2pLight(
             createHeliaLight({ blockstore, datastore, codecs: [dagCbor] }),
-            createLibp2pConfig({ webRTC: webRTCEnabled, ...relaySettings })
+            createLibp2pConfig({ webRTC: webRTCEnabled, ...relaySettings, relays: configured, ownRelays: addressesOf(own) })
         ),
         { runOnLimitedConnections: true }
     ).start();
@@ -236,7 +245,14 @@ export async function startNetwork() {
     watchRelaySearch(_libp2p, { relayTags: RELAY_TAGS })
     // a relay we lost is dialled by the addresses we were told, and its record kept dialable
     const relayBook = createRelayBook(_libp2p)
-    startPeerConnectivity(_libp2p, { webRTC: webRTCEnabled, relayTags: RELAY_TAGS, onRelay: noteRelaySearch, relayBook })
+    startPeerConnectivity(_libp2p, {
+        webRTC: webRTCEnabled,
+        relayTags: RELAY_TAGS,
+        onRelay: noteRelaySearch,
+        relayBook,
+        // as the list is now: a relay entered a moment ago gets its reservation without a reload
+        ownRelays: () => new Set(get(myRelays).map((relay) => relay.id))
+    })
     _libp2p.services.alephRelays?.addEventListener('peer', (event) => {
         const id = event.detail.id.toString()
         console.log(`relay from Aleph: ${id} (${event.detail.multiaddrs.length} addresses)`)
@@ -415,6 +431,108 @@ function testRelays() {
     } catch {
         return {}
     }
+}
+
+/** how long a relay somebody enters may take to answer, and to say what it offers */
+const OWN_RELAY_DIAL_MS = 15_000
+const OWN_RELAY_HOP_WAIT_MS = 10_000
+/** how often it is asked for our address book, 5 s apart: it fetches the book when first asked */
+const OWN_RELAY_BOOK_TRIES = 6
+
+/**
+ * Enters a relay of the person's own (#228, Settings → Network): read from what they pasted
+ * (own-relays.js relayIn), then asked itself before anything is kept. It has to answer at one
+ * of its addresses, offer the circuit relay's hop protocol, and hold our address book after we
+ * sent it our heads (relay-heads.js relayHolding), which only a relay with deContact's access
+ * controller does. Then it is kept on this device, tagged as a relay, and peer-connectivity.js
+ * takes a reservation on it; from the next start on it is dialled first.
+ *
+ * @param {string} text what the person pasted
+ * @param {{ onStep?: (step: 'dialling' | 'asking') => void }} [options]
+ * @returns {Promise<{ relay: import('./own-relays.js').OwnRelay } | { error: import('./own-relays.js').AddressError | 'full' | 'notStarted' | 'unreachable' | 'notRelay' | 'noBooks' }>}
+ */
+export async function addOwnRelay(text, { onStep = () => {} } = {}) {
+    const read = relayIn(text)
+    if ('error' in read) return read
+    const { relay } = read
+    if (!hasRoomFor(get(myRelays), relay.id)) return { error: 'full' }
+    if (!_libp2p || !_dbMyAddressBook) return { error: 'notStarted' }
+
+    const peerId = peerIdFromString(relay.id)
+    const known = _libp2p.getConnections(peerId).length > 0
+    /** a peer we dialled only to ask it is let go again */
+    const refuse = async (error) => {
+        if (!known) await letGoOf(peerId)
+        console.log(`relay ${relay.id} was not entered: ${error}`)
+        return { error }
+    }
+
+    onStep('dialling')
+    let connected = known
+    for (const address of known ? [] : relay.addresses) {
+        try {
+            await _libp2p.dial(multiaddr(address), { signal: AbortSignal.timeout(OWN_RELAY_DIAL_MS) })
+            connected = true
+            break
+        } catch (error) {
+            console.log(`relay ${relay.id} did not answer at ${address}:`, error?.message)
+        }
+    }
+    if (!connected) return refuse('unreachable')
+
+    const deadline = Date.now() + OWN_RELAY_HOP_WAIT_MS
+    let hop = false
+    while (!hop && Date.now() < deadline) {
+        const peer = await _libp2p.peerStore.get(peerId).catch(() => null)
+        hop = peer?.protocols?.includes(CIRCUIT_RELAY_HOP_PROTOCOL) ?? false
+        if (!hop) await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+    if (!hop) return refuse('notRelay')
+
+    onStep('asking')
+    const holds = await relayHolding(_dbMyAddressBook, { libp2p: _libp2p, relays: async () => new Set([relay.id]), tries: OWN_RELAY_BOOK_TRIES })
+        .catch(() => undefined)
+    if (!holds) return refuse('noBooks')
+
+    tellRelay(relay.id, relay.addresses)
+    await _libp2p.peerStore.merge(peerId, { multiaddrs: relay.addresses.map((address) => multiaddr(address)), tags: { [OWN_RELAY_TAG]: { value: 50 } } })
+    const relays = withRelay(get(myRelays), relay)
+    saveOwnRelays(relays)
+    myRelays.set(relays)
+    console.log(`relay ${relay.id} entered as our own`)
+    return { relay }
+}
+
+/**
+ * Gives up a relay of the person's own: off this device's list and no longer tagged, so
+ * nothing is sent through it or asked of it. Its connection goes unless it is also one of the
+ * configured relays or Le Space's.
+ *
+ * @param {string} id the relay's peer id
+ */
+export async function removeOwnRelay(id) {
+    const relays = withoutRelay(get(myRelays), id)
+    saveOwnRelays(relays)
+    myRelays.set(relays)
+    if (!_libp2p) return
+    try {
+        const peerId = peerIdFromString(id)
+        await _libp2p.peerStore.merge(peerId, { tags: { [OWN_RELAY_TAG]: undefined } })
+        const peer = await _libp2p.peerStore.get(peerId)
+        if (!RELAY_TAGS.some((tag) => peer.tags.has(tag))) await letGoOf(peerId)
+    } catch (error) {
+        console.log(`could not let go of relay ${id}:`, error?.message)
+    }
+}
+
+/**
+ * Closes our connections to a relay and forgets it. Its record has to go too: libp2p looks in
+ * the peer store for peers that offer the hop protocol while it wants more relays
+ * (@libp2p/circuit-relay-v2 discovery), dials them and takes a reservation by itself.
+ */
+async function letGoOf(peerId) {
+    await _libp2p.hangUp(peerId).catch(() => {})
+    await _libp2p.peerStore.delete(peerId).catch(() => {})
 }
 
 /** whether another sender's request may wait, from the peer `from` */

@@ -17,6 +17,7 @@ import { MAX_RELAY_RESERVATIONS } from './lib/network/peer-connectivity.js'
 import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announcements.js'
 import { observeAleph } from './lib/network/relay-search.js'
 import { tellRelays } from './lib/network/relay-book.js'
+import { OWN_RELAY_TAG } from './lib/network/own-relays.js'
 
 const list = (value) => (value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
 const development = import.meta.env.MODE === 'development'
@@ -37,10 +38,11 @@ export const ALEPH_RELAY_PROFILE = 'orbitdb-relay'
 export const ALEPH_RELAY_REGISTRATION = 'relay:orbitdb-relay:orbitdb-relay'
 
 /**
- * Peer store tags of the relays libp2p dials by itself: the configured ones (@libp2p/bootstrap)
- * and the ones found on Aleph (@le-space/aleph-bootstrap). Both tag a relay before announcing it.
+ * Peer store tags of the relays libp2p dials by itself: the configured ones (@libp2p/bootstrap),
+ * the ones found on Aleph (@le-space/aleph-bootstrap) and the ones the person entered
+ * (Settings → Network, own-relays.js). Each is tagged before it is announced.
  */
-export const RELAY_TAGS = ['bootstrap', 'aleph-bootstrap']
+export const RELAY_TAGS = ['bootstrap', 'aleph-bootstrap', OWN_RELAY_TAG]
 
 /**
  * Topics on which browsers announce their addresses to each other. Defaults to the topic
@@ -66,12 +68,13 @@ const iceServers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:global.stun.t
 /**
  * libp2p configuration for the browser.
  *
- * @param {{ webRTC?: boolean, relays?: string[], alephRelays?: boolean, denyPeers?: string[] }} options webRTC false: reach
+ * @param {{ webRTC?: boolean, relays?: string[], ownRelays?: string[], alephRelays?: boolean, denyPeers?: string[] }} options webRTC false: reach
  * other browsers only through the relay; relays: the relays to dial first (default: VITE_SEED_NODES);
+ * ownRelays: the addresses of the relays the person entered, dialled before those;
  * alephRelays: also dial Le Space's relays found on Aleph (default: VITE_ALEPH_RELAY_DISCOVERY);
  * denyPeers: peer ids never dialled, nor dialled through (a network that cannot reach a relay)
  */
-export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seedNodes, alephRelays = alephRelayDiscovery, denyPeers = [] } = {}) {
+export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seedNodes, ownRelays = [], alephRelays = alephRelayDiscovery, denyPeers = [] } = {}) {
     const denied = (ma) => denyPeers.some((peer) => ma.toString().includes(`/p2p/${peer}`))
     return {
         addresses: {
@@ -99,7 +102,9 @@ export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seed
             denyDialPeer: (peerId) => denyPeers.includes(peerId.toString())
         },
         peerDiscovery: [
-            // @libp2p/bootstrap refuses an empty list
+            // the person's own relays, at once and under their own tag; the configured ones a
+            // second later (@libp2p/bootstrap's default). It refuses an empty list
+            ...(ownRelays.length > 0 ? [bootstrap({ list: ownRelays, tagName: OWN_RELAY_TAG, timeout: 0 })] : []),
             ...(relays.length > 0 ? [bootstrap({ list: relays })] : []),
             pubsubPeerDiscovery({
                 interval: 5000,

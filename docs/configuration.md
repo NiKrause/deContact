@@ -28,4 +28,6 @@ Set at build time through Vite (see [`.env.example`](../.env.example)):
 
 In **Settings → Network**, *WebRTC* can be switched off. After a reload, other browsers are then reached only through the relay.
 
+Under *Your own relay* in the same section, the address of a relay you run can be entered. It is kept on the device and dialled at every start, before the built-in relays ([Relays](relays.md#a-relay-of-your-own-in-the-app)).
+
 **Settings → Developer**, the last section, shows the DID, this device's peer id and the number of connected peers, and offers two drop actions, each behind a confirmation: *Drop Followed & Follower DBs* (this device's copies of the contacts' books; the own book stays, also when a contact added by hand names it) and *Drop AddressDB* (this device's copy of the own book).
