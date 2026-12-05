@@ -878,6 +878,7 @@ export default {
 		ownRelay: {
 			title: 'Your own relay',
 			help: "A relay connects your devices with your contacts' devices and keeps your address book while your devices are off. Beside the built-in relays, deContact can use one that you run yourself, or somebody you trust. Your business card then names it, so that your other devices and your contacts' apps use it too.",
+			guide: 'How to run a relay of your own',
 			address: "The relay's address",
 			addressHelp: 'Paste what the relay prints. It starts with /dns4/ or /ip4/ and ends with /p2p/ and the relay\'s peer id. Several addresses are fine: deContact takes the ones a browser can dial.',
 			add: 'Check and save',
@@ -900,7 +901,7 @@ export default {
 				notStarted: 'The network has not started yet. Try again in a moment.',
 				unreachable: 'The relay did not answer at this address.',
 				notRelay: 'Something answers at this address, but it does not relay connections.',
-				noBooks: "The relay answers, but it does not keep deContact address books. It has to run with deContact's access controller."
+				noBooks: "The relay answers, but it does not keep your address book. Either it keeps no deContact address books at all (it has to run with deContact's access controller), or only those of its operator's circle of contacts, and you are not in it."
 			}
 		},
 		dropFollowers: 'Drop Followed & Follower DBs',

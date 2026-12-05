@@ -22,6 +22,11 @@ Set at build time through Vite (see [`.env.example`](../.env.example)):
 | `RELAY_PRIV_KEY` | Hex protobuf private key for a stable peer id (otherwise one is generated and kept in `DATASTORE_PATH`) |
 | `RELAY_WS_PORT` | WebSocket port browsers dial (default `9092`, Docker `12345`) |
 | `DATASTORE_PATH` | Where keys, blocks and replicas are stored |
+| `RELAY_OWNER_DIDS` | The DIDs of the people the relay is run for, separated by commas. Set, the relay keeps the address books of these people, their contacts and their contacts' contacts only ([Who a relay keeps address books for](relays.md#who-a-relay-keeps-address-books-for)). Not set, it keeps every address book |
+| `RELAY_CIRCLE_DEPTH` | How many steps from an owner a book may be: `0` to `3`, default `2` |
+| `PUBLIC_IPV4` | The server's public address. Set, the relay's page lists only addresses that can be dialled from the internet |
+| `VITE_APPEND_ANNOUNCE` | Addresses the relay announces beside the ones it listens on, separated by commas: on a server, its public address and ports. AutoTLS needs them to get the certificate |
+| `METRICS_PORT`, `METRICS_HOST` | Port (default `9090`) and interface (default `127.0.0.1`) of the relay's page with `/multiaddrs` and `/health`. In a container with a published port: `0.0.0.0` |
 | `PUBSUB_TOPICS` | Discovery topics to forward (default `todo._peer-discovery._p2p._pubsub`) |
 
 ## In the app

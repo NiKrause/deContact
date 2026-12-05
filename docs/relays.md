@@ -21,6 +21,8 @@ The app finds Le Space's relays with the libp2p discovery service of [`@le-space
 
 ## Run your own relay
 
+On a rented server, step by step, with a certificate the relay gets by itself: [Run a relay of your own](run-a-relay.md). In short, on your own computer:
+
 ```bash
 pnpm relay                                   # in a second terminal:
 curl -s http://127.0.0.1:9090/multiaddrs     # copy the /ws address
@@ -33,10 +35,11 @@ docker build -t decontact-relay .
 # RELAY_PRIV_KEY is optional: without it the relay generates a key and keeps it in the volume
 docker run -p 12345:12345 -e RELAY_PRIV_KEY=<hex protobuf private key> -v relay-data:/data decontact-relay
 ```
+[`relay/docker-compose.yml`](../relay/docker-compose.yml) is the same with what a server needs: the public address the relay announces, its ports, whom it keeps address books for, and its page with the addresses. That page (`/multiaddrs`, port `9090`) listens inside the container only, unless `METRICS_HOST=0.0.0.0` is set and the port is published. The steps are in [Run a relay of your own](run-a-relay.md).
 
 ## A relay of your own in the app
 
-**Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), steps 1 and 2 of 5).
+**Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), steps 1 and 2 of 5; for whom a relay keeps books is [below](#who-a-relay-keeps-address-books-for)). The section links to [Run a relay of your own](run-a-relay.md) (step 4).
 
 - **What to paste.** Whatever the relay prints: one address, several lines, or the JSON of its `/multiaddrs` page. The app takes the addresses a browser can dial, which are the WebSocket ones that end in `/p2p/<peer id>`, and leaves out TCP and QUIC. From the published app (an https page) only an encrypted address counts, with `/tls/ws` or `/wss` in it: the relay needs a certificate, which orbitdb-relay's AutoTLS gets by itself on a server with a public address.
 - **What the app asks before it saves.** The relay has to answer at the address, offer the circuit relay's hop protocol, and hold your address book after the app sent it the book's heads. Only a relay that knows deContact's access controller does the last: `src/relay.js`, or orbitdb-relay 0.11 and later started with `RELAY_ACCESS_CONTROLLERS=@le-space/orbitdb-access-controller-decontact`. The check takes up to half a minute and says what failed.
@@ -53,4 +56,42 @@ Your own card carries the relays you entered, as `relays: [{ id, addresses }]`. 
 - **How many.** A card names up to three relays. An app follows up to eight relays of its contacts, the ones most of them name first. A relay that is already one of the built-in ones, or the person's own, is not counted.
 - **What it does not change.** The relays are not part of what the card says about you: naming or removing one moves neither "last changed" nor "arrived here" at your contacts.
 - **What a card can make an app do.** A contact's card makes your app open a WebSocket connection to a host that contact chose. The host learns your IP address and your peer id, as any relay does. It cannot read or change an address book: books are encrypted and signed. Only the cards in your address book are read, those of people you exchanged cards with, and only WebSocket addresses with a peer id count, encrypted ones from the published app.
-- **Not yet.** An invitation link or QR code does not name a relay: for the first exchange both apps still need one relay in common. Who may use a relay is not checked yet either (step 3).
+- **Not yet.** An invitation link or QR code does not name a relay: for the first exchange both apps still need one relay in common.
+
+## Who a relay keeps address books for
+
+A deContact relay (`src/relay.js`) keeps every address book a browser brings, unless you tell it whom it is run for. With `RELAY_OWNER_DIDS` it keeps the books of the people named there, of their contacts and of their contacts' contacts, and no others ([#228](https://github.com/NiKrause/deContact/issues/228), step 3).
+
+```bash
+# your DID: tap your own code in the app to copy its text; the DID is the part before "?peer="
+docker run -p 12345:12345 -e RELAY_OWNER_DIDS=did:key:z6Mk… -v relay-data:/data decontact-relay
+```
+
+- **The owners.** One DID or several, separated by commas: a family, a club, a company. The text of a code as the app copies it (`did:key:…?peer=…`) is taken too. What is no DID stops the relay at the start, so that a typing mistake does not leave it open.
+- **How far.** `RELAY_CIRCLE_DEPTH` says how many steps from an owner a book may be: `0` the owners alone, `1` their contacts too, `2` their contacts' contacts too (the default), `3` at most. Each step multiplies the people.
+- **How the relay knows.** From what every holder of an address book can read without a key: whom the book belongs to, and the keys of its documents. A contact's card lies under `contact:<their DID>`; a revoked invitation under `revoked:<their DID>`. Whoever has a card in a book, or the place its owner made for one, and is not revoked there, is a contact of that owner. The cards stay sealed.
+- **What happens to a book from outside.** The relay does not open it: it fetches nothing of it, stores nothing and answers no question about it. The app that brought it carries on with its other relays. Somebody who enters such a relay as their own is told that it does not keep their address book.
+- **When the circle changes.** A new contact's book is taken the next time their app, or a contact's, hands it over; that can take a minute. A contact who was removed, or whose invitation was revoked, drops out with everybody who was in through them only: their books take nothing new, and are not opened again after the next start. What the relay stored of them stays on its disk.
+- **What it keeps for this.** `decontact-circle.json` in `DATASTORE_PATH`: per book, the keys above with the place of their latest entry in the log. OrbitDB shows the relay each entry once, so this file is what the relay goes by after a restart. It names who is whose contact, as the books beside it do.
+- **Turning it on for a relay that holds books already.** The relay cannot read the contacts out of what it stored before, and says so at the start. Delete the `orbitdb` folder in `DATASTORE_PATH` once (not the blocks beside it) and start it again: the apps hand their books over again and the relay checks every entry anew.
+- **What it does not limit.** Connections: the relay still relays for whoever dials it. And the small records that carry no owner: the vault records a new device opens the vault with, and the mailboxes of invitation links. Only address books are told apart.
+
+## How deContact grows with its relays
+
+deContact has no server that holds everybody's data, so there is nothing central that has to grow with the number of people. What there is, are relays, and since [#228](https://github.com/NiKrause/deContact/issues/228) nobody depends on the same few: a person, a family, a club or a company runs one ([Run a relay of your own](run-a-relay.md)), their cards name it, and it keeps the address books of their circle only.
+
+| | grows with | does not grow with |
+| --- | --- | --- |
+| **A phone** | its own contacts: it holds its own address book and a copy of each contact's | how many people use deContact |
+| **A relay with owners** (`RELAY_OWNER_DIDS`) | the circle of its owners: them, their contacts, their contacts' contacts | how many people use deContact |
+| **A relay without owners**, as the built-in ones | everybody whose app reaches it: it keeps every address book it is brought | |
+| **The relays an app stays connected to** | the built-in ones, up to three of its own, up to eight that its contacts' cards name | the number of its contacts |
+
+- **The built-in relays still carry everybody.** An app hands its address book to every relay it is connected to. Somebody with a relay of their own still reaches the built-in ones, so their book lies on both. The built-in relays carry less only where relays with owners stand in their place: in a copy of the app built with other relays (`VITE_SEED_NODES`). An app that keeps its book off the built-in relays once it has a relay of its own is not built.
+- **Reaching a contact needs no relay in common.** Your app reads your contact's relay from their card and goes there for them ([above](#the-relay-on-your-business-card)). The end-to-end tests run this with two separate relays: Bob reaches the one relay Alice's card names and no other, and changed cards still arrive in both directions (`tests/OwnRelay.spec.js`). A third relay, run for Alice, takes her contacts and theirs and refuses everybody else (`tests/RelayCircle.spec.js`).
+- **The first exchange still needs a relay in common.** An invitation link or a QR code does not name a relay yet. Two people who have never exchanged cards need a relay both their apps use, which the built-in ones are.
+- **Finding the built-in relays** goes through Aleph's list ([above](#finding-the-relays)). An app with a relay of its own does not wait for it: that relay is dialled first, from the device's own settings.
+- **What every relay keeps for anybody.** Vault records and the mailboxes of invitation links carry no owner, so a relay with owners keeps them for whoever brings them, and it relays connections for whoever asks, within orbitdb-relay's limits.
+- **Two steps can be many people.** Each step of `RELAY_CIRCLE_DEPTH` multiplies the circle: a hundred contacts with a hundred contacts each are ten thousand address books. `1` keeps a relay to its owners' contacts.
+- **Eight relays of contacts.** An app follows the relays of at most eight contacts' cards, the ones most contacts name first. The books of the other contacts reach it over the relays the two have in common.
+- **Not measured.** No load test has been run: how many address books a relay of a given size keeps, and how many apps it serves at once, is not known. Relays do not know each other and pass nothing on between them.

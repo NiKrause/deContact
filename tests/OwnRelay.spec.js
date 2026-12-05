@@ -107,6 +107,11 @@ test('a relay of her own: entered in Settings, checked, reserved at once and at 
 		const section = page.getByTestId('own-relays');
 		const kept = section.getByTestId('own-relay');
 		await expect(section.getByRole('heading', { name: 'Your own relay' })).toBeVisible();
+		// how to get a relay to enter here: the guide in the repository, in a tab of its own
+		const guide = section.getByTestId('own-relay-guide');
+		await expect(guide).toHaveText('How to run a relay of your own');
+		await expect(guide).toHaveAttribute('href', /\/docs\/run-a-relay\.md$/);
+		await expect(guide).toHaveAttribute('target', '_blank');
 		await expect(kept).toHaveCount(0);
 		await expect(page.getByTestId('own-relay-add')).toBeDisabled();
 
@@ -338,7 +343,7 @@ test.describe('a relay without deContact', () => {
 			await enter(page, printed);
 			const status = page.getByTestId('own-relay-status');
 			await expect(status).toContainText('Asking the relay to keep your address book…', { timeout: 30000 });
-			await expect(page.getByTestId('own-relays').getByText('it does not keep deContact address books', { exact: false })).toBeVisible({ timeout: 90000 });
+			await expect(page.getByTestId('own-relays').getByText('it does not keep your address book', { exact: false })).toBeVisible({ timeout: 90000 });
 			await expect(page.getByTestId('own-relay')).toHaveCount(0);
 			expect(await keptRelays(page)).toEqual([]);
 			// what she pasted is still there to look at

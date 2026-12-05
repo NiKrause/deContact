@@ -2,9 +2,10 @@
     /**
      * @component Settings → Network: the relays of the person's own (#228). Each one kept on
      * this device with what became of it last and a way to give it up, and a field for a new
-     * one: whatever the relay prints may be pasted, the address a browser can dial is taken
-     * (lib/network/own-relays.js), and the relay itself is asked before it is saved
-     * (p2p-operations.js addOwnRelay), which takes up to half a minute and says what it does.
+     * one, with a link to the guide for running one: whatever the relay prints may be pasted,
+     * the address a browser can dial is taken (lib/network/own-relays.js), and the relay itself
+     * is asked before it is saved (p2p-operations.js addOwnRelay), which takes up to half a
+     * minute and says what it does.
      */
     import { Button, InlineLoading, TextArea } from "carbon-components-svelte";
     import { _ } from "#lib/i18n/index.js";
@@ -13,6 +14,9 @@
     import { relaySearch } from "#lib/network/relay-search.js";
     import { addOwnRelay, removeOwnRelay } from "#lib/network/p2p-operations.js";
     import { myRelays, peerList } from "../../stores.js";
+
+    /** from a rented server to a relay the app uses (docs/run-a-relay.md) */
+    const GUIDE = "https://github.com/NiKrause/deContact/blob/main/docs/run-a-relay.md";
 
     let text = $state("");
     /** @type {'dialling' | 'asking' | undefined} what is being asked of the relay now */
@@ -64,7 +68,10 @@
 
 <div class="own-relays" data-testid="own-relays">
     <h4>{$_("settings.ownRelay.title")}</h4>
-    <p class="hint">{$_("settings.ownRelay.help")}</p>
+    <p class="hint">
+        {$_("settings.ownRelay.help")}
+        <a href={GUIDE} target="_blank" rel="noopener noreferrer" data-testid="own-relay-guide">{$_("settings.ownRelay.guide")}</a>
+    </p>
 
     {#if $myRelays.length > 0}
         <ul class="relays">

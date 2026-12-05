@@ -53,7 +53,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 🔄 **Updates follow you.** A changed card is rewritten in every book you were invited into.
 - 🛡️ **Signed invitations.** Only invited contacts may write, and only their own card (see [who may write](docs/how-it-works.md#who-may-write-into-an-address-book)).
 - 🔒 **End-to-end encrypted.** Every card is sealed to the owner of the book it sits in, every request to its recipient. Relays and the followers who keep a backup hold ciphertext only ([how](docs/how-it-works.md#encryption-sealed-to-the-reader)).
-- 🌐 **Direct and relayed.** WebRTC between browsers when possible, a circuit relay otherwise. Relays found through Aleph, or your own: enter it once in Settings, your business card names it, and your other devices and your contacts' apps use it too ([how](docs/relays.md#the-relay-on-your-business-card)).
+- 🌐 **Direct and relayed.** WebRTC between browsers when possible, a circuit relay otherwise. Relays found through Aleph, or your own ([run one](docs/run-a-relay.md)): enter it once in Settings, your business card names it, and your other devices and your contacts' apps use it too ([how](docs/relays.md#the-relay-on-your-business-card)).
 - 💾 **Offline-friendly.** The relay keeps a replica, so updates reach you after you've been offline.
 - 📱 **Multiple devices.** Every passkey you add opens the same vault and writes as the same DID. A synced passkey restores everything on a new device; one that does not sync joins with a device link or your recovery words.
 - 🧾 **Recovery words.** Optionally 24 words on paper open the vault when no passkey is at hand.
@@ -86,6 +86,13 @@ deContact gives every person a self-owned address book. It lives in the browser 
 
 → Step by step, with a sequence diagram and the architecture: [How it works](docs/how-it-works.md)
 
+## How deContact grows
+There is no central server to outgrow, and deContact does not need one relay that carries everybody. A relay does two things for a person: it connects their devices with their contacts' devices, and it keeps their address book while their devices are off. Anybody can run one, for themselves, a family, a club or a company ([guide](docs/run-a-relay.md)). Such a relay keeps the address books of its owners, of their contacts and of their contacts' contacts, and nobody else's. Its owner enters it once in the app; their business card then names it, and their contacts' apps go there by themselves.
+
+So what such a relay carries follows from the circle of the people who run it, not from how many people use deContact. What a phone carries follows from its own contacts: its own address book and a copy of each of theirs. More people can mean more relays instead of bigger ones.
+
+Not everything is spread out yet. The relays built into the app keep the address book of everybody who reaches them, also of people with a relay of their own. Two people who meet need a relay in common for the first exchange, because an invitation does not name a relay; the built-in ones are that. And no load test has measured how many address books one relay keeps. → [What grows with what, and what is still shared](docs/relays.md#how-decontact-grows-with-its-relays)
+
 ## Quick start
 ```bash
 git clone https://github.com/NiKrause/deContact.git
@@ -104,7 +111,8 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 | Page | Contents |
 |---|---|
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
-| [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, running your own (also with Docker) |
+| [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
+| [Run a relay of your own](docs/run-a-relay.md) | from a rented server with Docker to a relay your app uses, step by step |
 | [Configuration](docs/configuration.md) | environment variables of the app and the relay, the WebRTC switch |
 | [Development](docs/development.md) | local setup with your own relay, build, tests, project structure |
 | [Access controller package](packages/orbitdb-access-controller-decontact) | `@le-space/orbitdb-access-controller-decontact` on npm |
