@@ -4,6 +4,7 @@
 
 - [Architecture](#architecture)
 - [Content-Security-Policy](#content-security-policy)
+- [Data model](#data-model)
 - [Identity: passkeys and the vault](#identity-passkeys-and-the-vault)
 - [Encryption: sealed to the reader](#encryption-sealed-to-the-reader)
 - [Exchanging contact data](#exchanging-contact-data)
@@ -147,6 +148,60 @@ What it cannot do:
 - **Older browsers.** A browser without Trusted Types ignores those two directives and still applies the rest.
 
 How it is tested: every end-to-end spec fails on anything the policy or Trusted Types refuse, in every browser context it opens ([`tests/helpers/policy.js`](../tests/helpers/policy.js)): a `securitypolicyviolation` event, or an error in the console or the page that names them. [`tests/Csp.spec.js`](../tests/Csp.spec.js) reads the built pages and checks the policy with [`csp-check.js`](../scripts/csp-check.js) (first in `<head>`, as `csp.js` writes it, no `'unsafe-eval'`, every inline script by its hash, no host but the allowed ones, Trusted Types required), shows that the browser refuses an injected script, `eval`, `new Function`, markup as a string, a policy of its own, an event handler, an injected style, and an image or a request to another host, and that IBM Plex comes from the app while no request goes to `s81c.com`. CI runs the same check on the production build and on the directory GitHub Pages publishes (`scripts/check-production-build.mjs`), without the local relay, and fails if any file names `s81c.com`.
+
+## Data model
+
+Where each piece of data lives, for one person, Alice, and one of her contacts, Bob. There is no server of deContact's: what is not in Alice's browser is in an OrbitDB database that the relays replicate as ciphertext. Her browser keeps its records on this device only. Every document of an address book is sealed to its owner; a link's mailbox may be written by anybody with the link, and each mail is signed and sealed.
+
+```mermaid
+flowchart TB
+    subgraph BR["Alice's browser"]
+        direction LR
+        V["vault<br/>decontact.vaults.v1: the root, sealed;<br/>a slot for each passkey and for the words"]
+        I["identity, in memory only<br/>did:key (Ed25519) and its X25519 key"]
+        D["this device's records<br/>the links she opened, the codes she issued,<br/>her settings"]
+        V -- "a passkey opens it" --> I
+    end
+    subgraph AB["Alice's address book"]
+        OWN["her card<br/>own: true"]
+        CC["her contacts' cards<br/>contact:#lt;DID#gt;, each written by that contact"]
+        AT["what she keeps about a contact<br/>about:#lt;random#gt;: note, circle, business card"]
+        SB["the books of her contacts she follows<br/>subscriber: true"]
+        CI["her circles<br/>settings:circles"]
+        RV["invitations she revoked<br/>revoked:#lt;DID#gt;"]
+        OWN ~~~ AT ~~~ CI
+        CC ~~~ SB ~~~ RV
+    end
+    subgraph BB["Bob's address book"]
+        AC["Alice's card for Bob<br/>contact:#lt;Alice's DID#gt;, with Bob's invitation"]
+    end
+    subgraph MB["a link's mailbox"]
+        M["offer · answer · reply · taken · design"]
+    end
+    REL[("relays<br/>replicas of books and mailboxes,<br/>the vault record: ciphertext")]
+    I -- "owns it, writes every document" --> AB
+    I -- "writes her card as his circle shows it" --> AC
+    I -- "her links" --> MB
+    AB -.-> REL
+    BB -.-> REL
+    MB -.-> REL
+```
+
+| Where | What | Who writes it | Details |
+|---|---|---|---|
+| browser, `localStorage` | the vault record: the root sealed under a vault key, one slot per passkey and one for the recovery words | Alice's app | [Identity](#identity-passkeys-and-the-vault) |
+| browser, memory | the root, the `did:key` and its X25519 key, while the page is open | Alice's app | [Identity](#identity-passkeys-and-the-vault) |
+| browser, `localStorage` | the links she opened with her choice (`decontact.exchanges.v1`), the codes she issued with their mailbox keys (`onboardingTokens`), a change still owed to a book (`decontact.card-owed.v1`), theme, accent, language and her own relays. Held in memory while the identity is temporary | Alice's app | [Starting without a passkey](#starting-without-a-passkey) |
+| her book | her card: names, organisation, title, photo, entries with labels, other languages, other business cards, her devices | Alice | [What a card holds](#what-a-card-holds) |
+| her book | `contact:<DID>`: a contact's card as their circle shows it; `invited` until it arrives, `snapshot` while it is the copy from a link's mailbox | that contact, with her invitation | [Encryption](#encryption-sealed-to-the-reader) |
+| her book | `about:<random>`: her note on a contact, their circle, the business card they get, designs offered | Alice | [Encryption](#encryption-sealed-to-the-reader) (*My notes*, *Circles*) |
+| her book | `subscriber: true`: a contact's book she follows and keeps as a backup, with its owner | Alice | [What removing a contact leaves](#what-removing-a-contact-leaves-in-the-browser) |
+| her book | `settings:circles`: which fields each circle sees, and the circle for a new code | Alice | [Encryption](#encryption-sealed-to-the-reader) (*Circles*) |
+| her book | `revoked:<DID>`: an invitation she took back | Alice | [Removing a contact](#removing-a-contact-revokes-their-invitation) |
+| Bob's book | `contact:<Alice's DID>`: her card as Bob's circle shows it | Alice, with Bob's invitation | [Who may write](#who-may-write-into-an-address-book) |
+| a link's mailbox | `offer` her card for the link, `answer` the invitee's request, `reply` her invitation back, `taken` the note that the link was used, `design` a design of a set | whoever has the link; each mail signed | [The link's mailbox](#while-alices-phone-is-off-the-links-mailbox) |
+
+In the clear in a book are only what the access controller checks: each document's `_id`, and on a contact's card `owner` and `invitation`. Nothing is sealed to two readers: Alice's card exists once for each contact, in that contact's book.
 
 ## Identity: passkeys and the vault
 
