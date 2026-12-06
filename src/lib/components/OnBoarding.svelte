@@ -39,6 +39,7 @@
     import { did, query } from '../../routes/router.js'
     import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, myAddressBook, networkState, orbitdb } from '../../stores.js'
     import {
+        askEvenIfTaken,
         chooseExchange,
         continueTakenLink,
         earlierChoice,
@@ -51,7 +52,7 @@
     import { MAX_ENTRIES, MAX_LENGTH, MESSENGERS, NETWORKS, entriesOf, handleHintKey, newEntry, profileLink, withEntries } from '#lib/card/entries.js'
     import { ownCardOf } from '#lib/card/own.js'
     import { session, startTemporary, temporaryAhead } from '#lib/identity/session.js'
-    import { withSignIn } from '#lib/identity/temporary.js'
+    import { wantsSignIn, withSignIn } from '#lib/identity/temporary.js'
     import { InlineLoading } from 'carbon-components-svelte'
     import ContactPhoto from './ContactPhoto.svelte'
     import CardViewSwitch from './CardViewSwitch.svelte'
@@ -106,6 +107,8 @@
     /** "Change what Alice gets": the form after all */
     let changing = $state(false)
 
+    // signed in from this link's page: a temporary identity of theirs may have taken it just before
+    if (wantsSignIn($query)) askEvenIfTaken(inviter)
     const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey, inviterRelay).then((link) => {
         twoWay = link.twoWay
         linkChecked = true

@@ -1857,6 +1857,18 @@ function markTaken(inviter) {
 }
 
 /**
+ * The person signed in from this link's page ("Already have a deContact passkey?",
+ * OnBoarding.svelte): their temporary identity may have taken the link a moment before. So
+ * their request asks the inviter as before, who is offered to merge the two, and nothing says
+ * that the invitation was accepted already.
+ *
+ * @param {string} inviter
+ */
+export function askEvenIfTaken(inviter) {
+    goneOnAnyway.add(inviter)
+}
+
+/**
  * The person goes on with a link somebody took before them (OnBoarding.svelte): the inviter
  * is asked, and their dialog says who took it first and offers to merge (duplicates.js).
  *
