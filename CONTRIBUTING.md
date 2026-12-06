@@ -21,7 +21,7 @@ Setup, build, tests and the project's structure are in [Development](docs/develo
 
 ## Security
 
-If you find a security issue, report it privately to the maintainer instead of opening a public issue: the address is in the app's imprint (*Imprint* at the bottom of every screen).
+If you find a security issue, report it privately to the maintainer instead of opening a public issue: the address is in the app's imprint (*Imprint* at the bottom of Settings, and under the start screen).
 
 ## Licence
 

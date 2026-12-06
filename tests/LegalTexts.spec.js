@@ -52,7 +52,10 @@ test('the terms of use before the first address book; privacy and imprint always
 			await expect(page.getByRole('link', { name: 'Contacts' })).toBeVisible({ timeout: 60000 });
 		});
 
-		await test.step('under every screen, in English and German', async () => {
+		await test.step('in Settings, in English and German; not under the other places', async () => {
+			await expect(page.getByRole('link', { name: 'Contacts' })).toBeVisible();
+			await expect(page.getByTestId('legal-links')).toHaveCount(0);
+			await page.getByRole('link', { name: 'Settings' }).click();
 			const links = page.getByTestId('legal-links');
 			await expect(links).toBeVisible();
 			await links.getByRole('link', { name: 'Privacy' }).click();

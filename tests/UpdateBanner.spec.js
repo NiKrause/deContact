@@ -56,12 +56,22 @@ test('a newer build: said at the bottom, put away until the next start, and Relo
 		await addCard(page, people.alice);
 		await page.getByRole('link', { name: 'Contacts' }).click();
 		const banner = page.getByTestId('update-banner');
+		/** the version line is in Settings: a look there, and back to Contacts */
+		const versionLine = async (/** @type {(line: import('@playwright/test').Locator) => Promise<void>} */ check) => {
+			await page.getByRole('link', { name: 'Settings' }).click();
+			await check(page.getByTestId('app-version'));
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await expect(page.getByTestId('place-contacts')).toBeVisible();
+		};
 
 		await test.step('the build that runs is the newest: nothing to say', async () => {
 			await lookAgain(page);
 			await aLook(page);
 			await expect(banner).toHaveCount(0);
-			await expect(page.getByTestId('app-version')).not.toContainText('→');
+			await versionLine(async (line) => {
+				await expect(line).toBeVisible();
+				await expect(line).not.toContainText('→');
+			});
 		});
 
 		await test.step('a newer build is out: the banner, and the version line says old → new', async () => {
@@ -69,7 +79,9 @@ test('a newer build: said at the bottom, put away until the next start, and Relo
 			await lookAgain(page);
 			await expect(banner).toContainText('A new version of deContact is ready.');
 			await expect(banner.getByRole('button', { name: 'Reload' })).toBeVisible();
-			await expect(page.getByTestId('app-version')).toHaveText(/^Version \S+ → 9\.9\.9$/);
+			await versionLine((line) => expect(line).toHaveText(/^Version \S+ → 9\.9\.9$/));
+			// still there after the look at Settings
+			await expect(banner).toContainText('A new version of deContact is ready.');
 		});
 
 		await test.step('axe finds nothing at any width; on the narrowest phone it fits above the navigation', async () => {

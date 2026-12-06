@@ -157,7 +157,7 @@ for (const { locale, page, title, image, ogLocale } of pages) {
 	});
 }
 
-test('every screen says which build runs: version, publication, commit, source', async ({ page }) => {
+test('the start screen says which build runs: version, publication, commit, source', async ({ page }) => {
 	const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 	await page.goto(process.env.PAGE_URL);
 	const info = page.getByTestId('app-info');
