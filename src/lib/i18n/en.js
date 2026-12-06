@@ -830,7 +830,7 @@ export default {
 		titleBrowser: 'Open this invitation in your browser',
 		where: 'You are in the built-in browser of {app}.',
 		whereNameless: "You are in an app's built-in browser.",
-		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept.',
+		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept. Nor can deContact be installed from here.',
 		open: 'Open in {browser}',
 		openBrowser: 'Open in the browser',
 		copy: 'Copy the link',
@@ -1152,7 +1152,17 @@ export default {
 		// Safari before 26
 		iosShare: 'In Safari, tap Share (the square with the arrow) in the bar, then "Add to Home Screen".',
 		// another browser on iOS, or no Safari version said: both ways
-		ios: 'In Safari, tap Share: the square with the arrow, or first the button with three lines or three dots next to the address, then "Share". Scroll down the list and tap "Add to Home Screen".'
+		ios: 'In Safari, tap Share: the square with the arrow, or first the button with three lines or three dots next to the address, then "Share". Scroll down the list and tap "Add to Home Screen".',
+		// Android, where the browser offered no install dialog: its menu (install.js androidBrowser)
+		android: {
+			samsung: 'In Samsung Internet, tap the install icon in the address bar. If there is none, open the menu (≡ at the bottom right), then "Add page to" and "Home screen".',
+			chrome: 'In Chrome, open the menu (⋮ at the top right) and tap "Install app" or "Add to Home screen". If it says "Open app" there, deContact is installed already.',
+			firefox: 'In Firefox, open the menu (⋮) and tap "Add app to Home screen" or "Install".',
+			other: 'Open your browser\'s menu and tap "Install app" or "Add to Home screen".'
+		},
+		// an app's own browser (Telegram's, Instagram's): the phone's browser installs
+		browser: "An app's built-in browser cannot install deContact; your phone's browser can. Open deContact there and sign in with your passkey.",
+		browserSecureFirst: "An app's built-in browser cannot install deContact; your phone's browser can. Secure your address book with a passkey first, then open deContact there and sign in with it."
 	},
 	// a new version is out while the app runs (#121, UpdateBanner.svelte)
 	update: {
