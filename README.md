@@ -113,6 +113,7 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
 | [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
 | [Run a relay of your own](docs/run-a-relay.md) | from a rented server with Docker to a relay your app uses, step by step |
+| [Add a language](docs/add-a-language.md) | translating the app's texts without programming, sending them, and wiring a language into the app |
 | [Configuration](docs/configuration.md) | environment variables of the app and the relay, the WebRTC switch |
 | [Development](docs/development.md) | local setup with your own relay, build, tests, project structure |
 | [Access controller package](packages/orbitdb-access-controller-decontact) | `@le-space/orbitdb-access-controller-decontact` on npm |
@@ -137,7 +138,8 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 - **WebRTC.** In automated headless tests, browsers only reach each other through the relay. Direct WebRTC between real browsers still needs confirming.
 
 ## Contributing
-Issues and pull requests are welcome.
+Issues and pull requests are welcome: a language, a business card design, a relay, or code. [Contributing](CONTRIBUTING.md) says how.
+- **Your language is missing?** Translate one file of texts and send it as a pull request or by email: [Add a language](docs/add-a-language.md).
 - Please run `pnpm test` before opening a PR, and use made-up names and addresses in tests and examples.
 - If you find a security issue, please report it privately to the maintainer instead of opening a public issue.
 

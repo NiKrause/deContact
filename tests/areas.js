@@ -322,6 +322,8 @@ export const SOURCE_AREAS = [
 	// the manifest names the screenshots the tour takes
 	['src/lib/web-manifest.js', ['shell', 'screens']],
 	['src/lib/seo.js', ['shell']],
+	// the guides the app links to: the relay's from the toggletip and Settings, the language's from the header
+	['src/lib/guides.js', ['network', 'shell']],
 	['src/lib/pwa/**', ['shell']],
 	['src/hooks.server.js', ['shell']],
 	['src/routes/manifest.json/**', ['shell']],
@@ -337,7 +339,9 @@ export const SOURCE_AREAS = [
 			'AccentSwitch.svelte',
 			'AppInfo.svelte',
 			'AppearanceSettings.svelte',
+			'HeaderLanguage.svelte',
 			'InstallApp.svelte',
+			'LanguageMissing.svelte',
 			'LanguageSwitch.svelte',
 			'MainNav.svelte',
 			'Settings.svelte',
