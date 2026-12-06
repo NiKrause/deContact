@@ -4,6 +4,7 @@
 
 - [Architecture](#architecture)
 - [Content-Security-Policy](#content-security-policy)
+- [Data model](#data-model)
 - [Identity: passkeys and the vault](#identity-passkeys-and-the-vault)
 - [Encryption: sealed to the reader](#encryption-sealed-to-the-reader)
 - [Exchanging contact data](#exchanging-contact-data)
@@ -147,6 +148,60 @@ What it cannot do:
 - **Older browsers.** A browser without Trusted Types ignores those two directives and still applies the rest.
 
 How it is tested: every end-to-end spec fails on anything the policy or Trusted Types refuse, in every browser context it opens ([`tests/helpers/policy.js`](../tests/helpers/policy.js)): a `securitypolicyviolation` event, or an error in the console or the page that names them. [`tests/Csp.spec.js`](../tests/Csp.spec.js) reads the built pages and checks the policy with [`csp-check.js`](../scripts/csp-check.js) (first in `<head>`, as `csp.js` writes it, no `'unsafe-eval'`, every inline script by its hash, no host but the allowed ones, Trusted Types required), shows that the browser refuses an injected script, `eval`, `new Function`, markup as a string, a policy of its own, an event handler, an injected style, and an image or a request to another host, and that IBM Plex comes from the app while no request goes to `s81c.com`. CI runs the same check on the production build and on the directory GitHub Pages publishes (`scripts/check-production-build.mjs`), without the local relay, and fails if any file names `s81c.com`.
+
+## Data model
+
+Where each piece of data lives, for one person, Alice, and one of her contacts, Bob. There is no server of deContact's: what is not in Alice's browser is in an OrbitDB database that the relays replicate as ciphertext. Her browser keeps its records on this device only. Every document of an address book is sealed to its owner; a link's mailbox may be written by anybody with the link, and each mail is signed and sealed.
+
+```mermaid
+flowchart TB
+    subgraph BR["Alice's browser"]
+        direction LR
+        V["vault<br/>decontact.vaults.v1: the root, sealed;<br/>a slot for each passkey and for the words"]
+        I["identity, in memory only<br/>did:key (Ed25519) and its X25519 key"]
+        D["this device's records<br/>the links she opened, the codes she issued,<br/>her settings"]
+        V -- "a passkey opens it" --> I
+    end
+    subgraph AB["Alice's address book"]
+        OWN["her card<br/>own: true"]
+        CC["her contacts' cards<br/>contact:#lt;DID#gt;, each written by that contact"]
+        AT["what she keeps about a contact<br/>about:#lt;random#gt;: note, circle, business card"]
+        SB["the books of her contacts she follows<br/>subscriber: true"]
+        CI["her circles<br/>settings:circles"]
+        RV["invitations she revoked<br/>revoked:#lt;DID#gt;"]
+        OWN ~~~ AT ~~~ CI
+        CC ~~~ SB ~~~ RV
+    end
+    subgraph BB["Bob's address book"]
+        AC["Alice's card for Bob<br/>contact:#lt;Alice's DID#gt;, with Bob's invitation"]
+    end
+    subgraph MB["a link's mailbox"]
+        M["offer · answer · reply · taken · design"]
+    end
+    REL[("relays<br/>replicas of books and mailboxes,<br/>the vault record: ciphertext")]
+    I -- "owns it, writes every document" --> AB
+    I -- "writes her card as his circle shows it" --> AC
+    I -- "her links" --> MB
+    AB -.-> REL
+    BB -.-> REL
+    MB -.-> REL
+```
+
+| Where | What | Who writes it | Details |
+|---|---|---|---|
+| browser, `localStorage` | the vault record: the root sealed under a vault key, one slot per passkey and one for the recovery words | Alice's app | [Identity](#identity-passkeys-and-the-vault) |
+| browser, memory | the root, the `did:key` and its X25519 key, while the page is open | Alice's app | [Identity](#identity-passkeys-and-the-vault) |
+| browser, `localStorage` | the links she opened with her choice (`decontact.exchanges.v1`), the codes she issued with their mailbox keys (`onboardingTokens`), a change still owed to a book (`decontact.card-owed.v1`), theme, accent, language and her own relays. Held in memory while the identity is temporary | Alice's app | [Starting without a passkey](#starting-without-a-passkey) |
+| her book | her card: names, organisation, title, photo, entries with labels, other languages, other business cards, her devices | Alice | [What a card holds](#what-a-card-holds) |
+| her book | `contact:<DID>`: a contact's card as their circle shows it; `invited` until it arrives, `snapshot` while it is the copy from a link's mailbox | that contact, with her invitation | [Encryption](#encryption-sealed-to-the-reader) |
+| her book | `about:<random>`: her note on a contact, their circle, the business card they get, designs offered | Alice | [Encryption](#encryption-sealed-to-the-reader) (*My notes*, *Circles*) |
+| her book | `subscriber: true`: a contact's book she follows and keeps as a backup, with its owner | Alice | [What removing a contact leaves](#what-removing-a-contact-leaves-in-the-browser) |
+| her book | `settings:circles`: which fields each circle sees, and the circle for a new code | Alice | [Encryption](#encryption-sealed-to-the-reader) (*Circles*) |
+| her book | `revoked:<DID>`: an invitation she took back | Alice | [Removing a contact](#removing-a-contact-revokes-their-invitation) |
+| Bob's book | `contact:<Alice's DID>`: her card as Bob's circle shows it | Alice, with Bob's invitation | [Who may write](#who-may-write-into-an-address-book) |
+| a link's mailbox | `offer` her card for the link, `answer` the invitee's request, `reply` her invitation back, `taken` the note that the link was used, `design` a design of a set | whoever has the link; each mail signed | [The link's mailbox](#while-alices-phone-is-off-the-links-mailbox) |
+
+In the clear in a book are only what the access controller checks: each document's `_id`, and on a contact's card `owner` and `invitation`. Nothing is sealed to two readers: Alice's card exists once for each contact, in that contact's book.
 
 ## Identity: passkeys and the vault
 
@@ -512,6 +567,7 @@ sequenceDiagram
 - **Here twice.** A contact's page says when another contact has an email in common or the same full name, and *Merge …* chooses which stays: the one seen last on one of its devices, first. What only the other card says (a phone, an address, an email) is listed and goes into the note: the cards themselves are written by their DIDs, and the next update of either would undo a merged card.
 - **Her card first.** Bob came for Alice's card, so that is what his app shows, and no form. While it is on its way: the shape of a business card, still empty, "The business card of the person who invited you is on its way…" (her name is not known yet, and her DID is no name, [#110](https://github.com/NiKrause/deContact/issues/110)), and the steps it takes, ticked off as they are done: the address book on this phone, joining the network, a relay, the other phone getting the request, the card arriving ([`onboarding-steps.js`](../src/lib/network/onboarding-steps.js), `CardArriving.svelte`). A step that has not moved on for 20 seconds gets a hint, and from the relay on the relay search. Once the card is there it opens on the whole screen, and a moment later **Your card for Alice** comes in under it by itself: somebody here for the first time sees a way on. The view has nothing but her card: its vCard, and sharing it, come later, on her details.
 - **Then his own, in steps.** His card is asked for, not put before him: **Your card for Alice** opens it (*Fill in my card* while hers is still on its way). Four steps of at most four fields: email, first and last name; a phone and, behind *Add profile*, a messenger or a network (Telegram, WhatsApp and Signal first, up to five); an address; then what Alice will get, as a business card, with the terms of use and the choice ([#109](https://github.com/NiKrause/deContact/issues/109), [#183](https://github.com/NiKrause/deContact/issues/183)). Every step can be left empty, *That's enough: save* goes straight to the last one, and the numbers at the top lead to any step: the exchange at a stand does not get slower. Any one thing is enough: an email, a name, a phone number or a profile, as many would rather give a messenger than an email. They become the first entry of each kind on Bob's card; whatever else his card holds, he fills in later under *My card*. Somebody who already has a card sees the last step at once, with their card to check. Bob chooses **Save and share with Alice** (*Save and share* until her name is known) or **Save only**, and a spinner says what his app does ("Saving your card and sending it…") until his card is in his own book. Then his address book opens: sending the card to Alice, and asking her phone again, go on in the background, so the form never waits for the other phone; a link without a two-way exchange, or one whose token does not check out against the DID in it, offers only **Save**. No request dialog appears during the onboarding: a request of Alice's that arrives before Bob saves waits for his choice, and *Save only* declines it, as *Decline* does in the dialog. Bob's app writes no placeholder card of his own (his DID as the last name) anywhere.
+- **The link opened again.** A link in a messenger is easily tapped twice. Where Bob chose already (his choice is kept with the exchange until the token expires: a browser with his vault, or a second tab that took over his temporary identity), the page does not ask for his card again, and Alice's card does not open on the whole screen by itself: it says *You accepted this invitation already*, and what was done (*Alice has your business card*, or that it goes to her once her phone answers, or that he saved it without sharing), with **To my contacts** and, for a two-way link, **Change what Alice gets**, which opens the form at its last step with his card. The choice is read once his identity is there, since a tab that takes over another's gets the exchanges with it ([`OnBoarding.svelte`](../src/lib/components/OnBoarding.svelte), `earlierChoice` in [`p2p-operations.js`](../src/lib/network/p2p-operations.js)). Another browser, or a phone's in-app browser, does not know his choice: there the link starts a second identity, which reads in the link's mailbox that the link was [taken already](#while-alices-phone-is-off-the-links-mailbox) and says so, while Alice's app holds its request.
 - **Sharing back without being asked.** Bob may write into Alice's book only with an invitation she signed for his DID, and she cannot sign one before she knows it. So, when the token allows a two-way exchange, Bob's request carries `twoWay: true`: "send me an invitation, in case I share". For her own valid token and its first invitee, Alice's device answers without asking: a request with her invitation, `nopingpong` and the same token, which tells Bob's app what it answers. It writes no placeholder for Bob into her book and does not resend. Bob's app asks for the invitation together with the card, so that it is there while Alice still holds her phone, and uses it only if he shares. After *Save and share* it asks until the invitation has arrived.
 - **Waiting for Alice's phone.** A PWA in the background does not answer the protocol. Bob's app resends the request with the same token every 15 seconds until Alice's card (and, after *Save and share*, her invitation) has arrived, until the token expires, and says "Waiting for Alice's phone…" ("Waiting for the phone of the person who invited you…" until her card is there; never her DID). His choice is kept in `localStorage` (`decontact.exchanges.v1`; in memory until a [temporary identity](#starting-without-a-passkey) is secured) until the token expires: an invitation that comes after a reload is used, or declined, without asking him again ([`exchanges.js`](../src/lib/network/exchanges.js)).
 - **The link with a picture** ([#213](https://github.com/NiKrause/deContact/issues/213)). A messenger's preview of an invitation link is the app's general picture: everything of the link is behind the `#`, which no server gets. Where the phone's share sheet takes a picture (Web Share with files), the QR dialog has *Share link and card picture*: the link as the text, and the card as the code gives it (its circle, its business card) as a PNG, or its cover where the design has one, standing still. Nothing is published for it. The link is copied too, for an app that takes the picture and drops the text.
@@ -527,12 +583,14 @@ A PWA in the background answers nothing, and at a stand Alice's phone is in her 
 
 - **The key.** A link carries `&k=<key>`, 128 random bits, in the fragment like the rest of it: no server sees it. From the key both sides work out the mailbox (its name is a hash of the key) and an X25519 key pair to seal to. Alice's card is still not in the QR code itself.
 - **The mailbox** is an OrbitDB log with that name which anybody may write to, so it has the same address for everybody who has the key, and the relays keep it as they keep any database a browser opens. Whatever goes into it is signed by its sender's `did:key` and sealed ([above](#encryption-sealed-to-the-reader)), with the kind of mail and its recipient as the seal's context: a mail moved elsewhere, or read as another kind, does not open. A relay sees sealed entries and who wrote them, nothing else.
-- **Three kinds of mail.**
+- **Four kinds of mail.**
   - *Her card* (`offer`), sealed to the link's key: the card as the code's circle and business card make it, with the link's token. Written a second after the code is on screen (every choice in the dialog makes a new link; only the one that stays gets a mailbox), and Alice's app hands her own book to the relay with it.
   - *His answer* (`answer`), sealed to Alice: the request his app keeps sending her phone, and, with *Save and share*, his card. Once per choice.
   - *Her invitation* (`reply`), sealed to Bob: her request back with the invitation into her book, when her app could not reach his phone with it.
+  - *Taken* (`taken`), sealed to the link's key: Alice's note that the link's token was taken, the moment her app takes it, once per link (also for a link that was on screen for a moment only: her app keeps every link's key). It names who took it by a mark made from the key and their DID (`takenMark`), which tells Bob's DID that it was itself and tells nobody else whose DID it was. Whoever has the link learns that it was used, and when.
 - **Her phone first.** Bob's app asks Alice's phone as before, and only when that request could not be delivered does it look into the mailbox. Her card from there goes into his book marked as a copy (`snapshot`); the card she writes into his book herself replaces it, and that one updates itself. With only the copy, his app goes on asking her phone every 15 seconds, as if no card had come (the person waits for nothing: "Waiting for …" does not show): her phone has not heard of him, and her code is still on her screen. Once it answers, her code closes and her own card replaces the copy, also when he never saves a card of his.
 - **Back online.** Alice's app reads the mailboxes of the links it showed last (twelve at most, each for the token's 24 hours) at its start and whenever something arrives in one. An answer is a request like one from his phone, except that it may be up to 24 hours old instead of 10 minutes, and each is taken once, also across reloads. Her app writes her card into his book, from the relay's copy if his phone is off, and takes his card from the answer if he shared it.
+- **A link taken already.** A link opened under an identity that did not take it (Bob again, in another browser or in an app's own browser, or after a tab closed before a passkey kept his first identity; or somebody the link was passed on to) reads the link's mailbox as it opens. Its request goes out at once, as always, but until the person chose it carries `quietIfTaken`: "if somebody else took this link, ask nobody; my app says so". Alice's app then holds it, without a dialog, provided its note is in the mailbox (it leaves the note then if it had not); an older app of hers ignores the flag and asks, as before. Once Bob's app finds the note naming somebody else, her card comes from the mailbox and the page says *This invitation was accepted already*: if it was him, his address book is where he accepted it (in an app's own browser, *Open in the browser* opens the link there), or he signs in with his passkey; if it is not there any more, or it was somebody else, **Continue here** sends the request without the flag, and Alice's dialog names who came first and offers to merge. Somebody who starts typing into the form before the note arrives is not stopped: once they chose, their request asks Alice as before.
 - **Several people, one link.** The answers are taken in the order they were left: the first one's sender owns the link and is added without a dialog, as the first request from a phone is. For everybody after that the request dialog asks, names who came first, and takes their card from the mailbox once Alice shares.
 
 ```mermaid

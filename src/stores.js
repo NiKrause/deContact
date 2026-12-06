@@ -107,6 +107,13 @@ export const exchangesWaiting = writable([])
  */
 export const invitationDelivery = writable({})
 /**
+ * The invitation links we opened that somebody took before us, as their link's mailbox says
+ * (link-mail.js `taken`): the onboarding view says so, and the inviter's app holds our request
+ * until the person goes on here (p2p-operations.js continueTakenLink). By inviter DID.
+ * @type {import('svelte/store').Writable<Record<string, true>>}
+ */
+export const invitationTaken = writable({})
+/**
  * The other side (link-outcomes.js): whoever opened a code of ours with a two-way exchange
  * has our card, and theirs may still come: `{ token, did, name?: from their request }`,
  * newest first

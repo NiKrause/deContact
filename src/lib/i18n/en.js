@@ -712,7 +712,26 @@ export default {
 		savingAndSharing: 'Saving your business card and sending it…',
 		saveOnly: 'Save only',
 		save: 'Save',
-		problem: 'Your business card could not be saved. Please try again.'
+		problem: 'Your business card could not be saved. Please try again.',
+		// the link opened again after the person chose (OnBoarding.svelte): no form, what was done
+		again: {
+			title: 'You accepted this invitation already',
+			shared: '{name} has your business card.',
+			sharing: 'Your business card goes to {name} as soon as the other phone answers.',
+			only: 'You saved your business card without sharing it: {name} does not have it.',
+			saved: 'Your business card is saved.',
+			contacts: 'To my contacts',
+			change: 'Change what {name} gets'
+		},
+		// the link taken under another identity, or by somebody it was passed on to (OnBoarding.svelte)
+		taken: {
+			title: 'This invitation was accepted already',
+			you: 'Was that you? Then {name} has your business card. Your address book is where you accepted it: in your phone\'s browser, or in the app on your home screen. Open it there, or sign in with your passkey.',
+			youNameless: "Was that you? Then your business card was sent already. Your address book is where you accepted it: in your phone's browser, or in the app on your home screen. Open it there, or sign in with your passkey.",
+			again: 'Is it not there any more, or was it somebody else? Then continue here: {name} is asked whether to share.',
+			againNameless: 'Is it not there any more, or was it somebody else? Then continue here: the person who invited you is asked whether to share.',
+			continue: 'Continue here'
+		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
 	legal: {
