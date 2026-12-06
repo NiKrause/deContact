@@ -13,6 +13,8 @@
 import { multiaddr } from '@multiformats/multiaddr'
 import { CID } from 'multiformats/cid'
 import { base58btc } from 'multiformats/bases/base58'
+import { sha256 } from 'multiformats/hashes/sha2'
+import * as raw from 'multiformats/codecs/raw'
 
 /**
  * @param {any} orbitdb the page's OrbitDB
@@ -63,6 +65,24 @@ export function installE2EHook(orbitdb, requests) {
                 if (await orbitdb.ipfs.blockstore.has(CID.parse(hash, base58btc))) held.push(hash)
             }
             return held
+        },
+        /** which of these blocks (CIDs as strings, a card's sound or film, #236) this browser's blockstore holds, without asking the network */
+        async heldCids(cids) {
+            const held = []
+            for (const cid of cids) {
+                if (await orbitdb.ipfs.blockstore.has(CID.parse(cid))) held.push(cid)
+            }
+            return held
+        },
+        /**
+         * puts a file of the test's making into this browser's blockstore as one raw block,
+         * CIDv1 and SHA-256, unchecked, as an app of somebody else's making could (#236): its CID
+         */
+        async putRawBlock(text) {
+            const bytes = new TextEncoder().encode(text)
+            const cid = CID.createV1(raw.code, await sha256.digest(bytes))
+            await orbitdb.ipfs.blockstore.put(cid, bytes)
+            return { cid: cid.toString(), size: bytes.length }
         },
         ...requests
     }

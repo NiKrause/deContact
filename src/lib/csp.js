@@ -74,6 +74,11 @@ export function cspDirectives({ localRelay = false } = {}) {
 		// blob:: the vCard and vault files saved through a blob: URL are downloads, which no
 		// image policy governs, and no picture is shown from one.
 		'img-src': ['self', 'data:'],
+		// Sound and film of a card (#236, card/media.js): only from a `blob:` URL the app made of
+		// the bytes it fetched by CID with its own Helia, of a type it chose; never from a host,
+		// not even the app's own. `blob:` stands here and nowhere else: no script, frame, object
+		// or worker from a `blob:`.
+		'media-src': ['blob:'],
 		// IBM Plex from static/fonts (lib/fonts.css): no request to IBM's CDN
 		'font-src': ['self'],
 		'connect-src': [

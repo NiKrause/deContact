@@ -452,6 +452,21 @@ export default {
 			licenceConfirm: 'Ihre Lizenz erlaubt mir, sie in meine Visitenkarte einzubetten',
 			addFont: 'Schrift hinzufügen'
 		},
+		// ein eigener Ton und Film, über die IPFS-Adresse (card/media.js, #236)
+		media: {
+			label: 'Ton und Film',
+			help: 'Ein Ton (MP3, Ogg oder M4A, bis 2 MB) und ein Film (MP4 oder WebM, bis 10 MB), abgespielt erst, wenn jemand tippt. Auf diesem Gerät aufbewahrt und über die IPFS-Adresse geholt, nie von einer Website: Wer die Adresse hat, kann die Datei holen, sie ist also praktisch öffentlich. Ohne ein Relay, das sie aufbewahrt, spielt sie nur, solange ein Gerät von dir online ist.',
+			addSound: 'Ton hinzufügen',
+			addFilm: 'Film hinzufügen',
+			sound: 'Ton, {size}',
+			film: 'Film, {size}',
+			remove: 'Entfernen',
+			notSound: 'Diese Datei ist kein Ton, den die App abspielt (MP3, Ogg, M4A).',
+			notFilm: 'Diese Datei ist kein Film, den die App abspielt (MP4, WebM).',
+			tooLarge: 'Diese Datei ist größer als {size}.',
+			problem: 'Diese Datei konnte nicht aufbewahrt werden.',
+			notReady: 'Das Netzwerk ist noch nicht gestartet: Bitte versuche es gleich noch einmal.'
+		},
 		inLanguage: 'Auf {language}',
 		addressIn: 'Adresse auf {language}',
 		languages: {
@@ -1062,7 +1077,19 @@ export default {
 		turnToCover: 'Karte umdrehen: die Vorderseite',
 		tapToTurn: 'Tippe auf die Karte, um sie umzudrehen',
 		playMelody: 'Melodie spielen',
-		stopMelody: 'Melodie anhalten'
+		stopMelody: 'Melodie anhalten',
+		// ein Ton und ein Film der Karte, über ihre IPFS-Adresse (card/media.js, #236): erst nach einem Tippen geholt
+		playSound: 'Den Ton dieser Karte abspielen ({size})',
+		stopSound: 'Den Ton anhalten',
+		playFilm: 'Den Film dieser Karte abspielen ({size})',
+		closeFilm: 'Den Film schließen',
+		film: 'Film der Visitenkarte',
+		fetchingSound: 'Der Ton wird geholt … {percent} %',
+		fetchingFilm: 'Der Film wird geholt … {percent} %',
+		soundNotFound: 'Der Ton ist gerade nicht zu finden: Kein Gerät der Besitzerin oder des Besitzers ist online, und kein Relay bewahrt ihn auf.',
+		filmNotFound: 'Der Film ist gerade nicht zu finden: Kein Gerät der Besitzerin oder des Besitzers ist online, und kein Relay bewahrt ihn auf.',
+		soundRefused: 'Der Ton wird nicht abgespielt: Die Datei ist nicht, was die Karte sagt.',
+		filmRefused: 'Der Film wird nicht abgespielt: Die Datei ist nicht, was die Karte sagt.'
 	},
 	// die App installieren (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

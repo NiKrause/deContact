@@ -431,8 +431,9 @@ Asked by Nico on 2026-12-05. What holds today, and what could be built.
 - So an MP3 or MP4 cannot be part of a design now, neither embedded (a card is small: a
   template at most 128 KB a format) nor linked.
 
-**What could be built: media by IPFS address only, never by a web address.** Not built;
-the rules it would follow:
+**Built in December 2026 ([#236](https://github.com/NiKrause/deContact/issues/236)): media by
+IPFS address only, never by a web address.** `card/media.js`, `network/media-blocks.js`,
+`CardViewer.svelte`, the form in `DesignPicker.svelte`; the rules it follows:
 
 - **Named by CID, in the template, beside the SVG**: a field such as
   `template.media: [{ cid, type, size, role }]` (`role`: the sound of the card, a film on its
@@ -468,14 +469,50 @@ the rules it would follow:
 - **Who keeps it**: the owner's app adds the file to its blockstore; a relay pins it within
   a quota per DID, as planned for own fonts. Without a pin the media plays only while a
   device of the owner is online: the card says so instead of waiting.
+
+How it is built:
+
+- **The form** (`DesignPicker.svelte`, folded under the designs with the font): *Add a sound*
+  and *Add a film*, for any design, the app's own or one's own. The file is read only up to
+  the limit, its type taken from its first bytes (`typeFor`; never from its name or what the
+  browser says), and refused when it is no sound or film the app plays. It goes into this
+  device's Helia blockstore (`keepMedium`), and onto the template as `{ cid, type, size, role }`.
+  A new design chosen keeps the sound and the film, like the font.
+- **As IPFS keeps a file** (`mediaBlocks`): raw leaves of 256 KB, under one dag-pb node with
+  UnixFS's sizes when there is more than one; CIDv1, SHA-256. The same CID as
+  `ipfs add --cid-version=1 --raw-leaves` for a file of this size (checked against
+  `ipfs-unixfs-importer`), so a relay or an IPFS node of the owner's can pin the file by it.
+- **Checked** (`templateOf` → `mediaOf`): a CIDv1 of raw or dag-pb with SHA-256, a type of the
+  role's list, a size within its limit, one sound and one film. A web address, an `ipfs:` or
+  gateway URL, a CIDv0, another codec: no medium.
+- **The viewer** (`CardViewer.svelte`): a button for each beside the turn and melody buttons,
+  with the size in words. A tap fetches the file (`fetchMedium`): every block by its CID, in
+  tries of 8 seconds (a peer answers a second want of a block only once the first was given
+  up, as `relay-heads.js` explains), never more than the card says (the root's UnixFS size is
+  checked before a leaf is asked for), then the first bytes against the card's type. The bytes
+  become a `blob:` of that type for an `<audio>`, or for a `<video>` over the card, whose
+  controls offer no download, no picture-in-picture and no casting, and which has no context
+  menu. Not found, or refused, the viewer says which.
+- **A design set** (#215) carries no media: `design-set.js` builds the template afresh, without
+  it. Whether it should is open.
+- **Fetching without a lookup service**: the app's Helia is built without one (`createHeliaLight`,
+  no DHT, no delegated routing, no gateway), so bitswap asks only the peers it is connected
+  to: the relays, and the owner's device where the two are connected (a contact's device
+  usually is, through a relay or WebRTC). A relay that holds the file serves it; one that does
+  not cannot look for it either.
+- **The relays** (orbitdb-relay, another repository; not changed): to keep a file while the
+  owner is offline, a relay would need to pin it by its CID on the owner's asking, within a
+  quota per DID (for example 2 MB of sound and 10 MB of film a card, a few cards a DID), and
+  serve it over bitswap; the asking would be signed by the owner's DID, as the card is. Until
+  then a sound or a film plays only while a device of the owner is online and connected.
 - **What it gives away**: a public CID is given to anyone who asks for it, so the file is
   public in effect (unlike the card, which is sealed), and peers that serve it see who
   fetches. A file only for one's contacts would have to be sealed like own fonts.
 - **Rights and content** are the owner's: the app can check a size and a type, not a
   licence. A design in this repository brings no media.
 
-**Open**: whether this is wanted for 0.7; the quota on the relays (orbitdb-relay); sealed
-media for contacts only; whether a design set (below) may carry media.
+**Open**: for which release; the quota on the relays (orbitdb-relay); sealed media for
+contacts only; whether a design set (below) may carry media.
 
 ## Designs for somebody else
 
@@ -595,6 +632,10 @@ opens the form of our card on *Design* (`operations.js editMyDesign`).
   section in `how-it-works.md`.
 - `connect-src` gets `https:` for the relays' `/ipfs/` endpoint (their hosts are found at
   run time, as with `wss:`).
+- `media-src blob:` (#236), and `blob:` nowhere else: a card's sound and film, fetched by
+  CID and played from a `blob:` of the type the app chose. `scripts/csp-check.js` refuses
+  `blob:` in `default-src`, `script-src`, `worker-src`, `frame-src`, `child-src` and
+  `object-src`, and more than `blob:` in `media-src`.
 - Templates are untrusted input from any app: the allowlist above, size and depth limits,
   and a test suite of hostile SVGs (scripts, external references, entity expansion, huge
   paths, fonts that are not fonts).
