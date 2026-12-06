@@ -1,5 +1,12 @@
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, exchangeCards, formTab, newPerson, openContact } from './helpers/passkeys.js';
+import {
+	editMyCard,
+	exchangeCards,
+	formTab,
+	newPerson,
+	openContact,
+	showCard
+} from './helpers/passkeys.js';
 
 // Business card designs as a collection on IPFS (#240, src/lib/card/design-collection.js).
 // 1. Alice imports a design of her own and publishes it as a public collection: "Share designs",
@@ -141,7 +148,22 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 
 		await test.step('Carol sees Bob’s card in the design he took', async () => {
 			const { page } = carol;
+			// his card in her book first, then on his page as a business card
+			await expect
+				.poll(
+					async () =>
+						page.evaluate(
+							async (did) =>
+								(await window.mydb.all())
+									.map((it) => it.value)
+									.find((it) => it.owner === did && !it.own)?.template?.variants?.[0] ?? '',
+							bob.did
+						),
+					{ timeout: WAIT, message: "Bob's card in Carol's book" }
+				)
+				.toContain(STRINGS);
 			await openContact(page, people.bob.last);
+			await showCard(page);
 			await expect
 				.poll(async () => svgOf(page.getByTestId('contact-business-card-image')), {
 					timeout: WAIT,
