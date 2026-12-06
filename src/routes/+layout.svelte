@@ -37,7 +37,8 @@
     import Home from './+page.svelte'
     import OnBoarding from "#lib/components/OnBoarding.svelte";
     import DesignSet from "#lib/components/DesignSet.svelte";
-    import { DESIGNS_PLACE, designKeyOf, waitingDesigns } from "#lib/card/design-link.js";
+    import DesignCollection from "#lib/components/DesignCollection.svelte";
+    import { COLLECTION_PLACE, DESIGNS_PLACE, designKeyOf, waitingDesigns } from "#lib/card/design-link.js";
     import UpdateBanner from "#lib/components/UpdateBanner.svelte";
     import { _, language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
     import { followTheme } from "#lib/theme.js";
@@ -139,7 +140,8 @@
         '/card': Home,
         '/settings': Home,
         '/onboarding': OnBoarding,
-        [DESIGNS_PLACE]: DesignSet
+        [DESIGNS_PLACE]: DesignSet,
+        [COLLECTION_PLACE]: DesignCollection
     }
     const View = $derived(routes[$hash] ?? Home)
     /**

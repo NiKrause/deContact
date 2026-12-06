@@ -8,6 +8,9 @@
      * go by their id alone (card/design-set.js builtinDesigns). Without a design of our own
      * it says so, leads to the form of our card on Design, and offers the app's.
      *
+     * Everybody: a public collection on IPFS (#240, card/design-collection.js), by its CID and a
+     * link with it; it cannot be taken back, and our devices hand it out while they are online.
+     *
      * Only the designs go along, nothing of our card. Their fonts are cut to Latin letters,
      * digits and punctuation instead of the letters of our card (fonts/embed.js templateForSet),
      * as the receiver's name is not ours.
@@ -17,12 +20,12 @@
     import Copy from "carbon-icons-svelte/lib/Copy.svelte";
     import Share from "carbon-icons-svelte/lib/Share.svelte";
     import BusinessCard from "./BusinessCard.svelte";
-    import { offerDesignsTo, shareDesignSet } from "#lib/network/p2p-operations.js";
+    import { offerDesignsTo, publishDesignCollection, shareDesignSet } from "#lib/network/p2p-operations.js";
     import { MAX_DESIGN_NAME, MAX_SET_DESIGNS, MAX_SET_NAME, builtinDesigns, designsOfCard } from "#lib/card/design-set.js";
     import { contactsToOffer } from "#lib/card/design-offer.js";
     import { aboutContact, myAddressBook, orbitdb } from "../../stores.js";
     import { editMyDesign } from "../../operations.js";
-    import { designLink } from "#lib/card/design-link.js";
+    import { collectionLink, designLink } from "#lib/card/design-link.js";
     import { templateForSet } from "#lib/fonts/embed.js";
     import { appUrlIn } from "#lib/app-url.js";
     import { _, language } from "#lib/i18n/index.js";
@@ -49,10 +52,14 @@
     const chosen = $derived(designs.filter(goesAlong));
     const tooMany = $derived(chosen.length > MAX_SET_DESIGNS);
 
-    /** who gets the set: the DID of a contact, '' anybody with the link */
+    /** who gets the set: the DID of a contact, '' anybody with the link, PUBLIC everybody, as a collection on IPFS */
+    const PUBLIC = "public";
     let to = $state("");
+    const toContact = $derived(Boolean(to) && to !== PUBLIC);
     const contacts = $derived(contactsToOffer($myAddressBook, $aboutContact, $orbitdb?.identity?.id));
     const toName = $derived(contacts.find((it) => it.did === to)?.name ?? "");
+    /** the CID of the collection we published */
+    let published = $state();
     /** the contact the set went to, by name */
     let sentTo = $state();
     const done = $derived(Boolean(link) || sentTo !== undefined);
@@ -74,6 +81,7 @@
     $effect(() => {
         if (open && !wasOpen) {
             link = undefined;
+            published = undefined;
             sentTo = undefined;
             to = contacts.some((it) => it.did === contact) ? contact : "";
             held = undefined;
@@ -95,18 +103,23 @@
                 wide &&= cut.wide;
                 out.push({ name: nameOf(design, designs.indexOf(design)), template: cut.template });
             }
-            const shared = to ? await offerDesignsTo(to, { name: setName, designs: out }) : await shareDesignSet({ name: setName, designs: out });
             narrow = !wide;
-            if (to) sentTo = toName;
-            else link = designLink(appUrlIn($language), shared.key);
-            shared.held.then((value) => (held = value));
+            if (to === PUBLIC) {
+                published = await publishDesignCollection({ name: setName, designs: out });
+                link = collectionLink(appUrlIn($language), published);
+            } else {
+                const shared = toContact ? await offerDesignsTo(to, { name: setName, designs: out }) : await shareDesignSet({ name: setName, designs: out });
+                if (toContact) sentTo = toName;
+                else link = designLink(appUrlIn($language), shared.key);
+                shared.held.then((value) => (held = value));
+            }
             // the link is at the top of what was a longer list
             await tick();
             const body = document.querySelector(".share-designs .bx--modal-content");
             if (body) body.scrollTop = 0;
         } catch (error) {
             console.log("could not share the designs:", error?.name, error?.message);
-            problem = error?.name === "MailTooLarge" ? "designs.tooLarge" : "designs.createProblem";
+            problem = error?.name === "MailTooLarge" || error?.reason === "too-large" ? "designs.tooLarge" : "designs.createProblem";
         } finally {
             busy = false;
         }
@@ -136,16 +149,15 @@
                 <p class="lead" data-testid="share-designs-none">{$_("designs.noDesigns", { where: $_("form.design.more") })}</p>
                 <Button kind="ghost" size="small" on:click={toDesign} data-testid="share-designs-to-design">{$_("designs.toDesign")}</Button>
             {/if}
-            <p class="lead">{to ? $_("designs.shareLeadContact", { name: toName }) : $_(own.length ? "designs.shareLead" : "designs.shareLeadApp")}</p>
-            {#if contacts.length}
-                <div class="to">
-                    <Select labelText={$_("designs.to")} helperText={$_(to ? "designs.toContactHelp" : "designs.toAnybodyHelp")} selected={to}
-                            on:update={(event) => (to = event.detail)} data-testid="share-designs-to">
-                        <SelectItem value="" text={$_("designs.toAnybody")} />
-                        {#each contacts as it (it.did)}<SelectItem value={it.did} text={it.name} />{/each}
-                    </Select>
-                </div>
-            {/if}
+            <p class="lead">{toContact ? $_("designs.shareLeadContact", { name: toName }) : $_(own.length ? "designs.shareLead" : "designs.shareLeadApp")}</p>
+            <div class="to">
+                <Select labelText={$_("designs.to")} helperText={$_(to === PUBLIC ? "designs.toPublicHelp" : to ? "designs.toContactHelp" : "designs.toAnybodyHelp")} selected={to}
+                        on:update={(event) => (to = event.detail)} data-testid="share-designs-to">
+                    <SelectItem value="" text={$_("designs.toAnybody")} />
+                    <SelectItem value={PUBLIC} text={$_("designs.toPublic")} />
+                    {#each contacts as it (it.did)}<SelectItem value={it.did} text={it.name} />{/each}
+                </Select>
+            </div>
             <TextInput labelText={$_("designs.setName")} placeholder={$_("designs.setNamePlaceholder")} maxlength={MAX_SET_NAME} bind:value={setName} data-testid="share-designs-set-name" />
             {#if own.length}
                 <ul class="designs">
@@ -187,7 +199,7 @@
             {#if problem}<p class="problem" role="alert">{$_(problem)}</p>{/if}
         {:else}
             {#if link}
-                <TextInput labelText={$_("designs.link")} value={link} readonly data-testid="share-designs-link" />
+                <TextInput labelText={$_(published ? "collection.link" : "designs.link")} value={link} readonly data-testid="share-designs-link" />
                 <div class="actions">
                     <Button kind="tertiary" size="small" icon={Copy} on:click={copy} data-testid="share-designs-copy">{$_(copied ? "designs.copied" : "designs.copy")}</Button>
                     {#if canShare}<Button kind="tertiary" size="small" icon={Share} on:click={send}>{$_("designs.send")}</Button>{/if}
@@ -196,7 +208,10 @@
                 <p class="lead" role="status" data-testid="share-designs-sent">{$_("designs.sentTo", { name: sentTo })}</p>
             {/if}
             <div role="status" data-testid="share-designs-held">
-                {#if held === undefined}
+                {#if published}
+                    <p class="hint cid" data-testid="share-designs-cid">{$_("collection.cidIs", { cid: published })}</p>
+                    <p class="hint">{$_("collection.publishedHeld")}</p>
+                {:else if held === undefined}
                     <InlineLoading description={$_("designs.handing")} />
                 {:else}
                     <p class="hint">{sentTo !== undefined ? $_(held ? "designs.heldFor" : "designs.notHeldFor", { name: sentTo }) : $_(held ? "designs.held" : "designs.notHeld")}</p>
@@ -209,7 +224,7 @@
         {#if !done}
             <Button kind="secondary" on:click={close}>{$_("common.cancel")}</Button>
             <Button disabled={busy || chosen.length === 0 || tooMany} on:click={create} data-testid="share-designs-create">
-                {to ? $_(busy ? "designs.sending" : "designs.sendTo", { name: toName }) : $_(busy ? "designs.creating" : "designs.create")}
+                {to === PUBLIC ? $_(busy ? "designs.publishing" : "designs.publish") : toContact ? $_(busy ? "designs.sending" : "designs.sendTo", { name: toName }) : $_(busy ? "designs.creating" : "designs.create")}
             </Button>
         {:else}
             <Button on:click={close} data-testid="share-designs-done">{$_("designs.done")}</Button>
@@ -254,6 +269,10 @@
     }
     .problem {
         color: var(--cds-text-error, #da1e28);
+    }
+    .cid {
+        overflow-wrap: anywhere;
+        font-family: var(--cds-code-01-font-family, monospace);
     }
     .app-designs {
         margin: 1rem 0;

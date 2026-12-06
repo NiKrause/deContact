@@ -88,6 +88,10 @@ import { deviceStorage } from "#lib/identity/held-storage.js";
 import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
 import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
+import { collectionBlocks } from "#lib/card/design-collection.js";
+import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
+import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
+import { putBlocks, readCollection } from "./design-blocks.js";
 
 let blockstore = new LevelBlockstore("./helia-blocks")
 let datastore = new LevelDatastore("./helia-data")
@@ -227,6 +231,8 @@ export async function startNetwork() {
         { runOnLimitedConnections: true }
     ).start();
     _libp2p = _helia.libp2p
+    // the app's own design collections (#240), made from its bundle: bitswap serves them to whoever asks
+    void holdOwnCollections().catch((error) => console.log('could not hold the app\'s design collections:', error?.message))
     webRTCRunning.set(webRTCEnabled)
     libp2p.set(_libp2p)
     helia.set(_helia)
@@ -1657,6 +1663,61 @@ export function watchDesignSet(key, onSet) {
         stopped = true
         mailbox?.events.off('update', read)
     }
+}
+
+/**
+ * The app's own design collections (#240, card-template/collections.js), made from the designs
+ * in its bundle and put into our blockstore: every app holds them, and serves them over bitswap
+ * to whoever asks for their CIDs.
+ */
+async function holdOwnCollections() {
+    for (const make of Object.values(OWN_COLLECTIONS)) {
+        const { collection, designs } = await make()
+        await putBlocks(_helia, [...designs, collection])
+    }
+}
+
+/**
+ * A collection of designs on IPFS (#240, card/design-collection.js), read by its CID with our
+ * own Helia: from our blockstore, else over bitswap from the relays and devices we are
+ * connected to. No HTTP gateway, no lookup service; every block checked against its CID.
+ *
+ * @param {string} cid the collection's
+ * @param {Parameters<typeof readCollection>[2]} onUpdate the collection as far as it is here
+ * @returns {() => void} stops reading
+ */
+export function watchDesignCollection(cid, onUpdate) {
+    const stop = new AbortController()
+    void readCollection(_helia, cid, onUpdate, { signal: stop.signal }).catch((error) => {
+        if (!stop.signal.aborted) console.log('could not read the design collection:', error?.message)
+    })
+    return () => stop.abort()
+}
+
+/**
+ * Designs of ours as a public collection on IPFS (#240): a file for each design and one for
+ * the collection, put into our blockstore, from where bitswap serves them to whoever has the
+ * CID. Nothing is sealed: a collection is public in effect, and it cannot be taken back.
+ * Only the designs go along, nothing of our card.
+ *
+ * @param {{ name?: string, description?: string, designs: { name?: string, template: object }[] }} set
+ * @returns {Promise<string>} the collection's CID
+ */
+export async function publishDesignCollection({ name, description, designs }) {
+    if (!_helia) throw new Error('the network is not started')
+    const files = []
+    for (const design of Array.isArray(designs) ? designs : []) {
+        const checked = designOf(design)
+        if (!checked) throw new TypeError('Not a design')
+        // one of the app's own goes with its variants, its cover and its melody
+        const { builtin } = /** @type {any} */ (checked.template)
+        files.push(builtin ? { name: checked.name, variants: variantsOf(checked.template), cover: coverOf(checked.template), melody: melodyOf(checked.template) } : { name: checked.name, variants: checked.template.variants, fonts: checked.template.fonts })
+    }
+    const blocks = await collectionBlocks({ name, description, designs: files })
+    await putBlocks(_helia, [...blocks.designs, blocks.collection])
+    const cid = blocks.collection.cid.toString()
+    console.log(`put the design collection ${cid} with ${files.length} designs into our blockstore`)
+    return cid
 }
 
 /**
