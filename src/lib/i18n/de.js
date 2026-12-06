@@ -663,7 +663,24 @@ export default {
 		savingAndSharing: 'Deine Visitenkarte wird gespeichert und verschickt …',
 		saveOnly: 'Nur speichern',
 		save: 'Speichern',
-		problem: 'Deine Visitenkarte konnte nicht gespeichert werden. Bitte versuch es noch einmal.'
+		problem: 'Deine Visitenkarte konnte nicht gespeichert werden. Bitte versuch es noch einmal.',
+		again: {
+			title: 'Du hast diese Einladung schon angenommen',
+			shared: '{name} hat deine Visitenkarte.',
+			sharing: 'Deine Visitenkarte geht an {name}, sobald das andere Telefon antwortet.',
+			only: 'Du hast deine Visitenkarte gespeichert, ohne sie zu teilen: {name} hat sie nicht.',
+			saved: 'Deine Visitenkarte ist gespeichert.',
+			contacts: 'Zu meinen Kontakten',
+			change: 'Ändern, was {name} bekommt'
+		},
+		taken: {
+			title: 'Diese Einladung wurde schon angenommen',
+			you: 'Warst du das? Dann hat {name} deine Visitenkarte schon. Dein Adressbuch ist dort, wo du sie angenommen hast: im Browser deines Telefons oder in der App auf deinem Startbildschirm. Öffne es dort, oder melde dich mit deinem Passkey an.',
+			youNameless: 'Warst du das? Dann ist deine Visitenkarte schon verschickt. Dein Adressbuch ist dort, wo du sie angenommen hast: im Browser deines Telefons oder in der App auf deinem Startbildschirm. Öffne es dort, oder melde dich mit deinem Passkey an.',
+			again: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: {name} wird gefragt, ob geteilt wird.',
+			againNameless: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: Die Person, die dich eingeladen hat, wird gefragt, ob geteilt wird.',
+			continue: 'Hier weitermachen'
+		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
 	legal: {
