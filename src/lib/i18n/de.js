@@ -778,7 +778,7 @@ export default {
 		titleBrowser: 'Öffne diese Einladung in deinem Browser',
 		where: 'Du bist im eingebauten Browser von {app}.',
 		whereNameless: 'Du bist im eingebauten Browser einer App.',
-		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten.',
+		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten. Installieren lässt sich deContact hier auch nicht.',
 		open: 'In {browser} öffnen',
 		openBrowser: 'Im Browser öffnen',
 		copy: 'Link kopieren',
@@ -1087,7 +1087,15 @@ export default {
 		// Safari vor 26
 		iosShare: 'Tippe in Safari in der Leiste auf „Teilen“ (das Quadrat mit dem Pfeil) und dann auf „Zum Home-Bildschirm“.',
 		// ein anderer Browser auf iOS, oder keine Safari-Version: beide Wege
-		ios: 'Tippe in Safari auf „Teilen“: das Quadrat mit dem Pfeil, oder zuerst auf den Knopf mit drei Strichen oder drei Punkten neben der Adresse und dann auf „Teilen“. Scrolle in der Liste nach unten und tippe auf „Zum Home-Bildschirm“.'
+		ios: 'Tippe in Safari auf „Teilen“: das Quadrat mit dem Pfeil, oder zuerst auf den Knopf mit drei Strichen oder drei Punkten neben der Adresse und dann auf „Teilen“. Scrolle in der Liste nach unten und tippe auf „Zum Home-Bildschirm“.',
+		android: {
+			samsung: 'Tippe in Samsung Internet auf das Symbol zum Installieren in der Adressleiste. Fehlt es, öffne das Menü (≡ unten rechts), dann „Seite hinzufügen zu“ und „Startbildschirm“.',
+			chrome: 'Öffne in Chrome das Menü (⋮ oben rechts) und tippe auf „App installieren“ oder „Zum Startbildschirm hinzufügen“. Steht dort „App öffnen“, ist deContact schon installiert.',
+			firefox: 'Öffne in Firefox das Menü (⋮) und tippe auf „App zum Startbildschirm hinzufügen“ oder „Installieren“.',
+			other: 'Öffne das Menü deines Browsers und tippe auf „App installieren“ oder „Zum Startbildschirm hinzufügen“.'
+		},
+		browser: 'Aus dem eingebauten Browser einer App lässt sich deContact nicht installieren, aus dem Browser deines Telefons schon. Öffne deContact dort und melde dich mit deinem Passkey an.',
+		browserSecureFirst: 'Aus dem eingebauten Browser einer App lässt sich deContact nicht installieren, aus dem Browser deines Telefons schon. Sichere dein Adressbuch zuerst mit einem Passkey, öffne deContact dann dort und melde dich damit an.'
 	},
 	// eine neue Version ist da, während die App läuft (#121, UpdateBanner.svelte)
 	update: {
