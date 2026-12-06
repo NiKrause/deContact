@@ -1,9 +1,12 @@
 <script>
     /**
      * @component Which build runs: its version, when it was published (built, for GitHub
-     * Pages), its commit and the source. Under every screen, the first one included, so a
-     * phone at a stand shows which version it has. The values come from the build
-     * (vite.config.js). While a newer build is out and the banner says so, old → new (#121).
+     * Pages), its commit and the source, then the links to the legal texts. With an address
+     * book open, in Settings only (+page.svelte); the other places stay free of it. Under the
+     * screens that come before an address book (the start screen, an invitation's form, a
+     * design shared by link, a legal text: +layout.svelte), where there are no Settings to
+     * reach it from. The values come from the build (vite.config.js). While a newer build is
+     * out and the banner says so, old → new (#121).
      */
     import { _, formatDateTime } from '#lib/i18n/index.js'
     import { nextVersion } from '#lib/pwa/update.js'
@@ -25,7 +28,8 @@
         <span>· <a href="{REPOSITORY}/commit/{commit}" target="_blank" rel="noopener noreferrer" data-testid="app-commit">{$_('about.commit', { commit: commit.slice(0, 7) })}</a></span>
     {/if}
     <span>· <a href={REPOSITORY} target="_blank" rel="noopener noreferrer">{$_('about.source')}</a></span>
-    <!-- the legal texts, under every screen (lib/legal/) -->
+    <!-- the legal texts (lib/legal/): the imprint must be reachable from every screen, in
+         Settings with an address book, here under the screens before one -->
     <span class="legal" data-testid="legal-links">
         <a href="./#/legal/terms">{$_('legal.terms')}</a> · <a href="./#/legal/privacy">{$_('legal.privacy')}</a> · <a href="./#/legal/imprint">{$_('legal.imprint')}</a>
     </span>

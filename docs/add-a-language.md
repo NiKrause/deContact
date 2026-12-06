@@ -50,7 +50,7 @@ What is not translated: the terms of use, the privacy policy and the imprint exi
 Either way is fine:
 
 - **A pull request** that adds your file as `src/lib/i18n/<code>.js`, where `<code>` is the two-letter code of the language (`es`, `fr`, `tr`). You may stop there, or go on with the next part.
-- **An email** with the file attached, to the address in the app's imprint (in the app: the last entry of the language list, *Your language is missing?*, or the link *Imprint* at the bottom). An [issue](https://github.com/NiKrause/deContact/issues) with the file attached works as well.
+- **An email** with the file attached, to the address in the app's imprint (in the app: the last entry of the language list, *Your language is missing?*, or the link *Imprint* at the bottom of Settings and of the start screen). An [issue](https://github.com/NiKrause/deContact/issues) with the file attached works as well.
 
 Say which language it is and how you would like to be credited, if at all.
 

@@ -186,7 +186,7 @@
 {:else if $session || ($temporaryAhead && $hash==='/onboarding')}
     <!-- one branch for both: the form stays as it is while its temporary identity starts (OnBoarding.svelte, #97) -->
     <View />
-    <!-- the four places put it into their own column, flush with it (+page.svelte) -->
+    <!-- the four places show it in Settings only, in their own column (+page.svelte) -->
     {#if View !== Home}<AppInfo />{/if}
 {:else}
     <!-- the start screen (#110): one column below the header, the version line flush with it -->

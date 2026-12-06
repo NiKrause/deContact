@@ -359,10 +359,15 @@ async function columnBesideRail(page, what) {
 		`${what}: the column in the middle beside the rail`
 	).toBeLessThanOrEqual(2);
 	expect(place.x - left, `${what}: room between the rail and the column`).toBeGreaterThanOrEqual(48);
-	expect(
-		Math.round((await page.getByTestId('app-info').boundingBox()).x),
-		`${what}: the version line flush with the column`
-	).toBe(Math.round(place.x));
+	// the version line and the legal links: in Settings, flush with the column; nowhere else
+	const info = page.getByTestId('app-info');
+	if (what.startsWith('Settings')) {
+		expect(Math.round((await info.boundingBox()).x), `${what}: the version line flush with the column`).toBe(
+			Math.round(place.x)
+		);
+	} else {
+		await expect(info, `${what}: no version line`).toHaveCount(0);
+	}
 }
 
 /** every label of the navigation fits its place at every width: no text cut off or spilling */

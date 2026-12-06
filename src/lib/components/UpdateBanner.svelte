@@ -9,7 +9,7 @@
      *   the passkey step right there: a reload would lose it;
      * - "Not now" puts it away for an hour, or until the next start.
      * Reload keeps the address, so the person stays where they were. While it is up, the
-     * version line under the screen says old → new (AppInfo.svelte).
+     * version line in Settings says old → new (AppInfo.svelte).
      */
     import { InlineNotification, NotificationActionButton } from "carbon-components-svelte";
     import { updated } from "$app/state";
