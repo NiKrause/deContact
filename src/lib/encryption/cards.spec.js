@@ -167,3 +167,25 @@ describe('mediaIds: the CIDs of a card\'s sound and film, in the clear for the r
         expect(await openCard(stored, { bookOwner: alice.did })).not.toHaveProperty('mediaIds')
     })
 })
+
+describe('mediaIds: the design collections a card names, each collection and its designs (#240)', () => {
+    const collection = 'bagaaieraiwissas3o7yi6uqwfk7x5ehflnzfy4p4xhvfkja5pcyglc7xuduq'
+    const design = 'bagaaierawczakze5wlhgfv4yondbuqtclwflusihofg7e367tteyf3s3rumq'
+    const sound = { cid: 'bafkreicqs7t5lbzvf5ijobrk4z47g662labnt6dvvoquzdfu2gqyrlnbpe', type: 'audio/mpeg', size: 1000, role: 'sound' }
+
+    it('our own card names the collection and every design in it, after its sound and film', async () => {
+        const own = { _id: 'own', owner: alice.did, own: true, template: { v: 1, builtin: 'classic', media: [sound] }, collections: [{ cid: collection, designs: [design], at: 1 }] }
+        expect(mediaIdsOf(own)).toEqual([sound.cid, collection, design])
+        const stored = await sealCard(own, { bookOwner: alice.did, writer: alice.did })
+        expect(Object.keys(stored).sort()).toEqual(['_id', 'mediaIds', 'sealed'])
+        expect(stored.mediaIds).toEqual([sound.cid, collection, design])
+        expect(await mayWrite({ owner: alice.did, writer: alice.did, payload: putOf(stored) })).toBe(true)
+        // which collections they are, by name, stays sealed
+        const opened = await openCard(stored, { bookOwner: alice.did, keys: alice.keys })
+        expect(opened.collections).toEqual(own.collections)
+    })
+
+    it('only CIDs a collection may name', () => {
+        expect(mediaIdsOf({ collections: [{ cid: 'https://example.com/c.json', designs: [design] }, { cid: collection, designs: ['ipfs://x', sound.cid] }] })).toEqual([collection, sound.cid])
+    })
+})

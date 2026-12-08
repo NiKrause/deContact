@@ -18,7 +18,9 @@
  * keep only `_id` in the clear.
  *
  * And one field for the relays, not for the access controller: `mediaIds`, the CIDs of the
- * card's sound and film (card/media.js, #236), of its design and of each business card's.
+ * card's sound and film (card/media.js, #236), of its design and of each business card's,
+ * and of the design collections the card names, each collection and each of its designs
+ * (card/published-collections.js, #240).
  * orbitdb-relay pins the CIDs it finds in a record's `mediaIds` and serves them over bitswap,
  * so a contact can play them while no device of the owner is online. The files are public in
  * effect anyway (whoever has a CID can fetch it); what the clear field adds is that whoever
@@ -32,6 +34,7 @@
  */
 import { encryptionKeyOfDid, isSeal, openJson, sealJson } from './sealing.js'
 import { mediaOf } from '../card/media.js'
+import { publishedCids } from '../card/published-collections.js'
 
 const CARD_CONTEXT = 'decontact/card/v1'
 /** what the access controller reads of a contact's card */
@@ -40,15 +43,16 @@ const CHECKED = ['_id', 'owner', 'invitation']
 const cardContext = (bookOwner, id) => `${CARD_CONTEXT}\n${bookOwner}\n${id}`
 
 /**
- * The CIDs of a card's sound and film, for the relays to pin: of its design and of each of
- * its business cards' designs, each CID once, only what card/media.js takes.
+ * The CIDs for the relays to pin: a card's sound and film, of its design and of each of its
+ * business cards' designs, only what card/media.js takes; then the collections it names and
+ * their designs (card/published-collections.js). Each CID once.
  *
  * @param {any} doc
  * @returns {string[]}
  */
 export function mediaIdsOf(doc) {
     const templates = [doc?.template, ...(Array.isArray(doc?.businessCards) ? doc.businessCards.map((it) => it?.template) : [])]
-    return [...new Set(templates.flatMap((template) => mediaOf(template?.media).map((medium) => medium.cid)))]
+    return [...new Set([...templates.flatMap((template) => mediaOf(template?.media).map((medium) => medium.cid)), ...publishedCids(doc)])]
 }
 
 /**

@@ -4,7 +4,8 @@
  * It travels with the card, so a contact's page can say "Changed on …" (ContactPage.svelte).
  *
  * - Only what the person changed counts: the lists of our devices and of our relays, which
- *   the app keeps by itself (devices.js, card-relays.js), do not.
+ *   the app keeps by itself (devices.js, card-relays.js), do not, nor the design collections
+ *   we published (published-collections.js), which are not what the card says.
  * - A card saved as it was keeps its time.
  * - The time is the owner's clock. A card from another app says what it likes: updatedAtOf
  *   takes a number in a plausible range, and nothing else.
@@ -12,7 +13,7 @@
  */
 
 /** what the app keeps on a card by itself */
-const NOT_BY_THE_PERSON = ['updatedAt', 'devices', 'relays']
+const NOT_BY_THE_PERSON = ['updatedAt', 'devices', 'relays', 'collections']
 /** before deContact had cards: no card was changed then */
 const EARLIEST = Date.UTC(2023, 0, 1)
 /** how far ahead of ours an owner's clock may be */

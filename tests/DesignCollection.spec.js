@@ -22,12 +22,20 @@ import {
 //    refused, each with its reason.
 // 5. The app's own Christmas collection: every app holds it, so it opens at once, seven designs
 //    with Bob's card, and he takes one as a new business card.
+// 6. The relay keeps a collection: Alice's card names it and its design (`collections`, sealed;
+//    card/published-collections.js), her book names their CIDs beside the seal (`mediaIds`),
+//    orbitdb-relay pins them, and Dave, who never met her, opens the collection while her app
+//    is gone.
 
 const WAIT = 120000;
+const relayHttp = `http://127.0.0.1:${process.env.E2E_RELAY_HTTP_PORT || '29300'}`;
+/** as long as the app keeps handing its book to the relays (p2p-operations.js RELAY_ROUNDS) */
+const RELAY_WAIT = 150000;
 const people = {
 	alice: { first: 'Alice', last: 'Gestalter', city: 'Musterstadt' },
 	bob: { first: 'Bob', last: 'Nimmt', city: 'Beispielstadt' },
-	carol: { first: 'Carol', last: 'Schaut', city: 'Musterdorf' }
+	carol: { first: 'Carol', last: 'Schaut', city: 'Musterdorf' },
+	dave: { first: 'Dave', last: 'Später', city: 'Beispieldorf' }
 };
 // a colour only this design has (docs/templates)
 const STRINGS = '#E8D9B0';
@@ -270,5 +278,98 @@ test('the app’s Christmas collection: every app holds it, seven designs with o
 		expect(card.businessCards[0].template.variants[0]).toContain('@keyframes');
 	} finally {
 		await bob.close();
+	}
+});
+
+test('the relay keeps a collection: named on the card, pinned by the mediaIds, opened while its maker is offline', async ({
+	browser
+}) => {
+	test.setTimeout(600000);
+	const alice = await newPerson(browser, { ...people.alice, last: 'Hinterlegt' });
+	let dave;
+	try {
+		let cid;
+		let designCid;
+		await test.step('Alice publishes a collection: her card names it and its design, her book their CIDs beside the seal', async () => {
+			const { page } = alice;
+			await page.getByRole('link', { name: 'My business card' }).click();
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await page
+				.getByTestId('card-design-import-file')
+				.setInputFiles('docs/templates/harp-saiten.svg');
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
+			await page.getByTestId('share-designs-open').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			await dialog
+				.getByTestId('share-designs-to')
+				.selectOption({ label: 'Everybody: a public collection' });
+			await dialog.getByLabel('Name of the set (optional)').fill('Kept cards');
+			await dialog.getByRole('button', { name: 'Publish collection' }).click();
+			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(
+				/#\/collection\?cid=bagaaiera[a-z2-7]+$/,
+				{ timeout: 30000 }
+			);
+			cid = (await dialog.getByTestId('share-designs-link').inputValue()).split('cid=')[1];
+			await dialog.getByTestId('share-designs-done').click();
+			await expect
+				.poll(async () => (await ownCard(alice))?.collections?.[0]?.cid, {
+					message: 'the collection on her card'
+				})
+				.toBe(cid);
+			const [named] = (await ownCard(alice)).collections;
+			expect(named.designs).toEqual([expect.stringMatching(/^bagaaiera/)]);
+			designCid = named.designs[0];
+			// as her book stores it: the CIDs beside the seal, and nothing else of the collection
+			const stored = await page.evaluate(async (did) => {
+				const all = await window.mydb.raw.all();
+				const own = (await window.mydb.all()).find(
+					(record) => record.value.owner === did && record.value.own
+				);
+				return all.find((record) => record.key === own.key).value;
+			}, alice.did);
+			expect(Object.keys(stored).sort()).toEqual(['_id', 'mediaIds', 'sealed']);
+			expect(stored.mediaIds).toEqual([cid, designCid]);
+			expect(JSON.stringify(stored)).not.toContain('Kept cards');
+		});
+
+		await test.step('the relay pins the collection and its design', async () => {
+			await expect
+				.poll(() => alice.saw('a relay holds our address book'), {
+					timeout: RELAY_WAIT,
+					message: "Alice's book on the relay"
+				})
+				.toBe(true);
+			// the relay's /ipfs/ answers only for what it has pinned
+			for (const pinned of [cid, designCid]) {
+				await expect
+					.poll(
+						async () => (await fetch(`${relayHttp}/ipfs/${pinned}`).catch(() => undefined))?.status,
+						{ timeout: RELAY_WAIT, message: `the relay pinned ${pinned}` }
+					)
+					.toBe(200);
+			}
+			await alice.page.goto('about:blank');
+		});
+
+		await test.step("Alice's app is gone: Dave enters the CID and sees the design, from the relay over bitswap", async () => {
+			dave = await newPerson(browser, people.dave);
+			const gateways = watchGateways(dave.page);
+			const { page } = dave;
+			await page.goto(`${process.env.PAGE_URL}#/collection?cid=${cid}`);
+			const view = page.getByTestId('design-collection');
+			await expect(view.getByRole('heading', { level: 2 })).toHaveText('Designs: Kept cards', {
+				timeout: WAIT
+			});
+			const designs = view.getByTestId('design-collection-design');
+			await expect(designs).toHaveCount(1, { timeout: WAIT });
+			const shown = await svgOf(designs.nth(0).getByTestId('design-collection-card'));
+			expect(shown).toContain(STRINGS);
+			expect(shown).toContain('Dave Später');
+			expect(gateways).toEqual([]);
+		});
+	} finally {
+		await Promise.all([alice.close(), dave?.close()]);
 	}
 });
