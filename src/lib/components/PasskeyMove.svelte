@@ -6,7 +6,8 @@
      * sign-in with the old passkey.
      */
     import { movePasskey, passkeyMove } from '#lib/identity/session.js'
-    import { newPasskeyDomain, passkeyProblem } from '#lib/identity/passkeys.js'
+    import { passkeyDomains, passkeyProblem } from '#lib/identity/passkeys.js'
+    import { refusedDomain } from '#lib/identity/passkey-domains.js'
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
 
@@ -22,7 +23,9 @@
             notify(t('passkeyMove.done'))
         } catch (error) {
             console.log('passkey move failed:', error?.code ?? error?.name, error?.message)
-            problem = () => passkeyProblem(error)
+            // the offer is gone then (session.js): the notice says why
+            if (refusedDomain(error)) notify(t('passkeyMove.refused'))
+            else problem = () => passkeyProblem(error)
         } finally {
             busy = false
         }
@@ -31,7 +34,7 @@
 
 {#if $passkeyMove}
     <section class="move" data-testid="passkey-move">
-        <p>{$_('passkeyMove.text', { domain: $passkeyMove, current: newPasskeyDomain() })}</p>
+        <p>{$_('passkeyMove.text', { domain: $passkeyMove, current: passkeyDomains().current })}</p>
         <div class="buttons">
             <button type="button" class="bx--btn bx--btn--primary bx--btn--sm" disabled={busy} onclick={move} data-testid="passkey-move-now">{$_('passkeyMove.move')}</button>
             <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" disabled={busy} onclick={() => passkeyMove.set(undefined)}>{$_('passkeyMove.later')}</button>

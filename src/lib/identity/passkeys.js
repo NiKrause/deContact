@@ -59,11 +59,12 @@ export const domainOfPasskey = (rawCredentialId) => domains().of(rawCredentialId
  * A passkey prompt for `domain`, and for the page's own address instead when the browser
  * turns that domain down before any prompt (no related origins, or not listed there).
  */
-async function withDomain(domain, ceremony) {
+async function withDomain(domain, ceremony, { strict = false } = {}) {
     try {
         return { domain, answer: await ceremony(domain) }
     } catch (error) {
-        if (domain === host() || !refusedDomain(error)) throw error
+        if (refusedDomain(error)) refused.add(domain)
+        if (strict || domain === host() || !refusedDomain(error)) throw error
         console.log(`passkeys of ${domain} are not available here (${error?.cause?.message ?? error?.message}): ${host()} instead`)
         refused.add(domain)
         return { domain: host(), answer: await ceremony(host()) }
@@ -82,12 +83,16 @@ export function passkeysSupported() {
  * Made for the instance's passkey domain (`newPasskeyDomain`), so that it opens the address
  * book at every instance that shares it.
  *
- * @param {{ label?: string }} options label: the name the passkey picker shows
+ * @param {{ label?: string, strict?: boolean }} options label: the name the passkey picker
+ *   shows; strict: for the current passkey domain or not at all (a move, session.js), never for
+ *   the page's own address instead
  * @returns {Promise<{ rawCredentialId: Uint8Array, credentialId: string, prfInput?: Uint8Array, rpId: string }>}
  */
-export async function createPasskey({ label = passkeyLabel() } = {}) {
-    const { domain, answer: credential } = await withDomain(newPasskeyDomain(), (domain) =>
-        WebAuthnDIDProvider.createCredential({ userId: label, displayName: APP_NAME, discoverableCredentials: true, domain })
+export async function createPasskey({ label = passkeyLabel(), strict = false } = {}) {
+    const { domain, answer: credential } = await withDomain(
+        strict ? passkeyDomains().current : newPasskeyDomain(),
+        (domain) => WebAuthnDIDProvider.createCredential({ userId: label, displayName: APP_NAME, discoverableCredentials: true, domain }),
+        { strict }
     )
     domains().remember(credential.rawCredentialId, domain)
     return { rawCredentialId: credential.rawCredentialId, credentialId: credential.credentialId, prfInput: credential.prfInput, rpId: domain }

@@ -867,7 +867,8 @@ export default {
 		text: 'Your passkey belongs to {domain}. Make one for {current} as well: it opens your address book here and in the other apps of this kind.',
 		move: 'Make the new passkey',
 		later: 'Later',
-		done: 'Done: your new passkey opens your address book from now on.'
+		done: 'Done: your new passkey opens your address book from now on.',
+		refused: 'This browser cannot make that passkey here yet. Your passkey keeps working.'
 	},
 	// an invitation that opened in one instance, for whoever uses another (OpenElsewhere.svelte)
 	elsewhere: {

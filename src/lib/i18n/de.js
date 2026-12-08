@@ -811,7 +811,8 @@ export default {
 		text: 'Dein Passkey gehört zu {domain}. Leg zusätzlich einen für {current} an: Er öffnet dein Adressbuch hier und in den anderen Apps dieser Art.',
 		move: 'Neuen Passkey anlegen',
 		later: 'Später',
-		done: 'Erledigt: Ab jetzt öffnet dein neuer Passkey dein Adressbuch.'
+		done: 'Erledigt: Ab jetzt öffnet dein neuer Passkey dein Adressbuch.',
+		refused: 'Dieser Browser kann diesen Passkey hier noch nicht anlegen. Dein Passkey funktioniert weiter.'
 	},
 	elsewhere: {
 		lead: 'Du nutzt eine andere App dieser Art, und die Anmeldung oben findet deinen Passkey nicht? Öffne die Einladung dort:',

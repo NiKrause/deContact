@@ -9,10 +9,11 @@ import { createTabHandover } from './tab-handover.js'
 // uses it. The passkey prompts and the network are stand-ins: a passkey is a credential id
 // and a PRF output, and publishing the record is recorded.
 
-const passkeys = vi.hoisted(() => ({ made: [], cancel: false, domains: new Map() }))
+const passkeys = vi.hoisted(() => ({ made: [], cancel: false, refuse: false, domains: new Map() }))
 vi.mock('./passkeys.js', () => ({
     createPasskey: vi.fn(async () => {
         if (passkeys.cancel) throw Object.assign(new Error('The operation either timed out or was not allowed.'), { name: 'NotAllowedError' })
+        if (passkeys.refuse) throw Object.assign(new Error('The .well-known/webauthn resource had the wrong content-type.'), { name: 'SecurityError' })
         const credential = { rawCredentialId: crypto.getRandomValues(new Uint8Array(16)), prfOutput: crypto.getRandomValues(new Uint8Array(32)) }
         passkeys.made.push(credential)
         return { rawCredentialId: credential.rawCredentialId }
@@ -90,6 +91,7 @@ async function rootIn(storage) {
 beforeEach(() => {
     passkeys.made.length = 0
     passkeys.cancel = false
+    passkeys.refuse = false
     passkeys.domains.clear()
     directory.published.length = 0
 })
@@ -243,6 +245,23 @@ describe('a temporary identity (#97)', () => {
         expect(get(again.session.passkeyMove)).toBeUndefined()
         expect(get(again.session.session).kid).toBe(last)
         expect(passkeys.made.at(-1)).toBe(moved)
+    })
+
+    it('a move the browser turns down adds no passkey, and is not offered again in this session', async () => {
+        const storage = memoryStorage()
+        const first = await loadPage(storage)
+        first.session.expectTemporary()
+        await first.session.startTemporary()
+        await first.session.secureWithPasskey()
+        passkeys.domains.set(hex(passkeys.made[0].rawCredentialId), 'old.example')
+
+        const reloaded = await loadPage(storage)
+        await reloaded.session.unlockWithPasskey()
+        const slots = get(reloaded.session.session).slots.length
+        passkeys.refuse = true
+        await expect(reloaded.session.movePasskey()).rejects.toMatchObject({ name: 'SecurityError' })
+        expect(get(reloaded.session.passkeyMove)).toBeUndefined()
+        expect(get(reloaded.session.session).slots.length).toBe(slots)
     })
 
     it('a cancelled prompt leaves it temporary and writes nothing', async () => {

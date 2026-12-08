@@ -27,6 +27,7 @@ import { createTabHandover } from './tab-handover.js'
 import { passkeyLabel } from './passkey-label.js'
 import { normalizeWords, seedFromWords, newRecoveryWords } from './recovery-words.js'
 import { createPasskey, discoverPasskeyPrf, domainOfPasskey, newPasskeyDomain, readPasskeyPrf } from './passkeys.js'
+import { refusedDomain } from './passkey-domains.js'
 import {
     LAST_SLOT_KEY,
     WORDS_SLOT_ID,
@@ -390,10 +391,10 @@ function vaultOpen() {
  * One more passkey for this vault (two prompts: register, read its PRF output); every
  * passkey with a slot writes as the same identity.
  */
-export async function addNewPasskey({ label = passkeyLabel() } = {}) {
+export async function addNewPasskey({ label = passkeyLabel(), strict = false } = {}) {
     vaultOpen()
     const answer = await withPasskeySteps(2, async () => {
-        const credential = await createPasskey({ label })
+        const credential = await createPasskey({ label, strict })
         return { rawCredentialId: credential.rawCredentialId, prfOutput: await readPasskeyPrf(credential) }
     })
     opened = await addPasskey(keeper, opened, { ...answer, label })
@@ -408,7 +409,14 @@ export async function addNewPasskey({ label = passkeyLabel() } = {}) {
  * keeps its slot, and opens the vault as long as its domain is there.
  */
 export async function movePasskey({ label = passkeyLabel() } = {}) {
-    await addNewPasskey({ label })
+    try {
+        // of the current domain or none: a passkey of this address would move nothing
+        await addNewPasskey({ label, strict: true })
+    } catch (error) {
+        // this browser cannot make passkeys of that domain here: no offer it cannot keep
+        if (refusedDomain(error)) passkeyMove.set(undefined)
+        throw error
+    }
     const domain = newPasskeyDomain()
     const moved = (await knownPasskeys(keeper)).filter((passkey) => opened.record.vault.slots.some((slot) => slot.kid === passkey.kid))
     const current = moved.findLast((passkey) => domainOfPasskey(passkey.rawCredentialId) === domain)
