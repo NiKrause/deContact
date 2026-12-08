@@ -44,6 +44,7 @@ export const SPEC_AREAS = {
 	'ContactRequestSecurity.spec.js': ['exchange', 'identity'],
 	'Csp.spec.js': ['shell'],
 	'DesignSet.spec.js': ['card', 'exchange', 'network'],
+	'DesignCollection.spec.js': ['card', 'exchange', 'network'],
 	'Encryption.spec.js': ['exchange'],
 	'ExchangeDone.spec.js': ['exchange'],
 	'InstallOnAndroid.spec.js': ['identity', 'shell'],
@@ -306,6 +307,8 @@ export const SOURCE_AREAS = [
 	// --- network
 	// who is connected and how, as the toggletip and My card show it
 	['src/lib/network/peer-list.js', ['network', 'card']],
+	// collections of designs on IPFS (#240), fetched over bitswap
+	['src/lib/network/design-blocks.js', ['card', 'network']],
 	// everything else there dials, reserves or replicates: an exchange depends on it
 	['src/lib/network/**', ['network', 'exchange']],
 	['src/config.js', ['network', 'exchange']],

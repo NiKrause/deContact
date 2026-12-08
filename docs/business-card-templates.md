@@ -14,6 +14,7 @@ Status: plan, decided with Nico on 2026-11-30. Nothing here is built yet. Open q
 - [Screens](#screens)
 - [Two sides and a melody](#two-sides-and-a-melody)
 - [Designs for somebody else](#designs-for-somebody-else)
+- [Collections on IPFS](#collections-on-ipfs)
 - [Making a template](#making-a-template)
 - [Every script of the world](#every-script-of-the-world)
 - [Security and the Content-Security-Policy](#security-and-the-content-security-policy)
@@ -583,6 +584,97 @@ opens the form of our card on *Design* (`operations.js editMyDesign`).
   not. The maker is not told whether she looked or took one.
 - **Checked as it is read** (`offerOf`): the key of a link's form, the name cut, the rest put
   right. One offer per contact: a new one replaces the one before.
+
+## Collections on IPFS
+
+Built in December 2026, steps 1 and 2 of
+[#240](https://github.com/NiKrause/deContact/issues/240) (`card/design-collection.js`,
+`network/design-blocks.js`, `card-template/collections.js`, `DesignCollection.svelte`).
+Business card designs as a **collection on IPFS**: a collection has a name, a description
+and a CID; it names designs, each with its own CID. Whoever has the CID sees each design
+filled with their own card and takes one. Unlike a design set (above) a collection is
+public in effect and needs no relay mailbox: anybody who has the CID can fetch it.
+
+**The format.** One block per file: UTF-8 JSON, a CIDv1 with the `json` codec and SHA-256.
+A file added as a single raw block (`raw` codec) is read the same way; a UnixFS file of
+several blocks, another codec or another hash is refused, so each file is checked against
+its CID as a whole.
+
+```js
+// a design
+{ v: 1, kind: 'design', name, description,
+  variants: ['<svg …>'],            // one or two formats, as a template of one's own
+  cover?: ['<svg …>'],              // the other side, as many formats as the card
+  melody?: { v: 1, bpm, notes, transpose },   // read by music-box.js scheduleOf, nothing else
+  fonts?: [{ family, data }] }      // as a template's (card/template.js fontsOf)
+
+// a collection
+{ v: 1, kind: 'collection', name, description,
+  designs: [{ cid, name, description, size }] }   // size: the design file's bytes
+```
+
+- **Limits**: a design file at most 1 MiB, each SVG at most 128 KB as an import; a
+  collection file at most 64 KB and 50 designs; a name as a business card's, a collection's
+  as a set's, a description 280 characters. A design whose `size` says more than 1 MiB is not
+  fetched at all; one larger when it arrives is refused.
+- **Checked as it is read** (`collectionDesignOf`, `collectionOf`): every SVG cleaned as an
+  import is (`clean.js`, `import.js`), the melody through `scheduleOf`, names and
+  descriptions cut and shown as text only. A design the cleaner changes is shown as cleaned;
+  one too large or one that is no design is refused, and the page says which and why. Each
+  design's CID once; nothing unknown is kept. Nothing of a collection is ever run.
+- **A revised collection is a new one**: a CID never changes.
+
+**Where the blocks come from.** The app's Helia (`p2p-operations.js startNetwork`) has no
+DHT, no delegated routing and no HTTP gateway: it is built with `createHeliaLight`,
+`withLibp2pLight` and bitswap alone. So there is **no lookup**: bitswap sends a want to every
+peer the app is connected to, the relays and the browsers it found through pubsub peer
+discovery on them (and dialled, `peer-connectivity.js`), and takes the block from whoever
+has it. Helia checks each block against its CID, and `readBlock` again. A block that does
+not come is asked for again in tries of 8 s, each given up so that the next is a new want
+(a peer does not answer a second want of a block it sent once, `relay-heads.js`).
+
+- **The maker's devices** hand out a collection while they are online: publishing puts its
+  files into the blockstore, and bitswap serves them.
+- **Everybody who looked at it** holds the blocks too (Helia keeps what it fetched) and hands
+  them out while online.
+- **The relays** (orbitdb-relay 0.11) answer bitswap from their own blockstore only, and
+  fetch only the blocks of OrbitDB databases they replicate: they hold no collection today.
+  What they would need is below.
+- **The app's own collection**: `card-template/collections.js` makes the Christmas
+  collection from the seven Christmas designs in the bundle, with their covers and melodies.
+  Every app makes the same bytes, puts them into its blockstore at start and so serves them;
+  `CHRISTMAS_COLLECTION` is its CID, and a unit test says that the bundle still makes it. A
+  changed design changes the CID, and the constant with it.
+
+**In the app.** *My business card → Design collections* (`#/collection`): a field for a CID
+or a link (`<app>#/collection?cid=<cid>`; an `ipfs://` address or a path with `/ipfs/<cid>`
+works too, only the CID is taken from it, nothing is fetched from a host it names), and the
+app's own Christmas collection. A link opens the collection directly. The view is the one of
+a design set (`DesignChoices.svelte`, shared): each design with one's own card, taken as a
+new business card or for one one has. Taken, a design is **a design of one's own, inside the
+card**, as an imported one: its card's variants and fonts, **without cover and melody** for
+now. Below the designs the link and the CID, to pass on.
+
+**Publishing.** *Share designs* has a third choice under *For*: *Everybody: a public
+collection*. The chosen designs (one's own, their fonts cut as for a set, and the app's own
+with their cover and melody) become a collection in one's blockstore; the dialog gives the
+link and the CID, and says that one's devices hand it out while they are online and no relay
+keeps it yet. A collection cannot be taken back.
+
+**Pinning on the relays (orbitdb-relay, not this repository).** What a relay would need:
+
+1. a way to be asked to fetch and keep a CID: a libp2p protocol of its own, or its existing
+   `POST /pinning/sync` extended from `/orbitdb/` addresses to `/ipfs/<cid>`; the app would ask
+   over libp2p, not HTTP;
+2. a **quota per DID** (as planned for own fonts, decision 5), the request signed by the DID;
+3. to fetch only `json` and `raw` blocks of at most 1 MiB, and for a collection the designs it
+   names, at most 50;
+4. the official collections pinned by configuration (an environment variable with their
+   CIDs), so that they stay when step 3 takes them out of the bundle.
+
+**Step 3, not built**: a card names only the design's CID, the contact's app fetches it
+(showing the default design until it is there), cover and melody travel with any design,
+and the Christmas designs leave the bundle. That needs the pinning above first.
 
 ## Making a template
 

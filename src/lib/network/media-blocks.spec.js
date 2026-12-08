@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockOf, fetchMedium, keepMedium, mediaUrlOf } from './media-blocks.js'
+import { fetchMedium, keepMedium, mediaUrlOf } from './media-blocks.js'
 
 // The sound and film of a card through the app's own Helia (#236): put by the owner, fetched
 // in tries by the reader, each block checked; no gateway, nothing but the blockstore.
@@ -55,7 +55,7 @@ describe('media blocks', () => {
         const cid = await keepMedium(MP3, { helia })
         await expect(fetchMedium({ cid, type: 'audio/mpeg', size: MP3.length }, { helia, tries: 2, tryMs: 20 })).rejects.toMatchObject({ reason: 'not-found' })
         const closed = new AbortController()
-        const fetching = blockOf(helia, /** @type {any} */ ({ toString: () => cid }), { signal: closed.signal, tries: 5, tryMs: 10_000 })
+        const fetching = fetchMedium({ cid, type: 'audio/mpeg', size: MP3.length }, { helia, signal: closed.signal, tries: 5, tryMs: 10_000 })
         closed.abort()
         await expect(fetching).rejects.toBeTruthy()
     })

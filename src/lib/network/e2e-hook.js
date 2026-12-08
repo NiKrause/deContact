@@ -15,6 +15,7 @@ import { CID } from 'multiformats/cid'
 import { base58btc } from 'multiformats/bases/base58'
 import { sha256 } from 'multiformats/hashes/sha2'
 import * as raw from 'multiformats/codecs/raw'
+import * as json from 'multiformats/codecs/json'
 
 /**
  * @param {any} orbitdb the page's OrbitDB
@@ -83,6 +84,16 @@ export function installE2EHook(orbitdb, requests) {
             const cid = CID.createV1(raw.code, await sha256.digest(bytes))
             await orbitdb.ipfs.blockstore.put(cid, bytes)
             return { cid: cid.toString(), size: bytes.length }
+        },
+        /**
+         * puts a file of the test's making into this browser's blockstore as one block, CIDv1
+         * `json` and SHA-256, as a collection's maker would (#240): its CID, for bitswap to serve
+         */
+        async putJsonBlock(text) {
+            const bytes = new TextEncoder().encode(text)
+            const cid = CID.createV1(json.code, await sha256.digest(bytes))
+            await orbitdb.ipfs.blockstore.put(cid, bytes)
+            return cid.toString()
         },
         ...requests
     }

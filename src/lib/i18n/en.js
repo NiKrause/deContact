@@ -1113,6 +1113,10 @@ export default {
 		toAnybody: 'Anybody with the link',
 		toAnybodyHelp: 'You get a link to pass on yourself.',
 		toContactHelp: 'No link to pass on: the designs show on their business card page, on every device of theirs.',
+		toPublic: 'Everybody: a public collection',
+		toPublicHelp: 'A collection on IPFS: anybody who has its link or CID sees the designs, and it cannot be taken back. Your devices hand it out while they are online.',
+		publish: 'Publish collection',
+		publishing: 'Publishing…',
 		setName: 'Name of the set (optional)',
 		setNamePlaceholder: 'e.g. Harp cards',
 		include: 'Include “{name}”',
@@ -1137,6 +1141,40 @@ export default {
 		held: 'A relay keeps the designs: the link works while this device is offline.',
 		notHeld: 'No relay took the designs yet: the link works while this device is online.',
 		done: 'Done'
+	},
+	// a collection of designs on IPFS (#240, card/design-collection.js, DesignCollection.svelte)
+	collection: {
+		openPage: 'Design collections',
+		title: 'A collection of designs',
+		titleNamed: 'Designs: {name}',
+		lead: 'A collection of business card designs on IPFS: enter its CID, or the link somebody gave you. Each design is then shown with your own card, and you take what you like.',
+		cid: 'CID or link of a collection',
+		notACid: 'This is not the CID of a collection, nor a link with one.',
+		open: 'Show',
+		noGateway: 'The collection comes from the relays and devices your app is connected to, checked against its CID. No web server is asked for it.',
+		appCollections: 'The app’s own collections',
+		christmas: 'Christmas: seven designs from seven regions',
+		looking: 'Looking for the collection…',
+		incomplete: '{count} designs of this collection were not found. The device that holds them may be offline: try again later.',
+		empty: 'This collection has no designs.',
+		link: 'Link to the collection',
+		cidIs: 'CID: {cid}',
+		another: 'Open another collection',
+		publishedHeld: 'Your devices hand the collection out while they are online, and so does everybody who looked at it. No relay keeps collections yet.',
+		problem: {
+			'not-found': 'The collection was not found. The device that holds it may be offline, and no relay keeps it: try again later.',
+			'not-a-collection': 'This CID names something else, not a collection of designs.',
+			'too-large': 'This collection is larger than a collection may be.',
+			'not-json': 'This CID names something else, not a collection of designs.',
+			cid: 'This is not the CID of a collection.'
+		},
+		refused: {
+			'too-large': '“{name}” is not shown: it is larger than a design may be.',
+			'not-a-design': '“{name}” is not shown: it is no business card design.',
+			'not-json': '“{name}” is not shown: it is no business card design.',
+			'not-found': '“{name}” was not found.',
+			cid: '“{name}” is not shown: its file is not the one its CID names.'
+		}
 	},
 	moved: {
 		title: 'The invitation goes on in another tab',

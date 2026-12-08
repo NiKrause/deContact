@@ -8,55 +8,15 @@
  *
  * Bitswap asks every connected peer at once. A peer remembers what it sent us, and a second
  * want of the same block is not answered (relay-heads.js fetchHistory): so a block is asked in
- * tries, each given up after a while, which cancels the want; the next try is new. The design
- * collections of #240 fetch their blocks the same way (`fetchBlock` there); once both are in,
- * one of the two can go.
+ * tries, each given up after a while, which cancels the want; the next try is new: design-blocks.js
+ * `fetchBlock`, which the design collections of #240 use too.
  */
 import { MediaError, mediaBlocks, readMedium } from '../card/media.js'
+import { BLOCK_TRY_MS, fetchBlock } from './design-blocks.js'
 
 /** how long one try for a block may take, and how many tries a block gets */
-export const MEDIA_TRY_MS = 8_000
+export const MEDIA_TRY_MS = BLOCK_TRY_MS
 export const MEDIA_TRIES = 6
-
-/** all the bytes of a block, from a blockstore's `get` (Helia 7 gives them in chunks) */
-async function bytesOf(got) {
-    const value = await got
-    if (value instanceof Uint8Array) return value
-    const chunks = []
-    // a chunk is a Uint8Array or a Uint8ArrayList
-    for await (const chunk of value) chunks.push(chunk instanceof Uint8Array ? chunk : chunk.subarray())
-    if (chunks.length === 1) return chunks[0]
-    const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0))
-    let at = 0
-    for (const chunk of chunks) {
-        bytes.set(chunk, at)
-        at += chunk.byteLength
-    }
-    return bytes
-}
-
-/**
- * A block, from our blockstore or over bitswap, in tries. Throws a MediaError ('not-found')
- * when no try brought it.
- *
- * @param {{ blockstore: { get: (cid: any, options?: { signal?: AbortSignal }) => any } }} helia
- * @param {import('multiformats/cid').CID} cid
- * @param {{ signal?: AbortSignal, tries?: number, tryMs?: number }} [options]
- * @returns {Promise<Uint8Array>}
- */
-export async function blockOf(helia, cid, { signal, tries = MEDIA_TRIES, tryMs = MEDIA_TRY_MS } = {}) {
-    for (let attempt = 1; attempt <= tries; attempt++) {
-        signal?.throwIfAborted()
-        const deadline = AbortSignal.timeout(tryMs)
-        try {
-            return await bytesOf(helia.blockstore.get(cid, { signal: signal ? AbortSignal.any([signal, deadline]) : deadline }))
-        } catch (error) {
-            if (signal?.aborted) throw error
-            if (attempt === tries) throw new MediaError('not-found', error?.message)
-        }
-    }
-    throw new MediaError('not-found')
-}
 
 /**
  * A card's sound or film, fetched with our own Helia and checked (card/media.js readMedium):
@@ -69,7 +29,15 @@ export async function blockOf(helia, cid, { signal, tries = MEDIA_TRIES, tryMs =
  */
 export async function fetchMedium(medium, { signal, onProgress, helia, ...tries }) {
     if (!helia?.blockstore) throw new MediaError('not-found', 'the network is not started')
-    return readMedium((cid) => blockOf(helia, cid, { signal, ...tries }), medium, { onProgress })
+    const getBlock = async (cid) => {
+        try {
+            return await fetchBlock(helia, cid, { signal, tries: MEDIA_TRIES, tryMs: MEDIA_TRY_MS, ...tries })
+        } catch (error) {
+            if (signal?.aborted) throw error
+            throw new MediaError('not-found', error?.message)
+        }
+    }
+    return readMedium(getBlock, medium, { onProgress })
 }
 
 /**
