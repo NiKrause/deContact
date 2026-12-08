@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import deContact from '../../instances/decontact.json'
+import p2pKontakt from '../../instances/p2p-kontakt.json'
+import { branded, instanceOf, invitationIn } from './instance-config.js'
+import { documentText } from './legal/texts.js'
+import { webManifest } from './web-manifest.js'
+
+/** instances/known.json once all three are served */
+const known = [
+    { name: 'deContact', url: 'https://nikrause.github.io/deContact/' },
+    { name: 'P2P-Kontakt', url: 'https://kontakt.nicokrause.com/' },
+    { name: 'Le Space Kontakte', url: 'https://kontakte.le-space.de/' }
+]
+
+/** an instance run by a company: its imprint names a representative and the register */
+const company = {
+    name: 'Example Contacts',
+    url: 'https://contacts.example.org/',
+    hosting: 'aleph',
+    operator: {
+        kind: 'company',
+        name: 'Example GmbH',
+        street: 'Example Street 1',
+        place: '12345 Example Town',
+        country: { de: 'Deutschland', en: 'Germany' },
+        email: 'hello@example.org',
+        representative: 'Erika Example',
+        register: 'HRB 12345',
+        registerCourt: 'Amtsgericht Example',
+        vatId: 'DE123456789'
+    }
+}
+
+describe('an instance', () => {
+    it('is deContact at GitHub Pages unless told otherwise', () => {
+        const it = instanceOf(deContact, known)
+        expect(it.name).toBe('deContact')
+        expect(it.url).toBe('https://nikrause.github.io/deContact/')
+        expect(it.basePath).toBe('/deContact')
+        expect(it.hosting).toBe('github-pages')
+        expect(it.operator.kind).toBe('person')
+    })
+
+    it('at the root of its own domain has no base path', () => {
+        const it = instanceOf(p2pKontakt, known)
+        expect(it.name).toBe('P2P-Kontakt')
+        expect(it.basePath).toBe('')
+        expect(it.hosting).toBe('aleph')
+    })
+
+    it('knows the other instances, itself left out', () => {
+        expect(instanceOf(deContact, known).others.map((other) => other.name)).toEqual(['P2P-Kontakt', 'Le Space Kontakte'])
+        expect(instanceOf(p2pKontakt, known).others.map((other) => other.name)).toEqual(['deContact', 'Le Space Kontakte'])
+        expect(instanceOf(deContact).others).toEqual([])
+    })
+
+    it('takes the short name and colours, or the name and dark grey', () => {
+        const it = instanceOf({ ...deContact, shortName: 'dC', colors: { theme: '#112233' } })
+        expect(it.shortName).toBe('dC')
+        expect(it.colors).toEqual({ theme: '#112233', background: '#262626' })
+        expect(instanceOf(deContact).colors).toEqual({ theme: '#262626', background: '#262626' })
+    })
+
+    it('names every setting that is missing or wrong, at once', () => {
+        let error
+        try {
+            instanceOf({ name: '', url: 'http://example.org/app', hosting: 'ftp', colors: { theme: 'red' }, operator: { kind: 'club' } })
+        } catch (thrown) {
+            error = thrown.message
+        }
+        for (const part of ['name is missing', 'is not https', 'does not end with /', 'hosting is ftp', 'colors.theme red', 'operator.kind is club', 'operator.street is missing', 'operator.country.en is missing'])
+            expect(error).toContain(part)
+    })
+
+    it('run by a company names its representative and register', () => {
+        expect(() => instanceOf({ ...company, operator: { ...company.operator, register: undefined } })).toThrow(/operator.register/)
+        expect(instanceOf(company).operator.kind).toBe('company')
+    })
+})
+
+describe('the texts of an instance', () => {
+    it('say its name where deContact says deContact, through and through', () => {
+        const catalogue = { app: 'deContact', nested: { list: ['Install deContact', 3], none: null } }
+        expect(branded(catalogue, 'P2P-Kontakt')).toEqual({ app: 'P2P-Kontakt', nested: { list: ['Install P2P-Kontakt', 3], none: null } })
+        expect(branded(catalogue, 'deContact')).toBe(catalogue)
+    })
+
+    it('give its web app manifest its name and colours', () => {
+        const it = instanceOf({ ...p2pKontakt, colors: { theme: '#123456', background: '#654321' } })
+        const manifest = webManifest('de', { root: '/', instance: it })
+        expect(manifest.name).toBe('P2P-Kontakt')
+        expect(manifest.theme_color).toBe('#123456')
+        expect(manifest.background_color).toBe('#654321')
+    })
+})
+
+describe('the legal texts of an instance', () => {
+    const all = (instance, id, language) => JSON.stringify(documentText(id, language, instance))
+
+    it('name its operator and its address, and say the software is deContact', () => {
+        const it = instanceOf(p2pKontakt, known)
+        for (const language of ['de', 'en']) {
+            expect(all(it, 'privacy', language)).toContain('kontakt.nicokrause.com')
+            expect(all(it, 'imprint', language)).toContain(it.operator.name)
+            expect(all(it, 'terms', language)).toContain('P2P-Kontakt')
+            expect(all(it, 'terms', language)).toContain('deContact')
+        }
+    })
+
+    it('of an instance on Aleph say where it is served from, not GitHub Pages', () => {
+        const privacy = all(instanceOf(p2pKontakt), 'privacy', 'de')
+        expect(privacy).toContain('ipfs.public.aleph.sh')
+        expect(privacy).not.toContain('GitHub Pages')
+        expect(all(instanceOf(deContact), 'privacy', 'de')).toContain('GitHub Pages')
+    })
+
+    it('of a company name its representative, register and VAT id, and say nothing of a private person', () => {
+        const it = instanceOf(company)
+        for (const language of ['de', 'en']) {
+            const imprint = all(it, 'imprint', language)
+            for (const part of ['Example GmbH', 'Erika Example', 'HRB 12345', 'Amtsgericht Example', 'DE123456789']) expect(imprint).toContain(part)
+        }
+        expect(all(it, 'imprint', 'de')).not.toContain('privat')
+        expect(all(instanceOf(deContact), 'imprint', 'de')).toContain('privat')
+    })
+})
+
+describe('an invitation opened in another instance', () => {
+    const other = { name: 'P2P-Kontakt', url: 'https://kontakt.nicokrause.com/' }
+    const hash = '#/onboarding/did:key:z6Mkexample?token=abc'
+
+    it('is the same invitation at the other address, on the page of the language', () => {
+        expect(invitationIn(other, hash)).toBe(`https://kontakt.nicokrause.com/${hash}`)
+        expect(invitationIn(other, hash, 'de/')).toBe(`https://kontakt.nicokrause.com/de/${hash}`)
+        expect(invitationIn({ url: 'https://nikrause.github.io/deContact/' }, hash)).toBe(`https://nikrause.github.io/deContact/${hash}`)
+    })
+
+    it('is nothing for any other page', () => {
+        expect(invitationIn(other, '#/contacts')).toBeNull()
+        expect(invitationIn(other, '')).toBeNull()
+        expect(invitationIn(other, undefined)).toBeNull()
+    })
+})

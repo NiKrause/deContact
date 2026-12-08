@@ -1,6 +1,7 @@
 <script>
     import { onDestroy, onMount } from "svelte";
     import { get } from "svelte/store";
+    import { APP_NAME } from "#lib/instance.js";
     import "carbon-components-svelte/css/all.css";
     // IBM Plex from the app's own files: Carbon's @font-face rules are taken out (lib/fonts.css)
     import "#lib/fonts.css";
@@ -160,7 +161,7 @@
     <!-- the name only (#110): the start screen says what deContact is -->
     <Header
         class="header-title"
-        companyName="deContact"
+        companyName={APP_NAME}
         href="./#/">
 
         <HeaderUtilities>

@@ -858,6 +858,15 @@ export default {
 		signInHere: 'Using deContact on this device already? Sign in, and this business card goes into your address book.',
 		signInWithPasskey: 'Sign in with a passkey'
 	},
+	// an invitation that opened in one instance, for whoever uses another (OpenElsewhere.svelte)
+	elsewhere: {
+		lead: 'Already using another app of this kind? Open the invitation there, and the card goes into your address book there.',
+		open: 'Open in {name}',
+		copy: 'Copy the link',
+		copied: 'Copied. In your app: Exchange → Scan a code → Paste a copied code instead.',
+		copyByHand: 'The link cannot be copied from here. Select it and copy it:',
+		link: 'Invitation link'
+	},
 	// an invitation that opened in an app's own browser (in-app-browser.js)
 	inApp: {
 		title: 'Open this invitation in {browser}',

@@ -60,6 +60,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 🔍 **Contact list with search.** A Progressive Web App built with SvelteKit and Carbon.
 - 🗣️ **English and German.** The app follows your browser's language and can be switched in the header, on every screen; both work offline. A business card in more than one language reaches a contact in theirs.
 - 🌗 **Light and dark, and your colour.** The app follows your system's setting; **Settings → Appearance** picks *Light* or *Dark* instead, and an accent colour: *Blue*, *Teal* or *Purple*.
+- 🏷️ **Under a name of your own.** Serve the app as your own, at your own address, with your name, colours and imprint: one JSON file and `INSTANCE=<name> pnpm run build`. Instances understand each other, so people exchange cards across them, and an invitation opened in the wrong one offers to open it in their own ([how](docs/run-your-own-instance.md)).
 
 ## Screens
 <table>
@@ -112,6 +113,7 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
 | [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
 | [Run a relay of your own](docs/run-a-relay.md) | from a rented server with Docker to a relay your app uses, step by step |
+| [Run deContact under a name of your own](docs/run-your-own-instance.md) | an instance with its own name, address, colours and operator, and how instances exchange cards |
 | [Add a language](docs/add-a-language.md) | translating the app's texts without programming, sending them, and wiring a language into the app |
 | [Configuration](docs/configuration.md) | environment variables of the app and the relay, the WebRTC switch |
 | [Development](docs/development.md) | local setup with your own relay, build, tests, project structure |

@@ -18,6 +18,7 @@ import {
 } from '@le-space/orbitdb-identity-provider-webauthn-did'
 import { t } from '#lib/i18n/index.js'
 import { passkeyLabel } from './passkey-label.js'
+import { APP_NAME } from '#lib/instance.js'
 
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
 
@@ -36,7 +37,7 @@ export function passkeysSupported() {
 export async function createPasskey({ label = passkeyLabel() } = {}) {
     const credential = await WebAuthnDIDProvider.createCredential({
         userId: label,
-        displayName: 'deContact',
+        displayName: APP_NAME,
         discoverableCredentials: true
     })
     return { rawCredentialId: credential.rawCredentialId, credentialId: credential.credentialId, prfInput: credential.prfInput }

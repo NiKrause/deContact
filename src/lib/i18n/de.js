@@ -805,6 +805,14 @@ export default {
 		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',
 		signInWithPasskey: 'Mit Passkey anmelden'
 	},
+	elsewhere: {
+		lead: 'Du nutzt schon eine andere App dieser Art? Öffne die Einladung dort, dann landet die Visitenkarte in deinem Adressbuch dort.',
+		open: 'In {name} öffnen',
+		copy: 'Link kopieren',
+		copied: 'Kopiert. In deiner App: Austausch → Code scannen → Stattdessen einen kopierten Code einfügen.',
+		copyByHand: 'Der Link lässt sich hier nicht kopieren. Markiere ihn und kopiere ihn:',
+		link: 'Einladungslink'
+	},
 	inApp: {
 		title: 'Öffne diese Einladung in {browser}',
 		titleBrowser: 'Öffne diese Einladung in deinem Browser',

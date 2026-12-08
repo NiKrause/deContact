@@ -2,7 +2,8 @@
  * The terms of use, the privacy policy and the imprint (docs: these files' texts, texts.js),
  * and whether this device accepted the terms as they are now.
  *
- * - Whoever offers deContact is a private person: OPERATOR. One place for it, the texts read it.
+ * - Whoever offers this instance of deContact, a person or a company: OPERATOR, from the instance's
+ *   settings (instances/*.json, lib/instance.js). One place for it, the texts read it.
  * - The terms are accepted once per version (TERMS_VERSION), on the first screen or on an
  *   invitation's form, before an address book starts. A new version asks again.
  * - The acceptance is kept on this device only (deviceStorage, held-storage.js): there is no
@@ -11,16 +12,10 @@
  *   beside the checkbox, never ticked.
  */
 import { writable } from 'svelte/store'
+import { INSTANCE } from '../instance.js'
 
-/** who offers deContact, as the imprint and the privacy policy name them */
-export const OPERATOR = Object.freeze({
-	name: 'Nico Krause',
-	street: 'Lichtenberg 44',
-	place: '84307 Eggenfelden',
-	country: { de: 'Deutschland', en: 'Germany' },
-	// the address for the imprint and for requests under the GDPR
-	email: 'post@nicokrause.com'
-})
+/** who offers this instance, as the imprint and the privacy policy name them (instances/*.json) */
+export const OPERATOR = INSTANCE.operator
 
 /** the date of the terms and of the privacy policy as they are now: a new one asks again */
 export const TERMS_VERSION = '2026-12-01'
