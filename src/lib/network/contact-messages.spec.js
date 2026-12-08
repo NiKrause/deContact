@@ -231,6 +231,16 @@ describe('two-way exchange (#86)', () => {
 		expect(plain.message).not.toHaveProperty('twoWay');
 	});
 
+	it('asks the inviter to hold it if somebody else took the link, only with a link', async () => {
+		const token = await createOnboardingToken(alice.signer, { now });
+		const quiet = await openMessage(await request(bob, alice, { onBoardingToken: token.text, twoWay: true, quietIfTaken: true }), as(alice));
+		expect(quiet.ok).toBe(true);
+		expect(quiet.message).toMatchObject({ onBoardingToken: token.text, quietIfTaken: true });
+		// without the flag, or without a link, the field is left out
+		expect((await openMessage(await request(bob, alice, { onBoardingToken: token.text }), as(alice))).message).not.toHaveProperty('quietIfTaken');
+		expect((await openMessage(await request(bob, alice, { quietIfTaken: true }), as(alice))).message).not.toHaveProperty('quietIfTaken');
+	});
+
 	it('needs an invitation link', async () => {
 		const data = { sharedAddress: bookOf(bob), invitation: await createInvitation(bob.seed, bob.did, alice.did) };
 		await expect(sealMessage(bob.signer, { command: REQUEST_ADDRESS, recipient: alice.did, data, twoWay: true }, { now })).rejects.toThrow();
@@ -534,6 +544,19 @@ describe("the link's mailbox, for the inviter (#163)", () => {
 		// the token is still whose it was
 		expect(store.redeem(withKey, bob.did, now)).toMatchObject({ ok: true });
 		expect(createOnboardingTokenStore(storage).takeMail(withKey.nonce, 'zdpuHash1', now)).toBe(false);
+	});
+
+	it("finds a link by its token, with or without our card in its mailbox, until it expires", async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const withKey = await createOnboardingToken(alice.signer, { now });
+		const without = await createOnboardingToken(alice.signer, { now });
+		store.issued({ ...withKey, key: 'k'.repeat(22) }, now);
+		store.issued(without, now);
+		// a link that was on screen for a moment only has a key too: the note that it was taken goes there
+		expect(store.linkOf(withKey.text, now)).toEqual({ nonce: withKey.nonce, key: 'k'.repeat(22) });
+		expect(store.linkOf(without.text, now)).toBeUndefined();
+		expect(store.linkOf('no-such-token', now)).toBeUndefined();
+		expect(store.linkOf(withKey.text, withKey.expiresAt)).toBeUndefined();
 	});
 
 	it('reads the mailboxes of the links shown last, MAX_MAILBOXES at most', async () => {

@@ -128,15 +128,18 @@ function fromOf(card) {
  * A signed message sealed to its recipient, ready to publish.
  *
  * @param signer from createSigner; its DID is the sender
- * @param {{ command: string, recipient: string, data: { sharedAddress: string, invitation: object }, from?: object, photo?: string, onBoardingToken?: string, nopingpong?: boolean, twoWay?: boolean, resentOf?: number }} fields
+ * @param {{ command: string, recipient: string, data: { sharedAddress: string, invitation: object }, from?: object, photo?: string, onBoardingToken?: string, nopingpong?: boolean, twoWay?: boolean, quietIfTaken?: boolean, resentOf?: number }} fields
  *   from: the sender's card; only its name (FROM_FIELDS) goes along;
  *   photo: a thumbnail of the sender's card photo (photo.js thumbnailOf), at the top level and
  *   not in `from`, whose fields an older app checks and would refuse the whole request for;
  *   resentOf: this repeats our request of that timestamp (answered.js); an older app ignores it;
- *   twoWay: with an onBoardingToken, ask the inviter for an invitation into their book
+ *   twoWay: with an onBoardingToken, ask the inviter for an invitation into their book;
+ *   quietIfTaken: with an onBoardingToken, "if somebody else took this link, ask nobody: my
+ *   app reads that in the link's mailbox and says so" (link-mail.js `taken`); an older app
+ *   ignores it and asks, as before
  * @returns {Promise<string>}
  */
-export async function sealMessage(signer, { command, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, resentOf }, { now = Date.now() } = {}) {
+export async function sealMessage(signer, { command, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf }, { now = Date.now() } = {}) {
     const recipientKey = encryptionKeyOfDid(recipient)
     if (!recipientKey) throw new Error(`${recipient} is not a did:key we can seal to`)
     if (twoWay === true && onBoardingToken === undefined) throw new Error('a two-way exchange needs an invitation link')
@@ -147,6 +150,7 @@ export async function sealMessage(signer, { command, recipient, data, from, phot
     if (onBoardingToken !== undefined) fields.onBoardingToken = onBoardingToken
     if (nopingpong === true) fields.nopingpong = true
     if (twoWay === true) fields.twoWay = true
+    if (quietIfTaken === true && onBoardingToken !== undefined) fields.quietIfTaken = true
     if (resentOf !== undefined) fields.resentOf = resentOf
     const payload = JSON.stringify(fields)
     const signedText = JSON.stringify({ v: 2, payload, sig: await signed(signer, messageBytes(payload)) })
@@ -156,7 +160,7 @@ export async function sealMessage(signer, { command, recipient, data, from, phot
 /** what is wrong with the shape of a message, or null */
 function shapeProblem(message) {
     if (!isObject(message)) return 'not a message'
-    const { command, sender, recipient, timestamp, nonce, data, onBoardingToken, nopingpong, twoWay, resentOf } = message
+    const { command, sender, recipient, timestamp, nonce, data, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf } = message
     if (command !== REQUEST_ADDRESS) return 'unknown command'
     if (!publicKeyFromDid(sender)) return 'sender is not a did:key'
     if (typeof recipient !== 'string') return 'no recipient'
@@ -174,6 +178,7 @@ function shapeProblem(message) {
     if (nopingpong !== undefined && typeof nopingpong !== 'boolean') return 'bad nopingpong'
     if (twoWay !== undefined && typeof twoWay !== 'boolean') return 'bad twoWay'
     if (twoWay === true && onBoardingToken === undefined) return 'two-way exchange without an invitation link'
+    if (quietIfTaken !== undefined && typeof quietIfTaken !== 'boolean') return 'bad quietIfTaken'
     if (resentOf !== undefined && (!Number.isSafeInteger(resentOf) || resentOf > timestamp)) return 'bad resentOf'
     const { from } = message
     if (from !== undefined) {
@@ -374,6 +379,19 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             if (!isObject(entry) || !(entry.expiresAt > now) || typeof entry.key !== 'string') return
             entry.offered = true
             save(tokens, now)
+        },
+        /**
+         * The link of this device a token was issued with, while it is valid: its nonce and the
+         * key of its mailbox; none for a link without a mailbox (from before #163).
+         *
+         * @param {string} text the token as the link carries it
+         * @returns {{ nonce: string, key: string } | undefined}
+         */
+        linkOf(text, now = Date.now()) {
+            const found = Object.entries(load()).find(([, entry]) => isObject(entry) && entry.text === text)
+            if (!found) return undefined
+            const [nonce, entry] = found
+            return entry.expiresAt > now && typeof entry.key === 'string' ? { nonce, key: entry.key } : undefined
         },
         /**
          * The links of this device whose mailbox holds our card and that have not expired, the

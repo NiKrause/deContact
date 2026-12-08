@@ -16,6 +16,19 @@
      *    (p2p-operations.js openInvitationLink, exchanges.js).
      * 4. After saving, the start screen takes over: the passkey, then installing (SecureOffer).
      *
+     * The link opened again where the person chose already (exchanges.js keeps the choice
+     * until the token expires: a browser with their vault, or a second tab that took over
+     * their temporary identity): no form and no card on the whole screen that asks for theirs,
+     * but what was done, "To my contacts", and "Change what Alice gets", which opens the form
+     * at its last step with their card, as before.
+     *
+     * The link opened again under another identity (another browser, an app's own browser, or
+     * a tab closed before a passkey kept the first one), or by somebody it was passed on to:
+     * its mailbox says that it was taken (link-mail.js `taken`), and the inviter's app holds
+     * our request (`quietIfTaken`, contact-messages.js). The page says that the invitation was accepted
+     * already, where the address book of whoever took it is, and offers to go on here all the
+     * same ("Continue here"): then the inviter is asked, and offered to merge.
+     *
      * On a device without deContact all of this shows without a passkey (#97): a temporary
      * identity starts as the link opens (once the page is seen), and the inviter is asked at
      * once. Somebody who has a deContact passkey and chooses "Sign in" after that has used the
@@ -24,9 +37,12 @@
      */
     import { onDestroy, tick } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, invitationDelivery, myAddressBook, networkState, orbitdb } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, myAddressBook, networkState, orbitdb } from '../../stores.js'
     import {
+        askEvenIfTaken,
         chooseExchange,
+        continueTakenLink,
+        earlierChoice,
         leaveInvitationLink,
         openInvitationLink,
         saveOwnCard,
@@ -36,7 +52,7 @@
     import { MAX_ENTRIES, MAX_LENGTH, MESSENGERS, NETWORKS, entriesOf, handleHintKey, newEntry, profileLink, withEntries } from '#lib/card/entries.js'
     import { ownCardOf } from '#lib/card/own.js'
     import { session, startTemporary, temporaryAhead } from '#lib/identity/session.js'
-    import { withSignIn } from '#lib/identity/temporary.js'
+    import { wantsSignIn, withSignIn } from '#lib/identity/temporary.js'
     import { InlineLoading } from 'carbon-components-svelte'
     import ContactPhoto from './ContactPhoto.svelte'
     import CardViewSwitch from './CardViewSwitch.svelte'
@@ -46,7 +62,7 @@
     import LanguageSwitch from './LanguageSwitch.svelte'
     import CardArriving from './CardArriving.svelte'
     import InAppBrowserHint from './InAppBrowserHint.svelte'
-    import { inAppBrowser } from '#lib/pwa/in-app-browser.js'
+    import { browserLink, inAppBrowser } from '#lib/pwa/in-app-browser.js'
     import { isIos } from '#lib/pwa/install.js'
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import AcceptTerms from './AcceptTerms.svelte'
@@ -86,7 +102,13 @@
     let problem = $state()
     let requested = false
     let prefilled = false
+    /** the person chose before, when this link was opened here earlier: 'share', 'only' or 'save', and whether our card went to the inviter */
+    let earlier = $state(/** @type {{ choice: string, shared: boolean } | undefined} */ (undefined))
+    /** "Change what Alice gets": the form after all */
+    let changing = $state(false)
 
+    // signed in from this link's page: a temporary identity of theirs may have taken it just before
+    if (wantsSignIn($query)) askEvenIfTaken(inviter)
     const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey, inviterRelay).then((link) => {
         twoWay = link.twoWay
         linkChecked = true
@@ -113,7 +135,6 @@
     /** the inviter's card on the whole screen (CardViewer.svelte): by a tap, or by itself as it arrives */
     let viewerOpened = $state(false)
     let viewerClosed = $state(false)
-    const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (!touched && !viewerClosed)))
     function closeViewer() {
         viewerOpened = false
         viewerClosed = true
@@ -145,6 +166,8 @@
     /** "Your card for Alice": from the whole screen to the form */
     function toForm(close) {
         close()
+        // a link somebody took before: asking for the card here is going on here (`taken`)
+        if (taken) goOnHere()
         go(step, { byPerson: false })
     }
 
@@ -191,6 +214,34 @@
     )
     /** an address book that already has a card of ours: it is shown to be checked */
     const ownCard = $derived(ownCardOf($myAddressBook, me))
+    // what the person chose before, once the identity is there (a tab that took over another's gets it then)
+    $effect(() => {
+        if (!me || earlier) return
+        void opening.then(() => (earlier = earlierChoice(inviter, onBoardingToken)))
+    })
+    /**
+     * Somebody else took the link (its mailbox says so): said before the form, unless the
+     * person is at it already. The inviter is asked once they go on here.
+     */
+    const taken = $derived(Boolean($invitationTaken[inviter]) && !earlier && !touched)
+    /** out of an app's own browser, with this link: where the address book of whoever took it may be */
+    const takenElsewhere = inApp ? browserLink(window.location.href, inApp) : undefined
+    function goOnHere() {
+        touched = true
+        void continueTakenLink(inviter).catch((error) => console.log('could not ask the inviter:', error?.message))
+    }
+    /** the link opened again after the person chose: what was done instead of the form */
+    const done = $derived(Boolean(earlier && inviterCard && ownCard) && !changing)
+    /** what was done, in a line @type {Record<string, string>} */
+    const DONE_LINES = { share: 'onboarding.again.sharing', only: 'onboarding.again.only', save: 'onboarding.again.saved' }
+    const doneLine = $derived(earlier?.choice === 'share' && earlier.shared ? 'onboarding.again.shared' : DONE_LINES[earlier?.choice ?? 'save'] ?? 'onboarding.again.saved')
+    function change() {
+        changing = true
+        go('save')
+    }
+    const toContacts = () => (window.location.hash = '/contacts')
+    /** the inviter's card on the whole screen: not by itself once the exchange is done, as its button asks for the person's card */
+    const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (!touched && !viewerClosed && !done && !taken)))
     /** the inviter's first name once their card is here; until then nobody's: the DID is no name (#110) */
     const inviterName = $derived(inviterCard?.firstName || inviterCard?.lastName || inviterCard?.email || '')
     /**
@@ -319,7 +370,7 @@
     {#if askWhere}
         <InAppBrowserHint where={inApp} href={window.location.href} oncontinue={() => (stayHere = true)} />
     {:else}
-    {#if temporary && signInFirst}
+    {#if temporary && signInFirst && !done}
         <div class="sign-in-first" data-testid="sign-in-first">
             <p>{$_('secure.signInHere')}</p>
             <button type="button" class="bx--btn bx--btn--tertiary bx--btn--sm" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signInWithPasskey')}</button>
@@ -327,7 +378,7 @@
     {/if}
     {#if inviterCard}
         <!-- the line who was added, and either their business card or their photo (card-view.js) -->
-        {#if formOpen}
+        {#if formOpen && !done}
             <!-- beside the person's own card: theirs small, a tap away, so the step's fields have the screen -->
             <div class="inviter beside">
                 <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
@@ -359,7 +410,32 @@
         <CardArriving steps={steps.steps} {stuck} {stalled} {stuckSince} {reach} />
     {/if}
 
-    {#if formOpen}
+    {#if taken}
+        <!-- the link taken under another identity, or by somebody else: where that address book is, or go on here -->
+        <div class="done" data-testid="onboarding-taken">
+            <h4>{$_('onboarding.taken.title')}</h4>
+            <p>{inviterName ? $_('onboarding.taken.you', { name: inviterName }) : $_('onboarding.taken.youNameless')}</p>
+            {#if takenElsewhere}
+                <a class="bx--btn bx--btn--tertiary" href={takenElsewhere} data-testid="onboarding-taken-browser">
+                    {inApp?.platform === 'ios' ? $_('inApp.open', { browser: 'Safari' }) : $_('inApp.openBrowser')}
+                </a>
+            {/if}
+            <p>{inviterName ? $_('onboarding.taken.again', { name: inviterName }) : $_('onboarding.taken.againNameless')}</p>
+            <button type="button" class="bx--btn bx--btn--primary" onclick={goOnHere} data-testid="onboarding-taken-continue">{$_('onboarding.taken.continue')}</button>
+        </div>
+    {:else if done}
+        <!-- the link again, after the person chose: what was done, and the way on -->
+        <div class="done" data-testid="onboarding-done" data-choice={earlier?.choice}>
+            <h4>{$_('onboarding.again.title')}</h4>
+            <p role="status" data-testid="onboarding-done-line">{$_(doneLine, { name: inviterName || $_('onboarding.inviter') })}</p>
+            <div class="buttons">
+                <button type="button" class="bx--btn bx--btn--primary" onclick={toContacts} data-testid="onboarding-to-contacts">{$_('onboarding.again.contacts')}</button>
+                {#if twoWay}
+                    <button type="button" class="bx--btn bx--btn--ghost" onclick={change} data-testid="onboarding-change">{$_('onboarding.again.change', { name: inviterName || $_('onboarding.inviter') })}</button>
+                {/if}
+            </div>
+        </div>
+    {:else if formOpen}
     <form class="card" aria-labelledby="onboarding-step-title" onsubmit={(event) => { event.preventDefault(); if (step !== 'save') next() }} oninput={() => (touched = true)} data-testid="onboarding-form" data-step={step}>
         <!-- where the person is, and the way to any step -->
         <ol class="progress" aria-label={$_('onboarding.wizard.steps')}>
@@ -504,7 +580,7 @@
         </div>
     {/if}
 
-    {#if temporary && !signInFirst}
+    {#if temporary && !signInFirst && !done}
         <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm sign-in" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signIn')}</button>
     {/if}
     {/if}
@@ -516,9 +592,13 @@
     <!-- opened by itself as the card arrives: no full screen over the form (CardViewer `tapped`) -->
     <CardViewer card={inviterCard} bind:language={() => inviterLanguage, (tag) => (chosenLanguage = tag)} onclose={closeViewer} tapped={viewerOpened}>
         {#snippet cta(close)}
-            <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-next">
-                {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
-            </button>
+            {#if done}
+                <button type="button" class="bx--btn bx--btn--primary" onclick={toContacts} data-testid="card-viewer-next">{$_('onboarding.again.contacts')}</button>
+            {:else}
+                <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-next">
+                    {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
+                </button>
+            {/if}
         {/snippet}
     </CardViewer>
 {/if}
@@ -578,8 +658,9 @@
         line-height: 1.4;
         color: var(--cds-text-secondary);
     }
-    /* their own card, asked for: a quiet panel under the inviter's */
-    .your-turn {
+    /* their own card, asked for: a quiet panel under the inviter's; the same for what was done */
+    .your-turn,
+    .done {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
@@ -740,6 +821,12 @@
         flex-wrap: wrap;
         gap: 0.5rem;
         margin-top: 1rem;
+    }
+    .done .buttons {
+        margin-top: 0;
+    }
+    .done h4 {
+        font-size: 1.25rem;
     }
     .problem {
         color: #fa4d56;

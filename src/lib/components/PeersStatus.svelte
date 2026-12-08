@@ -3,7 +3,9 @@
      * @component The network state in the header: the antenna, coloured by how many peers are
      * connected, and their number. A toggletip names the peers and how each is reached
      * (PeerList.svelte), then what the search for relays did and where it stopped
-     * (RelaySearch.svelte): a click, a tap, Enter or Space opens and closes it, and so does a
+     * (RelaySearch.svelte), and last how to add a relay of one's own: where its address is
+     * entered (Settings → Network, once there is an address book) and the guide to running
+     * one (lib/guides.js). A click, a tap, Enter or Space opens and closes it, and so does a
      * mouse resting on it; a click keeps it open after the mouse leaves. Escape, a click
      * elsewhere or Tab out of it close it.
      *
@@ -14,6 +16,8 @@
     import ConnectionSignal from 'carbon-icons-svelte/lib/ConnectionSignal.svelte'
     import { Popover } from 'carbon-components-svelte'
     import { _ } from '#lib/i18n/index.js'
+    import { RELAY_GUIDE } from '#lib/guides.js'
+    import { session } from '#lib/identity/session.js'
     import { connectedPeers } from '../../stores.js'
     import PeerList from './PeerList.svelte'
     import RelaySearch from './RelaySearch.svelte'
@@ -135,6 +139,14 @@
             <p class="title">{$_('peers.title')}</p>
             <PeerList />
             <RelaySearch />
+            <!-- Settings open with an address book only; the guide is for everybody -->
+            <p class="own-relay" data-testid="peers-own-relay">
+                {#if $session}
+                    <a href="#/settings/network" onclick={close} data-testid="peers-add-relay">{$_('peers.addRelay')}</a>
+                    <span aria-hidden="true">·</span>
+                {/if}
+                <a href={RELAY_GUIDE} target="_blank" rel="noopener noreferrer" data-testid="peers-relay-guide">{$_('settings.ownRelay.guide')}</a>
+            </p>
         </div>
     </Popover>
 </span>
@@ -189,5 +201,14 @@
     .title {
         font-size: 0.875rem;
         font-weight: 600;
+    }
+    /* below the list and the search, set off by a line */
+    .own-relay {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+        font-size: 0.75rem;
     }
 </style>

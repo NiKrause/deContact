@@ -106,11 +106,8 @@ test('the places at every device width: navigation, column, and Contacts and Set
 				} else {
 					expect(place.width, `${what}, ${name}: a column`).toBeLessThanOrEqual(992);
 				}
-				// the version line below starts where the place does
-				const info = await page.getByTestId('app-info').boundingBox();
-				expect(Math.round(info.x), `${what}, ${name}: the version line flush with the place`).toBe(
-					Math.round(place.x)
-				);
+				// the version line and the legal links are in Settings only
+				await expect(page.getByTestId('app-info'), `${what}, ${name}: no version line`).toHaveCount(0);
 			}
 
 			// Exchange: the two buttons at the bottom, under the thumb, on the phone and the Fold

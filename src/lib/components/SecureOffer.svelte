@@ -26,7 +26,8 @@
     import { _, t } from '#lib/i18n/index.js'
     import RecoveryWordsDraft from './RecoveryWordsDraft.svelte'
     import InstallApp from './InstallApp.svelte'
-    import { installOffer, installPrompt, installed, isIos } from '#lib/pwa/install.js'
+    import { androidBrowser, installOffer, installPrompt, installed, isIos } from '#lib/pwa/install.js'
+    import { inAppBrowser } from '#lib/pwa/in-app-browser.js'
 
     /** inSettings: the offer in Settings, without "Not now"; the banner alone offers the other ways back in */
     let { inSettings = false } = $props()
@@ -49,9 +50,11 @@
     /** the last step, once the ways back in are done with: installing, where this browser can */
     let installStep = $state(false)
     const ios = isIos()
-    const installing = $derived(!inSettings && installStep && !temporary && installOffer({ installed: $installed, prompt: $installPrompt, ios, temporary, onRelay: true }) !== 'none')
-    /** whether this browser can install at all, once secured: then the way has a third step */
-    const canInstall = $derived(installOffer({ installed: $installed, prompt: $installPrompt, ios, temporary: false, onRelay: true }) !== 'none')
+    /** Android: its browsers install from the menu where they offer no dialog; an app's own browser: the phone's browser installs */
+    const where = { ios, android: Boolean(androidBrowser()), inApp: Boolean(inAppBrowser()) }
+    const installing = $derived(!inSettings && installStep && !temporary && installOffer({ installed: $installed, prompt: $installPrompt, ...where, temporary, onRelay: true }) !== 'none')
+    /** whether there is a way to install at all, once secured: then the way has a third step */
+    const canInstall = $derived(installOffer({ installed: $installed, prompt: $installPrompt, ...where, temporary: false, onRelay: true }) !== 'none')
     /** the way, for the banner: what is done, and the step the person is at */
     const way = $derived([
         { id: 'saved', done: true },

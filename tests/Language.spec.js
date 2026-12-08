@@ -2,6 +2,7 @@ import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, contactAddressOf, didOf, newPerson, names, recordCeremonies, takeCeremonies, askByAddress } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 import { onboardingStep } from './helpers/onboarding.js';
+import { OPERATOR } from '../src/lib/legal/legal.js';
 
 // The app in English and German (#89). The suite runs its browsers in en-US
 // (playwright.config.js); here the language comes from the browser, from the list in the
@@ -12,6 +13,8 @@ import { onboardingStep } from './helpers/onboarding.js';
 // 3. Carol opens Alice's invitation link and switches to German on the first screen, the
 //    form (#97): the onboarding is German, sharing works, and so do the passkey steps of
 //    securing it afterwards.
+// 4. The list's last entry is not a language: "Your language is missing?" opens a dialog
+//    with the guide to adding one and a link that starts an email; the language stays.
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -65,6 +68,45 @@ test('a browser in German starts in German: the text of the start screen and the
 	} finally {
 		await context.close();
 	}
+});
+
+test('the last entry of the list is not a language: it says how to add one, by pull request or email', async ({ page }) => {
+	await page.goto(process.env.PAGE_URL);
+	await expect(page.getByTestId('passkey-gate')).toBeVisible();
+	const list = page.getByTestId('header-language');
+	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Your language is missing?']);
+
+	await list.selectOption({ label: 'Your language is missing?' });
+	const dialog = page.getByRole('dialog', { name: 'Your language is missing?' });
+	await expect(dialog).toBeVisible();
+	// the list is back at the language on screen, and no choice was stored
+	await expect(list).toHaveValue('en');
+	expect(await htmlLang(page)).toBe('en');
+	expect(await page.evaluate(() => localStorage.getItem('decontact.locale'))).toBe(null);
+
+	await expect(dialog).toContainText('One more language is one file of texts to translate, without any programming.');
+	const guide = dialog.getByRole('link', { name: 'How to add a language' });
+	await expect(guide).toHaveAttribute('href', 'https://github.com/NiKrause/deContact/blob/main/docs/add-a-language.md');
+	await expect(guide).toHaveAttribute('target', '_blank');
+	// to the address the imprint names, with a subject that says what it is about
+	await expect(dialog.getByRole('link', { name: 'Write an email' })).toHaveAttribute(
+		'href',
+		`mailto:${OPERATOR.email}?subject=deContact%20in%20one%20more%20language`
+	);
+	await dialog.getByRole('button', { name: 'Close' }).click();
+	await expect(dialog).toBeHidden();
+
+	// in German, from German: the language stays German
+	await list.selectOption('de');
+	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Deine Sprache fehlt?']);
+	await list.selectOption({ label: 'Deine Sprache fehlt?' });
+	const german = page.getByRole('dialog', { name: 'Deine Sprache fehlt?' });
+	await expect(german).toBeVisible();
+	await expect(german.getByRole('link', { name: 'E-Mail schreiben' })).toBeVisible();
+	await expect(list).toHaveValue('de');
+	expect(await htmlLang(page)).toBe('de');
+	await page.keyboard.press('Escape');
+	await expect(german).toBeHidden();
 });
 
 test('German after switching in the header: kept after a reload, and in the request dialog', async ({ browser }) => {

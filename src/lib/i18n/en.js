@@ -33,7 +33,15 @@ export default {
 	language: {
 		label: 'Language',
 		en: 'English',
-		de: 'Deutsch'
+		de: 'Deutsch',
+		// the list's last entry, and the dialog it opens (LanguageMissing.svelte)
+		missing: {
+			ask: 'Your language is missing?',
+			text: 'deContact speaks English and German so far. One more language is one file of texts to translate, without any programming. Send it to us as a pull request or by email.',
+			guide: 'How to add a language',
+			mail: 'Write an email',
+			subject: 'deContact in one more language'
+		}
 	},
 	// light or dark (#110, ThemeSwitch.svelte): as the system is set, or a choice
 	theme: {
@@ -73,6 +81,8 @@ export default {
 	// (lib/network/peer-list.js, PeerList.svelte)
 	peers: {
 		title: 'Connected peers',
+		// to Settings → Network, where the address of a relay of one's own is entered
+		addRelay: 'Add your own relay',
 		none: 'No peer yet: deContact keeps looking for a relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} peer', other: '{count} peers' },
@@ -702,7 +712,26 @@ export default {
 		savingAndSharing: 'Saving your business card and sending it…',
 		saveOnly: 'Save only',
 		save: 'Save',
-		problem: 'Your business card could not be saved. Please try again.'
+		problem: 'Your business card could not be saved. Please try again.',
+		// the link opened again after the person chose (OnBoarding.svelte): no form, what was done
+		again: {
+			title: 'You accepted this invitation already',
+			shared: '{name} has your business card.',
+			sharing: 'Your business card goes to {name} as soon as the other phone answers.',
+			only: 'You saved your business card without sharing it: {name} does not have it.',
+			saved: 'Your business card is saved.',
+			contacts: 'To my contacts',
+			change: 'Change what {name} gets'
+		},
+		// the link taken under another identity, or by somebody it was passed on to (OnBoarding.svelte)
+		taken: {
+			title: 'This invitation was accepted already',
+			you: 'Was that you? Then {name} has your business card. Your address book is where you accepted it: in your phone\'s browser, or in the app on your home screen. Open it there, or sign in with your passkey.',
+			youNameless: "Was that you? Then your business card was sent already. Your address book is where you accepted it: in your phone's browser, or in the app on your home screen. Open it there, or sign in with your passkey.",
+			again: 'Is it not there any more, or was it somebody else? Then continue here: {name} is asked whether to share.',
+			againNameless: 'Is it not there any more, or was it somebody else? Then continue here: the person who invited you is asked whether to share.',
+			continue: 'Continue here'
+		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
 	legal: {
@@ -820,7 +849,7 @@ export default {
 		titleBrowser: 'Open this invitation in your browser',
 		where: 'You are in the built-in browser of {app}.',
 		whereNameless: "You are in an app's built-in browser.",
-		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept.',
+		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept. Nor can deContact be installed from here.',
 		open: 'Open in {browser}',
 		openBrowser: 'Open in the browser',
 		copy: 'Copy the link',
@@ -1180,7 +1209,17 @@ export default {
 		// Safari before 26
 		iosShare: 'In Safari, tap Share (the square with the arrow) in the bar, then "Add to Home Screen".',
 		// another browser on iOS, or no Safari version said: both ways
-		ios: 'In Safari, tap Share: the square with the arrow, or first the button with three lines or three dots next to the address, then "Share". Scroll down the list and tap "Add to Home Screen".'
+		ios: 'In Safari, tap Share: the square with the arrow, or first the button with three lines or three dots next to the address, then "Share". Scroll down the list and tap "Add to Home Screen".',
+		// Android, where the browser offered no install dialog: its menu (install.js androidBrowser)
+		android: {
+			samsung: 'In Samsung Internet, tap the install icon in the address bar. If there is none, open the menu (≡ at the bottom right), then "Add page to" and "Home screen".',
+			chrome: 'In Chrome, open the menu (⋮ at the top right) and tap "Install app" or "Add to Home screen". If it says "Open app" there, deContact is installed already.',
+			firefox: 'In Firefox, open the menu (⋮) and tap "Add app to Home screen" or "Install".',
+			other: 'Open your browser\'s menu and tap "Install app" or "Add to Home screen".'
+		},
+		// an app's own browser (Telegram's, Instagram's): the phone's browser installs
+		browser: "An app's built-in browser cannot install deContact; your phone's browser can. Open deContact there and sign in with your passkey.",
+		browserSecureFirst: "An app's built-in browser cannot install deContact; your phone's browser can. Secure your address book with a passkey first, then open deContact there and sign in with it."
 	},
 	// a new version is out while the app runs (#121, UpdateBanner.svelte)
 	update: {

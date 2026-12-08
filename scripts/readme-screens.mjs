@@ -24,7 +24,6 @@ const TO = path.join('docs', 'screens');
 /** the tour's screen → the README's file */
 const SCREENS = {
 	'05-qr-dialog': 'show-my-code',
-	'15-scan': 'scan-a-code',
 	'11-request-dialog': 'request',
 	'08-invitee-form': 'invitation-arriving',
 	'09a-invitee-card-here': 'invitation',

@@ -38,6 +38,7 @@ import {
     myRelays,
     exchangesWaiting,
     invitationDelivery,
+    invitationTaken,
     exchangesGiven
 } from "../../stores.js";
 
@@ -68,7 +69,7 @@ import {
     verifyOnboardingToken
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
-import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, sealAnswer, sealDesign, sealOffer, sealReply } from "./link-mail.js";
+import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, sealAnswer, sealDesign, sealOffer, sealReply, sealTaken, takenMark } from "./link-mail.js";
 import { mailOf, openMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
@@ -848,6 +849,8 @@ async function answerRequest(request) {
         const redeemed = await redeemOnboardingToken(request.onBoardingToken, { inviter: me, invitee: sender, store: onboardingTokens() })
         if (redeemed.ok) {
             console.log(`accepted the invitation link of ${sender}`)
+            // whoever opens the link after them, under another identity, reads that it was taken
+            void leaveTaken(request.onBoardingToken, sender).catch((error) => console.log('could not note in the link\'s mailbox that it was taken:', error?.message))
             noteLinkUser(request)
             // before the invitation goes out: their card may come back before ours is written
             const twoWay = tookLink(request, redeemed)
@@ -878,6 +881,18 @@ async function answerRequest(request) {
         if (answeredLinks.has(`${sender} ${request.onBoardingToken}`)) {
             console.log(`dropped contact message from ${sender}: we answered this invitation link already`)
             return
+        }
+        // somebody else took it, and the sender's app reads that in the link's mailbox and says
+        // so first (link-mail.js `taken`): nobody here is asked until the person goes on there
+        if (redeemed.usedBy !== undefined && request.quietIfTaken === true) {
+            const noted = await leaveTaken(request.onBoardingToken, redeemed.usedBy).catch((error) => {
+                console.log('could not note in the link\'s mailbox that it was taken:', error?.message)
+                return false
+            })
+            if (noted) {
+                console.log(`held the request of ${sender}: our invitation link was taken by ${redeemed.usedBy}, and their app says so first`)
+                return
+            }
         }
         console.log(`rejected the invitation link of ${sender}: it ${redeemed.reason}`)
         // our link again, from another DID: the dialog says who came first and offers to merge (duplicates.js)
@@ -1395,13 +1410,13 @@ async function signer() {
  * The name, the city and the photo it carries are what their circle shows of our card
  * (#100), as our card in their book is.
  */
-async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, resentOf, now = Date.now() } = {}) {
+async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf, now = Date.now() } = {}) {
     const data = { sharedAddress: _dbMyAddressBook.address, invitation: await invite(recipient) }
     const card = ownCard()
     const about = _aboutContact?.get(recipient)
     const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles) })
     const photo = await requestPhotoOf(from)
-    return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, resentOf }, { now })
+    return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf }, { now })
 }
 
 /** the last thumbnail made for a request, and the card photo it was made from */
@@ -1839,6 +1854,96 @@ async function leaveReply(invitee, token, request) {
     }
 }
 
+/** the notes that links of ours were taken, left or found by this page, or on their way: by token */
+const takenNoted = new Map()
+
+/**
+ * The note in the mailbox of a link of ours that `invitee` took it (link-mail.js `taken`):
+ * once per link, also across reloads (a note of ours already there is enough).
+ *
+ * @param {string} token
+ * @param {string} invitee
+ * @returns {Promise<boolean>} whether the note is in the mailbox: none for a link without one
+ */
+async function leaveTaken(token, invitee) {
+    const link = onboardingTokens().linkOf(token)
+    if (!link) return false
+    let noting = takenNoted.get(token)
+    if (!noting) {
+        noting = (async () => {
+            const mailbox = await mailboxOf(link.key)
+            const me = _orbitdb.identity.id
+            for (const { value } of await mailOf(mailbox)) {
+                if (value?.kind === 'taken' && (await openTaken(value, link.key, { inviter: me, token })).ok) return true
+            }
+            await leaveMail(mailbox, await sealTaken(await signer(), link.key, { token, by: await takenMark(link.key, invitee) }), 'the note that the invitation link is taken')
+            console.log('left the note that the invitation link is taken in its mailbox')
+            return true
+        })()
+        takenNoted.set(token, noting)
+        // a note that could not be left is tried again next time
+        noting.catch(() => takenNoted.delete(token))
+    }
+    return noting
+}
+
+/**
+ * Whether somebody other than us took a link we opened, as its mailbox says: another
+ * identity of the same person, as a rule (another browser, or a tab closed before a passkey
+ * kept it), or somebody the link was passed on to.
+ *
+ * @param {{ inviter: string, token: string, key?: string }} exchange
+ */
+async function takenByOther(exchange) {
+    const me = _orbitdb?.identity?.id
+    if (!me || !exchange.key) return false
+    const mailbox = await mailboxOf(exchange.key)
+    const mine = await takenMark(exchange.key, me)
+    for (const { value } of await mailOf(mailbox)) {
+        if (value?.kind !== 'taken') continue
+        const taken = await openTaken(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })
+        if (taken.ok && taken.by !== mine) return true
+    }
+    return false
+}
+
+/** the links somebody took before us where the person went on all the same (continueTakenLink) */
+const goneOnAnyway = new Set()
+
+/** @param {string} inviter */
+function markTaken(inviter) {
+    if (get(invitationTaken)[inviter]) return
+    console.log(`the invitation link of ${inviter} was taken already: their app holds our request until the person goes on`)
+    invitationTaken.update((all) => ({ ...all, [inviter]: true }))
+}
+
+/**
+ * The person signed in from this link's page ("Already have a deContact passkey?",
+ * OnBoarding.svelte): their temporary identity may have taken the link a moment before. So
+ * their request asks the inviter as before, who is offered to merge the two, and nothing says
+ * that the invitation was accepted already.
+ *
+ * @param {string} inviter
+ */
+export function askEvenIfTaken(inviter) {
+    goneOnAnyway.add(inviter)
+}
+
+/**
+ * The person goes on with a link somebody took before them (OnBoarding.svelte): the inviter
+ * is asked, and their dialog says who took it first and offers to merge (duplicates.js).
+ *
+ * @param {string} inviter
+ */
+export async function continueTakenLink(inviter) {
+    goneOnAnyway.add(inviter)
+    invitationTaken.update((all) => {
+        const { [inviter]: _, ...rest } = all
+        return rest
+    })
+    await retryExchanges()
+}
+
 /** their card from their answer, into our book: only where the link allows a two-way exchange, and none is there yet */
 async function keepMailedCard(sender, twoWay) {
     const card = mailedCards.get(sender)
@@ -1880,16 +1985,19 @@ async function readMailNow() {
         if (!exchange.key) continue
         const mailbox = await mailboxOf(exchange.key)
         const mail = await mailOf(mailbox)
-        // their card: once their phone did not answer, and as long as our book has none of theirs
+        // somebody took the link before us: said, and their app holds our request (quietIfTaken)
+        const taken = !exchange.choice && !goneOnAnyway.has(exchange.inviter) && (await takenByOther(exchange))
+        if (taken) markTaken(exchange.inviter)
+        // their card: once their phone did not answer, or the link was taken, and as long as our book has none of theirs
         const notAnswering = get(invitationDelivery)[exchange.inviter]?.delivered === false
-        if (notAnswering && !cardOf(exchange.inviter)) {
+        if ((notAnswering || taken) && !cardOf(exchange.inviter)) {
             for (const { value } of mail) {
                 if (value?.kind !== 'offer') continue
                 const offer = await openOffer(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })
                 if (!offer.ok) continue
                 await _dbMyAddressBook.put({ ...cardFromMail(offer.card, exchange.inviter), snapshot: true })
                 await getAddressRecords()
-                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: their phone is not answering`)
+                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: ${taken ? 'the link was taken' : 'their phone is not answering'}`)
                 break
             }
         }
@@ -1990,6 +2098,22 @@ export async function openInvitationLink(inviter, onBoardingToken, peer, key, re
 }
 
 /**
+ * What the person chose when they opened this link here before (exchanges.js), and whether
+ * our card went into the inviter's book; undefined if they did not choose. To be asked once
+ * the identity is there: a tab that takes over another's temporary identity gets its
+ * exchanges with it (tab-handover.js), after the link was opened.
+ *
+ * @param {string} inviter
+ * @param {string | undefined} onBoardingToken
+ * @returns {{ choice: string, shared: boolean } | undefined}
+ */
+export function earlierChoice(inviter, onBoardingToken) {
+    const exchange = exchanges().get(inviter)
+    if (!exchange?.choice || exchange.token !== onBoardingToken) return undefined
+    return { choice: exchange.choice, shared: Boolean(exchange.shared) }
+}
+
+/**
  * Once the network is up: ask the inviter for their card, and, when the token allows a
  * two-way exchange, for an invitation in case we share ours. Resent until we have what we
  * need (retryExchanges).
@@ -1998,6 +2122,8 @@ export async function sendInvitationLinkRequest(inviter, onBoardingToken) {
     if (!exchanges().get(inviter)) return requestAddress(inviter, false, onBoardingToken, peerOf.get(inviter)) // asked for, as any request
     await writePlaceholder(inviter, onBoardingToken, peerOf.get(inviter))
     await retryExchanges()
+    // the link's mailbox: whether somebody took the link before us (readMailNow), and her card while her phone is off
+    void readLinkMail()
 }
 
 /**
@@ -2087,7 +2213,8 @@ function exchangeStates() {
 
 /** whose phone we wait for: shown as "Waiting for <name>'s phone…" */
 function showWaiting() {
-    exchangesWaiting.set(exchangeStates().filter(({ needs }) => needs.waiting)
+    const taken = get(invitationTaken)
+    exchangesWaiting.set(exchangeStates().filter(({ exchange, needs }) => needs.waiting && !taken[exchange.inviter])
         .map(({ exchange, card }) => ({ inviter: exchange.inviter, name: card?.firstName || card?.lastName || undefined })))
 }
 
@@ -2108,7 +2235,9 @@ async function retryExchanges() {
             // a new message each time: the recipient drops one it has seen before. Made once their
             // device is reached, which can take seconds: it then carries the name of a card saved
             // meanwhile, and their notice names us (ExchangeNotices.svelte)
-            const msg = () => addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay })
+            // until the person chose or went on past "accepted already": if somebody else took the link, their app holds it
+            const quietIfTaken = !exchange.choice && !goneOnAnyway.has(exchange.inviter)
+            const msg = () => addressRequest(exchange.inviter, { onBoardingToken: exchange.token, twoWay: needs.twoWay, quietIfTaken })
             // after a reload the link's relay is known from the exchange alone
             if (exchange.relay && !relayOf.has(exchange.inviter)) noteRelayOf(exchange.inviter, exchange.relay)
             const result = await deliver(exchange.inviter, exchange.peer, msg)
