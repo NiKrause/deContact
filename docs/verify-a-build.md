@@ -45,6 +45,25 @@ Without the script, the fingerprint of a build directory is:
 cd build && LC_ALL=C find . -type f ! -name build-manifest.json -print0 | sort -z | xargs -0 sha256sum | sha256sum
 ```
 
+Build in a fresh clone, as above: a `node_modules` that is not exactly the lock file's gives
+other bytes.
+
+## Check a signed release without building
+
+A release can be signed by its maintainer, who builds it on their own computer and signs it
+when their build is byte for byte the published one ([sign-a-release.md](sign-a-release.md)).
+The signature is kept in the git tag `release/<version>`.
+
+```sh
+pnpm release:verify                      # the site at GitHub Pages
+pnpm release:verify <address of a site>  # a copy elsewhere
+```
+
+fetches the site's manifest and the release's tag, checks the signature against the keys in
+`src/lib/release/keys.js` of your checkout, and then every file the site serves against the
+signed manifest. It ends with `VERIFIED` and exit code 0, or says what does not hold and exits
+with 1, also when the version served is not signed.
+
 ## What this does and does not tell you
 
 It tells you whether the server serves the published code at the moment you check. It does

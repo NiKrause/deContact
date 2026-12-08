@@ -13,10 +13,12 @@
  *
  *   cd build && LC_ALL=C find . -type f ! -name build-manifest.json -print0 | sort -z | xargs -0 sha256sum | sha256sum
  */
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { sha256sumLines } from '../src/lib/release/release.js';
 
 export const MANIFEST = 'build-manifest.json';
 
@@ -36,10 +38,9 @@ export function filesOf(directory) {
 	return found.sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
 }
 
-/** `sha256sum`'s lines for the files, and the SHA-256 of all of them: the fingerprint */
+/** the SHA-256 of `sha256sum`'s lines for the files: the fingerprint */
 export function fingerprintOf(entries) {
-	const lines = entries.map(({ file, sha256: hash }) => `${hash}  ${file}\n`).join('');
-	return sha256(lines);
+	return sha256(sha256sumLines(entries));
 }
 
 /** the manifest of the build in `directory` */
@@ -51,8 +52,12 @@ export function manifestOf(directory, { version, commit } = {}) {
 	return { version, commit, fingerprint: fingerprintOf(files), files };
 }
 
-/** what the build says about itself: SvelteKit's version file holds `<version>+<commit>` */
-function stampOf(directory) {
+/**
+ * What the build says about itself: SvelteKit's version file holds `<version>+<commit>`, the
+ * commit's first 12 digits. The whole commit id where it is at hand: the commit GitHub
+ * Actions builds, or the commit checked out where the build was made.
+ */
+export function stampOf(directory) {
 	let name = '';
 	try {
 		name =
@@ -60,8 +65,20 @@ function stampOf(directory) {
 	} catch {
 		// a build without SvelteKit's version file
 	}
-	const [version, commit] = name.split('+');
-	return { version, commit: commit ?? process.env.VITE_COMMIT };
+	const [version, short = process.env.VITE_COMMIT] = name.split('+');
+	const head = () => {
+		try {
+			return execFileSync('git', ['rev-parse', 'HEAD'], {
+				cwd: directory,
+				encoding: 'utf8',
+				stdio: ['ignore', 'pipe', 'ignore']
+			}).trim();
+		} catch {
+			return undefined;
+		}
+	};
+	const full = short && [process.env.GITHUB_SHA, head()].find((commit) => commit?.startsWith(short));
+	return { version, commit: full || short };
 }
 
 /** every file of `manifest` fetched below `base`, and compared */
