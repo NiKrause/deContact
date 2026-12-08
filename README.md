@@ -90,7 +90,7 @@ There is no central server to outgrow, and deContact does not need one relay tha
 
 So what such a relay carries follows from the circle of the people who run it, not from how many people use deContact. What a phone carries follows from its own contacts: its own address book and a copy of each of theirs. More people can mean more relays instead of bigger ones.
 
-Not everything is spread out yet. The relays built into the app keep the address book of everybody who reaches them, also of people with a relay of their own. Two people who have no relay of their own meet there. And no load test has measured how many address books one relay keeps. → [What grows with what, and what is still shared](docs/relays.md#how-decontact-grows-with-its-relays)
+Not everything is spread out yet. The relays built into the app keep the address book of everybody who reaches them, also of people with a relay of their own. Two people who have no relay of their own meet there. One relay keeps about a thousand address books in 2 GB of memory, measured on one machine and not yet on a server, and how many apps it serves at once is known only up to about 25 ([measured](docs/relays.md#what-one-relay-carries)). → [What grows with what, and what is still shared](docs/relays.md#how-decontact-grows-with-its-relays)
 
 ## Quick start
 ```bash

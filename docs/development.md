@@ -27,6 +27,16 @@ pnpm preview    # serve it locally
 ```
 For hosting below a path (e.g. GitHub Pages), set `BASE_PATH=/deContact` when building.
 
+A build is reproducible: built from the same commit, it gives the same bytes. Releases are
+signed on the maintainer's own computer:
+
+```bash
+node scripts/build-manifest.mjs build  # every file of the build with its SHA-256, and its fingerprint
+pnpm release:verify  # the site serves a signed release, file for file (docs/verify-a-build.md)
+pnpm release:sign    # build main's newest commit, compare it with the site, sign it (docs/sign-a-release.md)
+pnpm release:key     # a key to sign with, once
+```
+
 ## Testing
 
 ```bash
@@ -35,6 +45,7 @@ pnpm test:unit       # unit tests only: Vitest, then the ones that need a real b
 pnpm test:e2e        # E2E: starts its own relay and a production build
 pnpm test:e2e:manual # E2E headed, with the Playwright inspector
 pnpm test:changed    # what this branch changed: the unit tests that import it, the E2E specs of its areas
+pnpm relay:load      # a load test of one relay: memory, disk and times for a number of people (docs/relays.md)
 ```
 
 | Suite | What it checks |
