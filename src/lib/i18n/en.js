@@ -495,6 +495,21 @@ export default {
 			licenceConfirm: 'Its licence allows me to embed it in my business card',
 			addFont: 'Add font'
 		},
+		// a sound and a film of one's own, by IPFS address (card/media.js, #236)
+		media: {
+			label: 'Sound and film',
+			help: 'A sound (MP3, Ogg or M4A, up to 2 MB) and a film (MP4 or WebM, up to 10 MB), played only when somebody taps. Kept on this device and fetched by its IPFS address, never from a website: whoever has the address can fetch it, so it is public in effect. Without a relay that keeps it, it plays only while a device of yours is online.',
+			addSound: 'Add a sound',
+			addFilm: 'Add a film',
+			sound: 'Sound, {size}',
+			film: 'Film, {size}',
+			remove: 'Remove',
+			notSound: 'This file is no sound the app plays (MP3, Ogg, M4A).',
+			notFilm: 'This file is no film the app plays (MP4, WebM).',
+			tooLarge: 'This file is larger than {size}.',
+			problem: 'This file could not be kept.',
+			notReady: 'The network is not started yet: please try again in a moment.'
+		},
 		// a field in one of the card's other languages (languages.js): "In Arabic"
 		inLanguage: 'In {language}',
 		// an address in another language, folded below the address (EntriesEditor.svelte)
@@ -1192,7 +1207,19 @@ export default {
 		turnToCover: 'Turn the card over: the cover',
 		tapToTurn: 'Tap the card to turn it over',
 		playMelody: 'Play the melody',
-		stopMelody: 'Stop the melody'
+		stopMelody: 'Stop the melody',
+		// a sound and a film of the card, by IPFS address (card/media.js, #236): fetched only after a tap
+		playSound: 'Play the sound of this card ({size})',
+		stopSound: 'Stop the sound',
+		playFilm: 'Play the film of this card ({size})',
+		closeFilm: 'Close the film',
+		film: 'Film of the business card',
+		fetchingSound: 'Fetching the sound… {percent} %',
+		fetchingFilm: 'Fetching the film… {percent} %',
+		soundNotFound: 'The sound is not to be found now: no device of the owner is online, and no relay keeps it.',
+		filmNotFound: 'The film is not to be found now: no device of the owner is online, and no relay keeps it.',
+		soundRefused: 'The sound is not played: the file is not what the card says it is.',
+		filmRefused: 'The film is not played: the file is not what the card says it is.'
 	},
 	// installing the app (InstallApp.svelte, lib/pwa/install.js, #146)
 	install: {

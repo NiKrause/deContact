@@ -34,7 +34,11 @@ const page = ({ csp = policy(), head = '', body = '', start = START } = {}) => `
 
 describe('policyOf', () => {
 	it('reads the meta tag, by directive', () => {
-		expect(policyOf(page())?.['script-src']).toEqual(["'self'", "'wasm-unsafe-eval'", sha256(START)]);
+		expect(policyOf(page())?.['script-src']).toEqual([
+			"'self'",
+			"'wasm-unsafe-eval'",
+			sha256(START)
+		]);
 		expect(policyOf(page({ csp: null }))).toBeNull();
 	});
 });
@@ -91,6 +95,26 @@ describe('policyProblems', () => {
 			'font-src names a host that is not allowed: https://1.www.s81c.com',
 			'img-src allows the scheme https:'
 		]);
+	});
+
+	it('allows blob: for sound and film alone (#236), and nowhere else', () => {
+		expect(policy()).toContain('media-src blob:');
+		const wider = policy({
+			change: (d) => ({ ...d, 'media-src': [...d['media-src'], 'self', 'https:'] })
+		});
+		expect(policyProblems(page({ csp: wider }))).toEqual([
+			"media-src also allows 'self' https:",
+			"media-src allows more than blob:: blob: 'self' https:",
+			'media-src allows the scheme https:'
+		]);
+		for (const directive of ['script-src', 'worker-src', 'frame-src', 'object-src']) {
+			const elsewhere = policy({
+				change: (d) => ({ ...d, [directive]: [...d[directive], 'blob:'] })
+			});
+			const problems = policyProblems(page({ csp: elsewhere }));
+			expect(problems).toContain(`${directive} allows blob:`);
+			expect(problems).toContain(`${directive} allows the scheme blob:`);
+		}
 	});
 
 	it('finds Trusted Types not required, or another policy allowed', () => {

@@ -24,7 +24,8 @@ const AT_ONCE = 4
 async function bytesOf(got) {
     if (got instanceof Uint8Array) return got
     const chunks = []
-    for await (const chunk of got) chunks.push(chunk)
+    // a chunk is a Uint8Array or a Uint8ArrayList
+    for await (const chunk of got) chunks.push(chunk instanceof Uint8Array ? chunk : chunk.subarray())
     if (chunks.length === 1) return chunks[0]
     const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0))
     let at = 0

@@ -144,7 +144,20 @@ export function policyProblems(html, { localRelay = false } = {}) {
 	if (!localRelay && /\bws:|127\.0\.0\.1|localhost/.test(all.join(' '))) {
 		problems.push('a production build allows a relay on this machine');
 	}
-	const schemes = { 'img-src': ['data:'], 'connect-src': ['wss:'] };
+	// `blob:` for sound and film alone (#236): never where something would run or be framed
+	const schemes = { 'img-src': ['data:'], 'connect-src': ['wss:'], 'media-src': ['blob:'] };
+	if (policy['media-src']?.some((source) => source !== 'blob:'))
+		problems.push(`media-src allows more than blob:: ${policy['media-src'].join(' ')}`);
+	for (const directive of [
+		'default-src',
+		'script-src',
+		'worker-src',
+		'frame-src',
+		'child-src',
+		'object-src'
+	]) {
+		if (policy[directive]?.includes('blob:')) problems.push(`${directive} allows blob:`);
+	}
 	for (const [directive, sources] of Object.entries(policy)) {
 		for (const source of sources.filter((it) => /^[a-z][a-z0-9+.-]*:$/i.test(it))) {
 			if (!schemes[directive]?.includes(source))
