@@ -1,12 +1,14 @@
 /**
- * What scripts/release-key.mjs, release-sign.mjs and release-verify.mjs share: where the
- * private key is kept, asking for its passphrase, and reading a release's signature from its
- * git tag.
+ * What scripts/release-key.mjs, release-sign.mjs, release-verify.mjs and check-site.mjs share:
+ * where the private key is kept, asking for its passphrase, reading a release's signature from
+ * its git tag, and building a commit as GitHub Actions builds it.
  */
 import { execFileSync } from 'node:child_process';
-import { homedir } from 'node:os';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { signedBy } from '../src/lib/release/release.js';
 
 /** where `pnpm release:key` puts the private key unless told otherwise: outside the repository */
 export const DEFAULT_KEY_FILE = path.join(homedir(), '.decontact', 'release-key.pem');
@@ -59,4 +61,85 @@ export function signatureInTag(tag) {
 	} catch {
 		return undefined;
 	}
+}
+
+/**
+ * A commit, built in a checkout of its own as GitHub Actions builds it (.github/workflows/
+ * main.yml, build-pages): the lock file's dependencies installed afresh, nothing of this
+ * shell's settings that the build reads, and the base path of GitHub Pages.
+ *
+ * @param {string} commit the whole commit id
+ * @param {{ basePath?: string, prepare?: (checkout: string) => Promise<void> | void }} [options]
+ *   prepare: called on the checkout before installing, e.g. to refuse early
+ * @returns {Promise<{ checkout: string, build: string, remove: () => void }>} remove: the checkout, once done
+ */
+export async function buildCommit(commit, { basePath = '/deContact', prepare } = {}) {
+	const checkout = mkdtempSync(path.join(tmpdir(), `decontact-${commit.slice(0, 12)}-`));
+	const remove = () => {
+		try {
+			git('worktree', 'remove', '--force', checkout);
+		} catch {
+			rmSync(checkout, { recursive: true, force: true });
+		}
+	};
+	try {
+		git('worktree', 'add', '--detach', checkout, commit);
+		await prepare?.(checkout);
+		const env = Object.fromEntries(
+			Object.entries(process.env).filter(
+				([name]) => !name.startsWith('VITE_') && name !== 'GITHUB_SHA' && name !== 'BASE_PATH'
+			)
+		);
+		const run = (args, more = {}) =>
+			execFileSync('pnpm', args, { cwd: checkout, stdio: 'inherit', env: { ...env, ...more } });
+		run(['install', '--frozen-lockfile']);
+		run(['run', 'build'], { BASE_PATH: basePath });
+		return { checkout, build: path.join(checkout, 'build'), remove };
+	} catch (error) {
+		remove();
+		throw error;
+	}
+}
+
+/**
+ * Whether the build a site serves (its manifest) is a signed release: the signature in the
+ * tag `release/<version>`, fetched from GitHub, by one of `keys`, for this very build.
+ *
+ * @returns {Promise<{ state: 'signed', key: { id: string, name: string } } | { state: 'unsigned' | 'invalid', reason: string }>}
+ */
+export async function signatureOf(manifest, keys) {
+	const tag = tagOf(manifest.version);
+	try {
+		git('fetch', '--quiet', '--no-tags', 'origin', 'tag', tag);
+	} catch {
+		// no such tag on GitHub, or no network: what is here decides
+	}
+	const kept = signatureInTag(tag);
+	if (!kept) return { state: 'unsigned', reason: `there is no tag ${tag}` };
+	const { signature, target } = kept;
+	const key = await signedBy(signature, keys);
+	if (!key)
+		return {
+			state: 'invalid',
+			reason: `the signature in ${tag} is not one by a key of src/lib/release/keys.js`
+		};
+	if (signature.commit !== target)
+		return {
+			state: 'invalid',
+			reason: `${tag} points to ${target}, the signature names ${signature.commit}`
+		};
+	if (
+		signature.version !== manifest.version ||
+		!signature.commit.startsWith(manifest.commit ?? '-')
+	)
+		return {
+			state: 'invalid',
+			reason: `${tag} signs ${signature.version} (${signature.commit}), the site serves ${manifest.version} (${manifest.commit})`
+		};
+	if (signature.fingerprint !== manifest.fingerprint)
+		return {
+			state: 'invalid',
+			reason: `the site's fingerprint ${manifest.fingerprint} is not the signed one, ${signature.fingerprint}`
+		};
+	return { state: 'signed', key };
 }

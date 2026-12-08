@@ -77,16 +77,22 @@ export function stampOf(directory) {
 			return undefined;
 		}
 	};
-	const full = short && [process.env.GITHUB_SHA, head()].find((commit) => commit?.startsWith(short));
+	const full =
+		short && [process.env.GITHUB_SHA, head()].find((commit) => commit?.startsWith(short));
 	return { version, commit: full || short };
 }
 
-/** every file of `manifest` fetched below `base`, and compared */
-export async function compare(manifest, base, { fetch: get = fetch } = {}) {
+/**
+ * Every file of `manifest` fetched below `base`, and compared.
+ * @param {{ fetch?: typeof fetch, fresh?: boolean }} [options] fresh: past a CDN's cache, with a
+ *   query of its own on every address
+ */
+export async function compare(manifest, base, { fetch: get = fetch, fresh = false } = {}) {
 	const differing = [];
 	const missing = [];
+	const query = fresh ? `?fresh=${Date.now()}` : '';
 	for (const { file, sha256: hash } of manifest.files) {
-		const response = await get(new URL(file.slice(2), base));
+		const response = await get(new URL(`${file.slice(2)}${query}`, base), { cache: 'no-store' });
 		if (!response.ok) {
 			missing.push(`${file} (${response.status})`);
 			continue;

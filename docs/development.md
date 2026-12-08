@@ -33,6 +33,7 @@ signed on the maintainer's own computer:
 ```bash
 node scripts/build-manifest.mjs build  # every file of the build with its SHA-256, and its fingerprint
 pnpm release:verify  # the site serves a signed release, file for file (docs/verify-a-build.md)
+node scripts/check-site.mjs  # the site serves what its commit builds: what GitHub Actions checks every day
 pnpm release:sign    # build main's newest commit, compare it with the site, sign it (docs/sign-a-release.md)
 pnpm release:key     # a key to sign with, once
 ```

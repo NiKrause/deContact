@@ -9,9 +9,9 @@
  */
 import { parseArgs } from 'node:util';
 import { RELEASE_KEYS } from '../src/lib/release/keys.js';
-import { fingerprintOf, signedBy } from '../src/lib/release/release.js';
+import { fingerprintOf } from '../src/lib/release/release.js';
 import { MANIFEST, compare } from './build-manifest.mjs';
-import { DEFAULT_SITE, git, signatureInTag, tagOf } from './release-common.mjs';
+import { DEFAULT_SITE, signatureOf } from './release-common.mjs';
 
 const { positionals } = parseArgs({ allowPositionals: true });
 const site = (positionals[0] ?? DEFAULT_SITE).replace(/\/?$/, '/');
@@ -28,28 +28,10 @@ console.log(`${site} serves ${manifest.version} (${manifest.commit})`);
 if ((await fingerprintOf(manifest.files)) !== manifest.fingerprint)
 	fail(`the fingerprint in ${MANIFEST} is not the one of its files`);
 
-const tag = tagOf(manifest.version);
-try {
-	git('fetch', '--quiet', '--no-tags', 'origin', 'tag', tag);
-} catch {
-	// no such tag on GitHub, or no network: what is here decides
-}
-const kept = signatureInTag(tag);
-if (!kept) fail(`no signature: there is no tag ${tag}`);
-const { signature, target } = kept;
-const key = await signedBy(signature, RELEASE_KEYS);
-if (!key) fail(`the signature in ${tag} is not one by a key of src/lib/release/keys.js`);
-if (signature.commit !== target)
-	fail(`${tag} points to ${target}, the signature names ${signature.commit}`);
-if (signature.version !== manifest.version || !signature.commit.startsWith(manifest.commit ?? '-'))
-	fail(
-		`${tag} signs ${signature.version} (${signature.commit}), the site serves ${manifest.version} (${manifest.commit})`
-	);
-if (signature.fingerprint !== manifest.fingerprint)
-	fail(
-		`the site's fingerprint ${manifest.fingerprint} is not the signed one, ${signature.fingerprint}`
-	);
-console.log(`signed by ${key.name} (key ${key.id}): fingerprint ${signature.fingerprint}`);
+const signature = await signatureOf(manifest, RELEASE_KEYS);
+if (signature.state !== 'signed') fail(`not signed: ${signature.reason}`);
+const { key } = signature;
+console.log(`signed by ${key.name} (key ${key.id}): fingerprint ${manifest.fingerprint}`);
 
 const { differing, missing } = await compare(manifest, site);
 for (const file of differing) console.log(`differs: ${file}`);
