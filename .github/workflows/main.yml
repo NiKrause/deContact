@@ -116,6 +116,14 @@ jobs:
     # the very directory Pages publishes has no test hook (#81)
     - name: No test hook in the build
       run: node scripts/check-production-build.mjs build
+    # every file of the build with its SHA-256, published with the app, and the build's
+    # fingerprint in the run's summary: anybody can rebuild the commit and compare
+    # (docs/verify-a-build.md)
+    - name: Manifest of the build
+      run: |
+        line=$(node scripts/build-manifest.mjs build)
+        echo "$line"
+        echo "Build: $line" >> "$GITHUB_STEP_SUMMARY"
     - uses: actions/upload-pages-artifact@v5
       with:
         path: ./build
