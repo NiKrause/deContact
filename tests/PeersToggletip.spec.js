@@ -9,7 +9,10 @@ import { openSettings } from './helpers/settings.js';
 // is reached (lib/network/peer-list.js, PeersStatus.svelte). Two browsers and the suite's
 // local relay: with WebRTC allowed the other browser shows as direct WebRTC, with WebRTC off
 // (useWebRTC=false) as relayed. Then the keyboard, the mouse, the copy button, axe on the
-// open toggletip at every width, and the same list in Settings → Network.
+// open toggletip at every width, its last line about a relay of one's own, and the same list
+// in Settings → Network. Last, the toggletip before there is an address book.
+
+const RELAY_GUIDE = 'https://github.com/NiKrause/deContact/blob/main/docs/run-a-relay.md';
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -120,6 +123,20 @@ for (const webRTC of [true, false]) {
 			await expect(tip).toBeHidden();
 			await page.setViewportSize(size(DEVICES.at(-1)));
 
+			// its last line, a relay of one's own: the guide to running one, and the way to
+			// where its address is entered, which closes the toggletip
+			await button.click();
+			const own = tip.getByTestId('peers-own-relay');
+			const guide = own.getByRole('link', { name: 'How to run a relay of your own' });
+			await expect(guide).toHaveAttribute('href', RELAY_GUIDE);
+			await expect(guide).toHaveAttribute('target', '_blank');
+			await own.getByRole('link', { name: 'Add your own relay' }).click();
+			await expect(tip).toBeHidden();
+			await expect(page).toHaveURL(/#\/settings\/network$/);
+			await expect(page.getByTestId('settings-network')).toBeVisible();
+			// the same guide as under "Your own relay" there
+			await expect(page.getByTestId('own-relay-guide')).toHaveAttribute('href', RELAY_GUIDE);
+
 			// Settings → Network lists the same peers
 			await openSettings(page, 'network');
 			const network = page.getByTestId('network-peers');
@@ -154,6 +171,16 @@ for (const webRTC of [true, false]) {
 		}
 	});
 }
+
+test('before there is an address book the toggletip names the relay guide, and no way into Settings', async ({ page }) => {
+	await page.goto(process.env.PAGE_URL);
+	await expect(page.getByTestId('passkey-gate')).toBeVisible();
+	await page.getByTestId('peers-button').click();
+	const own = page.getByTestId('peers-toggletip').getByTestId('peers-own-relay');
+	await expect(own.getByRole('link', { name: 'How to run a relay of your own' })).toHaveAttribute('href', RELAY_GUIDE);
+	// Settings open with an address book only
+	await expect(own.getByRole('link')).toHaveCount(1);
+});
 
 /** Escape, as often as the open tooltips inside it take (at most three times) */
 async function escapeUntilClosed(page) {

@@ -46,7 +46,9 @@ export const SPEC_AREAS = {
 	'DesignSet.spec.js': ['card', 'exchange', 'network'],
 	'Encryption.spec.js': ['exchange'],
 	'ExchangeDone.spec.js': ['exchange'],
+	'InstallOnAndroid.spec.js': ['identity', 'shell'],
 	'InstallOnIphone.spec.js': ['identity', 'shell'],
+	'InvitationAgain.spec.js': ['identity', 'exchange'],
 	'InvitationProfiles.spec.js': ['exchange', 'card'],
 	'InvitationRelay.spec.js': ['exchange', 'network'],
 	'InvitationTabs.spec.js': ['identity', 'exchange'],
@@ -325,6 +327,8 @@ export const SOURCE_AREAS = [
 	// the manifest names the screenshots the tour takes
 	['src/lib/web-manifest.js', ['shell', 'screens']],
 	['src/lib/seo.js', ['shell']],
+	// the guides the app links to: the relay's from the toggletip and Settings, the language's from the header
+	['src/lib/guides.js', ['network', 'shell']],
 	['src/lib/pwa/**', ['shell']],
 	['src/hooks.server.js', ['shell']],
 	['src/routes/manifest.json/**', ['shell']],
@@ -340,7 +344,9 @@ export const SOURCE_AREAS = [
 			'AccentSwitch.svelte',
 			'AppInfo.svelte',
 			'AppearanceSettings.svelte',
+			'HeaderLanguage.svelte',
 			'InstallApp.svelte',
+			'LanguageMissing.svelte',
 			'LanguageSwitch.svelte',
 			'MainNav.svelte',
 			'Settings.svelte',

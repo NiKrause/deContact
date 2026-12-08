@@ -33,7 +33,14 @@ export default {
 	language: {
 		label: 'Sprache',
 		en: 'English',
-		de: 'Deutsch'
+		de: 'Deutsch',
+		missing: {
+			ask: 'Deine Sprache fehlt?',
+			text: 'deContact gibt es bisher auf Englisch und Deutsch. Eine weitere Sprache ist eine Datei mit Texten, die übersetzt wird, ganz ohne Programmieren. Schick sie uns als Pull Request oder per E-Mail.',
+			guide: 'So fügst du eine Sprache hinzu (Anleitung auf Englisch)',
+			mail: 'E-Mail schreiben',
+			subject: 'deContact in einer weiteren Sprache'
+		}
 	},
 	theme: {
 		label: 'Farbschema',
@@ -69,6 +76,7 @@ export default {
 	},
 	peers: {
 		title: 'Verbundene Peers',
+		addRelay: 'Eigenes Relay hinzufügen',
 		none: 'Noch kein Peer: deContact sucht weiter nach einem Relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} Peer', other: '{count} Peers' },
@@ -670,7 +678,24 @@ export default {
 		savingAndSharing: 'Deine Visitenkarte wird gespeichert und verschickt …',
 		saveOnly: 'Nur speichern',
 		save: 'Speichern',
-		problem: 'Deine Visitenkarte konnte nicht gespeichert werden. Bitte versuch es noch einmal.'
+		problem: 'Deine Visitenkarte konnte nicht gespeichert werden. Bitte versuch es noch einmal.',
+		again: {
+			title: 'Du hast diese Einladung schon angenommen',
+			shared: '{name} hat deine Visitenkarte.',
+			sharing: 'Deine Visitenkarte geht an {name}, sobald das andere Telefon antwortet.',
+			only: 'Du hast deine Visitenkarte gespeichert, ohne sie zu teilen: {name} hat sie nicht.',
+			saved: 'Deine Visitenkarte ist gespeichert.',
+			contacts: 'Zu meinen Kontakten',
+			change: 'Ändern, was {name} bekommt'
+		},
+		taken: {
+			title: 'Diese Einladung wurde schon angenommen',
+			you: 'Warst du das? Dann hat {name} deine Visitenkarte schon. Dein Adressbuch ist dort, wo du sie angenommen hast: im Browser deines Telefons oder in der App auf deinem Startbildschirm. Öffne es dort, oder melde dich mit deinem Passkey an.',
+			youNameless: 'Warst du das? Dann ist deine Visitenkarte schon verschickt. Dein Adressbuch ist dort, wo du sie angenommen hast: im Browser deines Telefons oder in der App auf deinem Startbildschirm. Öffne es dort, oder melde dich mit deinem Passkey an.',
+			again: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: {name} wird gefragt, ob geteilt wird.',
+			againNameless: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: Die Person, die dich eingeladen hat, wird gefragt, ob geteilt wird.',
+			continue: 'Hier weitermachen'
+		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
 	legal: {
@@ -785,7 +810,7 @@ export default {
 		titleBrowser: 'Öffne diese Einladung in deinem Browser',
 		where: 'Du bist im eingebauten Browser von {app}.',
 		whereNameless: 'Du bist im eingebauten Browser einer App.',
-		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten.',
+		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten. Installieren lässt sich deContact hier auch nicht.',
 		open: 'In {browser} öffnen',
 		openBrowser: 'Im Browser öffnen',
 		copy: 'Link kopieren',
@@ -1106,7 +1131,15 @@ export default {
 		// Safari vor 26
 		iosShare: 'Tippe in Safari in der Leiste auf „Teilen“ (das Quadrat mit dem Pfeil) und dann auf „Zum Home-Bildschirm“.',
 		// ein anderer Browser auf iOS, oder keine Safari-Version: beide Wege
-		ios: 'Tippe in Safari auf „Teilen“: das Quadrat mit dem Pfeil, oder zuerst auf den Knopf mit drei Strichen oder drei Punkten neben der Adresse und dann auf „Teilen“. Scrolle in der Liste nach unten und tippe auf „Zum Home-Bildschirm“.'
+		ios: 'Tippe in Safari auf „Teilen“: das Quadrat mit dem Pfeil, oder zuerst auf den Knopf mit drei Strichen oder drei Punkten neben der Adresse und dann auf „Teilen“. Scrolle in der Liste nach unten und tippe auf „Zum Home-Bildschirm“.',
+		android: {
+			samsung: 'Tippe in Samsung Internet auf das Symbol zum Installieren in der Adressleiste. Fehlt es, öffne das Menü (≡ unten rechts), dann „Seite hinzufügen zu“ und „Startbildschirm“.',
+			chrome: 'Öffne in Chrome das Menü (⋮ oben rechts) und tippe auf „App installieren“ oder „Zum Startbildschirm hinzufügen“. Steht dort „App öffnen“, ist deContact schon installiert.',
+			firefox: 'Öffne in Firefox das Menü (⋮) und tippe auf „App zum Startbildschirm hinzufügen“ oder „Installieren“.',
+			other: 'Öffne das Menü deines Browsers und tippe auf „App installieren“ oder „Zum Startbildschirm hinzufügen“.'
+		},
+		browser: 'Aus dem eingebauten Browser einer App lässt sich deContact nicht installieren, aus dem Browser deines Telefons schon. Öffne deContact dort und melde dich mit deinem Passkey an.',
+		browserSecureFirst: 'Aus dem eingebauten Browser einer App lässt sich deContact nicht installieren, aus dem Browser deines Telefons schon. Sichere dein Adressbuch zuerst mit einem Passkey, öffne deContact dann dort und melde dich damit an.'
 	},
 	// eine neue Version ist da, während die App läuft (#121, UpdateBanner.svelte)
 	update: {

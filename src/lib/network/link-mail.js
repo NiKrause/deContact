@@ -2,7 +2,7 @@
  * What an invitation link leaves on the relay, so that it works while the inviter's phone is
  * offline (#163, variant A). The link carries a random key (`k`, in the fragment, which no
  * server sees). From it both sides make the name of the link's mailbox (link-mailbox.js) and a
- * key pair to seal with. Three kinds of mail go into the mailbox, each signed by its sender's
+ * key pair to seal with. Four kinds of mail go into the mailbox, each signed by its sender's
  * did:key and sealed, so the relay and anybody without the link or the key read nothing:
  *
  * - `offer`, from the inviter, sealed to the link: her card as the code's circle and business
@@ -13,8 +13,13 @@
  *   device (contact-messages.js), and his card if he shares. It waits there for her.
  * - `reply`, from the inviter, sealed to that invitee: her request back, with her invitation
  *   into her book, for when his app is next open.
+ * - `taken`, from the inviter, sealed to the link: the link's token was taken, and a mark of
+ *   who took it that only says "you" to that very DID (takenMark). A link opened again under
+ *   another identity, in another browser or after its tab was closed, reads it and says that
+ *   the invitation was accepted already (OnBoarding.svelte), while her app holds its request
+ *   (contact-messages.js `quietIfTaken`).
  *
- * A fourth kind has a link of its own, with nothing of an invitation in it (#215):
+ * A fifth kind has a link of its own, with nothing of an invitation in it (#215):
  *
  * - `design`, from whoever made a set of business card designs for somebody, sealed to the
  *   link: one design of the set (card/design-set.js), a mail for each. Whoever has the link
@@ -26,7 +31,7 @@ import { base64url } from 'multiformats/bases/base64'
 import { publicKeyFromDid } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeyOfDid, encryptionKeysFromSeed, isSeal, openJson, sealJson } from '../encryption/sealing.js'
 
-export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design'])
+export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design', 'taken'])
 /** the largest mail, sealed: a card with a photo and a request */
 export const MAX_MAIL_LENGTH = 400 * 1024
 const KEY_BYTES = 16
@@ -142,6 +147,49 @@ export async function openOffer(mail, linkKey, { inviter, token }) {
     if (opened.body.token !== token) return { ok: false, reason: 'for another link' }
     if (!isRecord(opened.body.card)) return { ok: false, reason: 'no card' }
     return { ok: true, card: opened.body.card, at: opened.at }
+}
+
+/**
+ * Who took a link, as its `taken` mail says it: made from the link's key and their DID, so
+ * that the DID can tell it is itself and nobody with the link learns the DID.
+ *
+ * @param {string} linkKey
+ * @param {string} did
+ */
+export async function takenMark(linkKey, did) {
+    return base64url.baseEncode((await derived(linkKey, `taken/${did}`)).subarray(0, 16))
+}
+
+/**
+ * The inviter's note that a link was taken, and by whom (takenMark): sealed to the link.
+ *
+ * @param {{ did: string, sign: (bytes: Uint8Array) => Promise<Uint8Array> }} signer
+ * @param {string} linkKey
+ * @param {{ token: string, by: string }} note
+ * @param {{ now?: number }} [options]
+ */
+export async function sealTaken(signer, linkKey, { token, by }, options) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    return sealMail(signer, { kind: 'taken', to, key: keys.publicKey, body: { token, by } }, options)
+}
+
+/**
+ * The note that a link was taken, if `mail` is it: signed by the link's inviter, for this
+ * very token.
+ *
+ * @param {any} mail
+ * @param {string} linkKey
+ * @param {{ inviter: string, token: string }} link
+ * @returns {Promise<{ ok: true, by: string, at: number } | { ok: false, reason: string }>}
+ */
+export async function openTaken(mail, linkKey, { inviter, token }) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    const opened = await openMail(mail, { kind: 'taken', to, keys })
+    if (!opened.ok) return opened
+    if (opened.sender !== inviter) return { ok: false, reason: 'not from the inviter' }
+    if (opened.body.token !== token) return { ok: false, reason: 'for another link' }
+    if (typeof opened.body.by !== 'string') return { ok: false, reason: 'nobody named' }
+    return { ok: true, by: opened.body.by, at: opened.at }
 }
 
 /** an invitee's answer: his request for her device, and his card if he shares; sealed to the inviter */

@@ -258,8 +258,9 @@ export const asIphone =
 	};
 
 /**
- * The browser says it is Chrome on an Android phone. Nothing in the app asks for it: what
- * counts there is Chrome's offer to install (chromeOffersToInstall). It is for the reader.
+ * The browser says it is Chrome on an Android phone: where Chrome offers to install
+ * (chromeOffersToInstall), its dialog; until then, or after it was dismissed, the way through
+ * Chrome's menu (lib/pwa/install.js androidBrowser).
  */
 export const asAndroid = () => async (context) => {
 	await context.addInitScript(() => {
@@ -273,16 +274,17 @@ export const asAndroid = () => async (context) => {
  * Chrome says the app can be installed: its `beforeinstallprompt`, which the layout keeps
  * for our button (lib/pwa/install.js). The prompt counts how often it was opened
  * (installPrompts). A page load forgets it, as in Chrome: call this again after one.
+ * outcome: what the person chooses in the dialog, 'accepted' or 'dismissed'.
  */
-export async function chromeOffersToInstall(page) {
-	await page.evaluate(() => {
+export async function chromeOffersToInstall(page, { outcome = 'accepted' } = {}) {
+	await page.evaluate((outcome) => {
 		const event = new Event('beforeinstallprompt', { cancelable: true });
 		event.prompt = async () => {
 			window.__installPrompted = (window.__installPrompted ?? 0) + 1;
 		};
-		event.userChoice = Promise.resolve({ outcome: 'accepted', platform: 'web' });
+		event.userChoice = Promise.resolve({ outcome, platform: 'web' });
 		window.dispatchEvent(event);
-	});
+	}, outcome);
 }
 
 /** how often this page opened Chrome's install dialog */

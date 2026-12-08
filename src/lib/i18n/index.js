@@ -22,6 +22,8 @@ export const LOCALES = /** @type {const} */ (['en', 'de']);
 export const LOCALE_KEY = 'decontact.locale';
 /** @type {Record<Locale, Catalogue>} */
 const catalogues = { en: /** @type {Catalogue} */ (en), de: /** @type {Catalogue} */ (de) };
+/** every catalogue by its language; for tests, which compare each with English (i18n.spec.js) */
+export const CATALOGUES = catalogues;
 
 /**
  * @param {Catalogue} catalogue
@@ -147,8 +149,9 @@ const browserLanguages = () =>
  */
 export function initialLocale({ stored = readStored(), languages = browserLanguages() } = {}) {
 	if (isLocale(stored)) return stored;
-	const first = String(languages[0] ?? '').toLowerCase();
-	return first.startsWith('de') ? 'de' : 'en';
+	// the browser's first language without its region; any language of LOCALES is found so
+	const first = String(languages[0] ?? '').toLowerCase().split('-')[0];
+	return isLocale(first) ? first : 'en';
 }
 
 /**
@@ -245,8 +248,9 @@ export function formatDateTime(value, languages) {
 }
 
 /**
- * deContact's wording for `<passkey-step-dialog>`, in both languages (the element picks one
- * by its `lang`): the purposes this app announces, in the voice of the rest of the app.
+ * deContact's wording for `<passkey-step-dialog>`, in every language of the app (the element
+ * picks one by its `lang`): the purposes this app announces, in the voice of the rest of the
+ * app. The element's own frame is English and German; in another language it stays English.
  */
 export function passkeyStepStrings() {
 	/** @param {Locale} language */
@@ -261,5 +265,5 @@ export function passkeyStepStrings() {
 			])
 		)
 	});
-	return { en: purposes('en'), de: purposes('de') };
+	return Object.fromEntries(LOCALES.map((code) => [code, purposes(code)]));
 }
