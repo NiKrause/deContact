@@ -341,15 +341,18 @@ test('the relay keeps a collection: named on the card, pinned by the mediaIds, o
 					message: "Alice's book on the relay"
 				})
 				.toBe(true);
-			// the relay's /ipfs/ answers only for what it has pinned
-			for (const pinned of [cid, designCid]) {
-				await expect
-					.poll(
-						async () => (await fetch(`${relayHttp}/ipfs/${pinned}`).catch(() => undefined))?.status,
-						{ timeout: RELAY_WAIT, message: `the relay pinned ${pinned}` }
-					)
-					.toBe(200);
-			}
+			// what the relay pinned (its /ipfs/ serves UnixFS files, not a single json block)
+			await expect
+				.poll(
+					async () =>
+						(
+							await fetch(`${relayHttp}/pinning/stats`)
+								.then((response) => response.json())
+								.catch(() => undefined)
+						)?.pinnedMediaCids ?? [],
+					{ timeout: RELAY_WAIT, message: 'the relay pinned the collection and its design' }
+				)
+				.toEqual(expect.arrayContaining([cid, designCid]));
 			await alice.page.goto('about:blank');
 		});
 
