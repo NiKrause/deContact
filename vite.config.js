@@ -13,18 +13,30 @@ import { carbonWithoutFonts } from './scripts/carbon-fonts.js';
 process.env.VITE_SITE_URL ||= 'https://nikrause.github.io/deContact/';
 
 // what the app says about its build (lib/components/AppInfo.svelte): the version, the
-// commit, and when it was built, which for GitHub Pages is when it was published
+// commit, and when it was published, which is the time of the commit: every commit to main
+// is deployed. Not the time of the build, so that anybody who builds the same commit gets
+// the same bytes (docs/verify-a-build.md)
 const packageVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 // one more with every deploy: the commits since the tag of package.json's version (scripts/app-version.js)
 process.env.VITE_APP_VERSION ||= deployVersion(packageVersion, commitsSince(`v${packageVersion}`));
 process.env.VITE_COMMIT ||= process.env.GITHUB_SHA || gitCommit();
-process.env.VITE_BUILT_AT ||= new Date().toISOString();
+process.env.VITE_BUILT_AT ||= commitTime() || new Date().toISOString();
 
 /** how many commits HEAD is ahead of `tag`, or undefined (no tag, a shallow checkout, no git) */
 function commitsSince(tag) {
 	try {
 		const count = execSync(`git rev-list --count ${tag}..HEAD`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 		return /^\d+$/.test(count) ? Number(count) : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** the time of HEAD's commit as an ISO date in UTC, or undefined (no git) */
+function commitTime() {
+	try {
+		const time = execSync('git show -s --format=%cI HEAD', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+		return time ? new Date(time).toISOString() : undefined;
 	} catch {
 		return undefined;
 	}
