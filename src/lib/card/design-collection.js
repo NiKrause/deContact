@@ -27,15 +27,15 @@
 import { CID } from 'multiformats/cid'
 import { sha256 } from 'multiformats/hashes/sha2'
 import * as json from 'multiformats/codecs/json'
-import * as raw from 'multiformats/codecs/raw'
 import { MAX_DESIGN_NAME, MAX_SET_NAME } from './design-set.js'
 import { MAX_VARIANTS, fontsOf } from './template.js'
 import { cut } from './text.js'
 import { importDesign } from '../card-template/import.js'
 import { scheduleOf } from '../card-template/music-box.js'
+import { MAX_COLLECTION_DESIGNS, designCidOf } from './collection-cid.js'
 
-/** the most designs a collection names */
-export const MAX_COLLECTION_DESIGNS = 50
+export { MAX_COLLECTION_DESIGNS, designCidOf }
+
 /** the most bytes of a design's file: two variants and a cover of two, with room for multibyte text */
 export const MAX_DESIGN_BYTES = 1024 * 1024
 /** the most bytes of a collection's file */
@@ -61,22 +61,6 @@ export class CollectionError extends Error {
 const sameBytes = (a, b) => a.byteLength === b.byteLength && a.every((byte, i) => byte === b[i])
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/**
- * A CID a collection may name: CIDv1, the `json` or `raw` codec, SHA-256. Never throws.
- *
- * @param {unknown} value a CID's string or a CID
- * @returns {CID | undefined}
- */
-export function designCidOf(value) {
-    let cid
-    try {
-        cid = typeof value === 'string' ? CID.parse(value.trim()) : CID.asCID(value)
-    } catch {
-        return undefined
-    }
-    if (!cid || cid.version !== 1 || (cid.code !== json.code && cid.code !== raw.code) || cid.multihash.code !== sha256.code) return undefined
-    return cid
-}
 
 /**
  * The CID in what somebody typed or opened: a CID, a link of the app (`…#/collection?cid=…`),
