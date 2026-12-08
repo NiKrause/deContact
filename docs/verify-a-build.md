@@ -64,10 +64,31 @@ fetches the site's manifest and the release's tag, checks the signature against 
 signed manifest. It ends with `VERIFIED` and exit code 0, or says what does not hold and exits
 with 1, also when the version served is not signed.
 
+## Checked every day
+
+GitHub Actions does all of the above once a day and after every deploy
+(`.github/workflows/check-site.yml`, `scripts/check-site.mjs`): it fetches the site's manifest,
+checks that the commit it names is one of `main`, builds that commit afresh, compares the
+fingerprint and every file the site serves, and checks the release's signature where there is
+one. A version that is not signed is said, not failed. Right after a deploy the CDN may serve
+pages of the last one for some minutes, so whatever differs is checked once more after ten.
+A red run of "Check the site" means the site serves something no commit of `main` builds; its
+summary names the files.
+
+The same check by hand:
+
+```sh
+node scripts/check-site.mjs                 # GitHub Pages
+node scripts/check-site.mjs <address>       # a copy elsewhere
+```
+
 ## What this does and does not tell you
 
-It tells you whether the server serves the published code at the moment you check. It does
-not tell you what your browser loaded yesterday, nor what it will load tomorrow: the app's
-service worker takes a new version as soon as the server offers one. A check of every
-update, in the browser and against a signature, is planned; until then this page is the way
-to check.
+It tells you whether the server serves the published code at the moment you check, to you. A
+server that serves other code to some people only, and the published code to everybody who
+checks, is not found this way. Nor does it tell you what your browser loaded yesterday, or
+what it will load tomorrow: the app's service worker takes a new version as soon as the server
+offers one, and the browser replaces the service worker itself whenever the server serves
+another one. Only the browser could check every version before it runs; the Web App
+Integrity, Consistency and Transparency proposal (WAICT) would have it do so, with a manifest
+much like `build-manifest.json`.

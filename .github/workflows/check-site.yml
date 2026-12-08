@@ -1,0 +1,47 @@
+name: Check the site
+
+# Does GitHub Pages serve exactly what the repository builds? (scripts/check-site.mjs,
+# docs/verify-a-build.md) The commit the site names, built afresh, against every file it
+# serves, and the release's signature where there is one. Once a day, and after every deploy.
+# A red run means the site serves something that no commit of main builds: look at the run's
+# summary for the files that differ.
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  # after the deploy of a push to main (main.yml)
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-site
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        # main's history and tags: the commit the site names is built from it, and the
+        # release tags hold the signatures. The keys the check trusts are main's.
+        ref: main
+        fetch-depth: 0
+    # pnpm and Node for the build of the commit the site names; the check itself needs no
+    # dependencies
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+    # right after a deploy, Pages' CDN may still serve pages of the last one for some
+    # minutes: whatever differs is checked once more after ten
+    - name: The site against the commit it names
+      run: node scripts/check-site.mjs https://nikrause.github.io/deContact/ --wait 10

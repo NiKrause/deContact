@@ -9,16 +9,21 @@
  * --anyway, one the site does not serve yet). The signature goes into the annotated tag
  * `release/<version>` on the commit; push it with `git push origin release/<version>`.
  */
-import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { keyIdOf, releaseMessage, signedBy, toBase64Url } from '../src/lib/release/release.js';
 import { MANIFEST, compare, manifestOf, stampOf } from './build-manifest.mjs';
-import { DEFAULT_KEY_FILE, DEFAULT_SITE, askPassphrase, git, tagOf } from './release-common.mjs';
+import {
+	DEFAULT_KEY_FILE,
+	DEFAULT_SITE,
+	askPassphrase,
+	buildCommit,
+	git,
+	tagOf
+} from './release-common.mjs';
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
@@ -51,43 +56,35 @@ const keyId = await keyIdOf(publicKey);
 
 // the commit, as GitHub has it
 try {
-	git('fetch', '--quiet', '--tags', 'origin', 'main');
+	git('fetch', '--quiet', 'origin', 'main', 'refs/tags/release/*:refs/tags/release/*');
 } catch (error) {
 	console.warn(`could not fetch from origin (${error.message.split('\n')[0]}): using what is here`);
 }
 const commit = git('rev-parse', `${positionals[0] ?? 'origin/main'}^{commit}`);
 
-const checkout = mkdtempSync(path.join(tmpdir(), `decontact-release-${commit.slice(0, 12)}-`));
 /** stops signing: the checkout is removed all the same */
 const refuse = (message) => {
 	throw new Error(message);
 };
-const run = (command, args, env = process.env) =>
-	execFileSync(command, args, { cwd: checkout, stdio: 'inherit', env });
+let built;
 try {
-	git('worktree', 'add', '--detach', checkout, commit);
-
 	// the keys this commit trusts: the key must be one of them, or nobody can check the release
-	const { RELEASE_KEYS } = await import(
-		pathToFileURL(path.join(checkout, 'src', 'lib', 'release', 'keys.js')).href
-	);
-	const key = RELEASE_KEYS.find(({ id }) => id === keyId);
-	if (!key)
-		refuse(
-			`the key ${keyId} is not in src/lib/release/keys.js of ${commit.slice(0, 12)}: add it (pnpm release:key prints the entry) and sign a commit that has it`
-		);
+	let key;
+	let RELEASE_KEYS;
+	built = await buildCommit(commit, {
+		prepare: async (checkout) => {
+			({ RELEASE_KEYS } = await import(
+				pathToFileURL(path.join(checkout, 'src', 'lib', 'release', 'keys.js')).href
+			));
+			key = RELEASE_KEYS.find(({ id }) => id === keyId);
+			if (!key)
+				refuse(
+					`the key ${keyId} is not in src/lib/release/keys.js of ${commit.slice(0, 12)}: add it (pnpm release:key prints the entry) and sign a commit that has it`
+				);
+		}
+	});
+	const { build, checkout } = built;
 
-	// built as GitHub Actions builds it (.github/workflows/main.yml, build-pages): nothing of
-	// this shell's settings that the build reads
-	const env = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([name]) => !name.startsWith('VITE_') && name !== 'GITHUB_SHA' && name !== 'BASE_PATH'
-		)
-	);
-	run('pnpm', ['install', '--frozen-lockfile'], env);
-	run('pnpm', ['run', 'build'], { ...env, BASE_PATH: '/deContact' });
-
-	const build = path.join(checkout, 'build');
 	const { version, commit: stamped } = stampOf(build);
 	if (!version || !commit.startsWith(stamped ?? '-'))
 		refuse(`the build names ${version}+${stamped}, not the commit ${commit}`);
@@ -155,9 +152,5 @@ Publish it with:
 	console.error(error.message);
 	process.exitCode = 1;
 } finally {
-	try {
-		git('worktree', 'remove', '--force', checkout);
-	} catch {
-		rmSync(checkout, { recursive: true, force: true });
-	}
+	built?.remove();
 }
