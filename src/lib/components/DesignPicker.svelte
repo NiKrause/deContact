@@ -18,6 +18,11 @@
      * Under the import: where designs to import are, and how one is built, both in the app's
      * repository (docs/templates). They are links to GitHub, which open in a new tab.
      *
+     * And a sound and a film of one's own (card/media.js, #236), for any design: a file is
+     * checked by its first bytes and its size, put into this device's blockstore
+     * (network/media-blocks.js), and named on the template by its CID; a contact's app fetches
+     * it from there, or from a relay that keeps it, only when they tap.
+     *
      * A design and a font of one's own are folded below the templates: few people bring
      * them, and those who did find them open.
      */
@@ -35,7 +40,10 @@
     import { BUILTINS, BUILTIN_IDS, builtinOf } from "#lib/card-template/builtins.js";
     import { variantFor } from "#lib/card-template/render.js";
     import { templateOf } from "#lib/card/template.js";
-    import { _ } from "#lib/i18n/index.js";
+    import { MAX_MEDIA_BYTES, mediaOf, mediaProblem, sizeInWords, typeFor } from "#lib/card/media.js";
+    import { keepMedium } from "#lib/network/media-blocks.js";
+    import { helia } from "../../stores.js";
+    import { _, language } from "#lib/i18n/index.js";
 
     /** designs to import, and how a design is built: in the app's repository */
     const DESIGNS = "https://github.com/NiKrause/deContact/tree/main/docs/templates#readme";
@@ -49,8 +57,53 @@
     let { card, template, onchange, name, testid = "design" } = $props();
 
     const chosen = $derived(builtinOf(template) ?? "own");
-    /** the template without its design: its fonts, kept when another design is chosen */
-    const fontsPart = $derived(Array.isArray(template?.fonts) && template.fonts.length ? { fonts: template.fonts } : {});
+    /** the template without its design: its fonts, its sound and its film, kept when another design is chosen */
+    const fontsPart = $derived({
+        ...(Array.isArray(template?.fonts) && template.fonts.length ? { fonts: template.fonts } : {}),
+        ...(mediaOf(template?.media).length ? { media: mediaOf(template.media) } : {})
+    });
+    /** the sound and the film of the template */
+    const media = $derived(mediaOf(template?.media));
+    /** what went wrong with a sound or a film: a key of the catalogue and its values */
+    let mediaNote = $state();
+    let keeping = $state(false);
+    /** @type {Record<string, HTMLInputElement | undefined>} */
+    const mediaInputs = $state({});
+    async function pickMedium(event, role) {
+        const input = event.currentTarget;
+        const file = input.files?.[0];
+        input.value = "";
+        mediaNote = undefined;
+        if (!file) return;
+        showMore();
+        // never more than the limit is read
+        if (file.size > MAX_MEDIA_BYTES[role]) return (mediaNote = { key: "form.media.tooLarge", values: { size: sizeInWords(MAX_MEDIA_BYTES[role], $language) } });
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const problem = mediaProblem(bytes, role);
+        if (problem === "type") return (mediaNote = { key: role === "sound" ? "form.media.notSound" : "form.media.notFilm" });
+        if (problem) return (mediaNote = { key: "form.media.tooLarge", values: { size: sizeInWords(MAX_MEDIA_BYTES[role], $language) } });
+        if (!$helia) return (mediaNote = { key: "form.media.notReady" });
+        keeping = true;
+        try {
+            const cid = await keepMedium(bytes, { helia: $helia });
+            // the type from the file's first bytes, never from its name or what the browser says
+            const medium = { cid, type: typeFor(bytes, role), size: bytes.length, role };
+            // on the design chosen now, or the default's, with its fonts
+            onchange({ ...design(), ...fontsPart, media: [...media.filter((it) => it.role !== role), medium] });
+        } catch (error) {
+            console.log("could not keep the file:", error?.message);
+            mediaNote = { key: "form.media.problem" };
+        } finally {
+            keeping = false;
+        }
+    }
+    function removeMedium(role) {
+        mediaNote = undefined;
+        // eslint-disable-next-line no-unused-vars
+        const { media: _media, ...rest } = { ...design(), ...fontsPart };
+        const left = media.filter((it) => it.role !== role);
+        onchange(left.length ? { ...rest, media: left } : rest);
+    }
 
     onMount(refreshFonts);
     /** the font chosen now: the id of the whole font here, or the family of one added elsewhere */
@@ -66,7 +119,10 @@
     let allowed = $state(false);
 
     /** the base of the template: the design chosen now, or the default's */
-    const design = () => (template?.variants ? { v: 1, variants: template.variants } : { v: 1, builtin: builtinOf(template) ?? "classic" });
+    const design = () => ({
+        ...(template?.variants ? { v: 1, variants: template.variants } : { v: 1, builtin: builtinOf(template) ?? "classic" }),
+        ...(media.length ? { media } : {})
+    });
 
     async function chooseFont(event) {
         const id = event.currentTarget.value;
@@ -215,7 +271,7 @@
             </label>
         {/if}
     </div>
-    <details class="more" bind:this={more} use:openIfThere={Boolean(own || font)} data-testid="{testid}-more">
+    <details class="more" bind:this={more} use:openIfThere={Boolean(own || font || media.length)} data-testid="{testid}-more">
     <summary>{$_("form.design.more")}</summary>
     <!-- a design of one's own (card-template/import.js) -->
     <div class="own-design">
@@ -256,6 +312,25 @@
         <Button kind="ghost" icon={Add} disabled={cutting} on:click={() => fontInput?.click()}>{$_("form.font.add")}</Button>
     </div>
     {#if fontProblem}<p class="problem" role="alert">{$_(fontProblem)}</p>{/if}
+    <!-- a sound and a film of one's own (card/media.js): by IPFS address, fetched only after a tap -->
+    <fieldset class="media" data-testid="{testid}-media">
+        <legend class="bx--label">{$_("form.media.label")}</legend>
+        <p class="bx--form__helper-text">{$_("form.media.help")}</p>
+        {#each ["sound", "film"] as role (role)}
+            {@const medium = media.find((it) => it.role === role)}
+            <input bind:this={mediaInputs[role]} type="file" hidden onchange={(event) => pickMedium(event, role)}
+                   accept={role === "sound" ? ".mp3,.ogg,.oga,.m4a,audio/mpeg,audio/ogg,audio/mp4" : ".mp4,.webm,video/mp4,video/webm"} data-testid="{testid}-{role}-file" />
+            <div class="medium">
+                {#if medium}
+                    <span data-testid="{testid}-{role}">{$_(role === "sound" ? "form.media.sound" : "form.media.film", { size: sizeInWords(medium.size, $language) })}</span>
+                    <Button kind="ghost" size="small" on:click={() => removeMedium(role)}>{$_("form.media.remove")}</Button>
+                {:else}
+                    <Button kind="ghost" size="field" icon={Add} disabled={keeping} on:click={() => mediaInputs[role]?.click()}>{$_(role === "sound" ? "form.media.addSound" : "form.media.addFilm")}</Button>
+                {/if}
+            </div>
+        {/each}
+        {#if mediaNote}<p class="problem" role="alert" data-testid="{testid}-media-note">{$_(mediaNote.key, mediaNote.values)}</p>{/if}
+    </fieldset>
     </details>
 </fieldset>
 
@@ -370,6 +445,17 @@
     }
     .problem {
         color: var(--cds-text-error, #da1e28);
+    }
+    .media {
+        margin-top: 1rem;
+        min-width: 0;
+    }
+    .media .medium {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.5rem;
     }
     .format {
         color: var(--cds-text-secondary, #525252);

@@ -59,6 +59,9 @@ importers:
       '@ipld/dag-cbor':
         specifier: 9.2.5
         version: 9.2.5
+      '@ipld/dag-pb':
+        specifier: 4.2.0
+        version: 4.2.0
       '@le-space/aleph-bootstrap':
         specifier: 0.12.15
         version: 0.12.15(typescript@6.0.3)
@@ -143,6 +146,9 @@ importers:
       helia:
         specifier: 7.1.16
         version: 7.1.16
+      ipfs-unixfs:
+        specifier: 13.1.2
+        version: 13.1.2
       libp2p:
         specifier: 3.5.2
         version: 3.5.2

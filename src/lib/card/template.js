@@ -14,9 +14,14 @@
  *   (fonts/store.js), to cut it again when the card changes. On one of the app's own templates
  *   the first font replaces the system's.
  *
+ * - `media: [{ cid, type, size, role }]` (card/media.js, #236): a sound and a film of the owner's
+ *   own, each named by its CID beside the SVG, never by a web address, and never inside it.
+ *   The app fetches one with its own Helia only after a tap and plays it, nothing else.
+ *
  * A template carries no personal data: it is filled on the reader's device with what the
  * card shows them. So it goes with the card to every contact, whatever their circle.
  */
+import { mediaOf } from './media.js'
 
 /** the most variants of a template: one landscape, one portrait */
 export const MAX_VARIANTS = 2
@@ -65,12 +70,13 @@ export const isFamily = (family) => typeof family === 'string' && FAMILY.test(fa
  * A card's template, checked; undefined when it has none or none of a known form.
  *
  * @param {unknown} value the card's or a business card's `template`
- * @returns {({ v: 1, builtin: string } | { v: 1, variants: string[] }) & { fonts?: { family: string, data: string, source?: string }[] } | undefined}
+ * @returns {({ v: 1, builtin: string } | { v: 1, variants: string[] }) & { fonts?: { family: string, data: string, source?: string }[], media?: ReturnType<typeof mediaOf> } | undefined}
  */
 export function templateOf(value) {
     if (!isRecord(value) || value.v !== 1) return undefined
     const fonts = fontsOf(value.fonts)
-    const withFonts = (template) => (fonts.length > 0 ? { ...template, fonts } : template)
+    const media = mediaOf(value.media)
+    const withFonts = (template) => ({ ...template, ...(fonts.length > 0 ? { fonts } : {}), ...(media.length > 0 ? { media } : {}) })
     if (typeof value.builtin === 'string' && ID.test(value.builtin)) return withFonts({ v: 1, builtin: value.builtin })
     if (!Array.isArray(value.variants)) return undefined
     const variants = value.variants.filter((it) => typeof it === 'string' && it.length > 0 && it.length <= MAX_VARIANT_LENGTH)

@@ -20,6 +20,12 @@
      * - A melody (builtins.js melodyOf): the button with the note plays it once, like a music
      *   box (music-box.js), and stops it. Never by itself: a phone that starts to play in a
      *   meeting is no gift.
+     * - A sound and a film of the owner's (card/media.js, #236): a button each, with the size
+     *   the file has. Nothing is fetched before a tap: then the app's own Helia fetches it by its
+     *   CID (network/media-blocks.js), never over an HTTP gateway, checks every block and the
+     *   first bytes, and an `<audio>` or `<video>` element plays it from a `blob:` URL of the
+     *   type the app chose. The bytes are never anything else: no frame, no tab, no link, no
+     *   download (the film's own controls offer none). Not found, the button says so.
      * - Moving is softened, and only fades where the system asks for less motion; a template
      *   that moves by itself stands still then.
      */
@@ -28,6 +34,13 @@
     import Music from "carbon-icons-svelte/lib/Music.svelte";
     import MusicRemove from "carbon-icons-svelte/lib/MusicRemove.svelte";
     import Renew from "carbon-icons-svelte/lib/Renew.svelte";
+    import VolumeUp from "carbon-icons-svelte/lib/VolumeUp.svelte";
+    import VolumeMute from "carbon-icons-svelte/lib/VolumeMute.svelte";
+    import Video from "carbon-icons-svelte/lib/Video.svelte";
+    import VideoOff from "carbon-icons-svelte/lib/VideoOff.svelte";
+    import { helia } from "../../stores.js";
+    import { sizeInWords } from "#lib/card/media.js";
+    import { fetchMedium, mediaUrlOf } from "#lib/network/media-blocks.js";
     import { canvasMeasure, lessMotion } from "#lib/card-template/render.js";
     import { playMelody } from "#lib/card-template/music-box.js";
     import { templateOf } from "#lib/card/template.js";
@@ -110,6 +123,68 @@
             console.log("could not play the melody:", error?.message);
         }
     }
+    /** the card's sound and film (card/media.js), checked: nothing of them is fetched yet */
+    const media = $derived(templateOf(card?.template)?.media ?? []);
+    /**
+     * What became of each, by role, once tapped: fetching (with how much came), here (a `blob:`
+     * URL), or why not.
+     *
+     * @type {Record<string, { state: 'fetching', percent: number } | { state: 'here', url: string } | { state: 'problem', reason: string }>}
+     */
+    let fetched = $state({});
+    /** which is playing: the sound, the film, or nothing */
+    let mediaOn = $state({ sound: false, film: false });
+    /** @type {HTMLAudioElement | undefined} */
+    let soundElement = $state();
+    /** @type {HTMLVideoElement | undefined} */
+    let filmElement = $state();
+    /** stops whatever is being fetched when the view closes */
+    const closing = new AbortController();
+    /** the `blob:` URLs made, revoked when the view closes */
+    const urls = [];
+
+    async function tapMedium(medium) {
+        const role = medium.role;
+        const now = fetched[role];
+        if (now?.state === "fetching") return;
+        if (now?.state === "here") return toggle(role);
+        fetched[role] = { state: "fetching", percent: 0 };
+        try {
+            const bytes = await fetchMedium(medium, {
+                helia: $helia,
+                signal: closing.signal,
+                onProgress: (received) => (fetched[role] = { state: "fetching", percent: Math.floor((received / medium.size) * 100) })
+            });
+            // of the type the app chose from its list, never one the file or the card would say
+            const url = mediaUrlOf(bytes, medium.type);
+            urls.push(url);
+            fetched[role] = { state: "here", url };
+            await tick();
+            toggle(role);
+        } catch (error) {
+            if (closing.signal.aborted) return;
+            console.log(`could not fetch the card's ${role}:`, error?.message);
+            fetched[role] = { state: "problem", reason: error?.reason === "not-found" || !error?.reason ? "not-found" : "refused" };
+        }
+    }
+    function toggle(role) {
+        const element = role === "sound" ? soundElement : filmElement;
+        if (!element) return;
+        if (mediaOn[role]) {
+            element.pause();
+            mediaOn[role] = false;
+            return;
+        }
+        mediaOn[role] = true;
+        element.play().catch((error) => {
+            console.log(`could not play the card's ${role}:`, error?.message);
+            mediaOn[role] = false;
+        });
+    }
+    const labelOf = (medium) => {
+        if (medium.role === "sound") return mediaOn.sound ? $_("viewer.stopSound") : $_("viewer.playSound", { size: sizeInWords(medium.size, $uiLanguage) });
+        return mediaOn.film ? $_("viewer.closeFilm") : $_("viewer.playFilm", { size: sizeInWords(medium.size, $uiLanguage) });
+    };
     const entries = $derived(entriesOf(card));
     const name = $derived(fullNameOf(entries));
     /** the card's languages: its default first, then the others */
@@ -137,6 +212,10 @@
         return () => {
             media?.removeEventListener("change", turned);
             playing?.stop();
+            closing.abort();
+            soundElement?.pause();
+            filmElement?.pause();
+            for (const url of urls) URL.revokeObjectURL(url);
             unlock();
             if (opener instanceof HTMLElement) opener.focus();
         };
@@ -206,7 +285,19 @@
             </div>
         {/if}
 
-        {#if cover || melody || languages.length}
+        {#if fetched.film?.state === "here"}
+            <!-- the film, over the card while it plays: its source a blob: URL of the app's type,
+                 nothing else; its controls offer no download and no picture-in-picture -->
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video class="film" class:shown={mediaOn.film} src={fetched.film.url} bind:this={filmElement} controls playsinline disablepictureinpicture
+                   controlslist="nodownload noremoteplayback noplaybackrate" preload="auto" aria-label={$_("viewer.film")}
+                   oncontextmenu={(event) => event.preventDefault()} onended={() => (mediaOn.film = false)} data-testid="{testid}-film"></video>
+        {/if}
+        {#if fetched.sound?.state === "here"}
+            <audio src={fetched.sound.url} bind:this={soundElement} preload="auto" onended={() => (mediaOn.sound = false)} data-testid="{testid}-sound"></audio>
+        {/if}
+
+        {#if cover || melody || languages.length || media.length}
             <div class="extras">
                 {#if cover}
                     <button type="button" class="round" bind:this={turnButton} onclick={turnOver} aria-label={$_(side === "cover" ? "viewer.turnToCard" : "viewer.turnToCover")} data-testid="{testid}-turn">
@@ -218,6 +309,16 @@
                         {#if playing}<MusicRemove size={24} />{:else}<Music size={24} />{/if}
                     </button>
                 {/if}
+                {#each media as medium (medium.role)}
+                    {@const now = fetched[medium.role]}
+                    <button type="button" class="medium" class:on={mediaOn[medium.role]} onclick={() => tapMedium(medium)} aria-pressed={mediaOn[medium.role]}
+                            aria-busy={now?.state === "fetching"} aria-label={labelOf(medium)} title={labelOf(medium)} data-testid="{testid}-{medium.role}-button" data-state={now?.state ?? "idle"}>
+                        {#if medium.role === "sound"}
+                            {#if mediaOn.sound}<VolumeMute size={24} />{:else}<VolumeUp size={24} />{/if}
+                        {:else if mediaOn.film}<VideoOff size={24} />{:else}<Video size={24} />{/if}
+                        <span aria-hidden="true">{now?.state === "fetching" ? `${now.percent} %` : sizeInWords(medium.size, $uiLanguage)}</span>
+                    </button>
+                {/each}
                 {#if languages.length}
                     <div class="languages" role="group" aria-label={$_("viewer.languages")} data-testid="{testid}-languages">
                         {#each languages as tag (tag)}
@@ -228,6 +329,18 @@
                         {/each}
                     </div>
                 {/if}
+            </div>
+        {/if}
+
+        {#if media.some((medium) => fetched[medium.role]?.state === "problem" || fetched[medium.role]?.state === "fetching")}
+            <div class="media-notes">
+                {#each media as medium (medium.role)}
+                    {#if fetched[medium.role]?.state === "problem"}
+                        <p role="alert" data-testid="{testid}-{medium.role}-problem">{$_(`viewer.${medium.role}${fetched[medium.role].reason === "refused" ? "Refused" : "NotFound"}`)}</p>
+                    {:else if fetched[medium.role]?.state === "fetching"}
+                        <p role="status">{$_(`viewer.fetching${medium.role === "sound" ? "Sound" : "Film"}`, { percent: fetched[medium.role].percent })}</p>
+                    {/if}
+                {/each}
             </div>
         {/if}
 
@@ -342,6 +455,67 @@
     .round:focus-visible {
         outline: 2px solid #fff;
         outline-offset: 2px;
+    }
+    /* a sound or a film: its icon and its size, said before anything is fetched */
+    .medium {
+        display: flex;
+        align-items: center;
+        gap: 0.375rem;
+        height: 2.5rem;
+        padding: 0 0.75rem 0 0.5rem;
+        border: 0;
+        border-radius: 1.25rem;
+        color: #fff;
+        background: rgba(255, 255, 255, 0.15);
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .medium.on {
+        color: #161616;
+        background: #fff;
+    }
+    .medium:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
+    .medium[aria-busy="true"] {
+        cursor: progress;
+    }
+    /* the film, over the card while it plays */
+    .film {
+        position: absolute;
+        inset: 4rem 4% 4%;
+        width: 92%;
+        height: calc(100% - 4rem - 4%);
+        object-fit: contain;
+        background: #000;
+        border-radius: 1rem;
+        visibility: hidden;
+    }
+    .film.shown {
+        visibility: visible;
+    }
+    /* what became of a tap on a sound or a film: on its way, or why it does not play */
+    .media-notes {
+        position: absolute;
+        left: 50%;
+        bottom: max(1rem, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: min(32rem, calc(100% - 2rem));
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+    .media-notes p {
+        margin: 0;
+        padding: 0.5rem 0.875rem;
+        border-radius: 0.5rem;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.75);
+        font-size: 0.875rem;
+        text-align: center;
     }
     /* the card's languages: one pill, a part for each, by its code */
     .languages {

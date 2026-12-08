@@ -150,6 +150,88 @@ unguarded('the browser holds the page to it', async ({ page }) => {
 		]);
 });
 
+// what the browser refuses is the point here too (#236, card/media.js)
+unguarded('sound and film only from a blob: URL; nothing else from a blob:', async ({ page }) => {
+	/** @type {{ directive: string, uri: string }[]} */
+	const refused = [];
+	await page.exposeFunction('noteRefused', (directive, uri) => refused.push({ directive, uri }));
+	await page.addInitScript(() => {
+		document.addEventListener(
+			'securitypolicyviolation',
+			(event) =>
+				/** @type {any} */ (window).noteRefused(event.effectiveDirective, event.blockedURI),
+			true
+		);
+	});
+	await page.goto(process.env.PAGE_URL);
+	await expect(page.getByTestId('passkey-gate')).toBeVisible();
+	const tried = await page.evaluate(async () => {
+		/** @type {Record<string, unknown>} */
+		const out = {};
+		// an <audio> element and where its source comes from: loaded, or why not
+		const play = (/** @type {string} */ src) =>
+			new Promise((resolve) => {
+				const audio = document.createElement('audio');
+				audio.preload = 'auto';
+				audio.onloadedmetadata = () => resolve('loaded');
+				audio.onerror = () => resolve(`error ${audio.error?.code}`);
+				audio.src = src;
+				setTimeout(() => resolve('nothing'), 5000);
+			});
+		// the first bytes of an MP3, which a decoder does not take for a whole one
+		const bytes = new Uint8Array([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
+		out.fromHost = await play('https://media.example.com/song.mp3');
+		out.fromSelf = await play(new URL('favicon.png', location.href).href);
+		out.fromData = await play('data:audio/mpeg;base64,SUQzBAAAAAAAAA==');
+		const blob = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+		out.fromBlob = await play(blob);
+		// a page in a frame from a blob: refused
+		const html = URL.createObjectURL(
+			new Blob(['<script>parent.__framed = true</script>'], { type: 'text/html' })
+		);
+		out.frame = await new Promise((resolve) => {
+			const frame = document.createElement('iframe');
+			frame.onload = () => resolve('loaded');
+			frame.src = html;
+			document.body.append(frame);
+			setTimeout(() => resolve('nothing'), 3000);
+		});
+		out.framed = /** @type {any} */ (window).__framed === true;
+		// a worker from a blob:: Trusted Types refuse the plain address, the policy the source
+		const code = URL.createObjectURL(new Blob(['postMessage(1)'], { type: 'text/javascript' }));
+		try {
+			new Worker(code);
+			out.worker = 'started';
+		} catch (error) {
+			out.worker = /** @type {Error} */ (error).name;
+		}
+		return out;
+	});
+	// the blob: is not refused by the policy: the decoder says the bytes are no whole MP3
+	expect(tried).toMatchObject({
+		fromBlob: expect.stringMatching(/^error [34]$/),
+		framed: false,
+		worker: 'TypeError'
+	});
+	expect(tried.fromHost).not.toBe('loaded');
+	expect(tried.fromSelf).not.toBe('loaded');
+	expect(tried.fromData).not.toBe('loaded');
+	await expect
+		.poll(() =>
+			refused
+				.filter((it) => it.directive === 'media-src')
+				.map((it) => it.uri.split(':')[0])
+				.sort()
+		)
+		.toEqual(['data', 'http', 'https']);
+	await expect
+		.poll(() => refused.some((it) => it.directive === 'frame-src' && it.uri.startsWith('blob')))
+		.toBe(true);
+	expect(refused.filter((it) => it.directive === 'media-src' && it.uri.startsWith('blob'))).toEqual(
+		[]
+	);
+});
+
 test("IBM Plex comes from the app's own files: no request goes to IBM's CDN", async ({ page }) => {
 	/** @type {string[]} */
 	const requested = [];

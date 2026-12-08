@@ -34,6 +34,7 @@ export const SPEC_AREAS = {
 	'BusinessCards.spec.js': ['card', 'exchange'],
 	'CardChangeOffline.spec.js': ['exchange', 'network'],
 	'CardEntries.spec.js': ['card'],
+	'CardMedia.spec.js': ['card', 'exchange', 'network'],
 	'CardViewer.spec.js': ['card', 'exchange'],
 	'ChristmasCard.spec.js': ['card', 'exchange'],
 	'Circles.spec.js': ['card'],
@@ -228,6 +229,8 @@ export const SOURCE_AREAS = [
 	['src/lib/network/exchanges.js', ['exchange']],
 	// the mailbox of an invitation link, on the relay (#163)
 	['src/lib/network/link-mail.js', ['exchange']],
+	// a card's sound and film, fetched by CID with the app's own Helia (#236)
+	['src/lib/network/media-blocks.js', ['card', 'network']],
 	['src/lib/network/link-mailbox.js', ['exchange', 'network']],
 	['src/lib/network/link-outcomes.js', ['exchange']],
 	['src/lib/network/readiness.js', ['exchange']],
