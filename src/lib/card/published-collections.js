@@ -13,14 +13,14 @@
  *   the latest first, each collection once, at most MAX_PUBLISHED_COLLECTIONS. The form of our
  *   card keeps fields it does not show (OnBoarding.svelte cardWith), and the time a card was
  *   changed does not count them (updated.js).
- * - Only CIDs a collection may name (design-collection.js designCidOf), each at most
+ * - Only CIDs a collection may name (collection-cid.js designCidOf), each at most
  *   MAX_COLLECTION_DESIGNS designs: a card of another app says what it likes.
  * - Nothing is taken back: a collection left out is still pinned where it was, until the
  *   relays can release a pin (orbitdb-relay, storage plan S6/S7).
  *
  * Pure functions (published-collections.spec.js).
  */
-import { MAX_COLLECTION_DESIGNS, designCidOf } from './design-collection.js'
+import { MAX_COLLECTION_DESIGNS, designCidOf } from './collection-cid.js'
 
 /** the most collections our card names */
 export const MAX_PUBLISHED_COLLECTIONS = 10
