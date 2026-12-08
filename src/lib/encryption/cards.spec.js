@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { rootPayload } from '@le-space/orbitdb-identity-provider-webauthn-did/vault'
 import { contactKey, createInvitation, mayWrite } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeysOf, signerOf } from '../identity/vault.js'
-import { isSealedCard, openCard, sealCard } from './cards.js'
+import { isSealedCard, mediaIdsOf, openCard, sealCard } from './cards.js'
 
 async function person(fill) {
     const opened = { payload: rootPayload(new Uint8Array(32).fill(fill)) }
@@ -118,5 +118,52 @@ describe('documents from before #59', () => {
     it('need a DID to seal to', async () => {
         await expect(sealCard({ _id: 'x' }, { bookOwner: 'did:web:example.com', writer: alice.did })).rejects.toThrow()
         await expect(sealCard({}, { bookOwner: alice.did, writer: alice.did })).rejects.toThrow()
+    })
+})
+
+describe('mediaIds: the CIDs of a card\'s sound and film, in the clear for the relays (#236)', () => {
+    const sound = { cid: 'bafkreicqs7t5lbzvf5ijobrk4z47g662labnt6dvvoquzdfu2gqyrlnbpe', type: 'audio/mpeg', size: 1000, role: 'sound' }
+    const film = { cid: 'bafybeiclfqyayesyoqg6covezmjzwre7c26dhyjhqpzdj5lmqkl63vewry', type: 'video/mp4', size: 3145745, role: 'film' }
+    const withMedia = async () => ({ ...(await bobsCard()), template: { v: 1, builtin: 'classic', media: [sound, film] } })
+
+    it('a card with a sound and a film names their CIDs beside the seal, and nothing else of them', async () => {
+        const stored = await sealCard(await withMedia(), { bookOwner: alice.did, writer: bob.did })
+        expect(Object.keys(stored).sort()).toEqual(['_id', 'invitation', 'mediaIds', 'owner', 'sealed'])
+        expect(stored.mediaIds).toEqual([sound.cid, film.cid])
+        const text = JSON.stringify(stored)
+        for (const plain of ['audio/mpeg', 'video/mp4', 'classic', 'Stromwerk']) expect(text).not.toContain(plain)
+    })
+
+    it('is still accepted by the access controller', async () => {
+        const stored = await sealCard(await withMedia(), { bookOwner: alice.did, writer: bob.did })
+        expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: putOf(stored) })).toBe(true)
+    })
+
+    it('the owner\'s own card: the media of every business card, each once', async () => {
+        const own = {
+            _id: 'own',
+            owner: alice.did,
+            own: true,
+            template: { v: 1, builtin: 'classic', media: [sound] },
+            businessCards: [{ id: 'b1', template: { v: 1, builtin: 'bold', media: [sound, film] } }, { id: 'b2' }]
+        }
+        expect(mediaIdsOf(own)).toEqual([sound.cid, film.cid])
+        const stored = await sealCard(own, { bookOwner: alice.did, writer: alice.did })
+        expect(Object.keys(stored).sort()).toEqual(['_id', 'mediaIds', 'sealed'])
+    })
+
+    it('only what card/media.js takes; a card without media has no mediaIds', async () => {
+        expect(mediaIdsOf({ template: { v: 1, builtin: 'classic', media: [{ ...sound, cid: 'https://example.com/a.mp3' }] } })).toEqual([])
+        expect(Object.keys(await sealCard(await bobsCard(), { bookOwner: alice.did, writer: bob.did }))).not.toContain('mediaIds')
+        // a mediaIds the caller hands in is not taken over
+        expect(Object.keys(await sealCard({ ...(await bobsCard()), mediaIds: [sound.cid] }, { bookOwner: alice.did, writer: bob.did }))).not.toContain('mediaIds')
+    })
+
+    it('opening reads the sealed template, never the clear mediaIds', async () => {
+        const stored = await sealCard(await withMedia(), { bookOwner: alice.did, writer: bob.did })
+        const opened = await openCard({ ...stored, mediaIds: ['bafkreisomethingelse'] }, { bookOwner: alice.did, keys: alice.keys })
+        expect(opened.mediaIds).toBeUndefined()
+        expect(opened.template.media).toEqual([sound, film])
+        expect(await openCard(stored, { bookOwner: alice.did })).not.toHaveProperty('mediaIds')
     })
 })

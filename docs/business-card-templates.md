@@ -467,9 +467,9 @@ IPFS address only, never by a web address.** `card/media.js`, `network/media-blo
 - **Limits**: a size the reader is told before the fetch (for example 2 MB of sound, 10 MB
   of film), the types a browser plays (`audio/mpeg`, `audio/ogg`, `audio/mp4`, `video/mp4`,
   `video/webm`), one of each a card.
-- **Who keeps it**: the owner's app adds the file to its blockstore; a relay pins it within
-  a quota per DID, as planned for own fonts. Without a pin the media plays only while a
-  device of the owner is online: the card says so instead of waiting.
+- **Who keeps it**: the owner's app adds the file to its blockstore, and the relays that keep
+  the owner's book pin it (below, *The relays*). Without a relay that has it, the media plays
+  only while a device of the owner is online: the card says so instead of waiting.
 
 How it is built:
 
@@ -501,11 +501,21 @@ How it is built:
   to: the relays, and the owner's device where the two are connected (a contact's device
   usually is, through a relay or WebRTC). A relay that holds the file serves it; one that does
   not cannot look for it either.
-- **The relays** (orbitdb-relay, another repository; not changed): to keep a file while the
-  owner is offline, a relay would need to pin it by its CID on the owner's asking, within a
-  quota per DID (for example 2 MB of sound and 10 MB of film a card, a few cards a DID), and
-  serve it over bitswap; the asking would be signed by the owner's DID, as the card is. Until
-  then a sound or a film plays only while a device of the owner is online and connected.
+- **The relays** (orbitdb-relay 0.11, not changed; decided with Nico, 2026-12-08): a relay
+  already pins the CIDs it finds in the records of the books it keeps, among them a record's
+  `mediaIds`, and serves them over bitswap and its own `/ipfs/`. A card is sealed, so the app
+  writes the CIDs of its sound and film once more in the clear beside the seal, as `mediaIds`
+  (`encryption/cards.js mediaIdsOf`: the card's design and each business card's, each CID
+  once, only what `mediaOf` takes). Nothing else of them is in the clear, no type, size or
+  design, and the app never reads `mediaIds`: it plays what the sealed template names. What
+  this gives away: whoever keeps the book, a relay or a backup, sees which files belong to
+  the card and can fetch them; the files are public in effect anyway. `tests/CardMedia.spec.js`
+  shows the relay of the suite pinning a film of three blocks whole, and Bob playing it while
+  Alice's app is gone.
+- **What the relays still lack**: a limit. orbitdb-relay pins whatever a record names, of any
+  size; a writer could name a huge file. A relay with `RELAY_OWNER_DIDS` keeps only the books
+  of its owners' circle, which bounds who can. A quota per DID and a size limit (for example
+  2 MB of sound and 10 MB of film a card) belong in orbitdb-relay.
 - **What it gives away**: a public CID is given to anyone who asks for it, so the file is
   public in effect (unlike the card, which is sealed), and peers that serve it see who
   fetches. A file only for one's contacts would have to be sealed like own fonts.
