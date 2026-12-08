@@ -11,11 +11,17 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 //    own Helia from her device (no HTTP gateway: the page may not even reach one), and a
 //    <video> plays it from a blob: URL of the type the app chose; the sound the same in an
 //    <audio>. The bytes are nothing else: no frame, no link, no download.
-// 3. A card whose CID names an HTML page or an SVG, as an app of somebody else's making could
+// 3. The relay keeps them: the card names their CIDs in the clear beside the seal
+//    (`mediaIds`, encryption/cards.js), orbitdb-relay pins them, a film of several blocks
+//    whole, and Bob plays the film while Alice's app is gone.
+// 4. A card whose CID names an HTML page or an SVG, as an app of somebody else's making could
 //    write: the viewer fetches it and refuses to play it.
 // Every page is held to the policy (helpers/policy.js): media-src blob: and nothing else.
 
 const people = { alice: { first: 'Alice', last: 'Klangwerk', city: 'Musterstadt' } };
+const relayHttp = `http://127.0.0.1:${process.env.E2E_RELAY_HTTP_PORT || '29300'}`;
+/** as long as the app keeps handing its book to the relays (p2p-operations.js RELAY_ROUNDS) */
+const RELAY_WAIT = 150000;
 const PHONE = { width: 412, height: 915 };
 
 /**
@@ -295,5 +301,96 @@ test('a file of another type under the CID: fetched, and refused instead of play
 		});
 	} finally {
 		await alice.close();
+	}
+});
+
+test('the relay keeps them: pinned by the mediaIds beside the sealed card, played while the owner is offline', async ({
+	browser
+}) => {
+	test.setTimeout(600000);
+	const alice = await newPerson(browser, { ...people.alice, last: 'Relaywerk' });
+	let bob;
+	try {
+		const { page } = alice;
+		let media;
+		let link;
+		await test.step('Alice adds a sound and a film of several blocks; her book on the relay names their CIDs, and nothing else of them', async () => {
+			await designMore(page);
+			await page
+				.getByTestId('card-design-sound-file')
+				.setInputFiles({ name: 'silence.mp3', mimeType: 'audio/mpeg', buffer: silentMp3() });
+			// a WebM plays with bytes after its end: padded to three leaves of 256 KB
+			const recorded = await recordedFilm(page);
+			const film = Buffer.concat([recorded, Buffer.alloc(600 * 1024 - recorded.length)]);
+			await page
+				.getByTestId('card-design-film-file')
+				.setInputFiles({ name: 'film.webm', mimeType: 'video/webm', buffer: film });
+			await expect(page.getByTestId('card-design-film')).toHaveText('Film, 600 KB');
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect(page.getByTestId('my-business-card')).toBeVisible();
+			media = (await ownCard(page)).template.media;
+			expect(media.map((it) => it.cid)).toEqual([
+				expect.stringMatching(/^bafkrei/),
+				expect.stringMatching(/^bafybei/)
+			]);
+			// as her book stores it: the CIDs beside the seal, no type, no size, no design
+			const stored = await page.evaluate(async () => {
+				const me = window.orbitdb.identity.id;
+				const all = await window.mydb.raw.all();
+				const opened = await window.mydb.all();
+				const own = opened.find((record) => record.value.owner === me && record.value.own);
+				return all.find((record) => record.key === own.key).value;
+			});
+			expect(Object.keys(stored).sort()).toEqual(['_id', 'mediaIds', 'sealed']);
+			expect(stored.mediaIds).toEqual(media.map((it) => it.cid));
+		});
+
+		await test.step('the relay pins both, the film whole', async () => {
+			link = await invitationLink(page);
+			await expect
+				.poll(() => alice.saw('a relay holds our address book'), {
+					timeout: RELAY_WAIT,
+					message: "Alice's book on the relay"
+				})
+				.toBe(true);
+			// the relay's /ipfs/ answers only for what it has pinned
+			for (const medium of media) {
+				await expect
+					.poll(
+						async () => {
+							const response = await fetch(`${relayHttp}/ipfs/${medium.cid}`).catch(
+								() => undefined
+							);
+							return response?.ok ? (await response.arrayBuffer()).byteLength : response?.status;
+						},
+						{ timeout: RELAY_WAIT, message: `the relay pinned the ${medium.role}` }
+					)
+					.toBe(medium.size);
+			}
+			await page.goto('about:blank');
+		});
+
+		await test.step("Alice's app is gone: Bob opens her link and plays the film from the relay", async () => {
+			bob = await openLink(browser, link, {
+				context: { hasTouch: true, isMobile: true, viewport: PHONE }
+			});
+			await keepCardViewer(bob.page);
+			const viewer = bob.page.getByTestId('card-viewer');
+			await expect(viewer).toBeVisible({ timeout: 150000 });
+			const film = viewer.getByTestId('card-viewer-film-button');
+			await expect(film).toHaveAccessibleName('Play the film of this card (600 KB)');
+			await film.click();
+			await expect(film).toHaveAttribute('data-state', 'here', { timeout: 120000 });
+			const video = viewer.getByTestId('card-viewer-film');
+			await expect
+				.poll(() => video.evaluate((element) => element.currentTime), { timeout: 30000 })
+				.toBeGreaterThan(0);
+			expect(
+				await bob.page.evaluate((cid) => window.__decontactE2E.heldCids([cid]), media[1].cid)
+			).toEqual([media[1].cid]);
+			await bob.page.screenshot({ path: test.info().outputPath('viewer-film-from-relay.png') });
+		});
+	} finally {
+		await Promise.all([alice.close(), bob?.close()]);
 	}
 });
