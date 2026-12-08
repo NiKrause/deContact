@@ -739,6 +739,7 @@ export default {
 			'Ein Tresor von einem anderen Gerät liegt bereit: Öffne ihn mit einem seiner Passkeys oder mit den Wiederherstellungswörtern.',
 		unlock: 'Mit Passkey entsperren',
 		anotherPasskey: 'Anderen Passkey verwenden',
+		olderPasskey: 'Passkey von {domain} verwenden',
 		passkeyName: 'Name des neuen Passkeys (optional)',
 		passkeyNamePlaceholder: 'z. B. Laptop',
 		create: 'Neues Adressbuch anlegen',
@@ -763,6 +764,7 @@ export default {
 		name: 'Name des neuen Passkeys (optional)',
 		namePlaceholder: 'z. B. Sicherheitsschlüssel',
 		add: 'Passkey hinzufügen',
+		domain: 'von {domain}',
 		writeDown:
 			'Schreib diese 24 Wörter in dieser Reihenfolge auf und bewahre sie sicher auf. Sie werden nur jetzt angezeigt und nirgends gespeichert.',
 		oldWordsStay:
@@ -805,13 +807,15 @@ export default {
 		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',
 		signInWithPasskey: 'Mit Passkey anmelden'
 	},
+	passkeyMove: {
+		text: 'Dein Passkey gehört zu {domain}. Leg zusätzlich einen für {current} an: Er öffnet dein Adressbuch hier und in den anderen Apps dieser Art.',
+		move: 'Neuen Passkey anlegen',
+		later: 'Später',
+		done: 'Erledigt: Ab jetzt öffnet dein neuer Passkey dein Adressbuch.'
+	},
 	elsewhere: {
-		lead: 'Du nutzt schon eine andere App dieser Art? Öffne die Einladung dort, dann landet die Visitenkarte in deinem Adressbuch dort.',
-		open: 'In {name} öffnen',
-		copy: 'Link kopieren',
-		copied: 'Kopiert. In deiner App: Austausch → Code scannen → Stattdessen einen kopierten Code einfügen.',
-		copyByHand: 'Der Link lässt sich hier nicht kopieren. Markiere ihn und kopiere ihn:',
-		link: 'Einladungslink'
+		lead: 'Du nutzt eine andere App dieser Art, und die Anmeldung oben findet deinen Passkey nicht? Öffne die Einladung dort:',
+		open: 'In {name} öffnen'
 	},
 	inApp: {
 		title: 'Öffne diese Einladung in {browser}',

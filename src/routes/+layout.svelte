@@ -41,6 +41,7 @@
     import DesignCollection from "#lib/components/DesignCollection.svelte";
     import { COLLECTION_PLACE, DESIGNS_PLACE, designKeyOf, waitingDesigns } from "#lib/card/design-link.js";
     import UpdateBanner from "#lib/components/UpdateBanner.svelte";
+    import PasskeyMove from "#lib/components/PasskeyMove.svelte";
     import { _, language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
     import { followTheme } from "#lib/theme.js";
 
@@ -187,6 +188,8 @@
         <p>{$_('moved.text')}</p>
     </div>
 {:else if $session || ($temporaryAhead && $hash==='/onboarding')}
+    <!-- opened with a passkey of a former passkey domain: one of the current domain is offered (passkey-domains.js) -->
+    <PasskeyMove />
     <!-- one branch for both: the form stays as it is while its temporary identity starts (OnBoarding.svelte, #97) -->
     <View />
     <!-- the four places show it in Settings only, in their own column (+page.svelte) -->

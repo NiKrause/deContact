@@ -13,6 +13,8 @@
 const HOSTINGS = ['github-pages', 'aleph'];
 const OPERATOR_KINDS = ['person', 'company'];
 const COLOR = /^#[0-9a-f]{6}$/i;
+const HOSTNAME =
+	/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 /**
  * An instance's settings, checked and completed with what may be left out.
@@ -59,6 +61,16 @@ export function instanceOf(raw, known = []) {
 		for (const field of ['representative', 'register', 'registerCourt'])
 			text(operator[field], `operator.${field} (a company's imprint names it)`);
 
+	const passkeyDomain =
+		raw?.passkeyDomain === undefined ? undefined : text(raw.passkeyDomain, 'passkeyDomain');
+	const formerPasskeyDomains = raw?.formerPasskeyDomains ?? [];
+	for (const domain of [
+		passkeyDomain,
+		...(Array.isArray(formerPasskeyDomains) ? formerPasskeyDomains : [null])
+	].filter((it) => it !== undefined))
+		if (typeof domain !== 'string' || !HOSTNAME.test(domain))
+			problems.push(`passkey domain ${domain} is no hostname`);
+
 	if (problems.length) throw new Error(`the instance's settings: ${problems.join('; ')}`);
 
 	const shortName = (raw.shortName ?? name).trim();
@@ -72,6 +84,10 @@ export function instanceOf(raw, known = []) {
 		colors: Object.freeze(colors),
 		operator: Object.freeze({ ...operator, kind }),
 		source: raw.source ?? 'https://github.com/NiKrause/deContact',
+		// the domain its passkeys belong to, shared with other instances (passkey-domains.js),
+		// and the ones they belonged to before: its own address unless told
+		passkeyDomain: passkeyDomain || address.hostname,
+		formerPasskeyDomains: Object.freeze([...formerPasskeyDomains]),
 		// every other instance an invitation link may be opened in, this one left out
 		others: Object.freeze(
 			known
@@ -126,7 +142,7 @@ export function invitationIn(other, hash, page = '') {
  *   operator: { kind: 'person' | 'company', name: string, street: string, place: string,
  *     country: { de: string, en: string }, email: string, representative?: string,
  *     register?: string, registerCourt?: string, vatId?: string },
- *   source: string,
+ *   source: string, passkeyDomain: string, formerPasskeyDomains: string[],
  *   others: { name: string, url: string }[]
  * }} Instance
  */

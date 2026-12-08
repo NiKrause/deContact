@@ -24,17 +24,54 @@ Aleph and what it keeps on the device. That is why the instances understand each
 card sent from one arrives in the other, and a relay of one keeps the address books of the
 other.
 
-Two things belong to one address: a passkey works only at the address it was made at, and
-the address book on a device belongs to the address it was opened at. Whoever uses two
-instances has two address books, each with its own passkey.
+The address book on a device belongs to the address it was opened at: whoever uses two
+instances on one phone has their address book in each of them, as on two devices. The
+passkey can be the same, see below.
+
+## One passkey for every instance
+
+A passkey belongs to one domain for good. Instances share one, `passkeyDomain` in their file
+(`nikrause.github.io` for deContact and P2P-Kontakt), and the passkey domain lists them in
+`https://<passkey domain>/.well-known/webauthn`:
+
+```json
+{ "origins": ["https://nikrause.github.io", "https://kontakt.nicokrause.com", "https://kontakte.le-space.de"] }
+```
+
+Browsers that know these *Related Origin Requests* (Chrome from 128, Safari from 18) then let
+every listed instance make and ask for passkeys of that domain, and the same passkey opens
+the same address book at every one of them: whoever opens an invitation in another instance
+than their own signs in with the passkey they have. The file must be served as
+`application/json`, without a redirect. A browser that does not know them (Firefox, at the
+end of 2026) makes passkeys for the instance's own address instead, and the start screen
+offers "Use a passkey of …" for those (`src/lib/identity/passkey-domains.js`).
+
+An instance without `passkeyDomain` makes passkeys for its own address. Away from the
+instance's own address (the development server, a preview) passkeys are always the page's own.
+
+## Moving to another passkey domain
+
+Should the passkey domain go away, its passkeys stop working. The address book does not go
+with them: a passkey is one key to the vault the address book is opened with, beside the
+other passkeys, the recovery words and the vault file. To move:
+
+1. Serve the `.well-known/webauthn` file at the new domain, listing every instance.
+2. In every instance's file, set the new domain as `passkeyDomain` and add the old one to
+   `formerPasskeyDomains`, then build and serve the instances.
+3. New passkeys belong to the new domain. The start screen offers "Use a passkey of
+   <old domain>"; whoever signs in with one is offered a passkey of the new domain
+   (two prompts), which gets a slot in the same vault and opens it from then on. The DID,
+   the address book and the contacts stay as they are.
+4. Keep the old domain and its file until most have moved. Whoever has not moved by then
+   opens the address book with the recovery words or the vault file and adds a passkey.
 
 ## An invitation opened in another instance
 
-A phone's camera opens an invitation in the instance of whoever invited. Whoever uses
-another instance sees, below the form, "Already using another app of this kind?" with a
-button for each instance this one knows: it opens the same invitation there. "Copy the link"
-is for an app installed on the Home Screen, which a link does not open: its *Exchange → Scan a
-code → Paste a copied code instead* takes the link.
+A phone's camera opens an invitation in the instance of whoever invited. With one passkey
+for every instance (above), whoever uses another instance signs in right there with their
+passkey ("Already have a … passkey? Sign in"), and gets their own address book. For a browser
+that cannot use the shared passkey, the form also offers "Open in …" for each other instance
+this one knows: the same invitation, at that instance's address.
 
 The instances an app knows are in `instances/known.json`, plus `knownInstances` in the
 instance's own file. Only instances that are served belong there: an instance knows the ones
@@ -62,7 +99,8 @@ it was built with.
    }
    ```
 
-   A company is `"kind": "company"` and adds `representative`, `register`, `registerCourt`
+   `passkeyDomain` is the domain its passkeys belong to (see above); left out, its own
+   address. A company is `"kind": "company"` and adds `representative`, `register`, `registerCourt`
    and, where it has one, `vatId`. `hosting` is `github-pages` or `aleph`. `shortName` and
    `colors` may be left out. A missing or wrong setting stops the build with a list of all
    of them (`src/lib/instance-config.js`).

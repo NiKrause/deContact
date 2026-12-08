@@ -14,7 +14,8 @@
         session,
         vaultRecordText
     } from '#lib/identity/session.js'
-    import { passkeyProblem } from '#lib/identity/passkeys.js'
+    import { domainOfPasskey, newPasskeyDomain, passkeyProblem } from '#lib/identity/passkeys.js'
+    import { fromBase64url } from '#lib/identity/vault.js'
     import { notify } from '../../utils/utils.js'
     import { _, formatDate, t } from '#lib/i18n/index.js'
     import { appUrl } from '#lib/app-url.js'
@@ -42,6 +43,12 @@
     const hasWords = $derived($session?.slots.some((slot) => slot.words) ?? false)
     /** the slot of the recovery words has a stored English label (vault.js WORDS_LABEL): shown in the language on screen */
     const labelOf = (slot) => (slot.words ? t('passkeys.recoveryWords') : slot.label)
+    /** the domain of a passkey that is not one of the current passkey domain (passkey-domains.js), else nothing */
+    function otherDomainOf(slot) {
+        if (slot.words || !slot.credentialId) return undefined
+        const domain = domainOfPasskey(fromBase64url(slot.credentialId))
+        return domain === newPasskeyDomain() ? undefined : domain
+    }
 
     async function run(action) {
         busy = true
@@ -116,6 +123,7 @@
         {#each $session?.slots ?? [] as slot (slot.kid)}
             <li data-testid="vault-slot" data-kid={slot.kid}>
                 <span>{slot.current ? $_('passkeys.openedNow', { label: labelOf(slot) }) : labelOf(slot)}</span>
+                {#if otherDomainOf(slot)}<span class="when" data-testid="vault-slot-domain">{$_('passkeys.domain', { domain: otherDomainOf(slot) })}</span>{/if}
                 {#if slot.addedAt}<span class="when">{$_('passkeys.added', { date: formatDate(slot.addedAt) })}</span>{/if}
                 {#if !slot.current}
                     {#if removing === slot.kid}

@@ -72,6 +72,16 @@ describe('an instance', () => {
             expect(error).toContain(part)
     })
 
+    it('makes its passkeys for its own address, or for the passkey domain it shares', () => {
+        expect(instanceOf(deContact).passkeyDomain).toBe('nikrause.github.io')
+        expect(instanceOf({ ...p2pKontakt, passkeyDomain: undefined }).passkeyDomain).toBe('kontakt.nicokrause.com')
+        expect(instanceOf(p2pKontakt).passkeyDomain).toBe('nikrause.github.io')
+        expect(instanceOf(p2pKontakt).formerPasskeyDomains).toEqual([])
+        expect(instanceOf({ ...p2pKontakt, formerPasskeyDomains: ['old.example.org'] }).formerPasskeyDomains).toEqual(['old.example.org'])
+        expect(() => instanceOf({ ...p2pKontakt, passkeyDomain: 'https://nikrause.github.io/' })).toThrow(/passkey domain https/)
+        expect(() => instanceOf({ ...p2pKontakt, formerPasskeyDomains: 'old.example.org' })).toThrow(/passkey domain null/)
+    })
+
     it('run by a company names its representative and register', () => {
         expect(() => instanceOf({ ...company, operator: { ...company.operator, register: undefined } })).toThrow(/operator.register/)
         expect(instanceOf(company).operator.kind).toBe('company')
@@ -108,10 +118,20 @@ describe('the legal texts of an instance', () => {
     })
 
     it('of an instance on Aleph say where it is served from, not GitHub Pages', () => {
-        const privacy = all(instanceOf(p2pKontakt), 'privacy', 'de')
+        const privacy = all(instanceOf({ ...p2pKontakt, passkeyDomain: undefined }), 'privacy', 'de')
         expect(privacy).toContain('ipfs.public.aleph.sh')
         expect(privacy).not.toContain('GitHub Pages')
         expect(all(instanceOf(deContact), 'privacy', 'de')).toContain('GitHub Pages')
+    })
+
+    it('say where the passkeys belong when they are shared with other instances, and only then', () => {
+        for (const language of ['de', 'en']) {
+            const privacy = all(instanceOf(p2pKontakt), 'privacy', language)
+            expect(privacy).toContain('nikrause.github.io')
+            expect(privacy).toContain('GitHub Pages')
+            expect(all(instanceOf({ ...p2pKontakt, passkeyDomain: undefined }), 'privacy', language)).not.toContain('nikrause.github.io')
+        }
+        expect(all(instanceOf(deContact), 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
     })
 
     it('of a company name its representative, register and VAT id, and say nothing of a private person', () => {

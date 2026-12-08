@@ -791,6 +791,8 @@ export default {
 			'A vault from another device is at hand: open it with one of its passkeys or with the recovery words.',
 		unlock: 'Unlock with passkey',
 		anotherPasskey: 'Use another passkey',
+		// a passkey of a former passkey domain, or of this address only (passkey-domains.js)
+		olderPasskey: 'Use a passkey of {domain}',
 		passkeyName: 'Name of the new passkey (optional)',
 		passkeyNamePlaceholder: 'e.g. Laptop',
 		create: 'Create a new address book',
@@ -815,6 +817,8 @@ export default {
 		name: 'Name of the new passkey (optional)',
 		namePlaceholder: 'e.g. Security key',
 		add: 'Add a passkey',
+		// a passkey that belongs to another domain than the one new passkeys are made for (passkey-domains.js)
+		domain: 'of {domain}',
 		writeDown:
 			'Write these 24 words down, in this order, and keep them safe. They are shown only now and are not stored anywhere.',
 		oldWordsStay:
@@ -858,14 +862,17 @@ export default {
 		signInHere: 'Using deContact on this device already? Sign in, and this business card goes into your address book.',
 		signInWithPasskey: 'Sign in with a passkey'
 	},
+	// opened with a passkey of a former passkey domain (PasskeyMove.svelte, passkey-domains.js)
+	passkeyMove: {
+		text: 'Your passkey belongs to {domain}. Make one for {current} as well: it opens your address book here and in the other apps of this kind.',
+		move: 'Make the new passkey',
+		later: 'Later',
+		done: 'Done: your new passkey opens your address book from now on.'
+	},
 	// an invitation that opened in one instance, for whoever uses another (OpenElsewhere.svelte)
 	elsewhere: {
-		lead: 'Already using another app of this kind? Open the invitation there, and the card goes into your address book there.',
-		open: 'Open in {name}',
-		copy: 'Copy the link',
-		copied: 'Copied. In your app: Exchange → Scan a code → Paste a copied code instead.',
-		copyByHand: 'The link cannot be copied from here. Select it and copy it:',
-		link: 'Invitation link'
+		lead: 'Using another app of this kind, and the sign-in above does not find your passkey? Open the invitation there:',
+		open: 'Open in {name}'
 	},
 	// an invitation that opened in an app's own browser (in-app-browser.js)
 	inApp: {

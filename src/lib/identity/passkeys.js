@@ -18,9 +18,57 @@ import {
 } from '@le-space/orbitdb-identity-provider-webauthn-did'
 import { t } from '#lib/i18n/index.js'
 import { passkeyLabel } from './passkey-label.js'
-import { APP_NAME } from '#lib/instance.js'
+import { APP_NAME, INSTANCE } from '#lib/instance.js'
+import { createDomainMemory, passkeyDomainsOf, refusedDomain } from './passkey-domains.js'
 
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
+
+const host = () => globalThis.location.hostname
+let memory
+const domains = () => (memory ??= createDomainMemory(globalThis.localStorage, host()))
+/** passkey domains this browser turned down in this page (passkey-domains.js `refusedDomain`) */
+const refused = new Set()
+
+/**
+ * The passkey domains of this instance here (passkey-domains.js): `current`, where new
+ * passkeys are made, and the `former` ones older passkeys may belong to. Away from the
+ * instance's own address (the development server, a preview) passkeys are the page's own.
+ */
+export function passkeyDomains() {
+    const here = host()
+    const own = (() => {
+        try {
+            return new URL(INSTANCE.url).hostname === here
+        } catch {
+            return false
+        }
+    })()
+    return own ? passkeyDomainsOf(INSTANCE, here) : { current: here, former: [] }
+}
+
+/** where a new passkey is made: the current passkey domain, unless this browser turned it down */
+export function newPasskeyDomain() {
+    const { current } = passkeyDomains()
+    return refused.has(current) ? host() : current
+}
+
+/** the domain a passkey belongs to, as this device noted it (the page's own address if it never did) */
+export const domainOfPasskey = (rawCredentialId) => domains().of(rawCredentialId)
+
+/**
+ * A passkey prompt for `domain`, and for the page's own address instead when the browser
+ * turns that domain down before any prompt (no related origins, or not listed there).
+ */
+async function withDomain(domain, ceremony) {
+    try {
+        return { domain, answer: await ceremony(domain) }
+    } catch (error) {
+        if (domain === host() || !refusedDomain(error)) throw error
+        console.log(`passkeys of ${domain} are not available here (${error?.cause?.message ?? error?.message}): ${host()} instead`)
+        refused.add(domain)
+        return { domain: host(), answer: await ceremony(host()) }
+    }
+}
 
 /** whether this browser can register passkeys at all */
 export function passkeysSupported() {
@@ -31,16 +79,18 @@ export function passkeysSupported() {
  * A new passkey for deContact (one prompt). Its PRF output is read separately
  * (`readPasskeyPrf`): an authenticator need not answer PRF while registering.
  *
+ * Made for the instance's passkey domain (`newPasskeyDomain`), so that it opens the address
+ * book at every instance that shares it.
+ *
  * @param {{ label?: string }} options label: the name the passkey picker shows
- * @returns {Promise<{ rawCredentialId: Uint8Array, credentialId: string, prfInput?: Uint8Array }>}
+ * @returns {Promise<{ rawCredentialId: Uint8Array, credentialId: string, prfInput?: Uint8Array, rpId: string }>}
  */
 export async function createPasskey({ label = passkeyLabel() } = {}) {
-    const credential = await WebAuthnDIDProvider.createCredential({
-        userId: label,
-        displayName: APP_NAME,
-        discoverableCredentials: true
-    })
-    return { rawCredentialId: credential.rawCredentialId, credentialId: credential.credentialId, prfInput: credential.prfInput }
+    const { domain, answer: credential } = await withDomain(newPasskeyDomain(), (domain) =>
+        WebAuthnDIDProvider.createCredential({ userId: label, displayName: APP_NAME, discoverableCredentials: true, domain })
+    )
+    domains().remember(credential.rawCredentialId, domain)
+    return { rawCredentialId: credential.rawCredentialId, credentialId: credential.credentialId, prfInput: credential.prfInput, rpId: domain }
 }
 
 /**
@@ -48,38 +98,47 @@ export async function createPasskey({ label = passkeyLabel() } = {}) {
  * site cannot answer in its place.
  */
 export async function readPasskeyPrf(credential) {
-    return readPrfOutput(credential)
+    return readPrfOutput(credential, { rpId: credential.rpId ?? domainOfPasskey(credential.rawCredentialId) })
 }
 
 /**
  * The PRF output of whichever passkey the person picks (one prompt). `allow` limits the
- * choice to these credentials; empty, every passkey of this site may answer - how an
+ * choice to these credentials; empty, every passkey of the domain may answer - how an
  * empty device learns which passkey it has.
  *
- * @param {{ allow?: Uint8Array[] }} options
- * @returns {Promise<{ rawCredentialId: Uint8Array, prfOutput: Uint8Array }>}
+ * One prompt asks one domain: `domain`, else the domain of the allowed passkeys (those of the
+ * current passkey domain first), else the current passkey domain.
+ *
+ * @param {{ allow?: Uint8Array[], domain?: string }} options
+ * @returns {Promise<{ rawCredentialId: Uint8Array, prfOutput: Uint8Array, rpId: string }>}
  * @throws {PrfUnavailableError} when the passkey answers without a PRF output
  */
-export async function discoverPasskeyPrf({ allow = [] } = {}) {
-    const rpId = globalThis.location.hostname
-    const input = await prfInputForRelyingParty(rpId)
-    await beforePasskeyCeremony('prf')
-    const assertion = await navigator.credentials.get({
-        publicKey: {
-            challenge: crypto.getRandomValues(new Uint8Array(32)),
-            rpId,
-            userVerification: 'required',
-            ...(allow.length ? { allowCredentials: allow.map((id) => ({ id, type: 'public-key' })) } : {}),
-            extensions: { prf: { eval: { first: input } } }
-        }
+export async function discoverPasskeyPrf({ allow = [], domain } = {}) {
+    const wanted = newPasskeyDomain()
+    const ofAllowed = allow.map(domainOfPasskey)
+    const asked = domain ?? (ofAllowed.includes(wanted) ? wanted : (ofAllowed[0] ?? wanted))
+    const allowed = allow.filter((id, i) => domain !== undefined || ofAllowed[i] === asked)
+    const { domain: rpId, answer: assertion } = await withDomain(asked, async (rpId) => {
+        const input = await prfInputForRelyingParty(rpId)
+        await beforePasskeyCeremony('prf')
+        return navigator.credentials.get({
+            publicKey: {
+                challenge: crypto.getRandomValues(new Uint8Array(32)),
+                rpId,
+                userVerification: 'required',
+                ...(allowed.length ? { allowCredentials: allowed.map((id) => ({ id, type: 'public-key' })) } : {}),
+                extensions: { prf: { eval: { first: input } } }
+            }
+        })
     })
     const rawCredentialId = new Uint8Array(assertion.rawId)
-    if (allow.length && !allow.some((id) => sameBytes(id, rawCredentialId))) {
+    if (allowed.length && !allowed.some((id) => sameBytes(id, rawCredentialId))) {
         throw new WebAuthnAuthenticationError('A passkey answered that was not asked')
     }
     const first = assertion.getClientExtensionResults?.()?.prf?.results?.first
     if (!first) throw new PrfUnavailableError('The authenticator answered without a PRF output')
-    return { rawCredentialId, prfOutput: new Uint8Array(first) }
+    domains().remember(rawCredentialId, rpId)
+    return { rawCredentialId, prfOutput: new Uint8Array(first), rpId }
 }
 
 /** an iPhone or iPad (iPadOS says it is a Mac, with a touch screen), Android, or anything else */
