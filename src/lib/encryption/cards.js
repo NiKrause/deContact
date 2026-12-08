@@ -16,6 +16,14 @@
  *   reads its invitation there to update its card.
  * The owner's own documents (own card, placeholders, the books they were invited into)
  * keep only `_id` in the clear.
+ *
+ * And one field for the relays, not for the access controller: `mediaIds`, the CIDs of the
+ * card's sound and film (card/media.js, #236), of its design and of each business card's.
+ * orbitdb-relay pins the CIDs it finds in a record's `mediaIds` and serves them over bitswap,
+ * so a contact can play them while no device of the owner is online. The files are public in
+ * effect anyway (whoever has a CID can fetch it); what the clear field adds is that whoever
+ * keeps the book, a relay or a backup, sees which files belong to this card. Nothing else of
+ * the card. `openCard` never reads it: the app plays what the sealed template names.
  * Everything else goes into `sealed`. Not OrbitDB's `encryption.data`: it seals the whole
  * payload, and a relay would see no key, owner or invitation and refuse every card.
  *
@@ -23,12 +31,25 @@
  * copied under another key or into another book does not open there.
  */
 import { encryptionKeyOfDid, isSeal, openJson, sealJson } from './sealing.js'
+import { mediaOf } from '../card/media.js'
 
 const CARD_CONTEXT = 'decontact/card/v1'
 /** what the access controller reads of a contact's card */
 const CHECKED = ['_id', 'owner', 'invitation']
 
 const cardContext = (bookOwner, id) => `${CARD_CONTEXT}\n${bookOwner}\n${id}`
+
+/**
+ * The CIDs of a card's sound and film, for the relays to pin: of its design and of each of
+ * its business cards' designs, each CID once, only what card/media.js takes.
+ *
+ * @param {any} doc
+ * @returns {string[]}
+ */
+export function mediaIdsOf(doc) {
+    const templates = [doc?.template, ...(Array.isArray(doc?.businessCards) ? doc.businessCards.map((it) => it?.template) : [])]
+    return [...new Set(templates.flatMap((template) => mediaOf(template?.media).map((medium) => medium.cid)))]
+}
 
 /**
  * A document as it is written into `bookOwner`'s book.
@@ -46,9 +67,10 @@ export async function sealCard(doc, { bookOwner, writer }) {
         if (doc.invitation !== undefined) clear.invitation = doc.invitation
     }
     // eslint-disable-next-line no-unused-vars
-    const { _id, ...rest } = doc
+    const { _id, mediaIds: _mediaIds, ...rest } = doc
     for (const field of Object.keys(clear)) delete rest[field]
-    return { ...clear, sealed: await sealJson(recipient, rest, { context: cardContext(bookOwner, doc._id) }) }
+    const mediaIds = mediaIdsOf(doc)
+    return { ...clear, sealed: await sealJson(recipient, rest, { context: cardContext(bookOwner, doc._id) }), ...(mediaIds.length > 0 ? { mediaIds } : {}) }
 }
 
 /** whether a stored document is sealed */
