@@ -151,8 +151,9 @@
         {/if}
         <!-- whoever scanned our code has our card, theirs arrived: on every place, at the top -->
         <ExchangeNotices />
-        <!-- which build runs, under every place, flush with its column -->
-        <AppInfo />
+        <!-- which build runs and the legal texts: in Settings only, flush with its column. The
+             imprint is two taps away from every place: Settings, then Imprint -->
+        {#if place === "settings"}<AppInfo />{/if}
     </main>
 </div>
 

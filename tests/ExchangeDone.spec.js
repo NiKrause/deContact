@@ -307,6 +307,9 @@ test('only the code on screen closes the dialog: not one issued before, not a us
 		await test.step('Carol opens the first code too: Alice is asked, and the code stays', async () => {
 			carol = await openLink(browser, first);
 			consoles.push({ name: 'Carol', lines: carol.lines });
+			// the link's mailbox says Dave took it: Carol goes on all the same
+			await expect(carol.page.getByTestId('onboarding-taken')).toBeVisible({ timeout: 120000 });
+			await carol.page.getByTestId('onboarding-taken-continue').click();
 			await expect
 				.poll(
 					() => alice.saw(`rejected the invitation link of ${carol.did}: it was already used`),

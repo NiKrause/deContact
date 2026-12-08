@@ -4,7 +4,9 @@
      * own designs go into the set, what each is called, and who gets them. Anybody: a link to
      * pass on. A contact: nothing to pass on, the offer goes with our card into their book
      * and shows on their business card page (card/design-offer.js).
-     * Without a design of our own it says so, and leads to the form of our card, on Design.
+     * Below them the app's own designs, to recommend: none chosen until one is ticked. They
+     * go by their id alone (card/design-set.js builtinDesigns). Without a design of our own
+     * it says so, leads to the form of our card on Design, and offers the app's.
      *
      * Only the designs go along, nothing of our card. Their fonts are cut to Latin letters,
      * digits and punctuation instead of the letters of our card (fonts/embed.js templateForSet),
@@ -16,7 +18,7 @@
     import Share from "carbon-icons-svelte/lib/Share.svelte";
     import BusinessCard from "./BusinessCard.svelte";
     import { offerDesignsTo, shareDesignSet } from "#lib/network/p2p-operations.js";
-    import { MAX_DESIGN_NAME, MAX_SET_NAME, designsOfCard } from "#lib/card/design-set.js";
+    import { MAX_DESIGN_NAME, MAX_SET_DESIGNS, MAX_SET_NAME, builtinDesigns, designsOfCard } from "#lib/card/design-set.js";
     import { contactsToOffer } from "#lib/card/design-offer.js";
     import { aboutContact, myAddressBook, orbitdb } from "../../stores.js";
     import { editMyDesign } from "../../operations.js";
@@ -31,14 +33,21 @@
      */
     let { open = $bindable(false), card, contact, onclose } = $props();
 
-    const designs = $derived(designsOfCard(card));
-    const withFonts = $derived(designs.some((design) => design.template.fonts?.length));
+    /** our own designs, each going along unless left out */
+    const own = $derived(designsOfCard(card));
+    /** the app's own, each going along only once ticked; named as the app names it, without what the picker adds in brackets */
+    const app = builtinDesigns();
+    const appName = (design) => $_(`form.design.templates.${design.id}`).replace(/\s*\([^)]*\)$/, "");
+    const designs = $derived([...own, ...app]);
+    const withFonts = $derived(own.some((design) => design.template.fonts?.length));
     let setName = $state("");
-    /** by the business card a design is of: whether it goes along, and its name in the set */
-    let left = $state({});
+    /** by the business card a design is of (`app:<id>` for the app's): whether it goes along, and its name in the set */
+    let along = $state({});
     let names = $state({});
-    const nameOf = (design, i) => names[design.of] ?? (design.name || $_("designs.untitled", { n: i + 1 }));
-    const chosen = $derived(designs.filter((design) => !left[design.of]));
+    const goesAlong = (design) => along[design.of] ?? !design.id;
+    const nameOf = (design, i) => names[design.of] ?? (design.id ? appName(design) : design.name || $_("designs.untitled", { n: i + 1 }));
+    const chosen = $derived(designs.filter(goesAlong));
+    const tooMany = $derived(chosen.length > MAX_SET_DESIGNS);
 
     /** who gets the set: the DID of a contact, '' anybody with the link */
     let to = $state("");
@@ -120,12 +129,14 @@
 
 <ComposedModal bind:open class="share-designs" data-testid="share-designs" on:close={() => onclose?.()}>
     <ModalHeader title={$_("designs.shareTitle")} iconDescription={$_("common.close")} />
-    <ModalBody hasForm hasScrollingContent={!done && designs.length > 1}>
-        {#if designs.length === 0}
-            <!-- nothing to send yet (a contact's page offers "Send designs" all the same): what is missing, and the way there -->
-            <p class="lead" data-testid="share-designs-none">{$_("designs.noDesigns", { where: $_("form.design.more") })}</p>
-        {:else if !done}
-            <p class="lead">{to ? $_("designs.shareLeadContact", { name: toName }) : $_("designs.shareLead")}</p>
+    <ModalBody hasForm hasScrollingContent={!done}>
+        {#if !done}
+            {#if own.length === 0}
+                <!-- nothing of our own yet: what is missing, the way there, and the app's designs below -->
+                <p class="lead" data-testid="share-designs-none">{$_("designs.noDesigns", { where: $_("form.design.more") })}</p>
+                <Button kind="ghost" size="small" on:click={toDesign} data-testid="share-designs-to-design">{$_("designs.toDesign")}</Button>
+            {/if}
+            <p class="lead">{to ? $_("designs.shareLeadContact", { name: toName }) : $_(own.length ? "designs.shareLead" : "designs.shareLeadApp")}</p>
             {#if contacts.length}
                 <div class="to">
                     <Select labelText={$_("designs.to")} helperText={$_(to ? "designs.toContactHelp" : "designs.toAnybodyHelp")} selected={to}
@@ -136,20 +147,43 @@
                 </div>
             {/if}
             <TextInput labelText={$_("designs.setName")} placeholder={$_("designs.setNamePlaceholder")} maxlength={MAX_SET_NAME} bind:value={setName} data-testid="share-designs-set-name" />
-            <ul class="designs">
-                {#each designs as design, i (design.of)}
-                    <li data-testid="share-designs-design">
-                        <BusinessCard card={{ ...card, template: design.template }} size="small" testid="share-designs-card" />
-                        <div class="fields">
-                            <Checkbox labelText={$_("designs.include", { name: nameOf(design, i) })} checked={!left[design.of]}
-                                      on:check={(event) => (left = { ...left, [design.of]: !event.detail })} />
-                            <TextInput size="sm" labelText={$_("designs.designName")} maxlength={MAX_DESIGN_NAME} value={nameOf(design, i)} disabled={Boolean(left[design.of])}
-                                       on:input={(event) => (names = { ...names, [design.of]: event.detail ?? "" })} data-testid="share-designs-name" />
-                        </div>
-                    </li>
-                {/each}
-            </ul>
+            {#if own.length}
+                <ul class="designs">
+                    {#each own as design, i (design.of)}
+                        <li data-testid="share-designs-design">
+                            <BusinessCard card={{ ...card, template: design.template }} size="small" testid="share-designs-card" />
+                            <div class="fields">
+                                <Checkbox labelText={$_("designs.include", { name: nameOf(design, i) })} checked={goesAlong(design)}
+                                          on:check={(event) => (along = { ...along, [design.of]: event.detail })} />
+                                <TextInput size="sm" labelText={$_("designs.designName")} maxlength={MAX_DESIGN_NAME} value={nameOf(design, i)} disabled={!goesAlong(design)}
+                                           on:input={(event) => (names = { ...names, [design.of]: event.detail ?? "" })} data-testid="share-designs-name" />
+                            </div>
+                        </li>
+                    {/each}
+                </ul>
+            {/if}
+            <!-- the app's own designs, to recommend: every app has them, so only their id goes along -->
+            <details class="app-designs" open={own.length === 0} data-testid="share-designs-app">
+                <summary>{$_("designs.appDesigns")}</summary>
+                <p class="hint">{$_("designs.appLead")}</p>
+                <ul class="designs">
+                    {#each app as design (design.of)}
+                        <li data-testid="share-designs-app-design">
+                            <BusinessCard card={{ ...card, template: design.template }} size="small" testid="share-designs-app-card-{design.id}" />
+                            <div class="fields">
+                                <Checkbox labelText={$_("designs.recommend", { name: appName(design) })} checked={goesAlong(design)}
+                                          on:check={(event) => (along = { ...along, [design.of]: event.detail })} data-testid="share-designs-app-{design.id}" />
+                                {#if goesAlong(design)}
+                                    <TextInput size="sm" labelText={$_("designs.designName")} maxlength={MAX_DESIGN_NAME} value={nameOf(design, 0)}
+                                               on:input={(event) => (names = { ...names, [design.of]: event.detail ?? "" })} />
+                                {/if}
+                            </div>
+                        </li>
+                    {/each}
+                </ul>
+            </details>
             {#if withFonts}<p class="hint" data-testid="share-designs-fonts">{$_("designs.fonts")}</p>{/if}
+            {#if tooMany}<p class="problem" role="alert" data-testid="share-designs-too-many">{$_("designs.tooMany", { count: MAX_SET_DESIGNS })}</p>{/if}
             {#if problem}<p class="problem" role="alert">{$_(problem)}</p>{/if}
         {:else}
             {#if link}
@@ -172,12 +206,9 @@
         {/if}
     </ModalBody>
     <ModalFooter>
-        {#if designs.length === 0}
+        {#if !done}
             <Button kind="secondary" on:click={close}>{$_("common.cancel")}</Button>
-            <Button on:click={toDesign} data-testid="share-designs-to-design">{$_("designs.toDesign")}</Button>
-        {:else if !done}
-            <Button kind="secondary" on:click={close}>{$_("common.cancel")}</Button>
-            <Button disabled={busy || chosen.length === 0} on:click={create} data-testid="share-designs-create">
+            <Button disabled={busy || chosen.length === 0 || tooMany} on:click={create} data-testid="share-designs-create">
                 {to ? $_(busy ? "designs.sending" : "designs.sendTo", { name: toName }) : $_(busy ? "designs.creating" : "designs.create")}
             </Button>
         {:else}
@@ -223,5 +254,17 @@
     }
     .problem {
         color: var(--cds-text-error, #da1e28);
+    }
+    .app-designs {
+        margin: 1rem 0;
+    }
+    .app-designs summary {
+        color: var(--cds-link-primary, #0f62fe);
+        font-size: 0.875rem;
+        cursor: pointer;
+    }
+    .app-designs summary:focus-visible {
+        outline: 2px solid var(--cds-focus, #0f62fe);
+        outline-offset: 2px;
     }
 </style>

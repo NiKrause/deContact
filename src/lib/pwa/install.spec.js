@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
-import { install, installOffer, installPrompt, iosInstallSteps, isIos, keepInstallPrompt } from './install.js';
+import { androidBrowser, install, installOffer, installPrompt, installed, iosInstallSteps, isIos, keepInstallPrompt } from './install.js';
 
 describe('installing deContact (#146)', () => {
 	it("keeps Chrome's prompt instead of its banner, and uses it once", async () => {
@@ -18,6 +18,8 @@ describe('installing deContact (#146)', () => {
 		expect(prompted).toBe(1);
 		expect(get(installPrompt)).toBeUndefined();
 		expect(await install(get(installPrompt))).toBe(false);
+		// accepted: installed from this page, whose tab stays a tab; nothing to offer any more
+		expect(get(installed)).toBe(true);
 	});
 
 	it('knows an iPhone and an iPad, also one that says it is a Mac', () => {
@@ -48,6 +50,38 @@ describe('installing deContact (#146)', () => {
 	it('a browser that cannot install the app is offered nothing, whatever the identity', () => {
 		expect(installOffer({ temporary: false, onRelay: true })).toBe('none');
 		expect(installOffer({ temporary: true, onRelay: false })).toBe('none');
+	});
+
+	it("on Android without the browser's dialog: secure first, then the way through its menu, without a relay", () => {
+		const android = true;
+		expect(installOffer({ android, temporary: true, onRelay: false })).toBe('secure-first');
+		expect(installOffer({ android, temporary: false, onRelay: false })).toBe('guide');
+		// the dialog, where the browser offers one
+		expect(installOffer({ android, prompt: {}, temporary: false })).toBe('install');
+		expect(installOffer({ android, installed: true })).toBe('none');
+	});
+
+	it("an app's own browser installs nothing: the phone's browser, also on an iPhone", () => {
+		expect(installOffer({ android: true, inApp: true, temporary: true })).toBe('browser');
+		expect(installOffer({ android: true, inApp: true, temporary: false })).toBe('browser');
+		expect(installOffer({ ios: true, inApp: true, temporary: false, onRelay: true })).toBe('browser');
+		expect(installOffer({ inApp: true, installed: true })).toBe('none');
+	});
+});
+
+describe("the browser on an Android phone, whose menu installs", () => {
+	const agent = (/** @type {string} */ tail) => `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) ${tail}`;
+	it('Samsung Internet, Chrome and Firefox by name; the others that say Chrome as well are others', () => {
+		expect(androidBrowser({ userAgent: agent('SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36') })).toBe('samsung');
+		expect(androidBrowser({ userAgent: agent('Chrome/140.0.0.0 Mobile Safari/537.36') })).toBe('chrome');
+		expect(androidBrowser({ userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0' })).toBe('firefox');
+		expect(androidBrowser({ userAgent: agent('Chrome/140.0.0.0 Mobile Safari/537.36 EdgA/140.0.0.0') })).toBe('other');
+		expect(androidBrowser({ userAgent: agent('Chrome/140.0.0.0 Mobile Safari/537.36 OPR/90.0.0.0') })).toBe('other');
+	});
+	it('none off Android', () => {
+		expect(androidBrowser({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' })).toBeUndefined();
+		expect(androidBrowser({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' })).toBeUndefined();
+		expect(androidBrowser({})).toBeUndefined();
 	});
 });
 

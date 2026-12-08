@@ -6,7 +6,7 @@ import qrcode from 'qrcode-generator';
  *
  * `approach` frames come first, with the whole code in the middle but out of focus, as while
  * the camera still focuses: nothing to read yet (the screen tour photographs the scanner then,
- * and the README shows the picture). The code is sharp in the `frames` after them. Chromium
+ * so its picture holds no code that can be read). The code is sharp in the `frames` after them. Chromium
  * plays the file in a loop.
  *
  * @param {string} text

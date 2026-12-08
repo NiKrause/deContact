@@ -3,7 +3,7 @@ import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { base58btc } from 'multiformats/bases/base58';
 import { encryptionKeysFromSeed } from '../encryption/sealing.js';
 import { createSigner } from './contact-messages.js';
-import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, sealAnswer, sealDesign, sealMail, sealOffer, sealReply } from './link-mail.js';
+import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, sealAnswer, sealDesign, sealMail, sealOffer, sealReply, sealTaken, takenMark } from './link-mail.js';
 
 async function person(n) {
 	const seed = new Uint8Array(32).fill(n);
@@ -64,6 +64,31 @@ describe("the inviter's offer", () => {
 		const to = await mailboxIdOf(key);
 		const lying = await sealMail({ did: alice.did, sign: carol.signer.sign }, { kind: 'offer', to, key: (await linkKeysOf(key)).publicKey, body: { token, card } });
 		expect(await openOffer(lying, key, { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'signature does not match the sender' });
+	});
+});
+
+describe("the inviter's note that a link was taken", () => {
+	it('opens for whoever has the link, and names who took it so that only that DID can tell', async () => {
+		const by = await takenMark(key, bob.did);
+		const note = await sealTaken(alice.signer, key, { token, by }, { now: 2000 });
+		expect(JSON.stringify(note)).not.toContain(bob.did);
+		expect(by).not.toContain(bob.did.slice(8, 20));
+		expect(await openTaken(note, key, { inviter: alice.did, token })).toEqual({ ok: true, by, at: 2000 });
+		// the same DID makes the same mark; another DID, or the same DID with another link, another one
+		expect(await takenMark(key, bob.did)).toBe(by);
+		expect(await takenMark(key, carol.did)).not.toBe(by);
+		expect(await takenMark(newLinkKey(), bob.did)).not.toBe(by);
+	});
+
+	it('does not open with another link, for another token, from somebody else, or as an offer', async () => {
+		const note = await sealTaken(alice.signer, key, { token, by: await takenMark(key, bob.did) });
+		expect(await openTaken(note, newLinkKey(), { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not sealed for us' });
+		expect(await openTaken(note, key, { inviter: alice.did, token: 'another' })).toMatchObject({ ok: false, reason: 'for another link' });
+		// anybody with the link may write into its mailbox: a note not signed by the inviter counts for nothing
+		const forged = await sealTaken(carol.signer, key, { token, by: 'somebody' });
+		expect(await openTaken(forged, key, { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not from the inviter' });
+		expect((await openOffer(note, key, { inviter: alice.did, token })).ok).toBe(false);
+		expect((await openTaken(await sealOffer(alice.signer, key, { token, card }), key, { inviter: alice.did, token })).ok).toBe(false);
 	});
 });
 

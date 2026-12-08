@@ -6,7 +6,9 @@ import { fillOnboardingCard, invitationLink, openLink, onboardingStep } from './
 // second time, in another browser or tab, before a passkey secured the first identity.
 // 1. Alice's link is for Business. Bob opens it, shares his card, and Alice has him at once;
 //    she writes a note on him.
-// 2. Bob opens the link again in another browser: a second DID. Alice's request dialog says
+// 2. Bob opens the link again in another browser: a second DID. The page says first that the
+//    invitation was accepted already (tests/InvitationAgain.spec.js); he goes on all the same,
+//    and only then is Alice asked. Her request dialog says
 //    that the link was used already, by Bob, offers to merge, and offers Business, the link's
 //    circle. She shares: one Bob, under the second DID, with her note and in Business. No
 //    placeholder waits for him, his new browser gets her Business fields only, and her card
@@ -42,7 +44,7 @@ test("a link opened again under a second DID: merged in the request dialog, in t
 
 		let second;
 		await test.step('Bob opens the link again in another browser: Alice is told it was used by Bob, and offered to merge', async () => {
-			second = await joinThroughLink(browser, link, people.bob, others);
+			second = await joinThroughLink(browser, link, people.bob, others, { again: true });
 			expect(second.did).not.toBe(first.did);
 			const dialog = alice.page.getByTestId('request-dialog');
 			await expect(dialog.getByTestId('request-earlier')).toContainText('Your invitation link was used already', { timeout: 120000 });
@@ -86,7 +88,7 @@ test('a contact here twice is merged on their page: what only the other card say
 		await test.step('Carol comes twice through one link, the first time with a phone number; Alice keeps both', async () => {
 			first = await joinThroughLink(browser, link, people.carol, others, { phone: PHONE });
 			await expect.poll(() => ownersNamed(alice.page, people.carol.last), { timeout: 120000 }).toEqual([first.did]);
-			second = await joinThroughLink(browser, link, people.carol, others);
+			second = await joinThroughLink(browser, link, people.carol, others, { again: true });
 			const dialog = alice.page.getByTestId('request-dialog');
 			const merge = dialog.getByRole('checkbox', { name: `Merge with ${people.carol.first} ${people.carol.last}` });
 			await expect(merge).toBeChecked({ timeout: 120000 });
@@ -128,10 +130,14 @@ async function addWorkEmail(page) {
 	await expect(page.getByTestId('my-card-details')).toContainText('alice@example.com');
 }
 
-/** somebody opens the link in a browser of their own, fills in the form and shares their card */
-async function joinThroughLink(browser, link, who, others, { phone } = {}) {
+/**
+ * somebody opens the link in a browser of their own, fills in the form and shares their card;
+ * `again`: the link was taken before, which the page says first, and they go on all the same
+ */
+async function joinThroughLink(browser, link, who, others, { phone, again = false } = {}) {
 	const person = await openLink(browser, link);
 	others.push(person);
+	if (again) await goOnWithTakenLink(person.page);
 	await fillOnboardingCard(person.page, who);
 	if (phone) {
 		await onboardingStep(person.page, 'contact');
@@ -141,6 +147,13 @@ async function joinThroughLink(browser, link, who, others, { phone } = {}) {
 	// "Save and share with Alice" once her card is there; a second DID gets it only after she answered
 	await person.page.getByRole('button', { name: /^Save and share/ }).click({ timeout: 120000 });
 	return person;
+}
+
+/** "This invitation was accepted already": "Continue here", and Alice is asked */
+async function goOnWithTakenLink(page) {
+	await expect(page.getByTestId('onboarding-taken')).toBeVisible({ timeout: 120000 });
+	await page.getByTestId('onboarding-taken-continue').click();
+	await expect(page.getByTestId('onboarding-taken')).toHaveCount(0);
 }
 
 /** the DIDs of the contacts in this browser's book with this last name, placeholders left out */

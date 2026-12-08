@@ -146,8 +146,12 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 			expect(alice.saw('asking to confirm the request')).toBe(false);
 		});
 
-		await test.step('Carol opens the same link: Alice is asked, once', async () => {
+		await test.step('Carol opens the same link: it was taken, she goes on all the same, and Alice is asked, once', async () => {
 			carol = await openLink(browser, link);
+			// the link's mailbox says Bob took it: nothing goes to Alice until Carol goes on
+			await expect(carol.page.getByTestId('onboarding-taken')).toBeVisible({ timeout: 120000 });
+			expect(alice.saw(`rejected the invitation link of ${carol.did}`)).toBe(false);
+			await carol.page.getByTestId('onboarding-taken-continue').click();
 			await expect.poll(() => alice.saw(`rejected the invitation link of ${carol.did}: it was already used`), { timeout: 120000 }).toBe(true);
 			// her code asked for theirs already: Share, without asking that again
 			const send = alice.page.getByRole('button', { name: 'Share', exact: true });
