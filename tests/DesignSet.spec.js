@@ -124,7 +124,7 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			const to = dialog.getByTestId('share-designs-to');
 			await expect(to).toHaveValue(anna.did);
-			await expect(to.locator('option')).toHaveText(['Anybody with the link', 'Anna Saite']);
+			await expect(to.locator('option')).toHaveText(['Anybody with the link', 'Everybody: a public collection', 'Anna Saite']);
 			await expect(dialog).toContainText(
 				'For Anna Saite: they see each design with their own card, and take what they like.'
 			);

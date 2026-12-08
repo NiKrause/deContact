@@ -26,7 +26,7 @@
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
     import ColorPalette from "carbon-icons-svelte/lib/ColorPalette.svelte";
     import ShareDesigns from "./ShareDesigns.svelte";
-    import { designLink, waitingDesigns } from "#lib/card/design-link.js";
+    import { COLLECTION_PLACE, designLink, waitingDesigns } from "#lib/card/design-link.js";
     import CardEntries from "./CardEntries.svelte";
     import ContactForm from "./ContactForm.svelte";
     import CardRecipients from "./CardRecipients.svelte";
@@ -204,6 +204,8 @@
             <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
             {#if card}
                 <Button kind="tertiary" icon={ColorPalette} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open">{$_("designs.share")}</Button>
+                <!-- collections of designs on IPFS (#240): a CID typed in, or the app's own -->
+                <Button kind="ghost" href="#{COLLECTION_PLACE}" data-testid="design-collections-open">{$_("collection.openPage")}</Button>
             {/if}
         </div>
         {#if $cardView !== "card"}

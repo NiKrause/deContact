@@ -1032,6 +1032,10 @@ export default {
 		toAnybody: 'Alle mit dem Link',
 		toAnybodyHelp: 'Du bekommst einen Link, den du selbst weitergibst.',
 		toContactHelp: 'Kein Link zum Weitergeben: die Designs erscheinen auf der Visitenkarten-Seite des Kontakts, auf jedem seiner Geräte.',
+		toPublic: 'Alle: eine öffentliche Sammlung',
+		toPublicHelp: 'Eine Sammlung auf IPFS: Wer ihren Link oder ihre CID hat, sieht die Designs, und sie lässt sich nicht zurücknehmen. Deine Geräte geben sie heraus, solange sie online sind.',
+		publish: 'Sammlung veröffentlichen',
+		publishing: 'Wird veröffentlicht…',
 		setName: 'Name des Sets (optional)',
 		setNamePlaceholder: 'z. B. Harfenkarten',
 		include: '„{name}“ mitgeben',
@@ -1056,6 +1060,40 @@ export default {
 		held: 'Ein Relay bewahrt die Designs auf: der Link funktioniert, auch wenn dieses Gerät offline ist.',
 		notHeld: 'Noch hat kein Relay die Designs übernommen: der Link funktioniert, solange dieses Gerät online ist.',
 		done: 'Fertig'
+	},
+	// eine Sammlung von Designs auf IPFS (#240)
+	collection: {
+		openPage: 'Design-Sammlungen',
+		title: 'Eine Sammlung von Designs',
+		titleNamed: 'Designs: {name}',
+		lead: 'Eine Sammlung von Visitenkarten-Designs auf IPFS: Gib ihre CID ein oder den Link, den du bekommen hast. Jedes Design wird dann mit deiner eigenen Karte gezeigt, und du nimmst, was dir gefällt.',
+		cid: 'CID oder Link einer Sammlung',
+		notACid: 'Das ist weder die CID einer Sammlung noch ein Link mit einer.',
+		open: 'Anzeigen',
+		noGateway: 'Die Sammlung kommt von den Relays und Geräten, mit denen deine App verbunden ist, geprüft gegen ihre CID. Kein Webserver wird danach gefragt.',
+		appCollections: 'Die Sammlungen der App',
+		christmas: 'Weihnachten: sieben Designs aus sieben Regionen',
+		looking: 'Die Sammlung wird gesucht…',
+		incomplete: '{count} Designs dieser Sammlung wurden nicht gefunden. Das Gerät, das sie hat, ist vielleicht offline: Versuch es später noch einmal.',
+		empty: 'Diese Sammlung hat keine Designs.',
+		link: 'Link zur Sammlung',
+		cidIs: 'CID: {cid}',
+		another: 'Eine andere Sammlung öffnen',
+		publishedHeld: 'Deine Geräte geben die Sammlung heraus, solange sie online sind, und alle, die sie angesehen haben, ebenso. Noch hält kein Relay Sammlungen.',
+		problem: {
+			'not-found': 'Die Sammlung wurde nicht gefunden. Das Gerät, das sie hat, ist vielleicht offline, und kein Relay hält sie: Versuch es später noch einmal.',
+			'not-a-collection': 'Diese CID nennt etwas anderes, keine Sammlung von Designs.',
+			'too-large': 'Diese Sammlung ist größer, als eine Sammlung sein darf.',
+			'not-json': 'Diese CID nennt etwas anderes, keine Sammlung von Designs.',
+			cid: 'Das ist nicht die CID einer Sammlung.'
+		},
+		refused: {
+			'too-large': '„{name}“ wird nicht gezeigt: Es ist größer, als ein Design sein darf.',
+			'not-a-design': '„{name}“ wird nicht gezeigt: Es ist kein Visitenkarten-Design.',
+			'not-json': '„{name}“ wird nicht gezeigt: Es ist kein Visitenkarten-Design.',
+			'not-found': '„{name}“ wurde nicht gefunden.',
+			cid: '„{name}“ wird nicht gezeigt: Seine Datei ist nicht die, die seine CID nennt.'
+		}
 	},
 	moved: {
 		title: 'Die Einladung geht in einem anderen Tab weiter',

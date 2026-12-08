@@ -6,6 +6,7 @@
  */
 import { writable } from 'svelte/store'
 import { isLinkKey } from '../network/link-mail.js'
+import { designCidOf } from './design-collection.js'
 
 /** the place of the app a design set opens in */
 export const DESIGNS_PLACE = '/designs'
@@ -33,3 +34,27 @@ export function designKeyOf(query) {
  * the app is open, nowhere else.
  */
 export const waitingDesigns = writable(/** @type {string | undefined} */ (undefined))
+
+/** the place of the app a design collection on IPFS opens in (#240, design-collection.js) */
+export const COLLECTION_PLACE = '/collection'
+
+/**
+ * The link of a design collection: `<app>#/collection?cid=<cid>`. The CID is public: anybody
+ * who has it can fetch the collection. It is in the fragment all the same, so the app's host
+ * does not see which collection is looked at.
+ *
+ * @param {string} app the app's address, ending with "/" (app-url.js)
+ * @param {string} cid the collection's
+ */
+export const collectionLink = (app, cid) => `${app}#${COLLECTION_PLACE}?cid=${cid}`
+
+/**
+ * The CID of a design collection's link, from what follows the "?" of the app's address.
+ *
+ * @param {string | undefined} query e.g. "cid=…"
+ * @returns {string | undefined} undefined when it has none a collection may have
+ */
+export function collectionCidOf(query) {
+    const cid = new URLSearchParams(typeof query === 'string' ? query : '').get('cid')
+    return designCidOf(cid)?.toString()
+}
