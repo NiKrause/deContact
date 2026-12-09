@@ -131,6 +131,15 @@ it was built with.
    `_dnslink.<name>.static.public.aleph.sh`, and a TXT record `_control.<name>` with the Aleph
    account that publishes it.
 
+   From a repository, `.github/workflows/aleph.yml` does it after the tests of every push to
+   main: `instances/deploy.json` names the instances each repository serves (deContact
+   P2P-Kontakt, its fork `Le-Space/kontakte` Le Space Kontakte), and the repository needs the
+   secret `ALEPH_PRIVATE_KEY` of that Aleph account. The workflow builds each with `INSTANCE`,
+   publishes it, links its domain, and checks that `/.well-known/webauthn` is served as
+   `application/json` with exactly its related origins (`scripts/check-related-origins.mjs`).
+   GitHub Pages, the daily check of the site and the README screens run in deContact's own
+   repository only, so a fork runs as it is, and *Sync fork* brings deContact's changes.
+
 4. Add the instance to `instances/known.json` once it is served, so that the others offer it.
 
 The legal texts are written for an operator in Germany. Read them as your instance shows
@@ -147,6 +156,5 @@ they name.
   `kontakt.nicokrause.com` serves its list, `instances/decontact.json` takes it as
   `passkeyDomain` too, and those passkeys move as above (the page's own address always counts
   as a former domain).
-- Le Space Kontakte is built from the fork `Le-Space/kontakte` with
-  `INSTANCE=le-space-kontakte`; P2P-Kontakt and Le Space Kontakte are not yet in
+- Le Space Kontakte is served from the fork `Le-Space/kontakte` (`aleph.yml`); P2P-Kontakt and Le Space Kontakte are not yet in
   `instances/known.json`, as long as they are not served.

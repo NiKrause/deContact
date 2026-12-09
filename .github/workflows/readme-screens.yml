@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   screens:
+    # deContact's own README; a fork takes them from there
+    if: github.repository == 'NiKrause/deContact'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

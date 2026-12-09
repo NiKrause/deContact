@@ -1,0 +1,147 @@
+name: Instances on Aleph
+
+# The instances this repository serves on Aleph (instances/deploy.json, by repository): built
+# with INSTANCE=<name>, published to IPFS, and linked to the instance's own domain
+# (docs/run-your-own-instance.md). NiKrause/deContact serves P2P-Kontakt at
+# kontakt.nicokrause.com, its fork Le-Space/kontakte serves Le Space Kontakte at
+# kontakte.le-space.de: the same workflow in both, so that the fork stays in sync.
+#
+# After the tests of a push to main passed (main.yml), or by hand. Needs the secret
+# ALEPH_PRIVATE_KEY: the Aleph account the domain's _control TXT record names.
+
+permissions:
+  contents: read
+
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: aleph-instances
+  cancel-in-progress: false
+
+jobs:
+  which:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    outputs:
+      instances: ${{ steps.which.outputs.instances }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which instances this repository serves
+        id: which
+        run: |
+          instances=$(node -e "console.log(JSON.stringify(require('./instances/deploy.json')[process.env.GITHUB_REPOSITORY] ?? []))")
+          echo "$GITHUB_REPOSITORY serves: $instances"
+          echo "instances=$instances" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: which
+    if: needs.which.outputs.instances != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        instance: ${{ fromJSON(needs.which.outputs.instances) }}
+    env:
+      INSTANCE: ${{ matrix.instance }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: The deploy key is there before anything is built
+        env:
+          ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
+        run: |
+          n=${#ALEPH_PRIVATE_KEY}
+          if [ "$n" -lt 32 ]; then
+            echo "::error::ALEPH_PRIVATE_KEY is empty or too short ($n characters). Set it with: gh secret set ALEPH_PRIVATE_KEY -R $GITHUB_REPOSITORY"
+            exit 1
+          fi
+
+      - run: pnpm install --frozen-lockfile
+      - name: Build ${{ matrix.instance }}
+        run: pnpm run check:production-build
+      - name: Related origins in what is published
+        run: node scripts/check-related-origins.mjs build build
+      - name: The instance's domain
+        id: domain
+        run: |
+          domain=$(node --input-type=module -e "import('./instances/load.js').then(({ loadInstance }) => console.log(new URL(loadInstance().url).hostname))")
+          echo "domain=$domain" >> "$GITHUB_OUTPUT"
+          echo "$INSTANCE at $domain"
+
+      - name: Install isolated Aleph deploy tooling
+        run: npm install --prefix /tmp/le-space-deployer @le-space/node@0.12.9 --ignore-scripts
+
+      - name: Publish to Aleph IPFS
+        id: publish
+        env:
+          ALEPH_VM_MODE: site-publish
+          ALEPH_SITE_DIRECTORY: ${{ github.workspace }}/build
+          ALEPH_SITE_PIN: 'true'
+          ALEPH_SITE_NAME: ${{ matrix.instance }}
+          ALEPH_SITE_CHANNEL: ALEPH-CLOUDSOLUTIONS
+          ALEPH_SITE_RETENTION_KEEP_COUNT: '3'
+          ALEPH_SITE_ENDPOINT_PAIRS: '[{"ipfsGateway":"https://ipfs-2.aleph.im","apiHost":"https://api2.aleph.im"},{"ipfsGateway":"https://ipfs.aleph.cloud","apiHost":"https://api.aleph.im"},{"ipfsGateway":"https://ipfs-2.aleph.im","apiHost":"https://api3.aleph.im"}]'
+          ALEPH_SITE_ALEPH_MESSAGE_WAIT_ATTEMPTS: '240'
+          ALEPH_SITE_ALEPH_MESSAGE_WAIT_DELAY_MS: '5000'
+          ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
+        run: |
+          for attempt in 1 2 3; do
+            if node --input-type=module -e "import('/tmp/le-space-deployer/node_modules/@le-space/node/index.js').then((m) => m.runSiteMode())" 2> >(tee /tmp/publish-err.txt >&2); then
+              exit 0
+            fi
+            if grep -qE 'stayed pending after the wait window|Site verification failed after the STORE was processed' /tmp/publish-err.txt; then
+              echo "::error::Aleph has the upload but did not process or serve it yet. Run this workflow again later instead of uploading now."
+              exit 1
+            fi
+            echo "::warning::publish attempt $attempt failed, retrying in 30 s"
+            sleep 30
+          done
+          exit 1
+
+      - name: The CID as a subdomain
+        id: cid
+        env:
+          CID: ${{ steps.publish.outputs.ipfs_cid }}
+        run: |
+          v1=$(node --input-type=module -e "import('multiformats/cid').then(({ CID }) => console.log(CID.parse(process.argv[1]).toV1().toString()))" "$CID")
+          echo "v1=$v1" >> "$GITHUB_OUTPUT"
+      - name: Related origins served by the CID
+        run: node scripts/check-related-origins.mjs served "https://${{ steps.cid.outputs.v1 }}.ipfs.aleph.sh" 5
+
+      - name: Link the domain
+        env:
+          ALEPH_VM_MODE: site-domain-link
+          ALEPH_SITE_ITEM_HASH: ${{ steps.publish.outputs.item_hash }}
+          ALEPH_SITE_IPFS_CID: ${{ steps.publish.outputs.ipfs_cid }}
+          ALEPH_SITE_DOMAIN: ${{ steps.domain.outputs.domain }}
+          ALEPH_SITE_DOMAIN_CATCH_ALL_PATH: /404.html
+          ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
+        run: node --input-type=module -e "import('/tmp/le-space-deployer/node_modules/@le-space/node/index.js').then((m) => m.runSiteMode())"
+
+      - name: Related origins served by the domain
+        run: node scripts/check-related-origins.mjs served "https://${{ steps.domain.outputs.domain }}" 20
+
+      - name: Summary
+        run: |
+          {
+            echo "### ${INSTANCE}"
+            echo
+            echo "- https://${{ steps.domain.outputs.domain }}/"
+            echo "- https://${{ steps.cid.outputs.v1 }}.ipfs.dweb.link/"
+            echo
+            echo "CID: \`${{ steps.cid.outputs.v1 }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
