@@ -8,19 +8,12 @@ import { deployVersion } from './scripts/app-version.js';
 import { cspDirectives } from './src/lib/csp.js';
 import { POLL_INTERVAL_MS } from './src/lib/pwa/update.js';
 import { carbonWithoutFonts } from './scripts/carbon-fonts.js';
-import { instanceOf } from './src/lib/instance-config.js';
+import { loadInstance } from './instances/load.js';
 
 // the instance this build is (docs/run-your-own-instance.md): INSTANCE names a file in
 // instances/ (`INSTANCE=p2p-kontakt`) or a JSON file elsewhere; deContact's own unless told.
 // An instance named here brings its address, and with it the base path, unless BASE_PATH says
-const instanceFile = process.env.INSTANCE
-	? process.env.INSTANCE.endsWith('.json')
-		? process.env.INSTANCE
-		: `./instances/${process.env.INSTANCE}.json`
-	: './instances/decontact.json';
-const instanceSettings = JSON.parse(readFileSync(new URL(instanceFile, `file://${process.cwd()}/`), 'utf8'));
-const knownInstances = JSON.parse(readFileSync(new URL('./instances/known.json', import.meta.url), 'utf8'));
-const instance = instanceOf(instanceSettings, [...knownInstances, ...(instanceSettings.knownInstances ?? [])]);
+const instance = loadInstance();
 process.env.VITE_INSTANCE = JSON.stringify(instance);
 if (process.env.INSTANCE) {
 	process.env.VITE_SITE_URL ||= instance.url;

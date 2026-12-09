@@ -1,5 +1,9 @@
 // @ts-check
 import { defineConfig, devices } from '@playwright/test';
+// the specs read the instance's name and texts (src/lib/instance.js) outside Vite
+import { handInstance } from './instances/load.js';
+
+handInstance();
 
 // The suite starts its own relay (src/relay.js, orbitdb-relay) and a production build of
 // the app pointed at it: tests/start-e2e-server.mjs, as in simple-todo. Move the ports with
