@@ -26,7 +26,8 @@ import { deviceStorage } from './held-storage.js'
 import { createTabHandover } from './tab-handover.js'
 import { passkeyLabel } from './passkey-label.js'
 import { normalizeWords, seedFromWords, newRecoveryWords } from './recovery-words.js'
-import { createPasskey, discoverPasskeyPrf, readPasskeyPrf } from './passkeys.js'
+import { createPasskey, discoverPasskeyPrf, domainOfPasskey, newPasskeyDomain, readPasskeyPrf } from './passkeys.js'
+import { refusedDomain } from './passkey-domains.js'
 import {
     LAST_SLOT_KEY,
     WORDS_SLOT_ID,
@@ -66,6 +67,11 @@ export const legacySeedRemoved = writable(false)
 export const temporaryAhead = writable(false)
 /** the temporary identity was secured with a passkey in this session: offer the other ways back in */
 export const securedNow = writable(false)
+/**
+ * The vault was opened with a passkey of a former passkey domain (passkey-domains.js): the
+ * domain it belongs to, while the app offers a passkey of the current one (`movePasskey`).
+ */
+export const passkeyMove = writable()
 /** this tab handed its temporary identity to another tab, where the invitation goes on (tab-handover.js) */
 export const movedToOtherTab = writable(false)
 
@@ -206,20 +212,26 @@ async function openPasskey({ rawCredentialId, prfOutput }, { mayCreate = false, 
 
 /**
  * Unlock with a passkey (one prompt): the one opened here last, else any passkey the
- * vaults kept here have a slot for; with `any`, whichever passkey the person picks.
+ * vaults kept here have a slot for; with `any`, whichever passkey the person picks; with
+ * `domain`, whichever passkey of that passkey domain the person picks (an older passkey,
+ * passkey-domains.js).
  *
  * @throws a `VaultError` with code `VAULT_NO_SLOT` when it opens nothing here or
  *   elsewhere: ask the person, then `createForPasskey()`
  */
-export async function unlockWithPasskey({ any = false } = {}) {
+export async function unlockWithPasskey({ any = false, domain } = {}) {
     const known = await knownPasskeys(keeper)
     const last = known.find((passkey) => passkey.kid === storage.getItem(LAST_SLOT_KEY))
     const answer = await withPasskeySteps(1, async () =>
-        last && !any
+        last && !any && domain === undefined
             ? { rawCredentialId: last.rawCredentialId, prfOutput: await readPasskeyPrf({ rawCredentialId: last.rawCredentialId }) }
-            : discoverPasskeyPrf({ allow: any ? [] : known.map((passkey) => passkey.rawCredentialId) })
+            : discoverPasskeyPrf({ allow: any || domain !== undefined ? [] : known.map((passkey) => passkey.rawCredentialId), domain })
     )
-    return openPasskey(answer)
+    const signer = await openPasskey(answer)
+    // a passkey of a former passkey domain: the app offers one of the current domain
+    const of = answer.rpId ?? domainOfPasskey(answer.rawCredentialId)
+    passkeyMove.set(of !== newPasskeyDomain() ? of : undefined)
+    return signer
 }
 
 /** whether a passkey that opened nothing waits for the person's decision */
@@ -379,16 +391,37 @@ function vaultOpen() {
  * One more passkey for this vault (two prompts: register, read its PRF output); every
  * passkey with a slot writes as the same identity.
  */
-export async function addNewPasskey({ label = passkeyLabel() } = {}) {
+export async function addNewPasskey({ label = passkeyLabel(), strict = false } = {}) {
     vaultOpen()
     const answer = await withPasskeySteps(2, async () => {
-        const credential = await createPasskey({ label })
+        const credential = await createPasskey({ label, strict })
         return { rawCredentialId: credential.rawCredentialId, prfOutput: await readPasskeyPrf(credential) }
     })
     opened = await addPasskey(keeper, opened, { ...answer, label })
     lookupIds.add(await lookupIdOf(answer.prfOutput))
     await refresh()
     await publish()
+}
+
+/**
+ * The passkey moves to the current passkey domain (passkey-domains.js): a new passkey of that
+ * domain gets a slot in the vault (two prompts), and opens it from now on. The old passkey
+ * keeps its slot, and opens the vault as long as its domain is there.
+ */
+export async function movePasskey({ label = passkeyLabel() } = {}) {
+    try {
+        // of the current domain or none: a passkey of this address would move nothing
+        await addNewPasskey({ label, strict: true })
+    } catch (error) {
+        // this browser cannot make passkeys of that domain here: no offer it cannot keep
+        if (refusedDomain(error)) passkeyMove.set(undefined)
+        throw error
+    }
+    const domain = newPasskeyDomain()
+    const moved = (await knownPasskeys(keeper)).filter((passkey) => opened.record.vault.slots.some((slot) => slot.kid === passkey.kid))
+    const current = moved.findLast((passkey) => domainOfPasskey(passkey.rawCredentialId) === domain)
+    if (current) storage.setItem(LAST_SLOT_KEY, current.kid)
+    passkeyMove.set(undefined)
 }
 
 /** a passkey's or the words' slot out of the vault (not the one that opened it) */

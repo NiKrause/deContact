@@ -2,6 +2,7 @@
 // the source of every icon, og-image.html of the link previews, one per language with the
 // texts of src/lib/i18n (meta.*). After changing any of them, run `pnpm run brand` and
 // commit what it writes to static/.
+import '../instances/hand.js';
 import { chromium } from '@playwright/test';
 import { imageTexts, LOCALE_PAGES } from '../src/lib/seo.js';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';

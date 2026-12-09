@@ -10,8 +10,7 @@
 // store `_` follows the same state, and `$_` is tracked in either mode (as with svelte-i18n
 // in Le-Space/simple-todo).
 import { derived, writable } from 'svelte/store';
-import de from './de.js';
-import en from './en.js';
+import { CATALOGUES_BRANDED } from './catalogues.js';
 import { locale } from './locale.svelte.js';
 
 /** @typedef {string | { [key: string]: Catalogue }} Catalogue */
@@ -21,7 +20,10 @@ export const LOCALES = /** @type {const} */ (['en', 'de']);
 /** where this browser keeps the choice; it is not secret */
 export const LOCALE_KEY = 'decontact.locale';
 /** @type {Record<Locale, Catalogue>} */
-const catalogues = { en: /** @type {Catalogue} */ (en), de: /** @type {Catalogue} */ (de) };
+const catalogues = {
+	en: /** @type {Catalogue} */ (CATALOGUES_BRANDED.en),
+	de: /** @type {Catalogue} */ (CATALOGUES_BRANDED.de)
+};
 /** every catalogue by its language; for tests, which compare each with English (i18n.spec.js) */
 export const CATALOGUES = catalogues;
 

@@ -739,6 +739,7 @@ export default {
 			'Ein Tresor von einem anderen Gerät liegt bereit: Öffne ihn mit einem seiner Passkeys oder mit den Wiederherstellungswörtern.',
 		unlock: 'Mit Passkey entsperren',
 		anotherPasskey: 'Anderen Passkey verwenden',
+		olderPasskey: 'Passkey von {domain} verwenden',
 		passkeyName: 'Name des neuen Passkeys (optional)',
 		passkeyNamePlaceholder: 'z. B. Laptop',
 		create: 'Neues Adressbuch anlegen',
@@ -763,6 +764,7 @@ export default {
 		name: 'Name des neuen Passkeys (optional)',
 		namePlaceholder: 'z. B. Sicherheitsschlüssel',
 		add: 'Passkey hinzufügen',
+		domain: 'von {domain}',
 		writeDown:
 			'Schreib diese 24 Wörter in dieser Reihenfolge auf und bewahre sie sicher auf. Sie werden nur jetzt angezeigt und nirgends gespeichert.',
 		oldWordsStay:
@@ -792,18 +794,30 @@ export default {
 		busy: 'Der Passkey wird angelegt …',
 		settingsTitle: 'Noch nicht gesichert',
 		settingsText: 'Dieses Adressbuch gibt es nur in diesem Tab. Sichere es mit einem Passkey, um es später wieder zu öffnen.',
-		securedTitle: 'Mit deinem Passkey gesichert',
 		installTitle: 'Noch ein Schritt: deContact installieren',
-		safeguards:
-			'Zwei weitere Wege zurück, wenn du magst: Wiederherstellungswörter, falls der Passkey verloren geht, und die Tresordatei, falls das Netzwerk deine Tresordaten nicht hat.',
+		installWhy: 'Installiert bleiben deine Kontakte auf diesem Handy, und ihre neuen Adressen und Nummern kommen von selbst bei dir an, ohne Server.',
 		words: 'Wiederherstellungswörter aufschreiben',
-		wordsKept: 'Die Wiederherstellungswörter öffnen dein Adressbuch jetzt auch.',
-		downloaded: 'Die Tresordatei ist heruntergeladen.',
-		skip: 'Überspringen',
-		done: 'Fertig',
 		signIn: 'Du hast schon einen deContact-Passkey? Anmelden',
 		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',
 		signInWithPasskey: 'Mit Passkey anmelden'
+	},
+	safeguards: {
+		title: { one: '{count} Kontakt: gut aufbewahren', other: '{count} Kontakte: gut aufbewahren' },
+		text: 'Geht dieser Passkey verloren, öffnen Wiederherstellungswörter auf Papier oder ein zweiter Passkey (ein anderes Gerät, ein Sicherheitsschlüssel) dein Adressbuch wieder.',
+		passkey: 'Zweiten Passkey hinzufügen',
+		later: 'Später',
+		settings: 'Beides findest du auch unter Einstellungen → Passkeys und Wiederherstellung.'
+	},
+	passkeyMove: {
+		text: 'Dein Passkey gehört zu {domain}. Leg zusätzlich einen für {current} an: Er öffnet dein Adressbuch hier und in den anderen Apps dieser Art.',
+		move: 'Neuen Passkey anlegen',
+		later: 'Später',
+		done: 'Erledigt: Ab jetzt öffnet dein neuer Passkey dein Adressbuch.',
+		refused: 'Dieser Browser kann diesen Passkey hier noch nicht anlegen. Dein Passkey funktioniert weiter.'
+	},
+	elsewhere: {
+		lead: 'Du nutzt eine andere App dieser Art, und die Anmeldung oben findet deinen Passkey nicht? Öffne die Einladung dort:',
+		open: 'In {name} öffnen'
 	},
 	inApp: {
 		title: 'Öffne diese Einladung in {browser}',

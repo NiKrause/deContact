@@ -58,6 +58,7 @@
     import CardViewSwitch from './CardViewSwitch.svelte'
     import { cardView } from '#lib/card/card-view.js'
     import BusinessCard from './BusinessCard.svelte'
+    import OpenElsewhere from './OpenElsewhere.svelte'
     import CardViewer from './CardViewer.svelte'
     import LanguageSwitch from './LanguageSwitch.svelte'
     import CardArriving from './CardArriving.svelte'
@@ -582,6 +583,10 @@
 
     {#if temporary && !signInFirst && !done}
         <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm sign-in" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signIn')}</button>
+    {/if}
+    {#if temporary && !done}
+        <!-- a phone's camera opens the invitation in the inviter's instance: a passkey of the shared domain signs in here; this is the way for a browser without it -->
+        <OpenElsewhere hash={window.location.hash} />
     {/if}
     {/if}
     <!-- the first screen of an invitation link (#89, #97): Settings is out of reach until the card is saved -->

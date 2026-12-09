@@ -23,7 +23,8 @@
         unlockWithWords,
         vaultKeptHere
     } from '#lib/identity/session.js'
-    import { passkeyProblem, passkeysSupported } from '#lib/identity/passkeys.js'
+    import { passkeyDomains, passkeyProblem, passkeysSupported } from '#lib/identity/passkeys.js'
+    import { APP_NAME } from '#lib/instance.js'
     import { parseVaultRecord } from '#lib/identity/vault.js'
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
@@ -77,6 +78,9 @@
             if (!onboarding) window.location.hash = '#/card'
         })
     const unlock = (any = false) => run(() => unlockWithPasskey({ any }))
+    /** the domains older passkeys may belong to (passkey-domains.js): a way in with each */
+    const formerDomains = passkeyDomains().former
+    const unlockOlder = (domain) => run(() => unlockWithPasskey({ domain }))
     const restoreWords = () =>
         run(async () => {
             await unlockWithWords(wordsText)
@@ -116,7 +120,7 @@
     <div class="brand">
         <img src={asset('favicon.svg')} alt="" width="56" height="56" />
         <div>
-            <p class="name">deContact</p>
+            <p class="name">{APP_NAME}</p>
             <p class="tagline">
                 {#each taglineParts as part, i (i)}{#if i}{' '}{/if}<span class="nowrap">{part}{#if i < taglineParts.length - 1}{' ·'}{/if}</span>{/each}
             </p>
@@ -182,6 +186,9 @@
             {#if !fresh}
                 <button class="bx--btn bx--btn--ghost" disabled={locked} onclick={() => unlock(true)}>{$_(kept ? 'gate.anotherPasskey' : 'gate.signIn')}</button>
             {/if}
+            {#each formerDomains as domain (domain)}
+                <button class="bx--btn bx--btn--ghost" disabled={locked} onclick={() => unlockOlder(domain)} data-testid="older-passkey">{$_('gate.olderPasskey', { domain })}</button>
+            {/each}
             <button class="bx--btn bx--btn--ghost" disabled={locked} aria-expanded={showWords} onclick={() => (showWords = !showWords)}>{$_('gate.restoreWords')}</button>
             {#if showWords}
                 <div class="words">

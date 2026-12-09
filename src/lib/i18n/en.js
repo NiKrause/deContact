@@ -791,6 +791,8 @@ export default {
 			'A vault from another device is at hand: open it with one of its passkeys or with the recovery words.',
 		unlock: 'Unlock with passkey',
 		anotherPasskey: 'Use another passkey',
+		// a passkey of a former passkey domain, or of this address only (passkey-domains.js)
+		olderPasskey: 'Use a passkey of {domain}',
 		passkeyName: 'Name of the new passkey (optional)',
 		passkeyNamePlaceholder: 'e.g. Laptop',
 		create: 'Create a new address book',
@@ -815,6 +817,8 @@ export default {
 		name: 'Name of the new passkey (optional)',
 		namePlaceholder: 'e.g. Security key',
 		add: 'Add a passkey',
+		// a passkey that belongs to another domain than the one new passkeys are made for (passkey-domains.js)
+		domain: 'of {domain}',
 		writeDown:
 			'Write these 24 words down, in this order, and keep them safe. They are shown only now and are not stored anywhere.',
 		oldWordsStay:
@@ -844,19 +848,34 @@ export default {
 		busy: 'Creating the passkey…',
 		settingsTitle: 'Not secured yet',
 		settingsText: 'This address book lives in this tab only. Secure it with a passkey to open it again later.',
-		securedTitle: 'Secured with your passkey',
 		installTitle: 'One more step: install deContact',
-		safeguards:
-			'Two more ways back in, if you like: recovery words, should the passkey be lost, and the vault file, should the network not have your vault record.',
+		installWhy: 'Installed, your contacts stay on this phone, and their new addresses and numbers reach you by themselves, without a server.',
 		words: 'Write down recovery words',
-		wordsKept: 'The recovery words open your address book too.',
-		downloaded: 'The vault file is downloaded.',
-		skip: 'Skip',
-		done: 'Done',
 		signIn: 'Already have a deContact passkey? Sign in',
 		// an iPhone: the installed app keeps its address book apart from Safari's
 		signInHere: 'Using deContact on this device already? Sign in, and this business card goes into your address book.',
 		signInWithPasskey: 'Sign in with a passkey'
+	},
+	// recovery words and a second passkey, once the address book has grown (SafeguardsOffer.svelte, safeguards.js)
+	safeguards: {
+		title: { one: '{count} contact: keep them safe', other: '{count} contacts: keep them safe' },
+		text: 'Should this passkey be lost, recovery words on paper or a second passkey (another device, a security key) open your address book again.',
+		passkey: 'Add a second passkey',
+		later: 'Later',
+		settings: 'Both are in Settings → Passkeys and recovery as well.'
+	},
+	// opened with a passkey of a former passkey domain (PasskeyMove.svelte, passkey-domains.js)
+	passkeyMove: {
+		text: 'Your passkey belongs to {domain}. Make one for {current} as well: it opens your address book here and in the other apps of this kind.',
+		move: 'Make the new passkey',
+		later: 'Later',
+		done: 'Done: your new passkey opens your address book from now on.',
+		refused: 'This browser cannot make that passkey here yet. Your passkey keeps working.'
+	},
+	// an invitation that opened in one instance, for whoever uses another (OpenElsewhere.svelte)
+	elsewhere: {
+		lead: 'Using another app of this kind, and the sign-in above does not find your passkey? Open the invitation there:',
+		open: 'Open in {name}'
 	},
 	// an invitation that opened in an app's own browser (in-app-browser.js)
 	inApp: {

@@ -13,6 +13,7 @@
     import Settings from "#lib/components/Settings.svelte";
     import Exchange from "#lib/components/Exchange.svelte";
     import SecureOffer from "#lib/components/SecureOffer.svelte";
+    import SafeguardsOffer from "#lib/components/SafeguardsOffer.svelte";
     import ExchangeNotices from "#lib/components/ExchangeNotices.svelte";
     import MainNav from "#lib/components/MainNav.svelte";
     import MyCard from "#lib/components/MyCard.svelte";
@@ -102,6 +103,8 @@
         <!-- a temporary identity with a contact: the offer to secure it, at the top of every place.
              Inside the column: before it, it lay under Carbon's fixed header -->
         <SecureOffer />
+        <!-- with the second contact: recovery words and a second passkey (safeguards.js) -->
+        <SafeguardsOffer />
         {#if place === "exchange"}
             <Exchange />
         {:else if place === "contacts"}

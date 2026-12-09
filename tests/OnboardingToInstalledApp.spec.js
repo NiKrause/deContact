@@ -168,7 +168,7 @@ async function shareFromTheForm(alice, bob) {
 	expect(await takeCeremonies(page), 'a passkey prompt on the way through the form').toEqual([]);
 }
 
-/** the banner on Exchange: "Secure with a passkey" (two prompts), then the other ways back in, skipped */
+/** the banner on Exchange: "Secure with a passkey" (two prompts), then straight on to installing */
 async function secureFromTheBanner(page) {
 	await page.getByTestId('main-nav').getByRole('link', { name: 'Exchange' }).click();
 	await secure(page, page.getByTestId('secure-offer').getByRole('button', { name: 'Secure with a passkey' }));
@@ -176,7 +176,6 @@ async function secureFromTheBanner(page) {
 		['create', true, 0],
 		['get', true, 1]
 	]);
-	await page.getByTestId('secure-safeguards').getByRole('button', { name: 'Skip' }).click();
 }
 
 /** in the installed app, opened: nothing asks to secure the address book, and nothing offers to install */

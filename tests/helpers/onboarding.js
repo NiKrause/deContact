@@ -177,14 +177,18 @@ export async function openLinkWithPasskey(browser, link, label = 'Invitee') {
 	return person;
 }
 
-/** "Secure with a passkey" (the banner's or the settings'): two prompts, the second announced */
+/**
+ * "Secure with a passkey" (the banner's or the settings'): two prompts, the second announced.
+ * Then the offer is gone; nothing asks for recovery words or a second passkey on the way in.
+ */
 export async function secure(
 	page,
 	button = page.getByRole('button', { name: 'Secure with a passkey' })
 ) {
 	await button.click();
 	await continuePasskeyStep(page);
-	await expect(page.getByTestId('secure-safeguards')).toBeVisible();
+	await expect(button).toHaveCount(0);
+	await expect(page.getByTestId('safeguards-offer')).toHaveCount(0);
 }
 
 /**

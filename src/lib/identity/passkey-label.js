@@ -7,6 +7,7 @@
  * says which passkey is its own. A name says whose address book it opens and when it was
  * made: "deContact · Bob Stromwerk · 30 Nov, 14:05".
  */
+import { APP_NAME } from '../instance.js'
 
 /** the longest name of a person in a passkey's name: the phone's passkey list is narrow */
 const MAX_NAME_LENGTH = 30
@@ -19,5 +20,5 @@ const MAX_NAME_LENGTH = 30
 export function passkeyLabel({ name, now = Date.now(), locale } = {}) {
     const who = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME_LENGTH).trim() : ''
     const when = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(now))
-    return ['deContact', who, when].filter(Boolean).join(' · ')
+    return [APP_NAME, who, when].filter(Boolean).join(' · ')
 }

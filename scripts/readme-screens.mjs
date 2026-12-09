@@ -12,6 +12,7 @@
  * The tour's people and portraits are made up (Alice Wolkenfabrik, Bob Stromwerk, Carol
  * Beispiel); nothing here is anybody's data.
  */
+import '../instances/hand.js';
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { SCREENSHOTS, screenshotFile } from '../src/lib/web-manifest.js';

@@ -244,10 +244,8 @@ test('the onboarding in German, switched on the first screen', async ({ browser 
 			await expect(next).toBeVisible();
 			await carol.page.waitForTimeout(600); // the dialog ignores clicks for a moment
 			await next.click();
-			const safeguards = carol.page.getByTestId('secure-safeguards');
-			await expect(safeguards.getByRole('heading', { name: 'Mit deinem Passkey gesichert' })).toBeVisible();
-			await expect(safeguards.getByRole('button', { name: 'Wiederherstellungswörter aufschreiben' })).toBeVisible();
-			await safeguards.getByRole('button', { name: 'Überspringen' }).click();
+			await expect(offer).toHaveCount(0);
+			await expect(carol.page.getByTestId('safeguards-offer')).toHaveCount(0);
 			expect(await didOf(carol.page)).toBe(carol.did);
 		});
 	} finally {

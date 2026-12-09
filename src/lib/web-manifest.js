@@ -15,10 +15,10 @@
  *   scripts/readme-screens.mjs into static/screenshots/), narrow for phones and wide for
  *   desktops: Chrome shows them in its larger install dialog.
  */
-import en from './i18n/en.js';
-import de from './i18n/de.js';
+import { CATALOGUES_BRANDED } from './i18n/catalogues.js';
+import { INSTANCE } from './instance.js';
 
-const CATALOGUES = { en, de };
+const CATALOGUES = CATALOGUES_BRANDED;
 
 /** where each language's manifest lies, below the app's address (as LOCALE_PAGES in seo.js) */
 export const MANIFEST_PATHS = { en: 'manifest.json', de: 'de/manifest.json' };
@@ -47,27 +47,28 @@ export const screenshotFile = ({ name, form }) => `screenshots/${name}-${form}.p
 
 /**
  * @param {'en' | 'de'} locale
- * @param {{ root: string }} paths root: the app's absolute path, with a slash at the end
- *   ('/deContact/' on GitHub Pages)
+ * @param {{ root: string, instance?: import('./instance-config.js').Instance }} paths root: the
+ *   app's absolute path, with a slash at the end ('/deContact/' on GitHub Pages); instance: the
+ *   one this build is, unless told
  * @returns {object} the manifest of that language's page
  */
-export function webManifest(locale, { root }) {
+export function webManifest(locale, { root, instance = INSTANCE }) {
 	const texts = CATALOGUES[locale];
 	// from the manifest to the app's address: de/manifest.json lies one level below
 	const up = locale === 'en' ? './' : '../';
 	return {
 		// the same app in both languages and wherever it is installed from
 		id: root,
-		name: 'deContact',
-		short_name: 'deContact',
+		name: instance.name,
+		short_name: instance.shortName,
 		description: texts.meta.description,
 		lang: locale,
 		dir: 'ltr',
 		start_url: './',
 		scope: up,
 		display: 'standalone',
-		background_color: '#262626',
-		theme_color: '#262626',
+		background_color: instance.colors.background,
+		theme_color: instance.colors.theme,
 		categories: ['productivity', 'social', 'utilities'],
 		icons: [
 			{ src: `${up}icons/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -1,0 +1,23 @@
+{
+	"name": "P2P-Kontakt",
+	"shortName": "P2P-Kontakt",
+	"url": "https://kontakt.nicokrause.com/",
+	"hosting": "aleph",
+	"passkeyDomain": "kontakt.nicokrause.com",
+	"relatedOrigins": ["https://nikrause.github.io", "https://kontakte.le-space.de"],
+	"colors": {
+		"theme": "#262626",
+		"background": "#262626"
+	},
+	"operator": {
+		"kind": "person",
+		"name": "Nico Krause",
+		"street": "Lichtenberg 44",
+		"place": "84307 Eggenfelden",
+		"country": {
+			"de": "Deutschland",
+			"en": "Germany"
+		},
+		"email": "post@nicokrause.com"
+	}
+}

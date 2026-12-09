@@ -1,0 +1,22 @@
+{
+	"name": "deContact",
+	"shortName": "deContact",
+	"url": "https://nikrause.github.io/deContact/",
+	"hosting": "github-pages",
+	"passkeyDomain": "nikrause.github.io",
+	"colors": {
+		"theme": "#262626",
+		"background": "#262626"
+	},
+	"operator": {
+		"kind": "person",
+		"name": "Nico Krause",
+		"street": "Lichtenberg 44",
+		"place": "84307 Eggenfelden",
+		"country": {
+			"de": "Deutschland",
+			"en": "Germany"
+		},
+		"email": "post@nicokrause.com"
+	}
+}

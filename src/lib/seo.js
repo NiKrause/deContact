@@ -8,16 +8,16 @@
  * its own picture (static/og-image.png, og-image-de.png, from scripts/brand). The app's
  * language itself still follows the person's choice or their browser (i18n).
  */
-import en from './i18n/en.js';
-import de from './i18n/de.js';
+import { CATALOGUES_BRANDED } from './i18n/catalogues.js';
+import { INSTANCE } from './instance.js';
 
 /** the page of each language, below the app's address */
 export const LOCALE_PAGES = { en: '', de: 'de/' };
-const CATALOGUES = { en, de };
+const CATALOGUES = CATALOGUES_BRANDED;
 const OG_LOCALES = { en: 'en_US', de: 'de_DE' };
 const IMAGES = { en: 'og-image.png', de: 'og-image-de.png' };
 export const IMAGE_SIZE = { width: 1200, height: 630 };
-const SOURCE = 'https://github.com/NiKrause/deContact';
+const SOURCE = INSTANCE.source;
 
 /** the language of a page, by its route id (src/routes): '/de' is German, anything else English */
 export const localeOfRoute = (routeId) => (routeId === '/de' ? 'de' : 'en');
@@ -40,7 +40,7 @@ export function metaTags({ locale, siteUrl, manifest }) {
 	const data = {
 		'@context': 'https://schema.org',
 		'@type': 'WebApplication',
-		name: 'deContact',
+		name: INSTANCE.name,
 		url,
 		description: meta.description,
 		inLanguage: locale,
@@ -60,7 +60,7 @@ export function metaTags({ locale, siteUrl, manifest }) {
 		...Object.entries(LOCALE_PAGES).map(([code, page]) => `<link rel="alternate" hreflang="${code}" href="${escape(root + page)}" />`),
 		`<link rel="alternate" hreflang="x-default" href="${escape(root)}" />`,
 		tag('property', 'og:type', 'website'),
-		tag('property', 'og:site_name', 'deContact'),
+		tag('property', 'og:site_name', INSTANCE.name),
 		tag('property', 'og:title', meta.title),
 		tag('property', 'og:description', meta.previewDescription),
 		tag('property', 'og:url', url),
@@ -83,7 +83,7 @@ export function metaTags({ locale, siteUrl, manifest }) {
 /** what a browser without JavaScript shows, and what a crawler that does not run it reads */
 export function noscript({ locale }) {
 	const meta = CATALOGUES[locale].meta;
-	return `<noscript><h1>deContact</h1><p>${escape(meta.noscript)}</p><p><a href="${SOURCE}">${escape(meta.source)}</a></p></noscript>`;
+	return `<noscript><h1>${escape(INSTANCE.name)}</h1><p>${escape(meta.noscript)}</p><p><a href="${SOURCE}">${escape(meta.source)}</a></p></noscript>`;
 }
 
 /** the picture's file and texts, for scripts/render-brand-images.mjs */
