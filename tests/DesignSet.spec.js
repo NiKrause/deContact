@@ -482,6 +482,7 @@ test('a design from a contact, taken as a new business card: asked at once, give
 			expect(card.template).toBeUndefined();
 			expect(card.businessCards).toEqual([expect.objectContaining({ id: 'strings', name: 'Strings' })]);
 			// his page of her names the business card she gets
+			await design.getByRole('link', { name: 'Show my business cards' }).click();
 			await openContact(page, people.alice.last);
 			await expect(
 				page.getByTestId('contact-business-card-choice').getByLabel('Business card they get').locator('option:checked')
