@@ -43,8 +43,8 @@ const passkeyHost = (i, lang) =>
 			? 'GitHub Pages, GitHub Inc., USA, zertifiziert nach dem EU-US Data Privacy Framework'
 			: 'GitHub Pages, GitHub Inc., USA, certified under the EU-US Data Privacy Framework'
 		: lang === 'de'
-			? `betrieben von ${i.operator.name}`
-			: `run by ${i.operator.name}`;
+			? `betrieben von ${i.passkeyDomainOperator}`
+			: `run by ${i.passkeyDomainOperator}`;
 const privacyContact = (o) => (o.kind === 'company' ? o.representative : o.name);
 
 const de = (i) => {

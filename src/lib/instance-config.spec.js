@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import deContact from '../../instances/decontact.json'
 import p2pKontakt from '../../instances/p2p-kontakt.json'
-import { branded, instanceOf, invitationIn } from './instance-config.js'
+import leSpaceKontakte from '../../instances/le-space-kontakte.json'
+import { branded, instanceOf, invitationIn, webauthnFile } from './instance-config.js'
 import { documentText } from './legal/texts.js'
 import { webManifest } from './web-manifest.js'
 
@@ -75,11 +76,34 @@ describe('an instance', () => {
     it('makes its passkeys for its own address, or for the passkey domain it shares', () => {
         expect(instanceOf(deContact).passkeyDomain).toBe('nikrause.github.io')
         expect(instanceOf({ ...p2pKontakt, passkeyDomain: undefined }).passkeyDomain).toBe('kontakt.nicokrause.com')
-        expect(instanceOf(p2pKontakt).passkeyDomain).toBe('nikrause.github.io')
+        expect(instanceOf(p2pKontakt).passkeyDomain).toBe('kontakt.nicokrause.com')
+        expect(instanceOf(leSpaceKontakte).passkeyDomain).toBe('kontakt.nicokrause.com')
         expect(instanceOf(p2pKontakt).formerPasskeyDomains).toEqual([])
         expect(instanceOf({ ...p2pKontakt, formerPasskeyDomains: ['old.example.org'] }).formerPasskeyDomains).toEqual(['old.example.org'])
         expect(() => instanceOf({ ...p2pKontakt, passkeyDomain: 'https://nikrause.github.io/' })).toThrow(/passkey domain https/)
         expect(() => instanceOf({ ...p2pKontakt, formerPasskeyDomains: 'old.example.org' })).toThrow(/passkey domain null/)
+    })
+
+    it("the passkey domain's own instance serves the others in /.well-known/webauthn", () => {
+        expect(JSON.parse(webauthnFile(instanceOf(p2pKontakt)))).toEqual({
+            origins: ['https://nikrause.github.io', 'https://kontakte.le-space.de']
+        })
+        // every instance that shares the passkey domain is listed there
+        for (const other of [leSpaceKontakte])
+            expect(instanceOf(p2pKontakt).relatedOrigins).toContain(new URL(other.url).origin)
+        expect(webauthnFile(instanceOf(deContact))).toBeUndefined()
+        expect(webauthnFile(instanceOf(leSpaceKontakte))).toBeUndefined()
+        expect(() => instanceOf({ ...p2pKontakt, relatedOrigins: ['https://example.org/app/'] })).toThrow(/no https origin/)
+        expect(() => instanceOf({ ...p2pKontakt, relatedOrigins: ['http://example.org'] })).toThrow(/no https origin/)
+        expect(() => instanceOf({ ...leSpaceKontakte, relatedOrigins: ['https://example.org'] })).toThrow(/passkey domain's own instance/)
+    })
+
+    it('Le Space Kontakte is run by the Le Space UG, its imprint complete', () => {
+        const it = instanceOf(leSpaceKontakte, known)
+        expect(it.name).toBe('Le Space Kontakte')
+        expect(it.url).toBe('https://kontakte.le-space.de/')
+        expect(it.operator).toMatchObject({ kind: 'company', register: 'HRB 25885', registerCourt: 'Amtsgericht Leipzig' })
+        expect(it.source).toBe('https://github.com/Le-Space/kontakte')
     })
 
     it('run by a company names its representative and register', () => {
@@ -126,12 +150,16 @@ describe('the legal texts of an instance', () => {
 
     it('say where the passkeys belong when they are shared with other instances, and only then', () => {
         for (const language of ['de', 'en']) {
-            const privacy = all(instanceOf(p2pKontakt), 'privacy', language)
-            expect(privacy).toContain('nikrause.github.io')
-            expect(privacy).toContain('GitHub Pages')
-            expect(all(instanceOf({ ...p2pKontakt, passkeyDomain: undefined }), 'privacy', language)).not.toContain('nikrause.github.io')
+            const privacy = all(instanceOf(leSpaceKontakte), 'privacy', language)
+            expect(privacy).toContain('kontakt.nicokrause.com')
+            expect(privacy).toContain('Nico Krause, Lichtenberg 44')
+            const onGitHub = all(instanceOf({ ...p2pKontakt, passkeyDomain: 'nikrause.github.io', relatedOrigins: [] }), 'privacy', language)
+            expect(onGitHub).toContain('GitHub Pages')
         }
+        // the passkey domain's own instance, and one without a shared domain, say nothing of it
+        expect(all(instanceOf(p2pKontakt), 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
         expect(all(instanceOf(deContact), 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
+        expect(() => instanceOf({ ...leSpaceKontakte, passkeyDomainOperator: undefined })).toThrow(/passkeyDomainOperator/)
     })
 
     it('of a company name its representative, register and VAT id, and say nothing of a private person', () => {

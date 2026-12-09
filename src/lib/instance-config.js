@@ -71,6 +71,28 @@ export function instanceOf(raw, known = []) {
 		if (typeof domain !== 'string' || !HOSTNAME.test(domain))
 			problems.push(`passkey domain ${domain} is no hostname`);
 
+	// who serves a passkey domain of another address, as the privacy policy names them
+	// (legal/texts.js): needed unless it is GitHub Pages
+	const passkeyDomainOperator = raw?.passkeyDomainOperator;
+	if (
+		passkeyDomain &&
+		passkeyDomain !== address?.hostname &&
+		!passkeyDomain.endsWith('.github.io')
+	)
+		text(passkeyDomainOperator, `passkeyDomainOperator (who serves ${passkeyDomain})`);
+
+	// the instance whose address is the passkey domain names the others that share it: its
+	// build serves them in /.well-known/webauthn (vite.config.js)
+	const relatedOrigins = raw?.relatedOrigins ?? [];
+	if (!Array.isArray(relatedOrigins)) problems.push('relatedOrigins is no list');
+	else {
+		for (const origin of relatedOrigins)
+			if (typeof origin !== 'string' || !isOrigin(origin))
+				problems.push(`related origin ${origin} is no https origin (https://host, no path)`);
+		if (relatedOrigins.length && passkeyDomain && passkeyDomain !== address?.hostname)
+			problems.push(`relatedOrigins belong to the passkey domain's own instance, not to ${address?.hostname}`);
+	}
+
 	if (problems.length) throw new Error(`the instance's settings: ${problems.join('; ')}`);
 
 	const shortName = (raw.shortName ?? name).trim();
@@ -88,6 +110,8 @@ export function instanceOf(raw, known = []) {
 		// and the ones they belonged to before: its own address unless told
 		passkeyDomain: passkeyDomain || address.hostname,
 		formerPasskeyDomains: Object.freeze([...formerPasskeyDomains]),
+		relatedOrigins: Object.freeze([...relatedOrigins]),
+		...(passkeyDomainOperator ? { passkeyDomainOperator: passkeyDomainOperator.trim() } : {}),
 		// every other instance an invitation link may be opened in, this one left out
 		others: Object.freeze(
 			known
@@ -95,6 +119,23 @@ export function instanceOf(raw, known = []) {
 				.map((other) => Object.freeze({ name: other.name, url: new URL(other.url).href }))
 		)
 	});
+}
+
+/** "https://host" and nothing more: what /.well-known/webauthn lists */
+function isOrigin(value) {
+	try {
+		const url = new URL(value);
+		return url.protocol === 'https:' && url.origin === value;
+	} catch {
+		return false;
+	}
+}
+
+/** the body of /.well-known/webauthn for an instance that names related origins, else undefined */
+export function webauthnFile(instance) {
+	return instance.relatedOrigins.length
+		? `${JSON.stringify({ origins: instance.relatedOrigins })}\n`
+		: undefined;
 }
 
 /**
@@ -143,6 +184,7 @@ export function invitationIn(other, hash, page = '') {
  *     country: { de: string, en: string }, email: string, representative?: string,
  *     register?: string, registerCourt?: string, vatId?: string },
  *   source: string, passkeyDomain: string, formerPasskeyDomains: string[],
+ *   relatedOrigins: string[], passkeyDomainOperator?: string,
  *   others: { name: string, url: string }[]
  * }} Instance
  */

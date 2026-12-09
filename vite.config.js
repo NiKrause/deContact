@@ -9,6 +9,7 @@ import { cspDirectives } from './src/lib/csp.js';
 import { POLL_INTERVAL_MS } from './src/lib/pwa/update.js';
 import { carbonWithoutFonts } from './scripts/carbon-fonts.js';
 import { loadInstance } from './instances/load.js';
+import { webauthnFile } from './src/lib/instance-config.js';
 
 // the instance this build is (docs/run-your-own-instance.md): INSTANCE names a file in
 // instances/ (`INSTANCE=p2p-kontakt`) or a JSON file elsewhere; deContact's own unless told.
@@ -63,6 +64,17 @@ function gitCommit() {
 
 export default defineConfig(({ command }) => ({
 	plugins: [
+		// the passkey domain's own instance names the others that share its passkeys
+		// (docs/run-your-own-instance.md): served as /.well-known/webauthn, which a browser
+		// accepts only as application/json (Aleph's gateway gives it that type by its content)
+		{
+			name: 'decontact-related-origins',
+			generateBundle() {
+				const source = webauthnFile(instance);
+				if (!source || (this.environment && this.environment.name !== 'client')) return;
+				this.emitFile({ type: 'asset', fileName: '.well-known/webauthn', source });
+			}
+		},
 		// IBM Plex from the app's own files, not from IBM's CDN (src/lib/fonts.css)
 		carbonWithoutFonts(),
 		// SvelteKit 3 takes its configuration here; svelte.config.js is no longer read

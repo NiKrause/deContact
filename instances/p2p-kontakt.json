@@ -3,7 +3,8 @@
 	"shortName": "P2P-Kontakt",
 	"url": "https://kontakt.nicokrause.com/",
 	"hosting": "aleph",
-	"passkeyDomain": "nikrause.github.io",
+	"passkeyDomain": "kontakt.nicokrause.com",
+	"relatedOrigins": ["https://nikrause.github.io", "https://kontakte.le-space.de"],
 	"colors": {
 		"theme": "#262626",
 		"background": "#262626"

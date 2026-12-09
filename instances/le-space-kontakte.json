@@ -1,0 +1,28 @@
+{
+	"name": "Le Space Kontakte",
+	"shortName": "Kontakte",
+	"url": "https://kontakte.le-space.de/",
+	"hosting": "aleph",
+	"passkeyDomain": "kontakt.nicokrause.com",
+	"passkeyDomainOperator": "Nico Krause, Lichtenberg 44, 84307 Eggenfelden",
+	"source": "https://github.com/Le-Space/kontakte",
+	"colors": {
+		"theme": "#262626",
+		"background": "#262626"
+	},
+	"operator": {
+		"kind": "company",
+		"name": "Le Space UG (haftungsbeschränkt)",
+		"street": "Lichtenberg 44",
+		"place": "84307 Eggenfelden",
+		"country": {
+			"de": "Deutschland",
+			"en": "Germany"
+		},
+		"email": "kontakt@le-space.de",
+		"representative": "Nico Krause",
+		"register": "HRB 25885",
+		"registerCourt": "Amtsgericht Leipzig",
+		"vatId": "DE270240660"
+	}
+}
