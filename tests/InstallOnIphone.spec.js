@@ -41,7 +41,6 @@ test('on an iPhone, installing comes after securing, once a relay holds the addr
 		await test.step('Bob secures it; the last step of the banner offers to install, and names his passkey', async () => {
 			await page.getByTestId('main-nav').getByRole('link', { name: 'Exchange' }).click();
 			await secure(page, page.getByTestId('secure-offer').getByRole('button', { name: 'Secure with a passkey' }));
-			await page.getByTestId('secure-safeguards').getByRole('button', { name: 'Skip' }).click();
 			const step = page.getByTestId('secure-install');
 			await expect(step.getByRole('heading', { name: 'One more step: install deContact' })).toBeVisible();
 			// a relay holds his address book and vault record: until then the step says it waits

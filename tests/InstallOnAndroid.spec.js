@@ -63,7 +63,6 @@ test('Samsung Internet installs from its own menu: the banner and Settings say h
 			const offer = page.getByTestId('secure-offer');
 			await expect(offer.getByTestId('secure-way-install')).toHaveText('Install the app');
 			await secure(page, offer.getByRole('button', { name: 'Secure with a passkey' }));
-			await page.getByTestId('secure-safeguards').getByRole('button', { name: 'Skip' }).click();
 			const step = page.getByTestId('secure-install');
 			await expect(step.getByRole('heading', { name: 'One more step: install deContact' })).toBeVisible();
 			await step.getByRole('button', { name: 'Install deContact' }).click();
@@ -151,7 +150,6 @@ test("Telegram's built-in browser installs nothing: the phone's browser does, af
 		await test.step("secured: the banner's last step and Settings lead into the phone's browser, at the start", async () => {
 			await page.getByTestId('main-nav').getByRole('link', { name: 'Exchange' }).click();
 			await secure(page, page.getByTestId('secure-offer').getByRole('button', { name: 'Secure with a passkey' }));
-			await page.getByTestId('secure-safeguards').getByRole('button', { name: 'Skip' }).click();
 			const step = page.getByTestId('secure-install');
 			await expect(step.getByTestId('secure-install-offer-browser')).toHaveText(
 				"An app's built-in browser cannot install deContact; your phone's browser can. Open deContact there and sign in with your passkey."

@@ -65,7 +65,6 @@ test('a link opened again after the choice says what was done, not the form', as
 			await page.getByTestId('onboarding-to-contacts').click();
 			await expect(page.getByTestId('place-contacts')).toBeVisible();
 			await secure(page, page.getByTestId('secure-offer').getByRole('button', { name: 'Secure with a passkey' }));
-			await page.getByTestId('secure-safeguards').getByRole('button', { name: 'Skip' }).click();
 			await page.evaluate((url) => history.replaceState(null, '', url), link);
 			await page.reload();
 			await takeCeremonies(page);

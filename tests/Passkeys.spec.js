@@ -438,18 +438,18 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 			expect((await storageKeys(page)).local).toEqual(expect.arrayContaining(['decontact.vaults.v1', 'decontact.lastSlot.v1', 'decontact.exchanges.v1']));
 		});
 
-		await test.step('the other ways back in: short, skippable', async () => {
-			const safeguards = page.getByTestId('secure-safeguards');
-			await expect(safeguards.getByRole('button', { name: 'Write down recovery words' })).toBeVisible();
+		await test.step('the other ways back in: not asked on the way in, in Settings right away', async () => {
+			// one contact (Alice): recovery words and a second passkey are offered from the second
+			await expect(page.getByTestId('safeguards-offer')).toHaveCount(0);
+			const settings = page.getByTestId('passkey-settings');
+			await expect(settings.getByRole('button', { name: 'Set up recovery words' })).toBeVisible();
 			const download = page.waitForEvent('download');
-			await safeguards.getByRole('button', { name: 'Download vault file' }).click();
+			await settings.getByRole('button', { name: 'Download vault file' }).click();
 			const file = await download;
 			expect(file.suggestedFilename()).toBe('decontact-vault.json');
 			const record = JSON.parse(readFileSync(await file.path(), 'utf8'));
 			const [kept] = JSON.parse(await page.evaluate(() => localStorage.getItem('decontact.vaults.v1')));
 			expect(record.vault).toEqual(kept.vault);
-			await safeguards.getByRole('button', { name: 'Done' }).click();
-			await expect(safeguards).toHaveCount(0);
 		});
 
 		await test.step('no secret of the temporary identity was ever on disk', async () => {
