@@ -90,6 +90,7 @@ import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-b
 import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
 import { collectionBlocks } from "#lib/card/design-collection.js";
+import { withPublished } from "#lib/card/published-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
 import { putBlocks, readCollection } from "./design-blocks.js";
@@ -1715,6 +1716,11 @@ export function watchDesignCollection(cid, onUpdate) {
  * CID. Nothing is sealed: a collection is public in effect, and it cannot be taken back.
  * Only the designs go along, nothing of our card.
  *
+ * Our card then names the collection and its designs (card/published-collections.js), so that
+ * the relays that keep our book pin them (encryption/cards.js mediaIds) and hand them out
+ * while none of our devices is online, and our book is handed to the relays at once. Without a
+ * card of ours there is nothing to name it in.
+ *
  * @param {{ name?: string, description?: string, designs: { name?: string, template: object }[] }} set
  * @returns {Promise<string>} the collection's CID
  */
@@ -1732,6 +1738,14 @@ export async function publishDesignCollection({ name, description, designs }) {
     await putBlocks(_helia, [...blocks.designs, blocks.collection])
     const cid = blocks.collection.cid.toString()
     console.log(`put the design collection ${cid} with ${files.length} designs into our blockstore`)
+    const card = ownCard()
+    if (card) {
+        // in the background: the link is there once our blockstore has the collection. Then our
+        // book to the relays, which saving our card alone does not do (handBookToRelay)
+        void saveOwnCard(withPublished(card, { cid, designs: blocks.designs.map((block) => block.cid.toString()) }))
+            .then(handBookToRelay)
+            .catch((error) => console.log('could not name the design collection on our card:', error?.message))
+    }
     return cid
 }
 

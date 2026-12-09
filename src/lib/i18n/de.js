@@ -1108,7 +1108,7 @@ export default {
 		link: 'Link zur Sammlung',
 		cidIs: 'CID: {cid}',
 		another: 'Eine andere Sammlung öffnen',
-		publishedHeld: 'Deine Geräte geben die Sammlung heraus, solange sie online sind, und alle, die sie angesehen haben, ebenso. Noch hält kein Relay Sammlungen.',
+		publishedHeld: 'Deine Geräte geben die Sammlung heraus, solange sie online sind, und alle, die sie angesehen haben, ebenso. Deine Karte nennt sie, darum halten auch die Relays sie, die dein Adressbuch halten, auch wenn deine Geräte offline sind.',
 		problem: {
 			'not-found': 'Die Sammlung wurde nicht gefunden. Das Gerät, das sie hat, ist vielleicht offline, und kein Relay hält sie: Versuch es später noch einmal.',
 			'not-a-collection': 'Diese CID nennt etwas anderes, keine Sammlung von Designs.',

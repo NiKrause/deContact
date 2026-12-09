@@ -1179,7 +1179,7 @@ export default {
 		link: 'Link to the collection',
 		cidIs: 'CID: {cid}',
 		another: 'Open another collection',
-		publishedHeld: 'Your devices hand the collection out while they are online, and so does everybody who looked at it. No relay keeps collections yet.',
+		publishedHeld: 'Your devices hand the collection out while they are online, and so does everybody who looked at it. Your card names it, so the relays that keep your address book keep it too, also while your devices are offline.',
 		problem: {
 			'not-found': 'The collection was not found. The device that holds it may be offline, and no relay keeps it: try again later.',
 			'not-a-collection': 'This CID names something else, not a collection of designs.',

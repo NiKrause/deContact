@@ -647,9 +647,8 @@ not come is asked for again in tries of 8 s, each given up so that the next is a
   files into the blockstore, and bitswap serves them.
 - **Everybody who looked at it** holds the blocks too (Helia keeps what it fetched) and hands
   them out while online.
-- **The relays** (orbitdb-relay 0.11) answer bitswap from their own blockstore only, and
-  fetch only the blocks of OrbitDB databases they replicate: they hold no collection today.
-  What they would need is below.
+- **The relays** keep the collections their maker's card names (below, *Pinning on the
+  relays*), and answer bitswap for them from their own blockstore.
 - **The app's own collection**: `card-template/collections.js` makes the Christmas
   collection from the seven Christmas designs in the bundle, with their covers and melodies.
   Every app makes the same bytes, puts them into its blockstore at start and so serves them;
@@ -668,19 +667,35 @@ now. Below the designs the link and the CID, to pass on.
 **Publishing.** *Share designs* has a third choice under *For*: *Everybody: a public
 collection*. The chosen designs (one's own, their fonts cut as for a set, and the app's own
 with their cover and melody) become a collection in one's blockstore; the dialog gives the
-link and the CID, and says that one's devices hand it out while they are online and no relay
-keeps it yet. A collection cannot be taken back.
+link and the CID, and says that one's devices hand it out while they are online, and that
+the relays keep it too. A collection cannot be taken back.
 
-**Pinning on the relays (orbitdb-relay, not this repository).** What a relay would need:
+**Pinning on the relays** (orbitdb-relay 0.11, not changed; decided with Nico, 2026-12-08).
+The way of a card's sound and film (above, *The relays*): a relay pins the CIDs it finds in
+the `mediaIds` of the records of the books it keeps, and serves them over bitswap.
 
-1. a way to be asked to fetch and keep a CID: a libp2p protocol of its own, or its existing
-   `POST /pinning/sync` extended from `/orbitdb/` addresses to `/ipfs/<cid>`; the app would ask
-   over libp2p, not HTTP;
-2. a **quota per DID** (as planned for own fonts, decision 5), the request signed by the DID;
-3. to fetch only `json` and `raw` blocks of at most 1 MiB, and for a collection the designs it
-   names, at most 50;
-4. the official collections pinned by configuration (an environment variable with their
-   CIDs), so that they stay when step 3 takes them out of the bundle.
+- **Our card names what we published** (`card/published-collections.js`): publishing adds
+  `collections: [{ cid, designs: [cid…], at }]` to our card, sealed like the rest of it, the
+  latest first, each collection once, at most 10. `mediaIdsOf` (`encryption/cards.js`) puts
+  each collection's CID and each of its designs' into the clear `mediaIds` beside the seal.
+- **The designs one by one**: a relay pins recursively (Helia `pins.add`), but a collection
+  is a `json` block, and in `json` a design's CID is text, not a link: pinning the collection
+  keeps that block alone. So `mediaIds` names every design too, at most 50 a collection.
+- **Which relays**: those that keep our book (with `RELAY_OWNER_DIDS`, the relays of our
+  owners' circle, #228), and, as our card goes into our contacts' books too, theirs. Pinned
+  once a device of ours was connected to the relay when it synced, so that it could fetch
+  the blocks; after that the collection is there while none of our devices is online.
+- **What it gives away**: whoever keeps one of these books sees which collections and designs
+  belong to the card. They are public anyway. Their names and the card stay sealed.
+- **Not counted as a change of the card** (`card/updated.js`): publishing does not make a
+  contact's page say the card was changed.
+- **Nothing is taken back**: orbitdb-relay 0.11 never unpins. A collection that falls off the
+  list of 10 stays pinned where it was. A quota, and release of a pin, are planned in
+  orbitdb-relay (`docs/internal/implementation-plan-storage-inventory-and-retention.md`: S5
+  quotas, S6 a pin asked for explicitly, with an owner and a lease, S7 unpin). Once S6 is
+  there the app asks for the pin instead of naming the CIDs in `mediaIds`.
+- `tests/DesignCollection.spec.js` shows the relay of the suite pinning a collection and its
+  design, and Dave, who never met Alice, opening it while her app is gone.
 
 **Step 3, not built**: a card names only the design's CID, the contact's app fetches it
 (showing the default design until it is there), cover and melody travel with any design,
