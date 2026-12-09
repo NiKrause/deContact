@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact } from './helpers/passkeys.js';
+import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 
 // Business card designs made for somebody else, handed over by a link (#215,
@@ -26,9 +26,16 @@ import { newBrowser } from './helpers/onboarding.js';
 //    Once looked at, the line on My business card is gone.
 // 3. Nico takes the designs back: his card in her book says nothing of them any more.
 //
+// A design from a contact, for that contact only (DesignChoices.svelte, business-cards.js).
+// Alice and Bob are contacts; Alice sends Bob a design of hers.
+// 1. Bob takes it as a new business card: the app asks at once whether it is his main card
+//    now, or for Alice only. He gives it to Alice only. His main card is as it was.
+// 2. Alice sees his card in her design, and that it changed; his page of her names the card.
+//
 // One of the app's own designs, recommended: Nico, without a design of his own, ticks the
 // Christmas robin and gets a link. Only its id goes along. Anna opens the link, sees the robin
-// with her own card, and takes it for her main card: her card names the app's design.
+// with her own card, and takes it as a new business card; asked at once, she makes it her main
+// card: her card names the app's design.
 
 /** as long as the app keeps handing a mailbox to the relays (p2p-operations.js RELAY_ROUNDS, half a minute each) */
 const RELAY_WAIT = 150000;
@@ -36,7 +43,9 @@ const DESIGNS_WAIT = 150000;
 const people = {
 	nico: { first: 'Nico', last: 'Macher', city: 'Musterstadt' },
 	anna: { first: 'Anna', last: 'Saite', city: 'Beispielstadt' },
-	bea: { first: 'Bea', last: 'Neuling', city: 'Musterdorf' }
+	bea: { first: 'Bea', last: 'Neuling', city: 'Musterdorf' },
+	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
+	bob: { first: 'Bob', last: 'Stromwerk', city: 'Beispielstadt' }
 };
 // a colour only this design has (docs/templates)
 const STRINGS = '#E8D9B0';
@@ -338,6 +347,11 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 			await expect(design.getByTestId('design-set-taken')).toContainText(
 				'Added as the business card “Harp, strings”.'
 			);
+			// asked at once what it is for; she keeps it for later
+			await design.getByTestId('design-set-ask-main').getByRole('button', { name: 'Keep it as another card' }).click();
+			await expect(design.getByTestId('design-set-answered')).toHaveText(
+				'“Harp, strings” stays another business card. On a contact’s page you choose which business card they get.'
+			);
 			await expect(page.getByTestId('design-set-room')).toHaveText(
 				'Your card has room for 4 more business cards.'
 			);
@@ -404,6 +418,102 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 	}
 });
 
+/** the card of `did` in this person's book: their card, not the record of their book */
+const contactCardOf = (person, did) =>
+	person.page.evaluate(
+		async (did) => (await window.mydb.all()).map((it) => it.value).find((it) => it._id === `contact:${did}`),
+		did
+	);
+
+test('a design from a contact, taken as a new business card: asked at once, given to her only, she sees it', async ({
+	browser
+}) => {
+	test.setTimeout(600000);
+	const alice = await newPerson(browser, people.alice);
+	const bob = await newPerson(browser, people.bob);
+	try {
+		await exchangeCards(alice, bob);
+
+		await test.step('Alice sends Bob a design of hers', async () => {
+			const { page } = alice;
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await page.getByTestId('card-design-import-file').setInputFiles('docs/templates/harp-saiten.svg');
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
+			await openContact(page, people.bob.last);
+			await page.getByTestId('contact-send-designs').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			await dialog.getByLabel('Name of this design').fill('Strings');
+			await dialog.getByRole('button', { name: 'Send to Bob Stromwerk' }).click();
+			await expect(dialog.getByTestId('share-designs-sent')).toBeVisible({ timeout: 60000 });
+			await dialog.getByTestId('share-designs-done').click();
+		});
+
+		let his;
+		await test.step('Bob takes it as a new business card; asked at once, he gives it to Alice only', async () => {
+			const { page } = bob;
+			await expect
+				.poll(async () => (await contactCardOf(bob, alice.did))?.designs?.count, { timeout: DESIGNS_WAIT, message: "the offer on Alice's card in Bob's book" })
+				.toBe(1);
+			await openContact(page, people.alice.last);
+			await page.getByTestId('contact-designs').getByRole('link', { name: 'Look at them' }).click();
+			const design = page.getByTestId('design-set-design');
+			await expect(design).toHaveCount(1, { timeout: DESIGNS_WAIT });
+			await expect(design.getByTestId('design-set-where')).toHaveValue('+');
+			await design.getByTestId('design-set-take').click();
+			await expect(design.getByTestId('design-set-taken')).toContainText('Added as the business card “Strings”.');
+			const ask = design.getByTestId('design-set-ask-main');
+			await expect(ask).toContainText(
+				'Make “Strings” your main business card, or give it to Alice Wolkenfabrik only?'
+			);
+			await expect(ask.getByRole('button')).toHaveText([
+				'Make it my main card',
+				'Only for Alice Wolkenfabrik',
+				'Keep it as another card'
+			]);
+			await ask.getByRole('button', { name: 'Only for Alice Wolkenfabrik' }).click();
+			await expect(design.getByTestId('design-set-answered')).toHaveText(
+				'Alice Wolkenfabrik gets “Strings” from now on. Everybody else keeps your main card.'
+			);
+			// his main card is as it was; the design is another business card of his
+			const card = await ownCard(bob);
+			his = card;
+			expect(card.template).toBeUndefined();
+			expect(card.businessCards).toEqual([expect.objectContaining({ id: 'strings', name: 'Strings' })]);
+			// his page of her names the business card she gets
+			await openContact(page, people.alice.last);
+			await expect(
+				page.getByTestId('contact-business-card-choice').getByLabel('Business card they get').locator('option:checked')
+			).toHaveText('Strings');
+		});
+
+		await test.step('Alice sees his card in her design, and that it changed', async () => {
+			const { page } = alice;
+			await expect
+				.poll(async () => (await contactCardOf(alice, bob.did))?.template?.variants?.[0] ?? '', {
+					timeout: 120000,
+					message: "Bob's card in Alice's book"
+				})
+				.toContain(STRINGS);
+			const hers = await contactCardOf(alice, bob.did);
+			expect(hers).not.toHaveProperty('businessCards');
+			expect(hers).toMatchObject({ firstName: 'Bob', lastName: 'Stromwerk' });
+			// his card did not change when he chose it for her, the one she gets did: her app says so
+			expect(hers.updatedAt).toBeGreaterThan(his.updatedAt);
+			await openContact(page, people.bob.last);
+			await showCard(page);
+			await expect
+				.poll(async () => svgOf(page.getByTestId('contact-business-card-image')), { timeout: 30000 })
+				.toContain(STRINGS);
+			expect(await svgOf(page.getByTestId('contact-business-card-image'))).toContain('Bob Stromwerk');
+		});
+	} finally {
+		await alice.close();
+		await bob.close();
+	}
+});
+
 test("one of the app's designs, recommended by a link: only its id goes along, she takes it", async ({ browser }) => {
 	test.setTimeout(480000);
 	const nico = await newPerson(browser, people.nico);
@@ -449,10 +559,21 @@ test("one of the app's designs, recommended by a link: only its id goes along, s
 			expect(svg).toContain('Anna Saite');
 			expect(svg).not.toContain('Macher');
 			await page.screenshot({ path: test.info().outputPath('received.png') });
-			await design.getByTestId('design-set-where').selectOption({ label: 'My main business card' });
+			await expect(design.getByTestId('design-set-where')).toHaveValue('+');
 			await design.getByTestId('design-set-take').click();
-			await expect(design.getByTestId('design-set-taken')).toContainText('Your main business card has this design now.');
-			expect((await ownCard(anna)).template).toEqual({ v: 1, builtin: 'christmas-robin' });
+			await expect(design.getByTestId('design-set-taken')).toContainText('Added as the business card “Christmas robin”.');
+			// asked at once: Nico is no contact of hers, so the main card or kept
+			const ask = design.getByTestId('design-set-ask-main');
+			await expect(ask).toContainText('Make “Christmas robin” your main business card?');
+			await expect(ask.getByRole('button')).toHaveText(['Make it my main card', 'Keep it as another card']);
+			await ask.getByRole('button', { name: 'Make it my main card' }).click();
+			await expect(design.getByTestId('design-set-answered')).toHaveText(
+				'“Christmas robin” is your main business card now. The former one stays as another business card.'
+			);
+			const card = await ownCard(anna);
+			expect(card.template).toEqual({ v: 1, builtin: 'christmas-robin' });
+			// the former main card keeps the app's default design by name
+			expect(card.businessCards).toEqual([expect.objectContaining({ template: { v: 1, builtin: 'classic' } })]);
 			await design.getByRole('link', { name: 'Show my business cards' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain('@keyframes tilt');
 		});
