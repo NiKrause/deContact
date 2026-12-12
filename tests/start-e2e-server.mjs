@@ -164,10 +164,16 @@ const env = {
 	// window.__decontactE2E (src/lib/network/e2e-hook.js), which a production build lacks
 	VITE_E2E: 'true'
 };
-await run('pnpm', ['exec', 'vite', 'build'], env);
+// Windows has no program named pnpm (it is pnpm.cmd, which Node starts only through a shell):
+// there Vite's own script runs with this Node, which `pnpm exec vite` comes down to
+const [vite, viteArgs] =
+	process.platform === 'win32'
+		? [process.execPath, [path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js')]]
+		: ['pnpm', ['exec', 'vite']];
+await run(vite, [...viteArgs, 'build'], env);
 previewProcess = spawn(
-	'pnpm',
-	['exec', 'vite', 'preview', '--host', '127.0.0.1', '--port', previewPort, '--strictPort'],
+	vite,
+	[...viteArgs, 'preview', '--host', '127.0.0.1', '--port', previewPort, '--strictPort'],
 	{ cwd: rootDir, env, stdio: ['ignore', 'inherit', 'inherit'] }
 );
 previewProcess.on('exit', (code) => {

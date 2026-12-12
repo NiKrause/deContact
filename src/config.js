@@ -15,6 +15,7 @@ import { alephBootstrapDiscovery } from '@le-space/aleph-bootstrap'
 import { isInsecureWebSocketDial } from './lib/network/dial-policy.js'
 import { MAX_RELAY_RESERVATIONS } from './lib/network/peer-connectivity.js'
 import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announcements.js'
+import { pubsubLimits } from './lib/network/pubsub-limits.js'
 import { observeAleph } from './lib/network/relay-search.js'
 import { tellRelays } from './lib/network/relay-book.js'
 import { OWN_RELAY_TAG } from './lib/network/own-relays.js'
@@ -124,8 +125,9 @@ export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seed
             autoNAT: autoNAT(),
             ...(webRTCEnabled ? { dcutr: dcutr() } : {}),
             // runOnLimitedConnection: two browsers often only share a relayed connection,
-            // and OrbitDB announces new heads over gossipsub
-            pubsub: gossipsub({ allowPublishToZeroTopicPeers: true, canRelayMessage: true, runOnLimitedConnection: true }),
+            // and OrbitDB announces new heads over gossipsub. pubsubLimits: a relay names
+            // every book it keeps, and gossipsub's own bounds held 968 of them
+            pubsub: gossipsub({ allowPublishToZeroTopicPeers: true, canRelayMessage: true, runOnLimitedConnection: true, ...pubsubLimits }),
             // Le Space's relays on Aleph: the ones found on an earlier start are dialled at once
             // (kept in localStorage as the signed registrations, verified again on load); Aleph
             // is asked behind them when that list is empty or six hours old, or when none of

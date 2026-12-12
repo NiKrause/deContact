@@ -50,3 +50,19 @@ export function readinessOf({ bookOpen, network = {}, linkSigned, ownCard, late 
 	const allDone = STEPS.every((step) => steps[step] === 'done');
 	return { steps, codeReady, allDone, notReachable: codeReady && !allDone && late };
 }
+
+/**
+ * The checklist in one line: the step being worked on, or the one that needs attention.
+ * A card without a name comes first, since the code waits for it; else the first step that
+ * is not done, in the order of STEPS. `done` counts the steps that are.
+ *
+ * @param {ReturnType<typeof readinessOf>} readiness
+ * @returns {{ step: string | undefined, state: 'done' | 'waiting' | 'problem', done: number, total: number }}
+ */
+export function headlineOf(readiness) {
+	const done = STEPS.filter((step) => readiness.steps[step] === 'done').length;
+	const total = STEPS.length;
+	if (readiness.allDone) return { step: undefined, state: 'done', done, total };
+	const step = readiness.steps.card === 'problem' ? 'card' : STEPS.find((it) => readiness.steps[it] !== 'done');
+	return { step, state: readiness.steps[step], done, total };
+}

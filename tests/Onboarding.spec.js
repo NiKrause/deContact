@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { newPerson } from './helpers/passkeys.js';
-import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, fillOnboardingCard, invitationLink, names, newBrowser, openLink, times, startOnTheForm } from './helpers/onboarding.js';
+import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, expiredInvitationLink, fillOnboardingCard, invitationLink, names, newBrowser, openCodeOptions, openLink, times, startOnTheForm } from './helpers/onboarding.js';
 
 // The onboarding of an invitation link (#86): Alice shows her QR code, Bob opens the link,
 // gets her card at once, types his own and chooses whether she gets it.
@@ -14,8 +14,11 @@ import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, fillOnboardingCard,
 // 5. The link opens in an app's own browser (Instagram's): the way into the phone's browser
 //    first, nothing of the link used until "Continue here". On an iPhone, in Safari, the way
 //    in with an existing passkey stands above the card on its way.
-// In every case: no request dialog during onboarding, and the inviter's book never holds a
-// placeholder card of the invitee (their DID as the last name).
+// 6. A link that expired (24 hours), or lost a part of its token on its way: the page says
+//    so instead of "on its way", in the title, a sentence and the first of its steps. Alice is
+//    asked as for any request, and her card arrives once she shares.
+// In every case but the last: no request dialog during onboarding, and the inviter's book never
+// holds a placeholder card of the invitee (their DID as the last name).
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -39,9 +42,9 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 		// Alice's app in the background: her device answers no request
 		await answerRequests(alice.page, false);
 
-		await test.step('Bob opens the link: her card on its way, its steps ticked off, and no form yet', async () => {
+		await test.step('Bob opens the link: her card on its way, the step it is at in one line, and no form yet', async () => {
 			bob = await openLink(browser, link);
-			await expect(bob.page.getByTestId('waiting-for-phone')).toHaveText('The business card of the person who invited you is on its way…');
+			await expect(bob.page.getByTestId('waiting-for-phone')).toHaveText('Somebody sent you a business card. It is on its way…');
 			await expect(bob.page.getByTestId('card-arriving')).toBeVisible();
 			await expect(bob.page.getByTestId('onboarding-form')).toHaveCount(0);
 			await expect(bob.page.getByTestId('onboarding').locator('input')).toHaveCount(0);
@@ -49,17 +52,31 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText('Fill in my card');
 			await expect.poll(() => bob.saw(`could not deliver the request of the invitation link to ${alice.did}`), { timeout: 120000 })
 				.toBe(true);
-			// the spinner says why it still turns
-			await expect(bob.page.getByTestId('onboarding-reach')).toContainText('The other phone does not answer yet');
-			// 20 s without a step: the steps, the one it waits at marked, and the relay search
+			// the line says what it is at, in words that need no relay; the steps stay folded
+			const line = bob.page.getByTestId('onboarding-line');
+			const details = bob.page.getByTestId('onboarding-details');
+			await expect(bob.page.getByTestId('onboarding-now')).toHaveText('Asking for the business card…');
+			await expect(line).toHaveAttribute('aria-expanded', 'false');
+			await expect(details).toBeHidden();
+			// 20 s without a step: the line turns amber, with what he can do, in plain words
 			const stall = bob.page.getByTestId('onboarding-stall');
 			await expect(stall).toHaveAttribute('data-stuck', 'request', { timeout: 60000 });
-			for (const step of ['identity', 'node', 'relay']) {
+			await expect(stall).toContainText('deContact has to be open there');
+			await expect(line).toHaveAttribute('data-state', 'late');
+			await expect(details).toBeHidden();
+			// a tap on the line: the steps, the one it waits at marked, why it still waits, and the relay search
+			await line.click();
+			await expect(details).toBeVisible();
+			for (const step of ['link', 'identity', 'node', 'relay']) {
 				await expect(bob.page.getByTestId(`onboarding-step-${step}`)).toHaveAttribute('data-done', 'true');
 			}
-			await expect(bob.page.getByTestId('onboarding-step-request')).toHaveAttribute('data-done', 'false');
-			await expect(stall).toContainText('deContact has to be open there');
-			await expect(stall.getByTestId('relay-search')).toBeVisible();
+			await expect(bob.page.getByTestId('onboarding-step-link')).toHaveText(/^\s*The invitation link is valid\s*$/);
+			await expect(bob.page.getByTestId('onboarding-step-request')).toHaveAttribute('data-state', 'doing');
+			await expect(bob.page.getByTestId('onboarding-reach')).toContainText('The other phone does not answer yet');
+			await expect(details.getByTestId('relay-search')).toBeVisible();
+			// and folded again by another
+			await line.click();
+			await expect(details).toBeHidden();
 		});
 
 		await test.step('Bob saves and shares before Alice answers', async () => {
@@ -122,7 +139,10 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 			await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} was added to your address book`, { timeout: 120000 });
 			await expect.poll(() => bob.saw(`holding the request of ${alice.did} until we chose`), { timeout: 60000 }).toBe(true);
 			// his own card is asked for, not put before him: no form until he wants it
-			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText(`Your card for ${people.alice.first}`);
+			// under her card: who sent it, and the ways on
+			await expect(bob.page.getByTestId('onboarding-sent')).toHaveText(`${fullName(people.alice)} sent you this business card.`);
+			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText('Send my contact details back');
+			await expect(bob.page.getByTestId('onboarding-keep')).toHaveText('Save to my contacts');
 			await expect(bob.page.getByTestId('onboarding-form')).toHaveCount(0);
 			await expect(dialog(bob)).toHaveCount(0);
 		});
@@ -204,6 +224,64 @@ test('a link without a two-way exchange offers only Save', async ({ browser }) =
 	}
 });
 
+test('a link that expired says so: the inviter is asked, and her card arrives once she shares', async ({ browser }) => {
+	test.setTimeout(360000);
+	const alice = await newPerson(browser, people.alice);
+	let bob, carol;
+	try {
+		const link = await expiredInvitationLink(alice.page);
+
+		await test.step('Bob opens it: expired, in the title, in a sentence and as the first of the steps', async () => {
+			bob = await openLink(browser, link);
+			await expect(bob.page.getByTestId('waiting-for-phone')).toHaveText('This invitation link has expired');
+			const said = bob.page.getByTestId('onboarding-link-problem');
+			await expect(said).toHaveAttribute('data-problem', 'expired');
+			await expect(said).toContainText('An invitation link works for 24 hours.');
+			await expect(said).toContainText('ask them for a new link');
+			await expect(bob.saw(`the invitation link of ${alice.did} has expired: they will be asked`)).toBe(true);
+			// the steps are folded; opened, the link is the first of them
+			await expect(bob.page.getByTestId('onboarding-details')).toBeHidden();
+			await bob.page.getByTestId('onboarding-line').click();
+			const step = bob.page.getByTestId('onboarding-step-link');
+			await expect(step).toHaveAttribute('data-state', 'problem');
+			await expect(step).toHaveText(/^\s*The invitation link has expired\s*$/);
+		});
+
+		await test.step('Alice is asked, as for any request, and Bob reads that he waits for her answer', async () => {
+			await expect(dialog(alice)).toBeVisible({ timeout: 120000 });
+			await expect(bob.page.getByTestId('onboarding-now')).toHaveText('Waiting for the answer…', { timeout: 60000 });
+			await expect(bob.page.getByTestId('onboarding-step-request')).toHaveAttribute('data-done', 'true');
+			await expect(bob.page.getByTestId('onboarding-reach')).toHaveText(
+				'The other phone got the request. The person who invited you is asked whether you get their business card.'
+			);
+			// nothing here tells him to look for a QR code on her phone
+			await expect(bob.page.getByTestId('onboarding-stall')).toHaveCount(0);
+		});
+
+		await test.step('she shares: her card arrives, and his own is saved, not shared by the link', async () => {
+			await dialog(alice).getByRole('button', { name: 'Share', exact: true }).click();
+			await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} was added to your address book`, { timeout: 120000 });
+			await expect(bob.page.getByTestId('card-arriving')).toHaveCount(0);
+			await fillOnboardingCard(bob.page, people.bob);
+			await expect(bob.page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+			await expect(bob.page.getByRole('button', { name: /^Save and share/ })).toHaveCount(0);
+		});
+
+		await test.step('a link that lost the end of its token on its way: incomplete', async () => {
+			const cut = (await invitationLink(alice.page)).replace(/(onBoardingToken=[^&]{30})[^&]*/, '$1');
+			carol = await openLink(browser, cut);
+			await expect(carol.page.getByTestId('waiting-for-phone')).toHaveText('This invitation link is incomplete');
+			const said = carol.page.getByTestId('onboarding-link-problem');
+			await expect(said).toHaveAttribute('data-problem', 'invalid');
+			await expect(said).toContainText('A part of the link is missing or was changed');
+			await carol.page.getByTestId('onboarding-line').click();
+			await expect(carol.page.getByTestId('onboarding-step-link')).toHaveText(/^\s*The invitation link is incomplete\s*$/);
+		});
+	} finally {
+		await Promise.all([alice, bob, carol].filter(Boolean).map((person) => person.close()));
+	}
+});
+
 test('the QR dialog says what the code does, and shows the contact address for a request', async ({ browser }) => {
 	test.setTimeout(180000);
 	const alice = await newPerson(browser, people.alice);
@@ -216,16 +294,31 @@ test('the QR dialog says what the code does, and shows the contact address for a
 		const summary = page.getByTestId('qr-summary');
 		await expect(summary).toHaveText(QR_SUMMARY.both);
 		await expect(qrCode).toHaveAttribute('alt', /#\/onboarding\/.*onBoardingToken=1\./);
-		await expect(page.getByText('Tap the code to copy the link', { exact: true })).toBeVisible();
-		// the checklist above the code: every step done, folded into one line (#110)
-		await expect(page.getByTestId('readiness-summary')).toHaveText('Ready · reachable through the relay', { timeout: 60000 });
-		await expect(page.getByTestId('readiness')).toHaveCount(0);
+		await expect(page.getByText('Let the other person scan this code with their camera.', { exact: true })).toBeVisible();
+		await expect(page.getByText('Not in the same room? Tap the code to copy the link, and send it by messenger or e-mail.', { exact: true })).toBeVisible();
+		await expect(page.getByTestId('qr-for')).toContainText('Your main business card · everything');
+		// the checklist in one line: every step done (#110); a tap opens it, with a tick for each step
+		const steps = page.getByTestId('readiness');
+		await expect(page.getByTestId('readiness-summary')).toHaveText('Ready to scan', { timeout: 60000 });
+		await expect(steps).toBeHidden();
+		await page.getByTestId('readiness-line').click();
+		await expect(steps.locator('li')).toHaveText([/^\s*Address book open/, /^\s*Network started/, /^\s*Relay found and connected/, /^\s*Reachable for the other phone/, /^\s*Invitation link signed/, /^\s*Your business card has a name/]);
+		await expect(steps.locator('li[data-state="done"]')).toHaveCount(6);
+		await page.getByTestId('readiness-line').click();
+		await expect(steps).toBeHidden();
+		// the options are one line that says what is chosen; a tap unfolds them
+		await expect(page.getByTestId('qr-options-line')).toHaveText(/^Options · share right away, two-way/);
+		await expect(page.getByRole('radio', { name: 'Let them ask first' })).toHaveCount(0);
+		await openCodeOptions(page);
 
 		await test.step('Let them ask first: the contact address, no link and no token', async () => {
 			await page.getByText('Let them ask first', { exact: true }).click();
 			await expect(page.getByRole('radio', { name: 'Let them ask first' })).toBeChecked();
 			await expect(summary).toHaveText(QR_SUMMARY.ask);
 			await expect(page.getByRole('checkbox', { name: 'Also ask for their contact details' })).toHaveCount(0);
+			await expect(page.getByTestId('qr-options-line')).toHaveText(/^Options · let them ask first/);
+			// a contact address is for no circle and no business card of its own
+			await expect(page.getByTestId('qr-for')).toHaveCount(0);
 			await expect(page.getByText('Tap the code to copy it as text, e.g. for a messenger', { exact: true })).toBeVisible();
 			await expect(qrCode).toHaveAttribute('alt', new RegExp(`^${alice.did}\\?peer=`));
 			expect(await qrCode.getAttribute('alt')).not.toContain('onBoardingToken');
@@ -262,8 +355,8 @@ test("in an app's own browser the invitation offers the phone's browser first; o
 			await bob.page.goto(link);
 			const hint = bob.page.getByTestId('in-app-browser');
 			await expect(hint).toHaveAttribute('data-app', 'Instagram');
-			await expect(hint.getByRole('heading')).toHaveText('Open this invitation in your browser');
-			await expect(hint).toContainText('You are in the built-in browser of Instagram. Passkeys usually do not work here');
+			await expect(hint.getByRole('heading')).toHaveText('This business card opens best in your browser');
+			await expect(hint).toContainText('You are in the built-in browser of Instagram. To keep the card, open the link in your browser: passkeys usually do not work here');
 			// out of the app: an intent for the system, the invitation in front of it
 			const open = hint.getByTestId('in-app-open');
 			await expect(open).toHaveText('Open in the browser');
@@ -290,7 +383,7 @@ test("in an app's own browser the invitation offers the phone's browser first; o
 			others.push(carol);
 			await carol.page.goto(link);
 			const hint = carol.page.getByTestId('in-app-browser');
-			await expect(hint.getByRole('heading')).toHaveText('Open this invitation in Safari');
+			await expect(hint.getByRole('heading')).toHaveText('This business card opens best in Safari');
 			await expect(hint.getByTestId('in-app-open')).toHaveText('Open in Safari');
 			expect(await hint.getByTestId('in-app-open').getAttribute('href')).toBe(`x-safari-${link}`);
 		});

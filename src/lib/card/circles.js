@@ -157,6 +157,28 @@ export function movedMembers(abouts, moves) {
 }
 
 /**
+ * What of our card a circle leaves out: the fields the card has and `fields` does not show,
+ * in the order of the card. Nothing for the whole card (`fields` undefined).
+ *
+ * @param {object} card our card, as saved
+ * @param {string[] | undefined} fields the circle's
+ * @returns {string[]} of CIRCLE_FIELDS
+ */
+export function hiddenFieldsOf(card, fields) {
+    if (!fields) return []
+    const { organization, title, phones, emails, addresses, social } = entriesOf(card)
+    const has = new Set([
+        ...(card?.photo ? ['photo'] : []),
+        ...(organization || title ? ['organization'] : []),
+        ...phones.map((it) => `phones.${it.label}`),
+        ...emails.map((it) => `emails.${it.label}`),
+        ...addresses.map((it) => `addresses.${it.label}`),
+        ...social.map((it) => `social.${it.network}`)
+    ])
+    return CIRCLE_FIELDS.filter((field) => has.has(field) && !fields.includes(field))
+}
+
+/**
  * Our card as a contact in a circle gets it: the name always, the photo, the organisation
  * (and with it the title, in every language) and each entry only if the circle shows it,
  * and the first email and address again for older app versions (entries.js withEntries)

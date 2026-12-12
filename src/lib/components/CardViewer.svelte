@@ -65,6 +65,8 @@
      *   chooses another, and whoever opened the view hears of it (bindable)
      */
     let { card, onclose, cta, testid = "card-viewer", tapped = true, language: shownLanguage = $bindable("") } = $props();
+    /** how tall what stands under the card is (`cta`), in px: the card keeps clear of it */
+    let ctaHeight = $state(0);
 
     const measure = canvasMeasure();
     /** the card's own fonts in the page, for measuring: once they are, the card is fitted again */
@@ -263,7 +265,7 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="viewer" class:with-cta={Boolean(cta)} role="dialog" aria-modal="true" aria-label={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")} data-testid={testid}>
+<div class="viewer" class:with-cta={Boolean(cta)} style:--cta={ctaHeight ? `${ctaHeight}px` : undefined} role="dialog" aria-modal="true" aria-label={name ? $_("card.businessCardOf", { name }) : $_("card.businessCard")} data-testid={testid}>
     <div class="stage" class:turned={view.turned} data-shown={view.shown} data-turned={view.turned} data-side={cover ? side : undefined}>
         {#if cover}
             <!-- two sides, back to back: the cover up first, the card behind it. A tap turns the
@@ -350,7 +352,7 @@
     </div>
     {#if cta}
         <!-- outside the stage: upright at the bottom of the screen, also when the view is turned -->
-        <div class="cta" data-testid="{testid}-cta">
+        <div class="cta" bind:clientHeight={ctaHeight} data-testid="{testid}-cta">
             {@render cta(onclose)}
             {#if cover}<p>{$_("viewer.tapToTurn")}</p>{/if}
         </div>
@@ -572,12 +574,14 @@
         outline: 2px solid #fff;
     }
     /* room under the card for the way on: at the bottom of the screen, which is the right end of a turned stage */
+    /* the card stands above what is under it (--cta: its height, measured; one button until
+       then), with the room that keeps it off the screen's edge */
     .with-cta .card {
-        padding-bottom: calc(4% + 5rem);
+        padding-bottom: calc(4% + max(5rem, var(--cta, 0px) + 2rem));
     }
     .with-cta .turned .card {
         padding-bottom: 4%;
-        padding-right: calc(4% + 5rem);
+        padding-right: calc(4% + max(5rem, var(--cta, 0px) + 2rem));
     }
     /* the one thing to do next: under the card, in by itself a moment after it */
     .cta {

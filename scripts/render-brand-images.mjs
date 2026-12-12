@@ -1,6 +1,6 @@
 // deContact's icons and its Open Graph pictures, rendered from scripts/brand: icon.svg is
 // the source of every icon, og-image.html of the link previews, one per language with the
-// texts of src/lib/i18n (meta.*). After changing any of them, run `pnpm run brand` and
+// texts of src/lib/i18n (meta.*), and one per language for an invitation (meta.invitation.*). After changing any of them, run `pnpm run brand` and
 // commit what it writes to static/.
 import '../instances/hand.js';
 import { chromium } from '@playwright/test';
@@ -55,12 +55,19 @@ try {
 	}
 
 	await page.setViewportSize({ width: 1200, height: 630 });
-	const template = readFileSync(path.join(brand, 'og-image.html'), 'utf8');
-	for (const locale of Object.keys(LOCALE_PAGES)) {
-		const { file, lang, lead, more } = imageTexts(locale);
+	// the app's own typeface (static/fonts), so that the pictures look the same whichever
+	// machine renders them: without it the browser takes whatever sans-serif that machine has
+	const face = (weight, file) =>
+		`@font-face { font-family: 'IBM Plex Sans'; font-weight: ${weight}; src: url(data:font/woff2;base64,${readFileSync(out(`fonts/${file}`)).toString('base64')}) format('woff2'); }`;
+	const fonts = `<style>${face(400, 'IBMPlexSans-Regular.woff2')}${face(600, 'IBMPlexSans-SemiBold.woff2')}</style>`;
+	const template = readFileSync(path.join(brand, 'og-image.html'), 'utf8').replace('</head>', `${fonts}</head>`);
+	// each language's picture, and the one of the page an invitation link leads over
+	const pictures = Object.keys(LOCALE_PAGES).flatMap((locale) => [imageTexts(locale), imageTexts(locale, { invitation: true })]);
+	for (const { file, lang, lead, more } of pictures) {
 		await page.setContent(
 			template.replace('<!-- lang -->', lang).replace('<!-- icon -->', icon).replace('<!-- lead -->', lead).replace('<!-- more -->', more)
 		);
+		await page.evaluate(() => document.fonts.ready);
 		await page.screenshot({ path: out(file) });
 		console.log(`wrote static/${file}`);
 	}

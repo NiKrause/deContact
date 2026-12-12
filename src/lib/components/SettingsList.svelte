@@ -16,6 +16,7 @@
     import { session } from "#lib/identity/session.js";
     import { SECTIONS, sectionStates } from "#lib/settings-sections.js";
     import { circles, peerList, useWebRTC } from "../../stores.js";
+    import { browserHasWebRTC } from "#lib/network/webrtc-support.js";
 
     /** @type {{ current?: string }} the section shown beside the list, if any */
     let { current } = $props();
@@ -24,7 +25,7 @@
 
     const states = $derived(
         sectionStates(
-            { theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC },
+            { theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC && browserHasWebRTC() },
             $_
         )
     );

@@ -12,12 +12,16 @@
     import { _ } from "#lib/i18n/index.js";
     import { session } from "#lib/identity/session.js";
     import { useWebRTC, webRTCRunning } from "../../stores.js";
+    import { browserHasWebRTC } from "#lib/network/webrtc-support.js";
+
+    /** a browser without WebRTC (webrtc-support.js): the switch has nothing to switch */
+    const offered = browserHasWebRTC();
 
     // read when the network starts (p2p-operations.js)
     $effect(() => window.localStorage.setItem("useWebRTC", $useWebRTC.toString()));
 
     /** switched since the network started: it applies after a reload */
-    const reloadNeeded = $derived($webRTCRunning !== undefined && $webRTCRunning !== $useWebRTC);
+    const reloadNeeded = $derived(offered && $webRTCRunning !== undefined && $webRTCRunning !== $useWebRTC);
 </script>
 
 <div class="network">
@@ -25,8 +29,8 @@
     <OwnRelays />
     <div class="webrtc">
         <!-- off: other browsers are reached only through the relay -->
-        <Toggle id="webrtc-toggle" labelText={$_("settings.webrtc")} labelA={$_("common.off")} labelB={$_("common.on")} bind:toggled={$useWebRTC} />
-        <p class="hint">{$_("settings.webrtcHelp")}</p>
+        <Toggle id="webrtc-toggle" labelText={$_("settings.webrtc")} labelA={$_("common.off")} labelB={$_("common.on")} bind:toggled={$useWebRTC} disabled={!offered} />
+        <p class="hint" data-testid="webrtc-hint">{$_(offered ? "settings.webrtcHelp" : "settings.webrtcMissing")}</p>
         <!-- in the page before it says anything, so that a screen reader reads what it says then -->
         <div class="reload" role="status" data-testid="webrtc-reload">
             {#if reloadNeeded && $session?.temporary}

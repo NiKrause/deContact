@@ -2,7 +2,7 @@
 // fallback), and GitHub Pages serves them as files. Each page gets the tags search engines
 // and link previews read, in its language (lib/seo.js).
 import { resolve as resolvePath } from '$app/paths';
-import { localeOfRoute, metaTags, noscript } from './lib/seo.js';
+import { isInvitationRoute, localeOfRoute, metaTags, noscript } from './lib/seo.js';
 import { INSTANCE } from './lib/instance.js';
 import { MANIFEST_PATHS } from './lib/web-manifest.js';
 
@@ -18,7 +18,7 @@ export function handle({ event, resolve }) {
 		transformPageChunk: ({ html }) =>
 			html
 				.replace('<html lang="en">', `<html lang="${locale}">`)
-				.replace('<!--decontact:meta-->', metaTags({ locale, siteUrl: SITE_URL, manifest: resolvePath(`/${MANIFEST_PATHS[locale]}`) }))
+				.replace('<!--decontact:meta-->', metaTags({ locale, siteUrl: SITE_URL, manifest: resolvePath(`/${MANIFEST_PATHS[locale]}`), invitation: isInvitationRoute(event.route.id) }))
 				.replace('<!--decontact:noscript-->', noscript({ locale }))
 				// the name under the icon on an iPhone's Home Screen (instance.js)
 				.replace('<meta name="apple-mobile-web-app-title" content="deContact" />', `<meta name="apple-mobile-web-app-title" content="${escapeAttribute(INSTANCE.shortName)}" />`)

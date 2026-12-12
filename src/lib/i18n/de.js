@@ -11,7 +11,15 @@ export default {
 		imageAlt: 'deContact: zwei Visitenkarten, die getauscht werden, und die Worte: Selbstaktualisierend, Lokal, Peer-to-Peer.',
 		imageLead: 'Selbstaktualisierend ·<br />Lokal · Peer-to-Peer',
 		noscript: 'Das selbstaktualisierende, lokale Peer-to-Peer-Adressbuch. deContact läuft in deinem Browser und braucht JavaScript.',
-		source: 'Quellcode und Dokumentation auf GitHub'
+		source: 'Quellcode und Dokumentation auf GitHub',
+		// die Seite, über die ein Einladungslink führt (lib/seo.js INVITATION_PAGES): was ein Messenger davon zeigt
+		invitation: {
+			title: 'Du hast eine Visitenkarte bekommen',
+			description: 'Jemand hat dir mit deContact eine Visitenkarte geschickt. Öffne den Link, um sie anzusehen. Wenn du magst, gibst du deine zurück. Ohne Konto und ohne Installation.',
+			previewDescription: 'Öffne den Link, um sie anzusehen. Wenn du magst, gibst du deine zurück. Ohne Konto und ohne Installation.',
+			imageAlt: 'deContact: zwei Visitenkarten, die getauscht werden, und die Worte: Du hast eine Visitenkarte bekommen.',
+			imageLead: 'Du hast eine<br />Visitenkarte bekommen'
+		}
 	},
 	// das Web-App-Manifest (lib/web-manifest.js): die Beschriftungen seiner Screenshots im Installationsdialog
 	manifest: {
@@ -153,7 +161,20 @@ export default {
 		link: 'Einladungslink signiert',
 		card: 'Deine Visitenkarte hat einen Namen',
 		fillCard: 'Meine Visitenkarte ausfüllen',
-		ready: 'Bereit · über das Relay erreichbar',
+		ready: 'Bereit zum Scannen',
+		count: '{n} von {total}',
+		doing: {
+			book: 'Adressbuch wird geöffnet …',
+			network: 'Netzwerk startet …',
+			relay: 'Relay wird gesucht …',
+			reachable: 'Verbindung für das andere Handy wird eingerichtet …',
+			link: 'Einladungslink wird signiert …'
+		},
+		problem: {
+			relay: 'Noch kein Relay gefunden',
+			reachable: 'Noch nicht erreichbar',
+			card: 'Deine Visitenkarte braucht einen Namen'
+		},
 		gettingReady: 'Dein Code wird vorbereitet …',
 		notReachable:
 			'Noch nicht erreichbar. Die Person kann jetzt scannen; der Austausch klappt, sobald ihr beide online seid (der Link gilt 24 Stunden).',
@@ -183,7 +204,7 @@ export default {
 		organization: 'Organisation und Position',
 		shows: '{circle} sieht {field}',
 		defaultCircle: 'Ein neuer Code ist für',
-		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Im Code-Dialog kannst du einen anderen wählen.',
+		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Auf dem Startbildschirm kannst du einen anderen wählen; dieses Gerät merkt ihn sich.',
 		// eine Visitenkarte je Kreis (circles.js businessCard), wenn es weitere Visitenkarten gibt
 		businessCards: 'Visitenkarte je Kreis',
 		businessCardsHelp: 'Seine Mitglieder bekommen diese, außer du hast ihnen auf ihrer Seite eine andere gegeben.',
@@ -195,7 +216,10 @@ export default {
 		rename: '{name} umbenennen',
 		renameDone: 'Fertig',
 		removeShort: 'Entfernen',
-		codeFor: 'Dieser Code ist für',
+		codeFor: 'Für wen ist der Code?',
+		all: 'Alles',
+		codeShowsAll: 'Die Karte oben zeigt, was ankommt: alle deine Angaben.',
+		codeLeavesOut: 'Die Karte oben zeigt, was ankommt. Nicht dabei: {fields}.',
 		codeForHelp: 'Die Person bekommt, was dieser Kreis zeigt. Was jeder Kreis sieht, steht in den Einstellungen.',
 		defaults: {
 			family: 'Familie',
@@ -269,6 +293,10 @@ export default {
 		fillCard: 'Füll deine Visitenkarte aus: Damit bekommen andere deinen Namen',
 		fillCardNow: 'Jetzt ausfüllen',
 		showCode: 'Meinen Code zeigen',
+		cards: 'Deine Visitenkarten',
+		previousCard: 'Vorherige Visitenkarte',
+		nextCard: 'Nächste Visitenkarte',
+		cardOf: '{name} · {n} von {total}',
 		scan: 'Code scannen',
 		// der Text eines QR-Codes, den jemand mit einem Tipp darauf kopiert und geschickt hat (contact-address.js)
 		paste: 'Stattdessen einen kopierten Code einfügen',
@@ -559,22 +587,36 @@ export default {
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
 	},
 	qr: {
-		businessCardFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
+		cardFor: '{card} · für {circle}',
+		cardForAll: '{card} · alles',
+		change: 'Ändern',
+		scan: 'Lass die andere Person diesen Code mit der Kamera scannen.',
+		scanAsk: 'Lass die andere Person diesen Code in ihrer App mit „Code scannen“ scannen.',
 		summaryBoth:
 			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.',
 		summaryNow: 'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist.',
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
-		shareWithPicture: 'Link mit Kartenbild teilen',
-		shareWithPictureHint: 'Der Link wird auch kopiert: Nimmt eine App nur das Bild, füge ihn dort ein.',
+		copyLinkHint: 'Nicht im selben Raum? Tippe auf den Code, um den Link zu kopieren, und schick ihn per Messenger oder E-Mail.',
+		shareLink: 'Tippe auf den Code, um den Link zu teilen',
+		shareLinkHint:
+			'Nicht im selben Raum? Tippe auf den Code und schick den Link mit einem Bild deiner Karte per Messenger, E-Mail oder Social Media. Der Link wird auch kopiert.',
+		// the words sent with the link through the share sheet (QRCodeModal.svelte)
+		shareMine: 'Hier ist meine Visitenkarte ({name}). Öffne den Link, um sie anzusehen.',
+		shareMineNameless: 'Hier ist meine Visitenkarte. Öffne den Link, um sie anzusehen.',
+		shareBack: 'Wenn du magst, gibst du mir deine zurück.',
 		copyAddress: 'Tippe auf den Code, um ihn als Text zu kopieren, zum Beispiel für einen Messenger',
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
 		letThemAsk: 'Erst anfragen lassen',
 		twoWay: 'Auch um ihre Kontaktdaten bitten',
-		twoWayHelp: 'Die Person entscheidet, ob sie ihre schickt.'
+		twoWayHelp: 'Die Person entscheidet, ob sie ihre schickt.',
+		options: 'Optionen',
+		optionsNow: 'sofort teilen',
+		optionsAsk: 'erst anfragen lassen',
+		optionsTwoWay: 'gegenseitig'
 	},
 	request: {
 		label: 'Kontaktanfrage',
@@ -626,15 +668,58 @@ export default {
 		phonePlaceholder: 'Telefonnummer',
 		saveAndShare: 'Speichern und mit {name} teilen',
 		saveAndShareNameless: 'Speichern und teilen',
-		onTheWay: 'Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …',
+		onTheWay: 'Jemand hat dir eine Visitenkarte geschickt. Sie ist unterwegs …',
+		// unter der Karte, die angekommen ist: wer sie geschickt hat, und wie es weitergeht
+		sent: '{name} hat dir diese Visitenkarte geschickt.',
+		sentNameless: 'Diese Visitenkarte wurde dir geschickt.',
+		giveBack: 'Meine Kontaktdaten zurückgeben',
+		keep: 'In meinen Kontakten speichern',
+		what: {
+			ask: 'Was ist das?',
+			title: 'Eine Visitenkarte, die sich selbst aktuell hält',
+			card: 'Das ist die digitale Visitenkarte von {name}. Sie steht jetzt in deinem Adressbuch in diesem Browser: ohne Konto und ohne Server, dem deine Kontakte gehören.',
+			cardNameless: 'Das ist eine digitale Visitenkarte. Sie steht jetzt in deinem Adressbuch in diesem Browser: ohne Konto und ohne Server, dem deine Kontakte gehören.',
+			updates: 'Ändert sich etwas an der Karte, aktualisiert sie sich hier von selbst.',
+			back: 'Gibst du deine Kontaktdaten zurück, bekommt nur {name} sie, und auch deine Karte hält sich dort von selbst aktuell.',
+			backNameless: 'Gibst du deine Kontaktdaten zurück, bekommt sie nur, wer dir diese Karte geschickt hat, und auch deine Karte hält sich dort von selbst aktuell.',
+			close: 'Verstanden'
+		},
 		net: {
 			connecting: 'Verbinde mit dem Netz …',
 			noRelay: 'Suche ein Relay …',
 			asking: { one: 'Mit {count} Relay verbunden. Frage das andere Telefon an …', other: 'Mit {count} Relays verbunden. Frage das andere Telefon an …' },
 			delivered: 'Das andere Telefon hat die Anfrage erhalten. Seine Karte kommt über das Relay …',
+			// ein Link, der abgelaufen ist oder dem ein Teil fehlt: die einladende Person beantwortet die Anfrage selbst
+			asked: 'Das andere Telefon hat die Anfrage erhalten. Die Person, die dich eingeladen hat, wird gefragt, ob du ihre Visitenkarte bekommst.',
+			noAnswerAsked: {
+				one: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Dort muss deContact offen sein.',
+				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Dort muss deContact offen sein.'
+			},
 			noAnswer: {
 				one: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?',
 				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?'
+			}
+		},
+		// der Schritt, an dem es gerade ist, in einer Zeile (CardArriving.svelte): Worte ohne Relay; die Schritte klappen auf
+		now: {
+			identity: 'Einen Moment …',
+			node: 'Verbinde …',
+			relay: 'Verbinde …',
+			request: 'Frage nach der Visitenkarte …',
+			card: 'Die Visitenkarte kommt …',
+			asked: 'Warte auf die Antwort …'
+		},
+		// ein Link, der abgelaufen ist oder dem unterwegs ein Teil verloren ging: steht da statt „ist unterwegs“ (onboarding-steps.js)
+		link: {
+			expired: {
+				title: 'Dieser Einladungslink ist abgelaufen',
+				text: 'Ein Einladungslink gilt {hours} Stunden. Die Person, die dich eingeladen hat, wird jetzt gefragt, ob du ihre Visitenkarte trotzdem bekommst: Das geht nur, solange sie deContact geöffnet hat. Kommt nichts an, bitte sie um einen neuen Link.',
+				step: 'Der Einladungslink ist abgelaufen'
+			},
+			invalid: {
+				title: 'Dieser Einladungslink ist unvollständig',
+				text: 'Ein Teil des Links fehlt oder wurde verändert, wie es beim Kopieren oder Weiterleiten passieren kann. Die Person, die dich eingeladen hat, wird jetzt gefragt, ob du ihre Visitenkarte trotzdem bekommst: Das geht nur, solange sie deContact geöffnet hat. Kommt nichts an, bitte sie noch einmal um den Link.',
+				step: 'Der Einladungslink ist unvollständig'
 			}
 		},
 		// die eigene Karte, in Schritten (OnBoarding.svelte)
@@ -643,8 +728,6 @@ export default {
 			next: 'Weiter',
 			back: 'Zurück',
 			enough: 'Das reicht: speichern',
-			yourTurn: 'Magst du {name} deine Kontaktdaten zurückgeben? Ein paar kurze Schritte, so viel du willst.',
-			yourTurnNameless: 'Magst du deine Kontaktdaten zurückgeben? Ein paar kurze Schritte, so viel du willst.',
 			meanwhile: 'Das kann einen Moment dauern. Du kannst inzwischen deine eigene Karte ausfüllen.',
 			fillMine: 'Meine Karte ausfüllen',
 			name: { short: 'Name', title: 'Wer bist du?', lead: 'Alles ist freiwillig: Ein Name oder eine E-Mail genügt.' },
@@ -659,8 +742,9 @@ export default {
 		// die Schritte, die die Karte der einladenden Person nimmt, und wo sie nach 20 s wartet (onboarding-steps.js)
 		stall: {
 			title: 'Die Schritte, die die Visitenkarte nimmt',
-			identity: 'Das Adressbuch auf diesem Handy',
-			node: 'Dieses Handy tritt dem Netz bei',
+			link: 'Der Einladungslink ist gültig',
+			identity: 'Das Adressbuch auf diesem Gerät',
+			node: 'Dieses Gerät tritt dem Netz bei',
 			relay: 'Ein Relay wird erreicht',
 			request: 'Das andere Telefon bekommt die Anfrage',
 			card: 'Die Visitenkarte kommt an',
@@ -820,11 +904,12 @@ export default {
 		open: 'In {name} öffnen'
 	},
 	inApp: {
-		title: 'Öffne diese Einladung in {browser}',
-		titleBrowser: 'Öffne diese Einladung in deinem Browser',
+		title: 'Diese Visitenkarte öffnest du am besten in {browser}',
+		titleBrowser: 'Diese Visitenkarte öffnest du am besten in deinem Browser',
 		where: 'Du bist im eingebauten Browser von {app}.',
 		whereNameless: 'Du bist im eingebauten Browser einer App.',
-		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten. Installieren lässt sich deContact hier auch nicht.',
+		why: 'Um die Karte zu behalten, öffne den Link in {browser}: Passkeys funktionieren hier meist nicht, die Karte bliebe also nicht bei dir. Installieren lässt sich deContact hier auch nicht.',
+		whyBrowser: 'Um die Karte zu behalten, öffne den Link in deinem Browser: Passkeys funktionieren hier meist nicht, die Karte bliebe also nicht bei dir. Installieren lässt sich deContact hier auch nicht.',
 		open: 'In {browser} öffnen',
 		openBrowser: 'Im Browser öffnen',
 		copy: 'Link kopieren',
@@ -874,6 +959,8 @@ export default {
 		peersHelp: 'So viele Peers sind gerade mit unserem Peer-to-Peer-Netzwerk verbunden',
 		webrtc: 'WebRTC',
 		webrtcHelp: 'Direkte Verbindungen zu anderen Browsern. Aus: nur über den Relay.',
+		// ein Browser ohne WebRTC, z. B. Firefox mit media.peerconnection.enabled aus (webrtc-support.js)
+		webrtcMissing: 'Dieser Browser bietet kein WebRTC an oder hat es abgeschaltet: Andere Browser werden über das Relay erreicht.',
 		// the network reads WebRTC only when it starts (NetworkSettings.svelte)
 		webrtcAfterReload: 'Gilt nach dem Neuladen.',
 		reloadNow: 'Jetzt neu laden',

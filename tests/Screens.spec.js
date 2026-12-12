@@ -158,8 +158,8 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 			// first Escape closes that tooltip instead of the dialog (WCAG 1.4.13)
 			await page.mouse.move(0, 0);
 			await expect(page.locator('img.qrcode')).toHaveAttribute('alt', /onBoardingToken=/);
-			// every step done: the checklist folds into one line
-			await expect(page.getByTestId('readiness-summary')).toHaveText('Ready · reachable through the relay', { timeout: 60000 });
+			// every step done: the line says so
+			await expect(page.getByTestId('readiness-summary')).toHaveText('Ready to scan', { timeout: 60000 });
 			await shoot(page, '05-qr-dialog', 'Show my code, ready', { dialog: true });
 			await page.keyboard.press('Escape');
 			await expect(page.locator('img.qrcode')).toHaveCount(0);

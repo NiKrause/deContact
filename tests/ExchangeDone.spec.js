@@ -7,6 +7,7 @@ import {
 	answerRequests,
 	fillOnboardingCard,
 	names,
+	openCodeOptions,
 	openLink,
 	times
 } from './helpers/onboarding.js';
@@ -51,6 +52,7 @@ const twoWayOption = (page) =>
 async function showCode(page) {
 	await page.getByRole('link', { name: 'Exchange' }).click();
 	await showCodeButton(page).click();
+	await openCodeOptions(page);
 	await expect(page.getByRole('radio', { name: 'Share right away' })).toBeChecked();
 	await expect(qrCode(page)).toHaveAttribute('alt', /onBoardingToken=/, { timeout: 60000 });
 	await expect(twoWayOption(page)).toBeChecked();
@@ -255,35 +257,35 @@ test('only the code on screen closes the dialog: not one issued before, not a us
 		const { page } = alice;
 		const first = await showCode(page);
 
-		await test.step('"This code is for" has its select, on screen at every width, light and dark', async () => {
-			const select = page.getByLabel('This code is for');
+		await test.step('the code, what it is for and its options are on screen at every width, light and dark', async () => {
+			const line = page.getByTestId('qr-options-line');
+			await line.click();
+			await expect(line).toHaveAttribute('aria-expanded', 'false');
 			// the reference devices, and a phone with the browser's bars taking a third of its height
 			for (const device of [...DEVICES, { width: 360, height: 560 }]) {
 				for (const look of LOOKS) {
 					await page.emulateMedia({ colorScheme: look });
 					await page.setViewportSize(size(device));
 					await page.waitForTimeout(200);
-					await select.scrollIntoViewIfNeeded();
 					const where = `${device.width}×${device.height}, ${look}`;
-					await expect.soft(select, where).toBeInViewport({ ratio: 1 });
-					const { box, text, field, dialog } = await select.evaluate((element) => {
-						const style = getComputedStyle(element);
-						const container = element.closest('.bx--modal-container');
-						return {
-							box: element.getBoundingClientRect().height,
-							text: style.color,
-							field: style.backgroundColor,
-							dialog: getComputedStyle(container).backgroundColor
-						};
-					});
-					expect.soft(box, where).toBeGreaterThanOrEqual(32);
-					// the field stands out from the dialog, and its words from the field
-					expect.soft(field, where).not.toBe(dialog);
-					expect.soft(text, where).not.toBe(field);
+					// the dialog scrolls where it is taller than the screen: each is within reach
+					await page.getByTestId('qr-for').scrollIntoViewIfNeeded();
+					await expect.soft(page.getByTestId('qr-for'), where).toBeInViewport({ ratio: 1 });
+					await line.scrollIntoViewIfNeeded();
+					await expect.soft(line, where).toBeInViewport({ ratio: 1 });
+					const { box, text, dialog } = await line.evaluate((element) => ({
+						box: element.getBoundingClientRect().height,
+						text: getComputedStyle(element).color,
+						dialog: getComputedStyle(element.closest('.bx--modal-container')).backgroundColor
+					}));
+					// large enough for a finger, and its words stand out from the dialog
+					expect.soft(box, where).toBeGreaterThanOrEqual(44);
+					expect.soft(text, where).not.toBe(dialog);
 				}
 			}
 			await page.emulateMedia({ colorScheme: 'light' });
 			await page.setViewportSize(size(CLICK_AT));
+			await openCodeOptions(page);
 		});
 		// another option: a new code, with a new token
 		const second = await issueAgainOneWay(page);
@@ -344,6 +346,7 @@ test('only the code on screen closes the dialog: not one issued before, not a us
 				timeout: 60000
 			});
 			await showCodeButton(page).click();
+			await openCodeOptions(page);
 			await page.getByText('Let them ask first', { exact: true }).click();
 			await expect(page.getByTestId('qr-summary')).toHaveText(QR_SUMMARY.ask);
 			const address = await contactAddressOf(page);

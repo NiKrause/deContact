@@ -41,6 +41,7 @@ import path from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 import { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
+import { lateSaid, lateSummary } from './relay-load/late.mjs';
 import { newIdentity, startPerson } from './relay-load/person.mjs';
 import { runCommand, startRelayProcess } from './relay-load/relay-process.mjs';
 import { connectRelay } from './relay-load/remote-relay.mjs';
@@ -384,6 +385,8 @@ const personInvitation = (ownerIndex, inviteeIndex) =>
 	const cpuBefore = (await relayUse()).cpuSeconds;
 	const sync = [];
 	const taken = [];
+	// the cards that did not reach the relay by themselves: whose, and into whose book
+	const late = [];
 	let failed = 0;
 	let pushed = 0;
 	let done = 0;
@@ -394,11 +397,15 @@ const personInvitation = (ownerIndex, inviteeIndex) =>
 			await pool(contactsOf(index), 4, async (other) => {
 				try {
 					const { syncMs, relayMs, pushed: sent } = await writeCardInto(person, index, other, 1);
-					if (sent) pushed++;
+					if (sent) {
+						pushed++;
+						late.push({ writer: index, book: other, how: 'heads sent' });
+					}
 					sync.push(syncMs);
 					taken.push(relayMs);
 				} catch (error) {
 					failed++;
+					late.push({ writer: index, book: other, how: 'failed', why: error?.message });
 					if (failed <= 3)
 						say(`  card of ${index} into the book of ${other} failed: ${error?.message}`);
 				}
@@ -423,11 +430,13 @@ const personInvitation = (ownerIndex, inviteeIndex) =>
 		open: spread(sync),
 		taken: spread(taken),
 		cpuSeconds: use.cpuSeconds - cpuBefore,
+		late: lateSummary(late),
 		...use
 	};
 	say(
 		`2. exchange: ${cards} cards in ${results.steps.exchange.seconds} s, ${failed} failed, ${pushed} reached the relay only after the heads were sent`
 	);
+	for (const line of lateSaid(results.steps.exchange.late)) say(`   ${line}`);
 	say(`   a contact's book opened and read from the relay: ${inSeconds(spread(sync))}`);
 	say(`   a written card on the relay: ${inSeconds(spread(taken))}`);
 }

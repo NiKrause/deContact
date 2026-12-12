@@ -312,7 +312,9 @@ every book it goes to, like the photo today; the limits keep that small.
 the stage behind the code, as whoever scans it will see it: with the business card and the
 circle chosen for the code. The code stays on its white tile in front, at the size it had, so
 that it scans as well as before. A tap on the code copies it, as today (decision 1). With
-other business cards, _Business card for this code_ chooses the one whoever opens it gets;
+other business cards, the one whoever opens it gets was chosen in the dialog (_Business card
+for this code_; since then on the start screen, with the circle, see
+[how it works](how-it-works.md#what-a-card-holds));
 like the circle, the choice stays on this device, with the token, not in the link
 (`contact-messages.js`), and is kept for them when they open it
 (`p2p-operations.js businessCardForNewContact`). On a phone the dialog fills the screen already;
@@ -334,7 +336,8 @@ invitation and from a contact's page.
   what the card itself brings: a button for each of its languages, by its code (_DE_, _EN_;
   a contact's card starts in the reader's, see _Which language a contact sees_),
   and for a design with two sides and a melody the buttons to turn it over and to play it.
-  On the invitation _Your card for Alice_ comes in under the card, the way to the form. A
+  On the invitation, who sent the card and the ways on come in under it (_Send my contact
+  details back_, _Save to my contacts_, _What is this?_); the card keeps the room above them. A
   sheet that a tap brought up from below, with _Share_ and the vCard, was there at first:
   whoever looks at a card, or turns it over, wants neither, and it came up in the way.
 - **Sharing and the vCard are on the details** (`VCardButton.svelte`), of a contact and of
@@ -873,8 +876,8 @@ Agreed with the work on the invitation form (#183) and on installing on an iPhon
    (`touched = true` in `addProfile`): the inviter's card does not open over it. Whoever
    merges second adds it.
 3. **No install in the card viewer.** Installing is the last step of the offer to secure
-   the address book (#184); the viewer has the card, its languages, _Your card for …_ and
-   closing, nothing else.
+   the address book (#184); the viewer has the card, its languages, on an invitation
+   who sent it with the ways on, and closing, nothing else.
 4. Templates read `NETWORKS`: `dc-social-telegram`, `-whatsapp` and `-signal` work once
    #183 is in.
 5. `data-testid="inviter-card"` stays; `tests/helpers/policy.js` closes the card viewer for

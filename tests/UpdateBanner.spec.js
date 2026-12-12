@@ -131,7 +131,7 @@ test('it never breaks off an exchange, and an address book in this tab only is s
 		await test.step('Show my code is open: the banner waits until it is closed', async () => {
 			await alice.page.getByRole('link', { name: 'Exchange' }).click();
 			await alice.page.getByRole('button', { name: 'Show my code' }).click();
-			await expect(alice.page.getByTestId('qr-summary')).toBeVisible();
+			await expect(alice.page.getByTestId('qr-for')).toBeVisible();
 			await lookAgain(alice.page);
 			await aLook(alice.page);
 			await expect(alice.page.getByTestId('update-banner')).toHaveCount(0);

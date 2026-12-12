@@ -11,7 +11,15 @@ export default {
 		imageAlt: 'deContact: two business cards being exchanged, and the words: self-updating, local, peer-to-peer.',
 		imageLead: 'self-updating · local ·<br />peer-to-peer',
 		noscript: 'The self-updating, local, peer-to-peer address book. deContact runs in your browser and needs JavaScript.',
-		source: 'Source code and documentation on GitHub'
+		source: 'Source code and documentation on GitHub',
+		// the page an invitation link leads over (lib/seo.js INVITATION_PAGES): what a messenger shows of it
+		invitation: {
+			title: 'You received a business card',
+			description: 'Somebody sent you their business card with deContact. Open the link to look at it. If you like, send yours back. No account and nothing to install.',
+			previewDescription: 'Open the link to look at it. If you like, send yours back. No account and nothing to install.',
+			imageAlt: 'deContact: two business cards being exchanged, and the words: You received a business card.',
+			imageLead: 'You received<br />a business card'
+		}
 	},
 	// the web app manifest (lib/web-manifest.js): the labels of its screenshots in the install dialog
 	manifest: {
@@ -162,7 +170,21 @@ export default {
 		link: 'Invitation link signed',
 		card: 'Your business card has a name',
 		fillCard: 'Fill in my business card',
-		ready: 'Ready · reachable through the relay',
+		ready: 'Ready to scan',
+		// the checklist in one line (ReadinessList.svelte): the step under way, how far it is
+		count: '{n} of {total}',
+		doing: {
+			book: 'Opening the address book…',
+			network: 'Starting the network…',
+			relay: 'Looking for a relay…',
+			reachable: 'Getting reachable for the other phone…',
+			link: 'Signing the invitation link…'
+		},
+		problem: {
+			relay: 'No relay found yet',
+			reachable: 'Not reachable yet',
+			card: 'Your business card needs a name'
+		},
 		gettingReady: 'Getting your code ready…',
 		notReachable:
 			'Not reachable yet. They can scan now, and the exchange completes as soon as you are both online (the link works for 24 hours).',
@@ -195,7 +217,7 @@ export default {
 		organization: 'Organization and job title',
 		shows: '{circle} sees {field}',
 		defaultCircle: 'A new code is for',
-		defaultCircleHelp: 'Who opens your code joins this circle. The code dialog lets you choose another.',
+		defaultCircleHelp: 'Who opens your code joins this circle. The start screen lets you choose another, and remembers it on this device.',
 		// a business card per circle (circles.js businessCard), when there are other business cards
 		businessCards: 'Business card per circle',
 		businessCardsHelp: 'Its members get this one, unless you chose another for them on their page.',
@@ -210,8 +232,12 @@ export default {
 		rename: 'Rename {name}',
 		renameDone: 'Done',
 		removeShort: 'Remove',
-		// the QR dialog
-		codeFor: 'This code is for',
+		// the start screen: the circle whoever opens the code joins (Exchange.svelte)
+		codeFor: 'Who is the code for?',
+		all: 'Everything',
+		codeShowsAll: 'The card above shows what they get: all your details.',
+		codeLeavesOut: 'The card above shows what they get. Left out: {fields}.',
+		// the request dialog
 		codeForHelp: 'They get what this circle shows. Settings says what each circle sees.',
 		defaults: {
 			family: 'Family',
@@ -294,6 +320,11 @@ export default {
 		// not "my card": the navigation's link has that name
 		fillCardNow: 'Fill it in now',
 		showCode: 'Show my code',
+		// the business cards, one after the other on the start screen (Exchange.svelte)
+		cards: 'Your business cards',
+		previousCard: 'Previous business card',
+		nextCard: 'Next business card',
+		cardOf: '{name} · {n} of {total}',
 		scan: 'Scan a code',
 		// the text of a QR code, copied with a tap on it and sent by its owner (contact-address.js)
 		paste: 'Paste a copied code instead',
@@ -603,9 +634,13 @@ export default {
 		deleteText: 'The business card leaves your address book.'
 	},
 	qr: {
-		// which of our business cards whoever opens the code gets (business-cards.js)
-		businessCardFor: 'Business card for this code',
 		heading: 'Share your contact',
+		// what the code gives, chosen on the start screen: the business card and the circle
+		cardFor: '{card} · for {circle}',
+		cardForAll: '{card} · everything',
+		change: 'Change',
+		scan: 'Let the other person scan this code with their camera.',
+		scanAsk: 'Let the other person scan this code with “Scan a code” in their app.',
 		// the card waits on the relay, sealed to the code, for whoever opens it (#163)
 		summaryBoth:
 			'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.',
@@ -613,15 +648,26 @@ export default {
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
+		copyLinkHint: 'Not in the same room? Tap the code to copy the link, and send it by messenger or e-mail.',
 		// the link and the card as a picture, through the phone's share sheet (#213)
-		shareWithPicture: 'Share link and card picture',
-		shareWithPictureHint: 'The link is copied too: an app that takes only the picture gets it by pasting.',
+		shareLink: 'Tap the code to share the link',
+		shareLinkHint:
+			'Not in the same room? Tap the code to send the link with a picture of your card, by messenger, e-mail or social media. The link is copied too.',
+		// the words sent with the link through the share sheet (QRCodeModal.svelte)
+		shareMine: 'Here is my business card ({name}). Open the link to look at it.',
+		shareMineNameless: 'Here is my business card. Open the link to look at it.',
+		shareBack: 'If you like, send me yours back.',
 		copyAddress: 'Tap the code to copy it as text, e.g. for a messenger',
 		mode: 'Your contact details',
 		shareNow: 'Share right away',
 		letThemAsk: 'Let them ask first',
 		twoWay: 'Also ask for their contact details',
-		twoWayHelp: 'They decide whether to send theirs.'
+		twoWayHelp: 'They decide whether to send theirs.',
+		// the options, folded into one line that says what is chosen
+		options: 'Options',
+		optionsNow: 'share right away',
+		optionsAsk: 'let them ask first',
+		optionsTwoWay: 'two-way'
 	},
 	// the request dialog (AddressModal.svelte): somebody asks for our card
 	request: {
@@ -674,16 +720,59 @@ export default {
 		saveAndShare: 'Save and share with {name}',
 		saveAndShareNameless: 'Save and share',
 		// until the inviter's card is here: their name is not known yet, and the DID is no name (#110)
-		onTheWay: 'The business card of the person who invited you is on its way…',
+		onTheWay: 'Somebody sent you a business card. It is on its way…',
+		// under the card that arrived: who sent it, and the ways on from here
+		sent: '{name} sent you this business card.',
+		sentNameless: 'This business card was sent to you.',
+		giveBack: 'Send my contact details back',
+		keep: 'Save to my contacts',
+		what: {
+			ask: 'What is this?',
+			title: 'A business card that keeps itself up to date',
+			card: 'This is the digital business card of {name}. It is in your address book in this browser now: no account, and no server that owns your contacts.',
+			cardNameless: 'This is a digital business card. It is in your address book in this browser now: no account, and no server that owns your contacts.',
+			updates: 'When something on the card changes, it updates itself here.',
+			back: 'If you send your contact details back, only {name} gets them, and your card keeps itself up to date there as well.',
+			backNameless: 'If you send your contact details back, only the person who sent you this card gets them, and your card keeps itself up to date there as well.',
+			close: 'Got it'
+		},
 		// under "on its way": how far the request got, so that a long wait says why (#86)
 		net: {
 			connecting: 'Connecting to the network…',
 			noRelay: 'Looking for a relay…',
 			asking: { one: 'Connected to {count} relay. Asking the other phone…', other: 'Connected to {count} relays. Asking the other phone…' },
 			delivered: 'The other phone got the request. Its card is coming through the relay…',
+			// a link that expired or lost a part: the inviter answers the request themselves
+			asked: 'The other phone got the request. The person who invited you is asked whether you get their business card.',
+			noAnswerAsked: {
+				one: 'The other phone does not answer yet (asked {count} time). deContact has to be open on it.',
+				other: 'The other phone does not answer yet (asked {count} times). deContact has to be open on it.'
+			},
 			noAnswer: {
 				one: 'The other phone does not answer yet (asked {count} time). Is deContact open on it, with the QR code on screen?',
 				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
+			}
+		},
+		// the step it is at, in one line (CardArriving.svelte): words that need no relay; the steps open on a tap
+		now: {
+			identity: 'One moment…',
+			node: 'Connecting…',
+			relay: 'Connecting…',
+			request: 'Asking for the business card…',
+			card: 'The business card is coming…',
+			asked: 'Waiting for the answer…'
+		},
+		// a link that expired, or lost a part on its way: said instead of "on its way" (onboarding-steps.js)
+		link: {
+			expired: {
+				title: 'This invitation link has expired',
+				text: 'An invitation link works for {hours} hours. The person who invited you is asked now whether you get their business card all the same: that works only while they have deContact open. If nothing arrives, ask them for a new link.',
+				step: 'The invitation link has expired'
+			},
+			invalid: {
+				title: 'This invitation link is incomplete',
+				text: 'A part of the link is missing or was changed, as can happen when it is copied or passed on. The person who invited you is asked now whether you get their business card all the same: that works only while they have deContact open. If nothing arrives, ask them for the link again.',
+				step: 'The invitation link is incomplete'
 			}
 		},
 		// the person's own card, in steps (OnBoarding.svelte)
@@ -692,8 +781,6 @@ export default {
 			next: 'Next',
 			back: 'Back',
 			enough: "That's enough: save",
-			yourTurn: 'Would you like to give {name} your contact details in return? A few short steps, as much as you like.',
-			yourTurnNameless: 'Would you like to give your contact details in return? A few short steps, as much as you like.',
 			meanwhile: 'This can take a moment. You can fill in your own card meanwhile.',
 			fillMine: 'Fill in my card',
 			name: { short: 'Name', title: 'Who are you?', lead: 'All of it is up to you: a name or an email is enough.' },
@@ -708,8 +795,9 @@ export default {
 		// the steps the inviter's card takes, and where it waits after 20 s without one (onboarding-steps.js)
 		stall: {
 			title: 'The steps the business card takes',
-			identity: 'The address book on this phone',
-			node: 'This phone joins the network',
+			link: 'The invitation link is valid',
+			identity: 'The address book on this device',
+			node: 'This device joins the network',
 			relay: 'A relay is reached',
 			request: 'The other phone gets the request',
 			card: 'The business card arrives',
@@ -879,11 +967,13 @@ export default {
 	},
 	// an invitation that opened in an app's own browser (in-app-browser.js)
 	inApp: {
-		title: 'Open this invitation in {browser}',
-		titleBrowser: 'Open this invitation in your browser',
+		title: 'This business card opens best in {browser}',
+		titleBrowser: 'This business card opens best in your browser',
 		where: 'You are in the built-in browser of {app}.',
 		whereNameless: "You are in an app's built-in browser.",
-		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept. Nor can deContact be installed from here.',
+		// the link is good once without asking: what opens here does not stay, so the hint comes before the card
+		why: 'To keep the card, open the link in {browser}: passkeys usually do not work here, so the card would not stay with you. Nor can deContact be installed from here.',
+		whyBrowser: 'To keep the card, open the link in your browser: passkeys usually do not work here, so the card would not stay with you. Nor can deContact be installed from here.',
 		open: 'Open in {browser}',
 		openBrowser: 'Open in the browser',
 		copy: 'Copy the link',
@@ -933,6 +1023,8 @@ export default {
 		peersHelp: 'This is the amount of peers which are connected in our peer-to-peer network',
 		webrtc: 'WebRTC',
 		webrtcHelp: 'Direct connections to other browsers. Off: only through the relay.',
+		// a browser without WebRTC, e.g. Firefox with media.peerconnection.enabled off (webrtc-support.js)
+		webrtcMissing: 'This browser does not offer WebRTC, or has it switched off: other browsers are reached through the relay.',
 		// the network reads WebRTC only when it starts (NetworkSettings.svelte)
 		webrtcAfterReload: 'Applies after a reload.',
 		reloadNow: 'Reload now',

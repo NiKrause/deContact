@@ -8,6 +8,7 @@ import { LevelDatastore } from "datastore-level";
 import { get } from 'svelte/store';
 import { createLibp2pConfig, PUBLIC_RELAY_TAGS, RELAY_TAGS, seedNodes } from "../../config.js";
 import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from "./relay-book.js";
+import { browserHasWebRTC } from "./webrtc-support.js";
 import { startPeerConnectivity } from "./peer-connectivity.js";
 import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
 import { watchPeers, CIRCUIT_RELAY_HOP_PROTOCOL } from "./peer-watch.js";
@@ -215,7 +216,8 @@ export async function startNetwork() {
     // Relays: the ones the person entered (Settings → Network, own-relays.js), the configured
     // ones (VITE_SEED_NODES) and Le Space's on Aleph, which libp2p dials by itself once
     // started, the person's own first; the app does not wait for Aleph to answer.
-    const webRTCEnabled = get(useWebRTC)
+    // a browser without WebRTC (webrtc-support.js) starts as with the switch off
+    const webRTCEnabled = get(useWebRTC) && browserHasWebRTC()
     const relaySettings = testRelays()
     const own = get(myRelays)
     // a relay entered as the person's own is dialled once, as theirs
@@ -2091,8 +2093,10 @@ function allowDialogs() {
  * @param key the link's key: its mailbox holds their card while their phone is offline (#163)
  * @param relay the address of the inviter's relay in the link (#234): their device and the
  *   link's mailbox are reached through it, also when we use no relay of theirs
- * @returns {Promise<{ twoWay: boolean }>} whether we may share our card back: the token
- *   is the inviter's, valid, and allows it
+ * @returns {Promise<{ twoWay: boolean, problem?: 'expired' | 'invalid' }>} twoWay: whether we
+ *   may share our card back: the token is the inviter's, valid, and allows it. problem: the
+ *   link expired, or its token is missing or not the inviter's (a link that lost a part on
+ *   its way); the page says so (OnBoarding.svelte), as the inviter is then asked
  */
 export async function openInvitationLink(inviter, onBoardingToken, peer, key, relay) {
     onboardingWith = inviter
@@ -2105,7 +2109,7 @@ export async function openInvitationLink(inviter, onBoardingToken, peer, key, re
     if (!verified.ok) {
         // their device asks them; a request they send back is asked for in our dialog
         console.log(`the invitation link of ${inviter} ${verified.reason}: they will be asked`)
-        return { twoWay: false }
+        return { twoWay: false, problem: verified.reason === 'has expired' ? 'expired' : 'invalid' }
     }
     const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer, ...(isLinkKey(key) ? { key } : {}), ...(named ? { relay: named.addresses[0] } : {}) })
     return { twoWay: exchange.twoWay }
@@ -2232,6 +2236,14 @@ function showWaiting() {
         .map(({ exchange, card }) => ({ inviter: exchange.inviter, name: card?.firstName || card?.lastName || undefined })))
 }
 
+/** how far the request of a link got, for its page (OnBoarding.svelte): how often we asked, and whether their device took it */
+function noteDelivery(inviter, delivered) {
+    invitationDelivery.update((all) => ({
+        ...all,
+        [inviter]: { tries: (all[inviter]?.tries ?? 0) + 1, delivered: Boolean(delivered) }
+    }))
+}
+
 let exchangeTimer
 /**
  * Resends the request of every link we opened until we have what we need, every
@@ -2255,10 +2267,7 @@ async function retryExchanges() {
             // after a reload the link's relay is known from the exchange alone
             if (exchange.relay && !relayOf.has(exchange.inviter)) noteRelayOf(exchange.inviter, exchange.relay)
             const result = await deliver(exchange.inviter, exchange.peer, msg)
-            invitationDelivery.update((all) => ({
-                ...all,
-                [exchange.inviter]: { tries: (all[exchange.inviter]?.tries ?? 0) + 1, delivered: Boolean(result.delivered) }
-            }))
+            noteDelivery(exchange.inviter, result.delivered)
             if (result.delivered) {
                 console.log(`sent the request of the invitation link to ${exchange.inviter}${needs.twoWay ? ', asking for an invitation' : ''}`)
             } else {
@@ -2313,6 +2322,8 @@ export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToke
         await writePlaceholder(scannedAddress, onBoardingToken, device, now)
 
         const result = await deliver(scannedAddress, device, msg)
+        // a link that expired asks as any request: its page shows how far that got
+        if (onboardingWith === scannedAddress) noteDelivery(scannedAddress, result.delivered)
         if (result.delivered) {
             delivered.add(scannedAddress)
             console.log(`sent a request to ${scannedAddress}`)
@@ -2382,6 +2393,7 @@ function startInvitationCheckWorker() {
                 resentOf: contact.value.requestedAt ?? requestedAt.get(owner)
             })
             const result = await deliver(owner, contact.value.peer, msg)
+            if (onboardingWith === owner) noteDelivery(owner, result.delivered)
             if (result.delivered) {
                 delivered.add(owner)
                 console.log(`Resent address request to ${owner}`);

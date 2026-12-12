@@ -44,6 +44,7 @@
     import PasskeyMove from "#lib/components/PasskeyMove.svelte";
     import { _, language, passkeyStepStrings, startLocale } from "#lib/i18n/index.js";
     import { followTheme } from "#lib/theme.js";
+    import { onInvitationPage } from "#lib/app-url.js";
 
     // the language before the first screen: a choice made earlier, else the browser's (#89)
     startLocale()
@@ -153,6 +154,11 @@
      * invitation link would find no inviter).
      */
     let address = $state(typeof location === 'undefined' ? '' : location.hash)
+    // the page an invitation leads over has the invitation's title (lib/seo.js). Once the app
+    // shows something else there, the tab says what the app is
+    $effect(() => {
+        if ($hash !== '/onboarding' && onInvitationPage(location)) document.title = $_('meta.title')
+    })
     const legalDocument = $derived($hash === '/legal' ? documentOf($hash, address.replace(/^#/, '').split('/')[2]) : undefined)
 
         //    const urlParams = new URLSearchParams(window.location.search); //TODO url params we need when we "onboard" a new user via scanning a URL

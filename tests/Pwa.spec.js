@@ -100,26 +100,30 @@ test("the installed app's shortcut opens Show my code once the address book is o
 		await page.goto('about:blank');
 		await page.goto(`${process.env.PAGE_URL}#/?open=code`);
 		await page.getByRole('button', { name: 'Unlock with passkey' }).click();
-		await expect(page.getByTestId('qr-summary')).toBeVisible({ timeout: 60000 });
+		await expect(page.getByTestId('qr-for')).toBeVisible({ timeout: 60000 });
 		// the address drops the request: a reload does not open the code again
 		expect(await page.evaluate(() => location.hash)).toBe('#/');
 		await page.reload();
 		await page.getByRole('button', { name: 'Unlock with passkey' }).click();
 		await expect(page.getByTestId('exchange')).toBeVisible({ timeout: 60000 });
-		await expect(page.getByTestId('qr-summary')).toBeHidden();
+		await expect(page.getByTestId('qr-for')).toBeHidden();
 	} finally {
 		await alice.close();
 	}
 });
 
-// the page of each language (src/lib/seo.js): its address below the app's, its title, its picture
+// the page of each language (src/lib/seo.js): its address below the app's, its title, its picture.
+// And the page an invitation link leads over, in each language: `of` is the page of its language
 const pages = [
 	{ locale: 'en', page: '', title: 'deContact – self-updating · local · peer-to-peer', image: 'og-image.png', ogLocale: 'en_US' },
-	{ locale: 'de', page: 'de/', title: 'deContact – Selbstaktualisierend · Lokal · Peer-to-Peer', image: 'og-image-de.png', ogLocale: 'de_DE' }
+	{ locale: 'de', page: 'de/', title: 'deContact – Selbstaktualisierend · Lokal · Peer-to-Peer', image: 'og-image-de.png', ogLocale: 'de_DE' },
+	{ locale: 'en', page: 'invite/', of: '', title: 'You received a business card', image: 'og-image-invitation.png', ogLocale: 'en_US' },
+	{ locale: 'de', page: 'de/einladung/', of: 'de/', title: 'Du hast eine Visitenkarte bekommen', image: 'og-image-invitation-de.png', ogLocale: 'de_DE' }
 ];
 
-for (const { locale, page, title, image, ogLocale } of pages) {
-	test(`search engines and link previews read the ${locale} page: title, description, Open Graph tags`, async ({ request }) => {
+for (const { locale, page, of, title, image, ogLocale } of pages) {
+	const invitation = of !== undefined;
+	test(`search engines and link previews read the ${locale} page${invitation ? ' of an invitation' : ''}: title, description, Open Graph tags`, async ({ request }) => {
 		// the page as a crawler gets it: the app does not run
 		const response = await request.get(new URL(page, process.env.PAGE_URL).href);
 		expect(response.status()).toBe(200);
@@ -141,11 +145,17 @@ for (const { locale, page, title, image, ogLocale } of pages) {
 		expect(url).toMatch(new RegExp(`^https://.+/${page}$`));
 		const root = url.slice(0, url.length - page.length);
 		expect(tag('property', 'og:image')).toBe(`${root}${image}`);
-		expect(html).toContain(`<link rel="canonical" href="${url}" />`);
+		// an invitation's page is for previews: search engines get the page of its language
+		const own = `${root}${of ?? page}`;
+		expect(html).toContain(`<link rel="canonical" href="${own}" />`);
+		expect(tag('name', 'robots')).toBe(invitation ? 'noindex' : undefined);
+		expect(tag('property', 'og:title')).toBe(title);
+		// what an invitation's preview says names nobody: it is the same page for everybody
+		if (invitation) expect(tag('property', 'og:description')).toMatch(locale === 'de' ? /^Öffne den Link, um sie anzusehen\./ : /^Open the link to look at it\./);
 		expect(html).toContain(`<link rel="alternate" hreflang="en" href="${root}" />`);
 		expect(html).toContain(`<link rel="alternate" hreflang="de" href="${root}de/" />`);
 		// each page its own manifest (lib/web-manifest.js)
-		expect(html).toMatch(new RegExp(`<link rel="manifest" href="[^"]*/${page}manifest.json" />`));
+		expect(html).toMatch(new RegExp(`<link rel="manifest" href="[^"]*/${of ?? page}manifest.json" />`));
 
 		// the picture is part of this build, in the size the tags name
 		const picture = await request.get(new URL(image, process.env.PAGE_URL).href);
@@ -153,7 +163,7 @@ for (const { locale, page, title, image, ogLocale } of pages) {
 		expect(pngSize(await picture.body())).toBe(`${tag('property', 'og:image:width')}x${tag('property', 'og:image:height')}`);
 
 		const data = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-		expect(data).toMatchObject({ '@type': 'WebApplication', name: 'deContact', url, inLanguage: locale });
+		expect(data).toMatchObject({ '@type': 'WebApplication', name: 'deContact', url: own, inLanguage: locale });
 	});
 }
 

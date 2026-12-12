@@ -47,9 +47,11 @@ export const SPEC_AREAS = {
 	'DesignCollection.spec.js': ['card', 'exchange', 'network'],
 	'Encryption.spec.js': ['exchange'],
 	'ExchangeDone.spec.js': ['exchange'],
+	'FirefoxInvitee.spec.js': ['exchange'],
 	'InstallOnAndroid.spec.js': ['identity', 'shell'],
 	'InstallOnIphone.spec.js': ['identity', 'shell'],
 	'InvitationAgain.spec.js': ['identity', 'exchange'],
+	'InvitationPage.spec.js': ['exchange', 'shell'],
 	'InvitationProfiles.spec.js': ['exchange', 'card'],
 	'InvitationRelay.spec.js': ['exchange', 'network'],
 	'InvitationTabs.spec.js': ['identity', 'exchange'],
@@ -258,6 +260,9 @@ export const SOURCE_AREAS = [
 	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
 	// the invitee's form: their card, their temporary identity
 	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// the inviter's card on its way: the step it is at in one line, the steps on a tap
+	...components(['exchange'], ['CardArriving.svelte']),
+	['src/lib/network/onboarding-steps.js', ['exchange']],
 	// an invitation in an app's own browser: the way into the phone's browser first
 	...components(['exchange'], ['InAppBrowserHint.svelte']),
 	['src/lib/pwa/in-app-browser.js', ['exchange', 'shell']],
@@ -267,6 +272,8 @@ export const SOURCE_AREAS = [
 	// --- card
 	// what a code or a request carries of the card, and the invitee's form
 	['src/lib/card/circles.js', ['card', 'exchange']],
+	['src/lib/card/active-circle.js', ['card', 'exchange']],
+	['src/lib/card/active-business-card.js', ['card', 'exchange']],
 	// our card as a contact gets it (cardForContact), and the text of a request's name
 	['src/lib/card/business-cards.js', ['card', 'exchange']],
 	['src/lib/card/text.js', ['card', 'exchange']],
@@ -338,7 +345,8 @@ export const SOURCE_AREAS = [
 	['src/lib/pwa/**', ['shell']],
 	['src/hooks.server.js', ['shell']],
 	['src/routes/manifest.json/**', ['shell']],
-	['src/routes/de/**', ['shell']],
+	['src/routes/de/**', ['shell', 'exchange']],
+	['src/routes/invite/**', ['shell', 'exchange']],
 	['static/**', ['shell']],
 	// what the build is made with: its version, its fonts, the check of its policy
 	['scripts/app-version.js', ['shell']],
