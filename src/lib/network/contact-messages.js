@@ -395,11 +395,12 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
         },
         /**
          * The links of this device whose mailbox holds our card and that have not expired, the
-         * newest first, MAX_MAILBOXES at most: `[{ nonce, key, text, expiresAt }]`
+         * newest first, MAX_MAILBOXES at most: `[{ nonce, key, text, expiresAt }]`. A link that was
+         * withdrawn (withdrawFrom) is none of them: what lies in its mailbox is read no more.
          */
         mailboxes(now = Date.now()) {
             return Object.entries(load())
-                .filter(([, entry]) => isObject(entry) && entry.expiresAt > now && entry.offered === true && typeof entry.key === 'string' && typeof entry.text === 'string')
+                .filter(([, entry]) => isObject(entry) && entry.expiresAt > now && entry.offered === true && entry.withdrawn !== true && typeof entry.key === 'string' && typeof entry.text === 'string')
                 .map(([nonce, entry]) => ({ nonce, key: entry.key, text: entry.text, expiresAt: entry.expiresAt }))
                 .sort((a, b) => b.expiresAt - a.expiresAt)
                 .slice(0, MAX_MAILBOXES)
@@ -431,6 +432,8 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             if (entry.redeemedBy !== undefined && entry.redeemedBy !== invitee) {
                 return { ok: false, reason: 'was already used', usedBy: entry.redeemedBy, ...(typeof entry.circle === 'string' ? { circle: entry.circle } : {}) }
             }
+            // the one who used it, after we took it back from them (withdrawFrom)
+            if (entry.withdrawn === true) return { ok: false, reason: 'was withdrawn' }
             entry.redeemedBy = invitee
             save(tokens, now)
             return {
@@ -438,6 +441,22 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
                 circle: typeof entry.circle === 'string' ? entry.circle : undefined,
                 businessCard: typeof entry.businessCard === 'string' ? entry.businessCard : undefined
             }
+        },
+        /**
+         * The links `invitee` used are worth nothing from here on: we removed them, or share
+         * our card with them no more. Their app sends its request with the link again until
+         * it has our card (exchanges.js), and "the same invitee may come back" would give it
+         * to them each time, without anybody being asked. A withdrawn link stays in the store
+         * until it expires, so that it is told from one this device never issued.
+         *
+         * @returns {number} how many links were withdrawn
+         */
+        withdrawFrom(invitee, now = Date.now()) {
+            const tokens = load()
+            const theirs = Object.values(tokens).filter((entry) => isObject(entry) && entry.redeemedBy === invitee && entry.withdrawn !== true)
+            for (const entry of theirs) entry.withdrawn = true
+            if (theirs.length > 0) save(tokens, now)
+            return theirs.length
         }
     }
 }
