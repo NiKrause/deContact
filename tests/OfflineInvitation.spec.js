@@ -100,7 +100,7 @@ test('the inviter is offline: Bob gets her card and shares his, and back online 
 			await expect.poll(() => bob.saw(`shared our card with ${alice.did}`), { timeout: 90000, message: 'his card, written into her book' }).toBe(true);
 			// her card in his book is hers now, with his invitation: not the copy from the mailbox
 			await expect
-				.poll(() => bob.page.evaluate(async (did) => (await window.mydb.all()).map((record) => record.value).find((card) => card.owner === did)?.snapshot, alice.did), { timeout: 60000 })
+				.poll(() => bob.page.evaluate(async (did) => (await window.mydb.all()).map((record) => record.value).find((card) => card.owner === did && !card.subscriber)?.snapshot, alice.did), { timeout: 60000 })
 				.toBeUndefined();
 			expect(await names(bob.page)).toContain(fullName(people.alice));
 		});

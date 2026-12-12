@@ -10,13 +10,22 @@
      *   (WCAG 2.2.1).
      * - the same notice for any other contact whose card arrived (arrivals.js, #99): their
      *   answer to our request, their card from a relay.
+     * - somebody we had already took the code (#263, link-outcomes.js `again`): one notice,
+     *   "Bob Stromwerk opened your invitation. Their business card is in your contacts
+     *   already.", with the link to it, in place of the two above.
+     * - a card that arrived belongs to somebody new whose name or email a contact of ours has
+     *   (duplicates.js): likely that contact under a new identity, from a browser that had
+     *   nothing of theirs (#263). The notice says "is in your contacts twice now" and why; the
+     *   link leads to their card, which offers to merge.
      * A phone with a vibration motor gives a short buzz. A screen reader hears them through
      * the live region they are in. No more than MAX at a time, the newest on top.
      */
     import { onMount } from "svelte";
     import { ToastNotification } from "carbon-components-svelte";
     import { onContactArrived, onLinkOutcome } from "#lib/network/p2p-operations.js";
-    import { selectedRowIds } from "../../stores.js";
+    import { myAddressBook, orbitdb, selectedRowIds } from "../../stores.js";
+    import { duplicatesOf } from "#lib/card/duplicates.js";
+    import { hash } from "../../routes/router.js";
     import { _ } from "#lib/i18n/index.js";
 
     const GIVEN_MS = 8000;
@@ -24,22 +33,29 @@
     /** what each event feels like in the hand: one buzz when the code worked, two when theirs arrived */
     const VIBRATION = { given: 200, complete: [100, 80, 100] };
 
-    /** @type {Array<{ key: number, kind: 'given' | 'complete', token?: string, name?: string, id?: string }>} */
+    /**
+     * kind 'again': somebody we had took our code; `twice`: the card that arrived is likely a
+     * contact's we have, under a new identity
+     * @type {Array<{ key: number, kind: 'given' | 'complete' | 'again', token?: string, name?: string, id?: string, twice?: boolean }>}
+     */
     let notices = $state([]);
     let next = 0;
 
-    /** @param {'given' | 'complete'} kind */
-    function show(kind, { token, name, id }) {
-        notices = [{ key: ++next, kind, token, name, id }, ...notices].slice(0, MAX);
-        vibrate(VIBRATION[kind]);
+    /** @param {'given' | 'complete' | 'again'} kind */
+    function show(kind, { token, name, id }, { twice = false } = {}) {
+        notices = [{ key: ++next, kind, token, name, id, twice }, ...notices].slice(0, MAX);
+        vibrate(VIBRATION[kind] ?? VIBRATION.given);
     }
+    /** a card arrived: whether another contact is likely the same person (duplicates.js) */
+    const arrived = (event) => show("complete", event, { twice: duplicatesOf($myAddressBook, event.did, $orbitdb?.identity?.id).length > 0 });
 
     onMount(() => {
         const stopOutcomes = onLinkOutcome((event) => {
-            if (event.kind === "given" || event.kind === "complete") show(event.kind, event);
+            if (event.kind === "given") show(event.again ? "again" : "given", event);
+            else if (event.kind === "complete") arrived(event);
         });
         // a card that came some other way says the same as one a code of ours brought back
-        const stopArrivals = onContactArrived((event) => show("complete", event));
+        const stopArrivals = onContactArrived(arrived);
         return () => {
             stopOutcomes();
             stopArrivals();
@@ -57,11 +73,13 @@
 
     const remove = (key) => (notices = notices.filter((notice) => notice.key !== key));
 
-    // a contact opened from the list is the notice followed too: it would lie over their page
+    // a contact opened from the list is the notice followed too: it would lie over their page.
+    // Only while Contacts shows: the selection stays when the person goes elsewhere, and a
+    // notice about that contact which comes then is news (#263)
     $effect(() => {
-        const opened = $selectedRowIds[0];
-        if (opened && notices.some((notice) => notice.kind === "complete" && notice.id === opened)) {
-            notices = notices.filter((notice) => !(notice.kind === "complete" && notice.id === opened));
+        const opened = $hash === "/contacts" ? $selectedRowIds[0] : undefined;
+        if (opened && notices.some((notice) => notice.kind !== "given" && notice.id === opened)) {
+            notices = notices.filter((notice) => !(notice.kind !== "given" && notice.id === opened));
         }
     });
     /** the link: their card, on Contacts */
@@ -70,11 +88,14 @@
         remove(notice.key);
     }
 
-    /** @param {{ kind: string, name?: string }} notice */
-    const title = (tr, notice) =>
-        notice.kind === "given"
-            ? (notice.name ? tr("exchangeDone.given", { name: notice.name }) : tr("exchangeDone.givenNameless"))
-            : (notice.name ? tr("exchangeDone.complete", { name: notice.name }) : tr("exchangeDone.completeNameless"));
+    /** @param {{ kind: string, name?: string, twice?: boolean }} notice */
+    const title = (tr, notice) => {
+        if (notice.kind === "given") return notice.name ? tr("exchangeDone.given", { name: notice.name }) : tr("exchangeDone.givenNameless");
+        if (notice.kind === "again") return notice.name ? tr("exchangeDone.again", { name: notice.name }) : tr("exchangeDone.againNameless");
+        // without a name there is none to have twice
+        if (notice.twice && notice.name) return tr("exchangeDone.twice", { name: notice.name });
+        return notice.name ? tr("exchangeDone.complete", { name: notice.name }) : tr("exchangeDone.completeNameless");
+    };
 </script>
 
 <!-- the live region is there before anything is said in it; each notice in it is no region of its own -->
@@ -82,14 +103,16 @@
     {#each notices as notice (notice.key)}
         <ToastNotification
             role="none"
-            kind="success"
+            kind={notice.twice && notice.name ? "info" : "success"}
             timeout={notice.kind === "given" ? GIVEN_MS : 0}
             pauseOnHover
             title={title($_, notice)}
             closeButtonDescription={$_("toast.close")}
             data-testid="exchange-notice-{notice.kind}"
+            data-twice={notice.twice && notice.name ? "true" : undefined}
             on:close={() => remove(notice.key)}>
-            {#if notice.kind === "complete" && notice.id}
+            {#if notice.twice && notice.name}<p class="why" data-testid="exchange-notice-twice">{$_("exchangeDone.twiceWhy")}</p>{/if}
+            {#if notice.kind !== "given" && notice.id}
                 <a class="open" href="#/contacts" data-testid="exchange-notice-open" onclick={() => open(notice)}>{$_("exchangeDone.open")}</a>
             {/if}
         </ToastNotification>
@@ -114,6 +137,10 @@
     .open {
         display: inline-block;
         margin-bottom: 1rem;
+    }
+    .why {
+        margin: 0.25rem 0 0.5rem;
+        font-size: 0.875rem;
     }
     /* a desktop: at the bottom right, where no control lies under them (the tabs and buttons of
        a contact's page sit at the top) */

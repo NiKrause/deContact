@@ -593,10 +593,14 @@
         flex-direction: column;
         align-items: center;
         gap: 0.5rem;
-        /* beside it, where the view is turned, is the close button: the row itself takes no taps */
-        padding-inline: 4rem;
+        padding-inline: 1rem;
+        /* the row itself takes no taps */
         pointer-events: none;
         animation: cta-in 500ms cubic-bezier(0.2, 0.8, 0.2, 1) 1200ms both;
+    }
+    /* where the view is turned, the close button stands beside it, in the corner below */
+    .stage.turned ~ .cta {
+        padding-inline: 4rem;
     }
     .cta :global(.bx--btn) {
         pointer-events: auto;

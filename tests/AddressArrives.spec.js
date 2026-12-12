@@ -62,8 +62,11 @@ for (const webRTC of [true, false]) {
 			await expect.poll(() => devicesInCard(bob.page, alice.did), { timeout: 90000, message: "Alice's device in her card in Bob's book" })
 				.toContain(alicesPeer);
 			await askByAddress(bob.page, alice.did);
-			await expect(alice.page.getByTestId('request-from')).toContainText(`${people.bob.first} ${people.bob.last}`, { timeout: 90000 });
-			await alice.page.getByRole('button', { name: 'Decline' }).click();
+			// they have each other: her app takes his request without asking her, and he reads
+			// that she is in his contacts already (#263)
+			await expect.poll(() => alice.saw(`the request of ${bob.did}: they have our card and we have theirs`), { timeout: 90000, message: "Bob's request at Alice's device" }).toBe(true);
+			await expect(bob.page.getByText(`${people.alice.first} ${people.alice.last} is in your contacts already. Their business card keeps itself up to date.`)).toBeVisible();
+			await expect(alice.page.getByTestId('request-dialog')).toHaveCount(0);
 		} finally {
 			await Promise.all([alice.close(), bob.close()]);
 		}
@@ -78,8 +81,11 @@ async function startPerson(browser, person, { webRTC }) {
 	const page = await context.newPage();
 	// how this browser tried to reach the other one (peer-connectivity.js)
 	const dials = [];
+	// what the app logged, for a request that is answered without a dialog
+	const lines = [];
 	page.on('console', (message) => {
 		const text = message.text();
+		lines.push(text);
 		if (/discovered peer|reserved a slot|refused a reservation/.test(text)) dials.push(text.slice(0, 300));
 	});
 	await addVirtualAuthenticator(page);
@@ -96,7 +102,7 @@ async function startPerson(browser, person, { webRTC }) {
 	await page.getByRole('button', { name: 'Add address' }).click();
 	await page.getByPlaceholder('Enter city...').fill(person.city);
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	return { page, did, dials, close: () => context.close() };
+	return { page, did, dials, saw: (text) => lines.some((line) => line.includes(text)), close: () => context.close() };
 }
 
 /** the devices the card of `did` in this browser's own book names */

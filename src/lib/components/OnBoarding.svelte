@@ -27,6 +27,13 @@
      * but what was done, "To my contacts", and "Change what Alice gets", which opens the form
      * at its last step with their card, as before.
      *
+     * A link of somebody whose card was in this address book before the link was opened (#263,
+     * p2p-operations.js lookForInviters): "You already have Alice in your contacts" instead of
+     * "was added", no card on the whole screen by itself and no form. That Alice has ours is
+     * said where it is known; the way on is her card under Contacts, and, where it is not
+     * known and the link allows it, "Send my contact details back" (the form at its last
+     * step). Her phone hears once that the link was opened, so that her code closes.
+     *
      * The link opened again under another identity (another browser, an app's own browser, or
      * a tab closed before a passkey kept the first one), or by somebody it was passed on to:
      * its mailbox says that it was taken (link-mail.js `taken`), and the inviter's app holds
@@ -38,11 +45,12 @@
      * identity starts as the link opens (once the page is seen), and the inviter is asked at
      * once. Somebody who has a deContact passkey and chooses "Sign in" after that has used the
      * link's one-time token with the temporary identity: the inviter is then asked once, and
-     * offered to merge the two (duplicates.js).
+     * offered to merge the two (duplicates.js). Whoever starts on the form there reads first
+     * that a passkey they have brings their contacts back ("Used deContact before?").
      */
     import { onDestroy, tick } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, invitersKnown, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
     import {
         askEvenIfTaken,
         chooseExchange,
@@ -248,6 +256,27 @@
         go('save')
     }
     const toContacts = () => (window.location.hash = '/contacts')
+    /**
+     * Somebody we had already when the link was opened (#263): `shared` says that our card
+     * is with them, where that is known. Said in place of "was added", the card on the whole
+     * screen and the form, until the person asks for the form ("Send my contact details back").
+     */
+    const again = $derived($invitersKnown[inviter])
+    let giving = $state(false)
+    const known = $derived(Boolean(again && inviterCard) && !done && !giving)
+    /** their card under Contacts */
+    function toInviter(close) {
+        touched = true
+        close?.()
+        const id = inviterCard?.id ?? inviterCard?._id
+        if (id) selectedRowIds.set([id])
+        toContacts()
+    }
+    /** "Send my contact details back" to somebody we have: the form, at its last step with a card of ours */
+    function give() {
+        giving = true
+        go(ownCard ? 'save' : step)
+    }
     /** the inviter's whole name, for the sentence that says who sent the card */
     const inviterFullName = $derived(inviterCard ? [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || '' : '')
     /** "What is this?": a few sentences for somebody who never saw such a card, in place of the buttons */
@@ -284,8 +313,12 @@
         if (id) selectedRowIds.set([id])
         toContacts()
     }
-    /** the inviter's card on the whole screen: not by itself once the exchange is done, as its button asks for the person's card */
-    const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (!touched && !viewerClosed && !done && !taken)))
+    /**
+     * The inviter's card on the whole screen. Not by itself once the exchange is done, as its
+     * button asks for the person's card; nor for somebody we have, whose card is no news:
+     * whether we have them is known once the link is checked.
+     */
+    const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (linkChecked && !again && !touched && !viewerClosed && !done && !taken)))
     /** the inviter's first name once their card is here; until then nobody's: the DID is no name (#110) */
     const inviterName = $derived(inviterCard?.firstName || inviterCard?.lastName || inviterCard?.email || '')
     /**
@@ -425,14 +458,14 @@
     {/if}
     {#if inviterCard}
         <!-- the line who was added, and either their business card or their photo (card-view.js) -->
-        {#if formOpen && !done}
+        {#if formOpen && !done && !known}
             <!-- beside the person's own card: theirs small, a tap away, so the step's fields have the screen -->
             <div class="inviter beside">
                 <button type="button" class="business-card" onclick={() => (viewerOpened = true)} aria-label={$_('viewer.open', { name: inviterName || $_('onboarding.inviter') })} data-testid="inviter-business-card">
                     <BusinessCard card={inviterCard} language={inviterLanguage} size="small" testid="inviter-business-card-image" />
                 </button>
                 <h3 data-testid="inviter-card">
-                    {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
+                    {$_(again ? 'onboarding.known.title' : 'onboarding.added', { name: inviterFullName || $_('onboarding.inviter') })}
                 </h3>
             </div>
         {:else}
@@ -441,7 +474,7 @@
                     <ContactPhoto photo={inviterCard.photo} size={96} testid="inviter-photo" />
                 {/if}
                 <h3 data-testid="inviter-card">
-                    {$_('onboarding.added', { name: [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || $_('onboarding.inviter') })}
+                    {$_(again ? 'onboarding.known.title' : 'onboarding.added', { name: inviterFullName || $_('onboarding.inviter') })}
                 </h3>
                 <CardViewSwitch />
             </div>
@@ -482,7 +515,30 @@
                 {/if}
             </div>
         </div>
+    {:else if known}
+        <!-- somebody we had already (#263): whether they have ours, and the way on -->
+        <div class="done" data-testid="onboarding-known" data-shared={again.shared}>
+            {#if again.shared}
+                <p role="status" data-testid="onboarding-known-line">{$_('onboarding.known.shared', { name: inviterName || $_('onboarding.inviter') })}</p>
+            {:else if twoWay}
+                <!-- whether they have ours is not always known here: sending it again does no harm -->
+                <p role="status" data-testid="onboarding-known-line">{$_('onboarding.known.mayGive', { name: inviterName || $_('onboarding.inviter') })}</p>
+            {/if}
+            <div class="buttons">
+                <button type="button" class="bx--btn bx--btn--primary" onclick={() => toInviter()} data-testid="onboarding-to-inviter">{inviterName ? $_('onboarding.known.open', { name: inviterName }) : $_('exchangeDone.open')}</button>
+                {#if twoWay && !again.shared}
+                    <button type="button" class="bx--btn bx--btn--tertiary" onclick={give} data-testid="onboarding-give">{$_('onboarding.giveBack')}</button>
+                {/if}
+            </div>
+        </div>
     {:else if formOpen}
+    {#if temporary && !signInFirst && step === 'name'}
+        <!-- before everything is filled in again (#263): a passkey they have brings their contacts back -->
+        <div class="sign-in-first used-before" data-testid="onboarding-used-before">
+            <p>{$_('onboarding.usedBefore')}</p>
+            <button type="button" class="bx--btn bx--btn--tertiary bx--btn--sm" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signIn')}</button>
+        </div>
+    {/if}
     <form class="card" aria-labelledby="onboarding-step-title" onsubmit={(event) => { event.preventDefault(); if (step !== 'save') next() }} oninput={() => (touched = true)} data-testid="onboarding-form" data-step={step}>
         <!-- where the person is, and the way to any step -->
         <ol class="progress" aria-label={$_('onboarding.wizard.steps')}>
@@ -624,7 +680,7 @@
         </div>
     {/if}
 
-    {#if temporary && !signInFirst && !done}
+    {#if temporary && !signInFirst && !done && !(formOpen && step === 'name' && !taken)}
         <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm sign-in" data-testid="sign-in-instead" onclick={signIn}>{$_('secure.signIn')}</button>
     {/if}
     {#if temporary && !done}
@@ -640,6 +696,8 @@
         {#snippet cta(close)}
             {#if done}
                 <button type="button" class="bx--btn bx--btn--primary" onclick={toContacts} data-testid="card-viewer-next">{$_('onboarding.again.contacts')}</button>
+            {:else if known}
+                <button type="button" class="bx--btn bx--btn--primary" onclick={() => toInviter(close)} data-testid="card-viewer-next">{inviterName ? $_('onboarding.known.open', { name: inviterName }) : $_('exchangeDone.open')}</button>
             {:else}
                 <div class="on-card">{@render wayOn(() => toForm(close), 'card-viewer', close)}</div>
             {/if}
@@ -661,7 +719,10 @@
             {#if twoWay}<p>{inviterName ? $_('onboarding.what.back', { name: inviterName }) : $_('onboarding.what.backNameless')}</p>{/if}
             <button type="button" class="bx--btn bx--btn--secondary bx--btn--sm" onclick={(event) => explain(event, false)} data-testid="{prefix}-what-close">{$_('onboarding.what.close')}</button>
         </div>
-    {:else}
+    {/if}
+    <!-- while the sentences are read, the choices are away: gone on the page, and on the whole
+         screen only out of sight, so that the card above them keeps its size -->
+    <div class="choices" class:away={explaining} inert={explaining}>
         <p class="sent" data-testid="{prefix}-sent">{inviterFullName ? $_('onboarding.sent', { name: inviterFullName }) : $_('onboarding.sentNameless')}</p>
         <div class="ways">
             {#if twoWay}
@@ -674,7 +735,7 @@
             {/if}
         </div>
         <button type="button" class="ask-what" onclick={(event) => explain(event, true)} data-testid="{prefix}-what-ask">{$_('onboarding.what.ask')}</button>
-    {/if}
+    </div>
 {/snippet}
 
 <style>
@@ -869,6 +930,15 @@
         flex: 1 1 14rem;
         font-size: 0.875rem;
     }
+    /* its button asks a whole question: on a narrow phone it breaks rather than widen the page */
+    .used-before button {
+        max-width: 100%;
+        height: auto;
+        min-height: 2rem;
+        padding-block: 0.375rem;
+        white-space: normal;
+        text-align: left;
+    }
     .more {
         display: flex;
         flex-wrap: wrap;
@@ -906,6 +976,13 @@
         color: #fa4d56;
     }
     /* what can be done with their card: a sentence, the two ways on, "What is this?" */
+    /* the choices are no box of their own: they stand in the block around them */
+    .choices {
+        display: contents;
+    }
+    .choices.away {
+        display: none;
+    }
     .sent {
         margin: 0;
         font-size: 1rem;
@@ -959,6 +1036,7 @@
     /* under the card on the whole screen: on its dark ground, in the middle, and taking taps
        (the row around it takes none, CardViewer.svelte) */
     .on-card {
+        position: relative;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -992,12 +1070,23 @@
         align-self: center;
         color: #fff;
     }
+    .on-card .choices.away {
+        display: contents;
+        visibility: hidden;
+    }
+    /* over the choices and, on a small screen, over the lower part of the card: the card
+       keeps its size, and the sentences have the room they need */
     .on-card .what {
-        align-self: stretch;
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1;
+        max-height: calc(100dvh - 6rem);
+        overflow-y: auto;
         align-items: flex-start;
-        /* above the viewer's Close button, which stands in the corner below */
-        margin-bottom: 3.25rem;
         padding: 1rem;
+        box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.6);
         border-radius: 0.5rem;
         background: rgba(38, 38, 38, 0.96);
         text-align: left;

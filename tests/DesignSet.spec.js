@@ -83,7 +83,7 @@ async function missingOnRelay(page, address) {
 /** the card of `did` in this person's book */
 const cardOf = (person, did) =>
 	person.page.evaluate(
-		async (did) => (await window.mydb.all()).map((it) => it.value).find((it) => it.owner === did && !it.own),
+		async (did) => (await window.mydb.all()).map((it) => it.value).find((it) => it.owner === did && !it.own && !it.subscriber),
 		did
 	);
 

@@ -40,6 +40,7 @@ import {
     exchangesWaiting,
     invitationDelivery,
     invitationTaken,
+    invitersKnown,
     exchangesGiven
 } from "../../stores.js";
 
@@ -72,7 +73,7 @@ import {
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
 import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, sealAnswer, sealDesign, sealOffer, sealReply, sealTaken, takenMark } from "./link-mail.js";
 import { mailOf, openMailbox } from "./link-mailbox.js";
-import { createLinkOutcomes, nameOf } from "./link-outcomes.js";
+import { createLinkOutcomes, isCardOf, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
 import { createCardTimes } from "#lib/contacts/card-times.js";
 import { stamped } from "#lib/card/updated.js";
@@ -366,6 +367,9 @@ export async function startAddressBook(signer, keys) {
             deliver: async (peer, text) => deliverContactRequest(_libp2p, peer, text, { relayPeers: await relayPeerIds() })
         })
     }
+    // the links opened before the book was: whether we had their inviters already (#263),
+    // before anything of theirs is asked for or read from a mailbox
+    await lookForInviters()
     await getAddressRecords()
     // what waits for us in the mailboxes of our links, and of the links we opened (#163)
     void readLinkMail()
@@ -845,6 +849,7 @@ async function answerRequest(request) {
     const toOurLink = request.onBoardingToken !== undefined && request.onBoardingToken !== exchange?.token
     if (!toOurLink && (exchange || onboardingWith === sender)) {
         if (await answerInviter(request, requesterBook, exchange)) return
+        if (await answerKnown(request, requesterBook)) return
         return askToConfirm(request, requesterBook)
     }
 
@@ -908,7 +913,29 @@ async function answerRequest(request) {
         return
     }
 
+    if (await answerKnown(request, requesterBook)) return
     await askToConfirm(request, requesterBook)
+}
+
+/**
+ * A request, without a link's token, of a contact we have who has our card (#263): they
+ * scanned or pasted our code again. Nothing is new to decide: we shared with this very book
+ * before (a record of ours names it, rememberTheirBook) and did not stop (about.js). Our card
+ * is written again as it is now, without a dialog and without asking for theirs. Anybody
+ * else, and anything else, is asked for as before.
+ *
+ * @returns {Promise<boolean>} whether the request is answered
+ */
+async function answerKnown(request, requesterBook) {
+    const { sender, data } = request
+    if (request.onBoardingToken !== undefined) return false
+    const card = cardOf(sender)
+    if (!card || !isCardOf(card, sender) || card.snapshot === true) return false
+    if (isWithheld(_aboutContact?.get(sender))) return false
+    if (!_theyHaveOurCard.get(sender)?.has(data.sharedAddress)) return false
+    console.log(`the request of ${sender}: they have our card and we have theirs, nothing to ask`)
+    await writeMyAddressIntoRequesterDB(await requesterBook(), data.invitation, { to: request.from, notice: false })
+    return true
 }
 
 /**
@@ -1288,6 +1315,13 @@ async function readAddressRecords() {
         aboutContact.set(aboutContacts(addressRecords))
         cardRecipients.set(recipientsNotListed(addressRecords.map((record) => record.value), _orbitdb?.identity?.id))
         circles.set(circlesOf(addressRecords.find((record) => record.key === CIRCLES_KEY)?.value))
+        _theyHaveOurCard = new Map()
+        for (const { value } of addressRecords) {
+            if (value?.subscriber !== true || typeof value.owner !== 'string') continue
+            if (!_theyHaveOurCard.has(value.owner)) _theyHaveOurCard.set(value.owner, new Set())
+            _theyHaveOurCard.get(value.owner).add(value.sharedAddress)
+        }
+        showInvitersKnown()
         transformedRecords = transformedRecords.filter((addr)=> {
             return addr.id !==undefined && addr.subscriber===undefined && !isAbout(addr) && addr.id !== CIRCLES_KEY
         })
@@ -2112,8 +2146,54 @@ export async function openInvitationLink(inviter, onBoardingToken, peer, key, re
         return { twoWay: false, problem: verified.reason === 'has expired' ? 'expired' : 'invalid' }
     }
     const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer, ...(isLinkKey(key) ? { key } : {}), ...(named ? { relay: named.addresses[0] } : {}) })
+    // a link opened in the running app: whether we have them is known at once (#263)
+    await lookForInviters()
     return { twoWay: exchange.twoWay }
 }
+
+/**
+ * Whether we had the inviter of each link we opened when it was opened (#263): looked up in
+ * our book once, before the link brings anything, and kept with the exchange (exchanges.js
+ * `knew`). Somebody we have is told so on the link's page instead of "was added", and their
+ * phone hears once that the link was opened (exchangeNeeds). A copy from a link's mailbox, a
+ * placeholder and an answer of "request canceled" are no card we had.
+ */
+async function lookForInviters() {
+    const me = _orbitdb?.identity?.id
+    if (!me || typeof _dbMyAddressBook?.all !== 'function') return
+    const open = exchanges().all().filter((exchange) => typeof exchange.known !== 'boolean' || exchange.knownBy !== me)
+    if (open.length === 0) return
+    try {
+        const cards = (await countingRecords()).map((record) => record.value)
+        for (const { inviter } of open) {
+            const known = cards.some((card) => isCardOf(card, inviter) && card.subscriber !== true && !isAbout(card) && card.snapshot !== true)
+            exchanges().knew(inviter, known, me)
+            if (known) console.log(`the invitation link of ${inviter}: we have their card already`)
+        }
+    } catch (error) {
+        console.log('could not look whether we have the inviters of our links:', error?.message)
+    }
+    showInvitersKnown()
+}
+
+/**
+ * Whose link we opened although we had them, for the link's page (OnBoarding.svelte), and
+ * whether our card is with them: true where a record of ours names their book
+ * (rememberTheirBook, written with our card), false where we stopped sharing (about.js),
+ * else not known: a card written before #263 left no record, and their book is sealed to them.
+ */
+function showInvitersKnown() {
+    const known = {}
+    for (const exchange of exchanges().all()) {
+        if (exchange.known !== true || exchange.knownBy !== _orbitdb?.identity?.id) continue
+        const withheld = isWithheld(_aboutContact?.get(exchange.inviter))
+        known[exchange.inviter] = withheld ? { shared: false } : _theyHaveOurCard.has(exchange.inviter) ? { shared: true } : {}
+    }
+    invitersKnown.set(known)
+}
+
+/** the books a hidden record of ours names (rememberTheirBook), by their owner's DID: our card is in them */
+let _theyHaveOurCard = new Map()
 
 /**
  * What the person chose when they opened this link here before (exchanges.js), and whether
@@ -2138,6 +2218,7 @@ export function earlierChoice(inviter, onBoardingToken) {
  */
 export async function sendInvitationLinkRequest(inviter, onBoardingToken) {
     if (!exchanges().get(inviter)) return requestAddress(inviter, false, onBoardingToken, peerOf.get(inviter)) // asked for, as any request
+    await lookForInviters()
     await writePlaceholder(inviter, onBoardingToken, peerOf.get(inviter))
     await retryExchanges()
     // the link's mailbox: whether somebody took the link before us (readMailNow), and her card while her phone is off
@@ -2270,6 +2351,8 @@ async function retryExchanges() {
             noteDelivery(exchange.inviter, result.delivered)
             if (result.delivered) {
                 console.log(`sent the request of the invitation link to ${exchange.inviter}${needs.twoWay ? ', asking for an invitation' : ''}`)
+                // somebody we had already: their phone knows now that we opened the link (#263)
+                if (exchange.known === true) exchanges().heard(exchange.inviter)
             } else {
                 // their app is in the background, or not reachable yet: the next round tries again
                 console.log(`could not deliver the request of the invitation link to ${exchange.inviter}: ${result.error}`)
@@ -2313,6 +2396,10 @@ export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToke
             notify(t('notify.noDevice'), 'warning')
             return
         }
+        // somebody we have, asked by the person (their code scanned or pasted again, #263): said
+        // so, instead of a request whose answer would never show
+        const have = nopingpong ? undefined : cardOf(scannedAddress)
+        const known = have && isCardOf(have, scannedAddress) && have.snapshot !== true ? have : undefined
         // the invitation lets the recipient write their card into our address book
         const now = Date.now()
         const msg = await addressRequest(scannedAddress, { onBoardingToken, nopingpong, now })
@@ -2327,12 +2414,16 @@ export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToke
         if (result.delivered) {
             delivered.add(scannedAddress)
             console.log(`sent a request to ${scannedAddress}`)
-            notify(t('notify.requestSent'));
         } else {
             // their app is in the background, or not reachable yet: the worker tries again
             console.log(`could not deliver the request to ${scannedAddress}: ${result.error}`)
-            notify(t('notify.requestNotDelivered'), 'warning');
         }
+        if (known) {
+            // their app answers as before, and their card stays as it is: nothing to wait for
+            const name = nameOf(known)
+            notify(name ? t('notify.requestKnown', { name }) : t('notify.requestKnownNameless'))
+        } else if (result.delivered) notify(t('notify.requestSent'));
+        else notify(t('notify.requestNotDelivered'), 'warning');
         startInvitationCheckWorker()
     } catch (error) {
         console.error('Error in requestAddress:', error);
@@ -2480,6 +2571,9 @@ export async function writeMyAddressIntoRequesterDB(requesterDB, invitation, { w
         }
         const hash = await requesterDB.put(cardFor(card, invitation, requesterDB.bookOwner))
         console.log(`wrote our card into ${requesterDB.address}:`, hash)
+        // that our card is with them is known from here on, also once the exchange that brought
+        // it is forgotten (#263)
+        await rememberTheirBook(requesterDB.bookOwner, requesterDB.address)
         // shared again with somebody we had stopped sharing with
         const about = _aboutContact?.get(requesterDB.bookOwner)
         if (isWithheld(about)) await _dbMyAddressBook.put(withWithheld(about, requesterDB.bookOwner, false))

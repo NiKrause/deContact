@@ -72,11 +72,12 @@ test('a link that is sent leads over the page of an invitation; under the card: 
 			await expect(what).toContainText('This is the digital business card of Alice Wolkenfabrik.');
 			await expect(what).toContainText('no account, and no server that owns your contacts');
 			await expect(what).toContainText('If you send your contact details back, only Alice gets them');
-			await expect(viewer().getByTestId('card-viewer-next')).toHaveCount(0);
+			// the choices are out of sight and out of reach while the sentences are read
+			await expect(viewer().getByTestId('card-viewer-next')).toBeHidden();
 			await expect(what).toBeInViewport({ ratio: 1 });
-			// the card is still there, above it
+			// the card keeps its size: the sentences lie over its foot, on a small phone too
 			const card = await viewer().getByTestId('card-viewer-image').boundingBox();
-			expect(card.y + card.height).toBeLessThanOrEqual((await what.boundingBox()).y);
+			expect(card.height, 'the card stays large').toBeGreaterThan(PHONE.height * 0.4);
 			await what.getByRole('button', { name: 'Got it' }).click();
 			await expect(what).toHaveCount(0);
 			await expect(viewer().getByTestId('card-viewer-what-ask')).toBeFocused();

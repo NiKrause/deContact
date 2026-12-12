@@ -318,7 +318,13 @@ export default {
 		givenNameless: 'Deine Visitenkarte ist angekommen',
 		complete: 'Die Visitenkarte von {name} ist in deinen Kontakten',
 		completeNameless: 'Die Visitenkarte der Person ist in deinen Kontakten',
-		open: 'Karte öffnen'
+		open: 'Karte öffnen',
+		// jemand, den wir schon hatten, hat einen Code von uns geöffnet (#263)
+		again: '{name} hat deine Einladung geöffnet. Die Visitenkarte ist schon in deinen Kontakten.',
+		againNameless: 'Jemand aus deinen Kontakten hat deine Einladung geöffnet.',
+		// eine Karte kam unter einer neuen Identität an, mit dem Namen oder einer E-Mail eines Kontakts, den wir haben (#263, duplicates.js)
+		twice: '{name} ist jetzt zweimal in deinen Kontakten',
+		twiceWhy: 'Wahrscheinlich dieselbe Person mit einer neuen Identität, aus einem Browser, der nichts von ihr hatte. Auf der Karte kannst du die beiden zusammenführen.'
 	},
 	// die Kamera, die den QR-Code eines Kontakts liest (QrScanner.svelte, <qr-scanner>
 	// aus @le-space/libp2p-webrtc-qr)
@@ -673,6 +679,15 @@ export default {
 		sent: '{name} hat dir diese Visitenkarte geschickt.',
 		sentNameless: 'Diese Visitenkarte wurde dir geschickt.',
 		giveBack: 'Meine Kontaktdaten zurückgeben',
+		// ein Link von jemandem, dessen Karte schon hier war, bevor er geöffnet wurde (#263, OnBoarding.svelte)
+		known: {
+			title: 'Du hast {name} schon in deinen Kontakten',
+			shared: '{name} hat auch deine Visitenkarte. Beide Karten halten sich von selbst aktuell.',
+			mayGive: 'Falls {name} deine Visitenkarte noch nicht hat, kannst du sie jetzt schicken.',
+			open: 'Karte von {name} öffnen'
+		},
+		// über dem ersten Schritt des Formulars, wo kein Adressbuch liegt (#263): der Weg zurück zu einem
+		usedBefore: 'Du hast deContact schon einmal benutzt? Melde dich mit deinem Passkey an: Dort sind deine Kontakte, und du musst nichts noch einmal ausfüllen.',
 		keep: 'In meinen Kontakten speichern',
 		what: {
 			ask: 'Was ist das?',
@@ -1062,6 +1077,9 @@ export default {
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
 		mainBusinessCard: 'Gespeichert. Wer deine Haupt-Visitenkarte bekam, bekommt ab jetzt diese.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
+		// der Code von jemandem, den wir haben, noch einmal gescannt oder eingefügt (#263)
+		requestKnown: '{name} ist schon in deinen Kontakten. Die Visitenkarte hält sich von selbst aktuell.',
+		requestKnownNameless: 'Dieser Kontakt ist schon in deinem Adressbuch. Die Visitenkarte hält sich von selbst aktuell.',
 		requestNotDelivered: 'Noch nicht erreicht. Die App versucht es weiter, solange sie offen ist.',
 		noDevice: 'Dieser Code nennt kein Gerät. Scanne den QR-Code der Person, die du fragen willst.',
 		noContactAddress: 'Das ist kein deContact-Code. Scanne den QR-Code der Person, die du fragen willst.',
