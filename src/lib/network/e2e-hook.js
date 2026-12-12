@@ -19,14 +19,21 @@ import * as json from 'multiformats/codecs/json'
 
 /**
  * @param {any} orbitdb the page's OrbitDB
- * @param {{ pauseRequests: () => void, resumeRequests: () => void, deliver: (peer: string, text: string) => Promise<object> }} requests
+ * @param {{ pauseRequests: () => void, resumeRequests: () => void, deliver: (peer: string, text: string) => Promise<object>, open: (address: string) => Promise<any>, ourDidIn: (owner: string) => Promise<string | undefined>, didInOurBook: (contact: string) => Promise<string>, as: (db: any, did: string, write: () => Promise<string>) => Promise<string> }} requests
  *   pauseRequests: the app answers no contact request, as an app in the background
  *   (tests/Onboarding.spec.js); deliver: a message of the test's own making, sent as the
- *   app sends requests (tests/ContactRequestSecurity.spec.js)
+ *   app sends requests (tests/ContactRequestSecurity.spec.js); open: a book as the app
+ *   opens it, one instance per address; ourDidIn: the DID this page has in somebody's book
+ *   alone (#273), and didInOurBook: the one somebody has in this page's; as: a write as that DID, or as the page's own
  */
 export function installE2EHook(orbitdb, requests) {
     const libp2p = orbitdb.ipfs.libp2p
-    const open = (address) => orbitdb.open(address, { type: 'documents', sync: true })
+    const open = (address) => requests.open(address)
+    /** a write as the page's own identity, or as the DID `as` it has in that book alone (#273) */
+    const write = async (address, as, run) => {
+        const db = await open(address)
+        return requests.as(db, as ?? orbitdb.identity.id, () => run(db))
+    }
     const attempt = async (write) => {
         try {
             return { ok: true, hash: await write() }
@@ -40,10 +47,14 @@ export function installE2EHook(orbitdb, requests) {
             const db = await open(address)
             return { address: db.address, type: db.access?.type, owner: db.access?.owner }
         },
-        /** puts a document as it is: `{ ok: true, hash }` or `{ ok: false, error }` */
-        put: (address, doc) => attempt(async () => (await open(address)).put(doc)),
-        /** deletes a document: `{ ok: true, hash }` or `{ ok: false, error }` */
-        del: (address, key) => attempt(async () => (await open(address)).del(key)),
+        /** puts a document as it is, as the page's identity or as `as`: `{ ok: true, hash }` or `{ ok: false, error }` */
+        put: (address, doc, as) => attempt(() => write(address, as, (db) => db.put(doc))),
+        /** deletes a document, as the page's identity or as `as`: `{ ok: true, hash }` or `{ ok: false, error }` */
+        del: (address, key, as) => attempt(() => write(address, as, (db) => db.del(key))),
+        /** the DID this page has in the book of `owner` alone (#273, identity/pairwise.js) */
+        didIn: (owner) => requests.ourDidIn(owner),
+        /** the DID `contact` has in this page's own book alone (#273) */
+        didOf: (contact) => requests.didInOurBook(contact),
         /** the documents as this page stores them, sealed or not: `[{ key, value, hash }]` */
         async all(address) {
             const records = await (await open(address)).all()
@@ -95,6 +106,8 @@ export function installE2EHook(orbitdb, requests) {
             await orbitdb.ipfs.blockstore.put(cid, bytes)
             return cid.toString()
         },
-        ...requests
+        pauseRequests: requests.pauseRequests,
+        resumeRequests: requests.resumeRequests,
+        deliver: requests.deliver
     }
 }

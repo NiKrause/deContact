@@ -385,8 +385,10 @@ export function spellings(hex) {
  * (src/lib/network/contact-address.js). Requests go peer to peer, so a DID alone reaches
  * nobody.
  */
-export function contactAddressOf(page) {
-	return page.evaluate(() => `${window.orbitdb.identity.id}?peer=${window.helia.libp2p.peerId.toString()}`);
+export function contactAddressOf(page, { older = false } = {}) {
+	// `&v=2` as the app's own code ends (contact-address.js): this app takes its card in our
+	// book under a DID it has there alone (#273). `older`: the code of an app from before that
+	return page.evaluate((older) => `${window.orbitdb.identity.id}?peer=${window.helia.libp2p.peerId.toString()}${older ? '' : '&v=2'}`, older);
 }
 
 /**

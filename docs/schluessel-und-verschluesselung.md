@@ -102,7 +102,7 @@ Nur der Besitzer eines Adressbuchs liest es. Bob schreibt seine Karte in Alices 
 | In Alices Adressbuch | Geschrieben von | Versiegelt an | Gelesen von |
 |---|---|---|---|
 | ihre eigene Karte, Platzhalter, die Adressbücher, in die sie eingeladen wurde | Alice | Alice | Alices Geräte |
-| Bobs Karte (`contact:<Bobs DID>`, mit Alices Einladung) | Bob | Alice | Alices Geräte |
+| Bobs Karte (`contact:<die DID, die Bob in ihrem Adressbuch hat>`, mit Alices Einladung) | Bob | Alice | Alices Geräte |
 | das ganze Log | | | Relay und Kontakte führen es als Sicherung mit: Chiffrat |
 
 Jede der beiden hat eine Kopie der Karte des anderen im eigenen Adressbuch, an sich selbst versiegelt. Nichts ist an zwei Leser versiegelt: Alices Karte für Bob ist ein eigenes Dokument in Bobs Adressbuch, mit dem, was Bobs Kreis zeigt.
@@ -154,11 +154,25 @@ flowchart TD
 Ein Dokument behält im Klartext, was der [Zugriffskontroller](how-it-works.md#who-may-write-into-an-address-book) prüft:
 
 - immer die `_id`, bei der Karte eines Kontakts also `contact:<DID>`;
-- bei der Karte eines Kontakts außerdem `owner` (seine DID) und `invitation` (die Unterschrift des Besitzers für ihn).
+- bei der Karte eines Kontakts außerdem `owner` (dieselbe DID) und `invitation` (die Unterschrift des Besitzers für sie).
+
+Diese DID ist nicht die des Kontakts, sondern eine, die er nur in diesem einen Adressbuch hat ([unten](#eine-did-pro-beziehung)).
 
 Alles andere liegt in `sealed`: Namen, Adresse, E-Mail, Telefon, Profile, Foto und die Adresse des eigenen Adressbuchs des Schreibers.
 
-Ein Relay sieht also, **dass** eine bestimmte DID eine Karte in einem bestimmten Adressbuch hat, und kann prüfen, ob sie dort schreiben darf. Es sieht auch, dass der Besitzer eine Einladung widerrufen hat, aber nicht mehr wessen: Die `_id` des Widerrufs (`revoked:<Name>`) ist ein Name, den nur der Besitzer und dieser Kontakt errechnen können, jeder aus dem eigenen Schlüssel und der DID des anderen ([#273](https://github.com/NiKrause/deContact/issues/273)). Wer entfernt wurde, zeigt bis zum nächsten Schritt von #273 noch die gelöschte Karte: Der Besitzer löscht `contact:<DID>`. Widerrufe aus älteren Versionen heißen weiter `revoked:<DID>`. Dazu kommt, was jeder OrbitDB-Eintrag trägt: wer ihn geschrieben und signiert hat, und in welcher Reihenfolge. Den Inhalt einer Karte sieht es nicht. OrbitDBs eigene Verschlüsselung (`encryption.data`) wird nicht verwendet: Sie versiegelt den ganzen Eintrag, und ein Relay ohne Schlüssel sähe weder Schlüssel noch Besitzer noch Einladung und würde jede Karte eines Kontakts ablehnen.
+Ein Relay sieht also, **wie viele** Karten ein Adressbuch hat, jede unter einer DID, die in keinem anderen Adressbuch vorkommt, und kann prüfen, ob diese DID dort schreiben darf. Wessen Karten es sind, sieht es nicht. Es sieht auch, dass der Besitzer eine Einladung widerrufen hat, aber nicht mehr wessen: Die `_id` des Widerrufs (`revoked:<Name>`) ist ein Name, den nur der Besitzer und dieser Kontakt errechnen können, jeder aus dem eigenen Schlüssel und der DID des anderen ([#273](https://github.com/NiKrause/deContact/issues/273)). Beim Entfernen löscht der Besitzer auch die Karte, also `contact:<DID>`: Auch diese DID sagt nicht, wer entfernt wurde. Nur Karten und Widerrufe aus älteren Versionen nennen noch die DID des Kontakts (`contact:<seine DID>`, `revoked:<seine DID>`). Dazu kommt, was jeder OrbitDB-Eintrag trägt: wer ihn geschrieben und signiert hat, und in welcher Reihenfolge. Den Inhalt einer Karte sieht es nicht. OrbitDBs eigene Verschlüsselung (`encryption.data`) wird nicht verwendet: Sie versiegelt den ganzen Eintrag, und ein Relay ohne Schlüssel sähe weder Schlüssel noch Besitzer noch Einladung und würde jede Karte eines Kontakts ablehnen.
+
+## Eine DID pro Beziehung
+
+Früher lag Bobs Karte in Alices Adressbuch unter Bobs eigener DID. Wer eine Kopie ihres Adressbuchs hielt (ein Relay, jeder ihrer Kontakte), las daraus, wer ihre Kontakte sind, und fand Bob in jedem anderen Adressbuch wieder. Seit [#273](https://github.com/NiKrause/deContact/issues/273) schreibt Bob in Alices Adressbuch unter einer DID, die er nur dort hat ([`pairwise.js`](../src/lib/identity/pairwise.js)).
+
+- **Beide errechnen sie, nichts wird dafür verschickt oder gespeichert.** Bobs Schlüssel und Alices DID ergeben dasselbe X25519-Geheimnis wie ihr Schlüssel und seine DID. Daraus leitet HKDF-SHA256 mit beiden öffentlichen Schlüsseln, dem Wort *pairwise*, der DID der Besitzerin und der DID des Schreibers 32 Bytes ab, und daraus einen Ed25519-Schlüssel mit seiner `did:key`. Die DID, die Alice in Bobs Adressbuch hat, ist eine andere. Niemand sonst kann eine der beiden errechnen oder eine Vermutung prüfen.
+- **Die Karte.** `_id`, `owner`, Alices Einladung und die Signatur des Eintrags gehören alle zu dieser DID. Wer Bob ist, steht im versiegelten Teil (`person`). Alices App nimmt die Karte nur dann als Bobs, wenn die DID die ist, die sie selbst für ihn errechnet.
+- **Zugriffskontroller und Relays sind unverändert.** Für sie ist es ein Kontakt mit einer DID und einer Einladung dafür.
+- **Ältere Apps.** Eine App von vor #273 erwartet die Einladung für ihre eigene DID. Die neue Schreibweise gilt deshalb nur, wenn die andere App gesagt hat, dass sie sie kann (`&v=2` am Ende von Einladungslink und Kontaktadresse, `pairwise: true` in einer Anfrage). Bestehende Kontakte bleiben vorerst, wie sie sind; der letzte Schritt von #273 zieht sie um.
+- **Was es nicht verbirgt.** Die Adresse eines Adressbuchs folgt aus der DID seines Besitzers, und Bobs eigenes Adressbuch signiert Bob selbst. Ein Relay sieht, welche Geräte ein Adressbuch holen und bringen (Peer-ID, IP-Adresse). Und einem [Relay, das nur einen Kreis hält](relays.md#who-a-relay-keeps-address-books-for), sagt die App einer Person, wer ihre Kontakte sind, aber nur, wenn die Person es als ihr eigenes Relay eingetragen hat.
+
+Ausführlich: [How it works](how-it-works.md#a-did-for-one-book-alone).
 
 ## Grenzen
 

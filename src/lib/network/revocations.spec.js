@@ -185,7 +185,34 @@ describe('what our address book shows of a removed contact (#82)', () => {
         ]
         expect(revokedDids(records)).toEqual(new Set([bob.did]))
         expect(records.filter(isRevocation)).toHaveLength(1)
-        expect(withoutRevoked(records)).toEqual({ visible: records.slice(1), ignored: [] })
+        expect(withoutRevoked(records)).toEqual({ visible: records.slice(1), ignored: [], ignoredKeys: [] })
+    })
+
+    it('ignores their card under the DID they have in our book alone (#273)', async () => {
+        const key = await keyFor(bob)
+        const records = [
+            { key, value: { _id: key, owner: alice.did, revokes: bob.did, revokedAt: 1 } },
+            // as our book opens it (sealed-book.js): the person as owner, the DID it lies under as `as`
+            { key: 'contact:did:key:z6MkBobInAlicesBook', value: { _id: 'contact:did:key:z6MkBobInAlicesBook', owner: bob.did, as: 'did:key:z6MkBobInAlicesBook', firstName: 'Bob' } },
+            // not his card: our record of his book names him as owner too
+            { key: 'd4e5f6', value: { _id: 'd4e5f6', owner: bob.did, sharedAddress: '/orbitdb/zdpuBobsBook', subscriber: true } }
+        ]
+        expect(withoutRevoked(records)).toEqual({ visible: [records[2]], ignored: [bob.did], ignoredKeys: ['contact:did:key:z6MkBobInAlicesBook'] })
+    })
+
+    it('ignores what they write under that DID without saying who they are', async () => {
+        const key = await keyFor(bob)
+        const there = 'did:key:z6MkBobInAlicesBook'
+        const records = [
+            { key, value: { _id: key, owner: alice.did, revokes: bob.did, revokedAt: 1 } },
+            // a card in the clear, or one that names nobody: its owner is the DID it lies under
+            { key: contactKey(there), value: { _id: contactKey(there), owner: there, firstName: 'Bob', lastName: 'Unwanted' } },
+            { key: contactKey(carol.did), value: { _id: contactKey(carol.did), owner: carol.did } }
+        ]
+        // without knowing which DID he has here, it would pass for somebody new
+        expect(withoutRevoked(records).visible).toEqual(records.slice(1))
+        expect(withoutRevoked(records, { didOf: new Map([[bob.did, there]]) }))
+            .toEqual({ visible: [records[2]], ignored: [bob.did], ignoredKeys: [contactKey(there)] })
     })
 
     it('names nobody for a revocation it cannot read', async () => {

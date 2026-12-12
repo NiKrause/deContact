@@ -3,7 +3,7 @@ import { createSecretSigner } from '@le-space/orbitdb-identity-provider-webauthn
 import { deriveSubkey, rootPayload } from '@le-space/orbitdb-identity-provider-webauthn-did/vault'
 import { base64url } from 'multiformats/bases/base64'
 import { IDENTITY_INFO, encryptionKeysOf, signerOf } from '../identity/vault.js'
-import { encryptionKeyOfDid, encryptionKeysFromSeed, isSeal, openJson, openSeal, seal, sealJson, sharedName } from './sealing.js'
+import { encryptionKeyOfDid, encryptionKeysFromSeed, isSeal, openJson, openSeal, seal, sealJson, sharedName, sharedSecret } from './sealing.js'
 
 const bytes = (text) => new TextEncoder().encode(text)
 const text = (value) => new TextDecoder().decode(value)
@@ -125,9 +125,20 @@ describe('a name two identities share (#273)', () => {
     })
 
     it('needs two identities, a key and a context', async () => {
-        await expect(sharedName(alice.keys, alice.did, { context })).rejects.toThrow('shared by two')
+        await expect(sharedName(alice.keys, alice.did, { context })).rejects.toThrow('takes two')
         await expect(sharedName(alice.keys, 'did:web:example.org', { context })).rejects.toThrow('no key to agree with')
         await expect(sharedName(alice.keys, bob.did, { context: '' })).rejects.toThrow('needs a context')
         await expect(sharedName({}, bob.did, { context })).rejects.toThrow('No keys')
+    })
+
+    it('is no part of a secret the two share, which is 32 bytes and theirs alone as well', async () => {
+        const carol = await person(3)
+        const hers = await sharedSecret(alice.keys, bob.did, { context })
+        expect(hers).toHaveLength(32)
+        expect(await sharedSecret(bob.keys, alice.did, { context })).toEqual(hers)
+        expect(await sharedSecret(carol.keys, bob.did, { context })).not.toEqual(hers)
+        expect(await sharedSecret(alice.keys, bob.did, { context: `${context}/2` })).not.toEqual(hers)
+        const name = base64url.baseDecode(await sharedName(alice.keys, bob.did, { context }))
+        expect([...hers.subarray(0, 16)]).not.toEqual([...name])
     })
 })

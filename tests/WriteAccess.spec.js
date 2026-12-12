@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { names, newPerson, listedContacts, openContact, editMyCard, exchangeCards } from './helpers/passkeys.js';
-import { times } from './helpers/onboarding.js';
+import { times, cardKeyIn, ownCardKeyIn } from './helpers/onboarding.js';
 
 // Who may write into an address book, through the app and the relay (#81), and what
 // removing a contact takes back (#82). The writes go through window.__decontactE2E
@@ -48,22 +48,36 @@ test('only the owner, and an invited contact with their own card, write into an 
 		await openBook(carol.page, book, alice.did);
 		await expect.poll(() => documents(carol.page, book), { timeout: 90000, message: "Carol's copy of Alice's book" }).toEqual(before);
 		const alicesCard = await ownCardKey(alice.page);
-		const bobsCard = before.find((doc) => doc.key === contactKey(bob.did));
+		// Bob's card lies under the DID he has in her book alone (#273), and his own is nowhere in it
+		const bobsKey = await cardKeyIn(alice, bob);
+		const bobThere = bobsKey.slice(contactKey('').length);
+		expect(bobThere).not.toBe(bob.did);
+		expect(await ownCardKeyIn(bob, alice.did)).toBe(bobsKey);
+		const bobsCard = before.find((doc) => doc.key === bobsKey);
 		expect(alicesCard, "Alice's own card").toBeTruthy();
+		expect(JSON.stringify(before), "Bob's DID in Alice's book").not.toContain(bob.did);
 		// Bob's invitation stands in the clear on his card: anybody who opens the book reads it
 		const bobsInvitation = bobsCard.value.invitation;
-		expect(bobsInvitation).toMatchObject({ owner: alice.did, invitee: bob.did });
+		expect(bobsInvitation).toMatchObject({ owner: alice.did, invitee: bobThere });
+		expect(bobsCard.value.owner).toBe(bobThere);
 
 		const attempts = [
 			[carol, 'her own card, without an invitation', { put: { _id: contactKey(carol.did), owner: carol.did, firstName: 'Carol' } }],
 			[carol, "her own card, with Bob's invitation", { put: { _id: contactKey(carol.did), owner: carol.did, firstName: 'Carol', invitation: bobsInvitation } }],
 			[carol, "Alice's own card", { put: { _id: alicesCard, owner: alice.did, firstName: 'Alice', lastName: 'Overwritten' } }],
 			[carol, 'a document of her own', { put: { _id: 'written-by-carol', owner: carol.did, firstName: 'Carol' } }],
-			[carol, "to delete Bob's card", { del: contactKey(bob.did) }],
+			[carol, "to delete Bob's card", { del: bobsKey }],
+			[carol, "a card under Bob's key", { put: { _id: bobsKey, owner: bobThere, firstName: 'Carol', invitation: bobsInvitation } }],
+			// Bob as himself: his invitation is for the DID he has in her book, not for his own
 			[bob, "Alice's own card", { put: { _id: alicesCard, owner: bob.did, firstName: 'Alice', lastName: 'Overwritten', invitation: bobsInvitation } }],
-			[bob, "a card under Carol's DID", { put: { _id: contactKey(carol.did), owner: carol.did, firstName: 'Carol', invitation: bobsInvitation } }],
-			[bob, 'a card under his key, owned by Carol', { put: { _id: contactKey(bob.did), owner: carol.did, firstName: 'Carol', invitation: bobsInvitation } }],
-			[bob, "to delete Alice's own card", { del: alicesCard }]
+			[bob, 'a card under his own DID', { put: { _id: contactKey(bob.did), owner: bob.did, firstName: 'Bob', invitation: bobsInvitation } }],
+			[bob, 'his card, as himself', { put: { _id: bobsKey, owner: bobThere, firstName: 'Bob', invitation: bobsInvitation } }],
+			[bob, "to delete Alice's own card", { del: alicesCard }],
+			// Bob as the DID he has in her book: nothing but his own card
+			[bob, "Alice's own card, as his DID in her book", { put: { _id: alicesCard, owner: bobThere, firstName: 'Alice', lastName: 'Overwritten', invitation: bobsInvitation }, as: bobThere }],
+			[bob, "a card under Carol's DID, as his DID in her book", { put: { _id: contactKey(carol.did), owner: carol.did, firstName: 'Carol', invitation: bobsInvitation }, as: bobThere }],
+			[bob, 'a card under his key, owned by Carol', { put: { _id: bobsKey, owner: carol.did, firstName: 'Carol', invitation: bobsInvitation }, as: bobThere }],
+			[bob, "to delete Alice's own card, as his DID in her book", { del: alicesCard, as: bobThere }]
 		];
 		for (const [person, what, attempt] of attempts) {
 			const who = person === bob ? 'Bob' : 'Carol';
@@ -129,10 +143,12 @@ test("a removed contact's card stays out until they are invited again", async ({
 		await test.step('Alice and Bob exchange cards', async () => {
 			await exchangeCards(bob, alice);
 		});
-		// what Bob can still write with: his invitation, which never expires
-		await expect.poll(() => documents(bob.page, book).then((docs) => docs.some((doc) => doc.key === contactKey(bob.did))), { timeout: 90000 })
+		// what Bob can still write with: his invitation, which never expires, for the DID he has in her book (#273)
+		const bobsKey = await cardKeyIn(alice, bob);
+		const bobThere = bobsKey.slice(contactKey('').length);
+		await expect.poll(() => documents(bob.page, book).then((docs) => docs.some((doc) => doc.key === bobsKey)), { timeout: 90000 })
 			.toBe(true);
-		const bobsInvitation = (await documents(bob.page, book)).find((doc) => doc.key === contactKey(bob.did)).value.invitation;
+		const bobsInvitation = (await documents(bob.page, book)).find((doc) => doc.key === bobsKey).value.invitation;
 
 		await test.step('Alice removes Bob: his invitation is revoked', async () => {
 			await openContact(alice.page, people.bob.last);
@@ -152,7 +168,9 @@ test("a removed contact's card stays out until they are invited again", async ({
 			expect(JSON.stringify(revocations)).not.toContain(bob.did);
 			expect(JSON.stringify(revocations)).not.toContain(alice.did);
 			revocation = revocations[0].key;
-			expect(docs.some((doc) => doc.key === contactKey(bob.did))).toBe(false);
+			expect(docs.some((doc) => doc.key === bobsKey)).toBe(false);
+			// nothing in her book ever named him
+			expect(JSON.stringify(docs)).not.toContain(bob.did);
 			await expect.poll(() => listedContacts(alice.page)).not.toContainEqual(expect.stringContaining(people.bob.last));
 		});
 
@@ -167,13 +185,14 @@ test("a removed contact's card stays out until they are invited again", async ({
 			await bob.page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(() => bob.saw(`not updating our card in ${book}: its owner removed us`), { timeout: 30000 }).toBe(true);
 			expect(times(bob, `updated our card in ${book}`)).toBe(updates);
-			expect((await documents(bob.page, book)).some((doc) => doc.key === contactKey(bob.did))).toBe(false);
+			expect((await documents(bob.page, book)).some((doc) => doc.key === bobsKey)).toBe(false);
 		});
 
 		await test.step('a card Bob writes anyway does not show in her list', async () => {
 			// the access controller still takes it: the invitation is Alice's signature
-			const card = { _id: contactKey(bob.did), owner: bob.did, firstName: 'Bob', lastName: 'Unwanted', invitation: bobsInvitation };
-			const result = await write(bob.page, book, { put: card });
+			// in the clear, and without saying who he is: under the DID he has in her book it is his all the same
+			const card = { _id: bobsKey, owner: bobThere, firstName: 'Bob', lastName: 'Unwanted', invitation: bobsInvitation };
+			const result = await write(bob.page, book, { put: card, as: bobThere });
 			expect(result.ok, JSON.stringify(result)).toBe(true);
 			await expect.poll(() => alice.saw(`ignored the card of ${bob.did}: we removed them`), {
 				timeout: 90000,
@@ -249,11 +268,16 @@ async function entriesOf(page, address) {
 	return (await page.evaluate((address) => window.__decontactE2E.entries(address), address)).sort();
 }
 
-/** a put or a delete as this browser's identity: `{ ok, hash }` or `{ ok: false, error }` */
+/**
+ * A put or a delete as this browser's identity, or `as` the DID it has in that book alone
+ * (#273): `{ ok, hash }` or `{ ok: false, error }`.
+ */
 function write(page, address, attempt) {
 	return page.evaluate(
 		({ address, attempt }) =>
-			attempt.del !== undefined ? window.__decontactE2E.del(address, attempt.del) : window.__decontactE2E.put(address, attempt.put),
+			attempt.del !== undefined
+				? window.__decontactE2E.del(address, attempt.del, attempt.as)
+				: window.__decontactE2E.put(address, attempt.put, attempt.as),
 		{ address, attempt }
 	);
 }

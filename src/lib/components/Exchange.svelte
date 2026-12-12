@@ -360,7 +360,7 @@
             window.location.hash = target.hash;
             return;
         }
-        return requestAddress(target.did, false, target.onBoardingToken, target.peer, target.relay);
+        return requestAddress(target.did, false, target.onBoardingToken, target.peer, target.relay, { pairwise: target.pairwise });
     }
 
     /** a pasted contact address or invitation link: whom to ask, on which device (contact-address.js) */
@@ -371,7 +371,7 @@
             return;
         }
         pasted = "";
-        return requestAddress(address.did, false, address.onBoardingToken, address.peer, address.relay);
+        return requestAddress(address.did, false, address.onBoardingToken, address.peer, address.relay, { pairwise: address.pairwise });
     }
 </script>
 

@@ -103,7 +103,7 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
          *   peer: the inviter's device the link names, where requests go (contact-protocol.js);
          *   key: the link's key, which leads to its mailbox on the relay (link-mail.js, #163)
          */
-        opened({ inviter, token, expiresAt, twoWay, peer, key, relay }, now = Date.now()) {
+        opened({ inviter, token, expiresAt, twoWay, peer, key, relay, pairwise }, now = Date.now()) {
             const exchanges = load()
             const known = current(exchanges, inviter, now)
             exchanges[inviter] = known?.token === token ? known : { inviter, token, expiresAt, twoWay: Boolean(twoWay) }
@@ -111,6 +111,8 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
             if (typeof key === 'string') exchanges[inviter].key = key
             // the address of the relay the link names (#234, contact-address.js)
             if (typeof relay === 'string') exchanges[inviter].relay = relay
+            // their link says their app uses a DID per relationship (#273, contact-address.js)
+            if (pairwise === true) exchanges[inviter].pairwise = true
             save(exchanges, now)
             return { ...exchanges[inviter] }
         },

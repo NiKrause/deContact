@@ -28,9 +28,10 @@
  * (revocations.spec.js); p2p-operations.js calls them.
  */
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact'
-import { encryptionKeyOfDid, sharedName } from '../encryption/sealing.js'
+import { areKeysOf, sharedName } from '../encryption/sealing.js'
 
 const PREFIX = 'revoked:'
+const CONTACT = contactKey('')
 /** what the name is made for: changed, no revocation written before is found again */
 const CONTEXT = 'decontact/revoked/v1'
 
@@ -48,12 +49,6 @@ export async function revocationKey({ owner, contact, keys }) {
     // the one of the two whose keys these are not
     const other = areKeysOf(keys, owner) ? contact : owner
     return `${PREFIX}${await sharedName(keys, other, { context: `${CONTEXT}\n${owner}\n${contact}` })}`
-}
-
-/** whether `keys` are the ones of `did` */
-function areKeysOf(keys, did) {
-    const theirs = encryptionKeyOfDid(did)
-    return keys?.publicKey instanceof Uint8Array && theirs !== null && theirs.every((byte, i) => byte === keys.publicKey[i])
 }
 
 /** whether a document of an address book (`{ key, value }`) is a revocation */
@@ -82,24 +77,36 @@ export function revokedDids(records) {
  * The records of our address book that count: no revocation, and no card of a contact
  * whose invitation is revoked.
  *
- * @param {{ key: string, value: any }[]} records as the documents database lists them
- * @returns {{ visible: { key: string, value: any }[], ignored: string[] }}
- *   ignored: the DIDs whose card is there and does not count
+ * A contact's card lies under `contact:<their DID>`, or under the DID they have in our
+ * book alone (#273, identity/pairwise.js): opened, it names them as `owner` either way.
+ * What they write under that DID without saying who they are is theirs all the same:
+ * `didOf` gives the DID each removed contact has in our book.
+ *
+ * @param {{ key: string, value: any }[]} records as our book lists them, opened (sealed-book.js)
+ * @param {{ didOf?: Map<string, string> }} [options] didOf: for each removed contact, the DID they have in our book alone
+ * @returns {{ visible: { key: string, value: any }[], ignored: string[], ignoredKeys: string[] }}
+ *   ignored: the DIDs whose card is there and does not count; ignoredKeys: where each lies
  */
-export function withoutRevoked(records) {
+export function withoutRevoked(records, { didOf = new Map() } = {}) {
     const revoked = revokedDids(records)
+    /** the keys a removed contact may write under, each with whose it is */
+    const theirs = new Map()
+    for (const did of revoked) {
+        theirs.set(contactKey(did), did)
+        if (didOf.has(did)) theirs.set(contactKey(didOf.get(did)), did)
+    }
     const ignored = []
+    const ignoredKeys = []
     const visible = records.filter((record) => {
         if (isRevocation(record)) return false
-        for (const did of revoked) {
-            if (record.key === contactKey(did)) {
-                ignored.push(did)
-                return false
-            }
-        }
-        return true
+        if (typeof record.key !== 'string' || !record.key.startsWith(CONTACT)) return true
+        const did = revoked.has(record.value?.owner) ? record.value.owner : theirs.get(record.key)
+        if (did === undefined) return true
+        ignored.push(did)
+        ignoredKeys.push(record.key)
+        return false
     })
-    return { visible, ignored }
+    return { visible, ignored, ignoredKeys }
 }
 
 /**

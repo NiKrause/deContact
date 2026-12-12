@@ -22,7 +22,7 @@
     import { issueOnboardingToken, onLinkOutcome } from "#lib/network/p2p-operations.js";
     import { _, language } from "#lib/i18n/index.js";
     import { appUrlIn, invitationUrlIn } from "#lib/app-url.js";
-    import { contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
+    import { PAIRWISE_PART, contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
 
 
     /**
@@ -193,7 +193,7 @@
     // language on screen: a messenger's preview of it is in that language (app-url.js,
     // seo.js); with 'ask', the contact address for the Scan field (contact-address.js)
     const invitation = $derived((shareNow && onBoardingToken)
-        ? `#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}`
+        ? `#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}${PAIRWISE_PART}`
         : undefined)
     const linkUrl = $derived(invitation ? `${appUrlIn($language)}${invitation}` : contactAddress(qrCodeData, peer, codeRelay))
     // the link as it is sent (copied, or through the share sheet): over the page of an

@@ -23,7 +23,9 @@ test.describe('Simple exchange of address between Alice and Bob', async () => {
 		await expect(pageAlice.getByTestId('peers'), 'connection Alice').toContainText('Swarm connected', { timeout: 15000 });
 		await expect(pageBob.getByTestId('peers'), 'connection Bob').toContainText('Swarm connected');
 
-		await askByAddress(pageBob, await contactAddressOf(pageAlice));
+		// her code as an app from before #273 shows it, without `v=2`: Bob's app does not know
+		// whether hers takes a card under a DID of his for her book alone, and writes as before
+		await askByAddress(pageBob, await contactAddressOf(pageAlice, { older: true }));
 
 
 		const button = pageAlice.getByRole('button', { name: 'Share and ask for theirs' })
@@ -40,8 +42,12 @@ test.describe('Simple exchange of address between Alice and Bob', async () => {
 		await expect.poll(() => cardOf(pageBob, users[0].did), { timeout: 90000, message: "Alice's card in Bob's book" })
 			.toMatchObject({ lastName: users[0].lastname });
 
-
-		//await pageAlice.getByRole('button', { name: 'Cancel' }).click();
+		// so her card lies in his book under her DID, as such an app writes it. His request said
+		// that his app can more: his card lies in hers under a DID he has there alone (#273)
+		expect(await keyOf(pageBob, users[0].did)).toBe(`contact:${users[0].did}`);
+		const his = await keyOf(pageAlice, users[1].did);
+		expect(his).toMatch(/^contact:did:key:z6Mk/);
+		expect(his).not.toContain(users[1].did);
 	});
 
 	test('Bob updates his address and Alice receives the update', async () => {
@@ -106,6 +112,14 @@ function cardOf(page, did) {
 			// their card: not our placeholder for them, not the record of their book (subscriber)
 			.find((value) => value.owner === did && value.firstName !== 'invited' && !value.subscriber);
 		return card ? { lastName: card.lastName, street: card.street, city: card.city } : undefined;
+	}, did);
+}
+
+/** the key the card of `did` lies under in this browser's own book */
+function keyOf(page, did) {
+	return page.evaluate(async (did) => {
+		const records = await window.mydb.all();
+		return records.find(({ value }) => value.owner === did && value.firstName !== 'invited' && !value.subscriber)?.key;
 	}, did);
 }
 

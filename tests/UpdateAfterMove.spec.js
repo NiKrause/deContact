@@ -1,7 +1,6 @@
 import { test, expect } from './helpers/policy.js';
-import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { names, newPerson, openContact, editMyCard } from './helpers/passkeys.js';
-import { invitationLink, times } from './helpers/onboarding.js';
+import { invitationLink, ownCardKeyIn, times } from './helpers/onboarding.js';
 
 // Self-updating: Alice moves, and Bob's address book shows her new address without
 // anybody asking. Both browsers reach each other only through the relay (WebRTC off).
@@ -56,7 +55,7 @@ test('Alice moves: Bob gets her new address, also when his app was closed meanwh
 			// her new card in Bob's book is on the relay before she leaves
 			const entry = await alice.page.evaluate(
 				async ({ book, key }) => (await window.__decontactE2E.all(book)).find((doc) => doc.key === key)?.hash,
-				{ book: bobsBook, key: contactKey(alice.did) }
+				{ book: bobsBook, key: await ownCardKeyIn(alice, bob.did) }
 			);
 			expect(entry).toBeTruthy();
 			await expect.poll(() => relayHasEntry(bobsBook, entry), { timeout: 120000, message: "Alice's new card on the relay" }).toBe(true);

@@ -135,6 +135,8 @@ export const SOURCE_AREAS = [
 	['tests/start-e2e-server.mjs', EVERYTHING, 'the relay and the build every spec runs against'],
 	['src/relay.js', EVERYTHING, "the suite's relay"],
 	['src/relay-circle.js', EVERYTHING, "the suite's relay loads it"],
+	// whose books a relay of one's own keeps (#273): the relay answers it, the app tells it
+	['src/lib/network/circle-list.js', EVERYTHING, "the suite's relay loads it"],
 	[
 		'packages/orbitdb-access-controller-decontact/index.js',
 		EVERYTHING,
@@ -212,6 +214,8 @@ export const SOURCE_AREAS = [
 	// --- identity
 	// the temporary identity of an invitation link, and its tabs
 	['src/lib/identity/temporary.js', ['identity', 'exchange']],
+	// the DID a contact has in one book alone (#273): every card written into a book of somebody else's
+	['src/lib/identity/pairwise.js', ['identity', 'exchange', 'card', 'network']],
 	['src/lib/identity/tab-handover.js', ['identity', 'exchange']],
 	['src/lib/identity/**', ['identity']],
 	// the vault and every request are sealed with it, and every card in every book
@@ -229,6 +233,8 @@ export const SOURCE_AREAS = [
 	['src/lib/network/answered.js', ['exchange']],
 	['src/lib/network/arrivals.js', ['exchange']],
 	['src/lib/network/book-owner.js', ['exchange']],
+	// who signs a write into somebody's book (#273)
+	['src/lib/network/book-writer.js', ['exchange', 'card', 'network']],
 	['src/lib/network/contact-address.js', ['exchange']],
 	['src/lib/network/contact-messages.js', ['exchange']],
 	['src/lib/network/contact-protocol.js', ['exchange', 'network']],

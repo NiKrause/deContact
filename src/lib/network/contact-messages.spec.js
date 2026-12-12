@@ -4,6 +4,7 @@ import { base58btc } from 'multiformats/bases/base58';
 import { base64url } from 'multiformats/bases/base64';
 import { createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { encryptionKeysFromSeed, openSeal, seal } from '../encryption/sealing.js';
+import { createPairwise } from '../identity/pairwise.js';
 import {
 	MAX_CLOCK_SKEW_MS,
 	MAX_MAILBOXES,
@@ -269,6 +270,45 @@ describe('two-way exchange (#86)', () => {
 		expect(answer.message).not.toHaveProperty('twoWay');
 		// Bob checks that the token is Alice's, against the DID in the link
 		expect(await verifyOnboardingToken(answer.message.onBoardingToken, { inviter: alice.did, now })).toMatchObject({ ok: true });
+	});
+});
+
+describe('a request that invites under a DID per relationship (#273)', () => {
+	const hers = createPairwise({ me: alice.did, keys: alice.keys });
+	const his = createPairwise({ me: bob.did, keys: bob.keys });
+	/** Bob's request to Alice, with his invitation for the DID she has in his book */
+	async function pairwiseRequest(extra = {}, invitee) {
+		const data = { sharedAddress: bookOf(bob), invitation: await createInvitation(bob.seed, bob.did, invitee ?? (await his.didInOurBook(alice.did))) };
+		return sealMessage(bob.signer, { command: REQUEST_ADDRESS, recipient: alice.did, data, pairwise: true, ...extra }, { now });
+	}
+	const ourDidIn = (owner) => hers.ourDidIn(owner);
+
+	it('is taken by an app that knows its DID in the sender\'s book, and says so', async () => {
+		const opened = await openMessage(await pairwiseRequest(), as(alice, { ourDidIn }));
+		expect(opened.ok).toBe(true);
+		expect(opened.message.pairwise).toBe(true);
+		expect(opened.message.data.invitation.invitee).toBe(await hers.ourDidIn(bob.did));
+		expect(opened.message.data.invitation.invitee).not.toBe(alice.did);
+	});
+
+	it('is dropped by an earlier app, which looks for an invitation for its own DID', async () => {
+		expect(await openMessage(await pairwiseRequest(), as(alice))).toMatchObject({ ok: false, reason: 'invitation is not from the sender for us' });
+	});
+
+	it('is dropped when the invitation is for anybody else, or for a DID of ours in another book', async () => {
+		const forCarol = await pairwiseRequest({}, await his.didInOurBook(carol.did));
+		expect(await openMessage(forCarol, as(alice, { ourDidIn }))).toMatchObject({ ok: false, reason: 'invitation is not from the sender for us' });
+		const inCarolsBook = await pairwiseRequest({}, await hers.ourDidIn(carol.did));
+		expect(await openMessage(inCarolsBook, as(alice, { ourDidIn }))).toMatchObject({ ok: false, reason: 'invitation is not from the sender for us' });
+	});
+
+	it('says what the sender\'s app can do also with an invitation for our own DID', async () => {
+		const opened = await openMessage(await request(bob, alice, { pairwise: true }), as(alice, { ourDidIn }));
+		expect(opened.message.pairwise).toBe(true);
+		// an earlier app says nothing, and one that says something else is dropped
+		expect((await openMessage(await request(bob, alice), as(alice, { ourDidIn }))).message).not.toHaveProperty('pairwise');
+		const odd = await signedWith(bob, alice, { pairwise: 'yes' });
+		expect(await openMessage(odd, as(alice, { ourDidIn }))).toMatchObject({ ok: false, reason: 'bad pairwise' });
 	});
 });
 
