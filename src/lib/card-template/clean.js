@@ -54,13 +54,45 @@ const IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/
 /** an embedded font an `@font-face` may load */
 const FONT = /^data:(?:font\/(?:woff2|woff|ttf|otf)|application\/(?:font-woff2?|x-font-(?:ttf|otf)|octet-stream));base64,[A-Za-z0-9+/]+={0,2}$/
 
-/** every `url(…)` of a value, with what it points to (quotes and spaces taken off) */
+const SPACE = /\s/
+
+/**
+ * Every `url(…)` of a value, with what it points to (quotes and spaces taken off);
+ * undefined when one of them cannot be read: no closing parenthesis, or a quote that does
+ * not end before it. Read in one pass over the value: a pattern with a lazy middle took
+ * time with the cube of the spaces after an unclosed `url(`, and a design of a few
+ * thousand of them kept the app from answering.
+ *
+ * @param {string} value
+ * @returns {string[] | undefined}
+ */
 function urlsIn(value) {
-    return [...value.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gis)].map((match) => match[2])
+    const urls = []
+    const open = /url\(/gi
+    for (let found = open.exec(value); found; found = open.exec(value)) {
+        let at = open.lastIndex
+        while (at < value.length && SPACE.test(value[at])) at++
+        const quote = value[at] === '"' || value[at] === "'" ? value[at] : ''
+        let close
+        if (quote) {
+            const end = value.indexOf(quote, at + 1)
+            if (end < 0) return undefined
+            close = end + 1
+            while (close < value.length && SPACE.test(value[close])) close++
+            if (value[close] !== ')') return undefined
+            urls.push(value.slice(at + 1, end))
+        } else {
+            close = value.indexOf(')', at)
+            if (close < 0) return undefined
+            urls.push(value.slice(at, close).trimEnd())
+        }
+        open.lastIndex = close + 1
+    }
+    return urls
 }
 
 /** a value without references but to fragments: url(#id) */
-const localOnly = (value) => !/url\(/i.test(value) || urlsIn(value).every((url) => url.startsWith('#'))
+const localOnly = (value) => urlsIn(value)?.every((url) => url.startsWith('#')) ?? false
 
 /**
  * CSS as it may stay: undefined when it holds anything that could load or run something.
@@ -69,14 +101,16 @@ const localOnly = (value) => !/url\(/i.test(value) || urlsIn(value).every((url) 
  */
 export function cleanCss(css, { fonts = false } = {}) {
     if (/[<\\]|@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding/i.test(css)) return undefined
-    for (const url of urlsIn(css)) {
+    const urls = urlsIn(css)
+    if (!urls) return undefined
+    for (const url of urls) {
         if (url.startsWith('#')) continue
         if (fonts && FONT.test(url.replace(/\s+/g, ''))) continue
         return undefined
     }
-    // a url( that urlsIn could not read (no closing parenthesis, a nested one): no
+    // a url( inside another one's parentheses: no
     const opened = (css.match(/url\(/gi) ?? []).length
-    if (opened !== urlsIn(css).length) return undefined
+    if (opened !== urls.length) return undefined
     return css
 }
 
