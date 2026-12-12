@@ -236,6 +236,37 @@ test('the start screen on a phone: a finger swipes through the business cards, a
 			await expect.poll(() => card.evaluate((img) => img.getAnimations().length)).toBe(0);
 		});
 
+		await test.step('with the controls in, the card is still large, and the two buttons stand right above the navigation', async () => {
+			// a phone, then the open Fold: the same screen
+			for (const viewport of [{ width: 390, height: 844 }, { width: 884, height: 905 }]) {
+				await page.setViewportSize(viewport);
+				// a touch on them, here on the card's name, keeps them in
+				const name = await which.boundingBox();
+				await hand.down({ x: name.x + name.width / 2, y: name.y + name.height / 2 });
+				await hand.up();
+				await expect(controls).toHaveAttribute('data-shown', 'true');
+				const navigation = await page.getByTestId('main-nav').boundingBox();
+				await expect
+					.poll(async () => {
+						const buttons = await controls.getByRole('button', { name: 'Show my code' }).boundingBox();
+						return Math.round(navigation.y - (buttons.y + buttons.height));
+					}, 'the room between the buttons and the navigation, in px')
+					.toBeLessThanOrEqual(24);
+				// the card above the controls: more than a third of the screen's height
+				await expect
+					.poll(async () => (await card.boundingBox()).height / viewport.height, 'the part of the screen the card takes')
+					.toBeGreaterThan(0.36);
+				const shownCard = await card.boundingBox();
+				expect(shownCard.y + shownCard.height, 'the card ends above the controls').toBeLessThanOrEqual((await controls.boundingBox()).y + 1);
+				// the last of the controls are the two buttons: nothing stands under them
+				const paste = await controls.getByRole('button', { name: 'Paste a copied code instead' }).boundingBox();
+				expect(paste.y, 'the link to paste a code is above the buttons').toBeLessThan((await controls.getByRole('button', { name: 'Scan a code' }).boundingBox()).y);
+				expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
+				expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing reaches past the screen').toBeLessThanOrEqual(0);
+			}
+			await page.setViewportSize({ width: 390, height: 844 });
+		});
+
 		await test.step('a swipe the other way, begun low on the screen where the controls come in: the card before', async () => {
 			await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 30000 });
 			const low = box.y + box.height - 24;

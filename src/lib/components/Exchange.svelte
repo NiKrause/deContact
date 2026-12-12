@@ -292,6 +292,26 @@
         }
     }
     const controlsShown = $derived(!rendered || revealed || pasting);
+    /**
+     * Where the section starts in the page, in px: with our card it reaches from there down to
+     * the navigation, so the two buttons stand at the bottom and the card has all the room
+     * above the controls. Measured, as an offer above it (to secure the address book, the
+     * safeguards) moves it down.
+     */
+    let top = $state(0);
+    $effect(() => {
+        if (!section || typeof ResizeObserver !== "function") return;
+        const measure = () => (top = Math.round(section.getBoundingClientRect().top + window.scrollY));
+        measure();
+        // the column the section stands in grows and shrinks with what is above it
+        const column = new ResizeObserver(measure);
+        column.observe(section.parentElement ?? section);
+        window.addEventListener("resize", measure);
+        return () => {
+            column.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    });
     /** how tall the controls are: while they are in, the card stands above them */
     let controlsHeight = $state(0);
 
@@ -353,7 +373,7 @@
 
 <!-- the pointer and focus only bring the controls in; every control is a button of its own -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px"
+<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px" style:--top={top ? `${top}px` : undefined}
          onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerCancel} onpointermove={pointerMove} onpointerleave={pointerLeave}
          onfocusin={() => reveal(0)} onfocusout={() => reveal()}>
     <h2 class="bx--visually-hidden">{$_("nav.exchange")}</h2>
@@ -430,6 +450,10 @@
         </form>
     {/if}
 
+    {#if !pasting}
+        <Button kind="ghost" size="sm" class="paste-instead" on:click={() => (pasting = true)}>{$_("exchange.paste")}</Button>
+    {/if}
+    <!-- the two buttons last: at the bottom of the screen, under the thumb -->
     <div class="actions">
         <!-- the QR dialog gives the focus back here when it closes by itself (QRCodeModal.svelte) -->
         <Button id="show-my-code" class="big" kind="primary" on:click={showCode}>
@@ -439,9 +463,6 @@
             <span class="big-label"><Scan size={32} aria-hidden="true" />{$_("exchange.scan")}</span>
         </Button>
     </div>
-    {#if !pasting}
-        <Button kind="ghost" size="sm" class="paste-instead" on:click={() => (pasting = true)}>{$_("exchange.paste")}</Button>
-    {/if}
     </div>
     <QrScanner bind:this={scanner} onscan={scanned} />
 </section>
@@ -457,6 +478,8 @@
     @media (max-width: 65.98rem) {
         .exchange {
             min-height: calc(100dvh - 14rem);
+            /* wider than the column and not yet the open Fold: in the middle */
+            margin-inline: auto;
         }
     }
     /* a desktop: the buttons right under the status line, and the whole block in the middle of
@@ -545,10 +568,13 @@
             opacity 300ms ease,
             transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    /* our card: the room between the header and the navigation, the controls over it */
+    /* our card: the room between the header and the navigation, the controls over it. A phone
+       and the open Fold: from where the section starts (--top, measured) down to the room the
+       page keeps free for the navigation at the bottom (+page.svelte), so the buttons stand
+       right above it and the page does not scroll */
     .exchange.with-card {
         position: relative;
-        height: calc(100dvh - 14rem);
+        height: calc(100dvh - var(--top, 4rem) - 4.5rem - env(safe-area-inset-bottom));
         min-height: 16rem;
     }
     @media (min-width: 66rem) {
@@ -610,6 +636,7 @@
         border-radius: 0.5rem;
         background: var(--cds-layer-01, var(--cds-ui-01, #262626));
     }
+    /* close together: every line they do not take is the card's */
     .with-card .controls {
         position: absolute;
         left: 0;
@@ -617,15 +644,27 @@
         bottom: 0;
         z-index: 1;
         flex: none;
-        padding-top: 2rem;
-        background: linear-gradient(to top, var(--cds-background, #161616) 65%, transparent);
+        gap: 0.625rem;
+        padding-top: 1rem;
+        background: linear-gradient(to top, var(--cds-background, #161616) 80%, transparent);
+    }
+    .with-card .circles {
+        gap: 0.25rem;
+    }
+    .with-card .actions :global(.bx--btn.big) {
+        min-height: 5rem;
+        padding: 0.5rem;
+    }
+    .with-card .big-label {
+        gap: 0.25rem;
     }
     .with-card .spacer {
         display: none;
     }
     .with-card .controls:not(.shown) {
         opacity: 0;
-        transform: translateY(1.5rem);
+        /* a short way down: out of sight they still take a click, and stay above the navigation */
+        transform: translateY(0.75rem);
     }
     /* a touch screen: the first tap brings them in, it does not press a button it cannot see,
        and a swipe over where they will be is the card's. A mouse brings them in as it moves

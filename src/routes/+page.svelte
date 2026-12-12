@@ -99,7 +99,7 @@
 <div class="shell">
     <!-- Contacts in the navigation: its list, also from a contact's page -->
     <MainNav {place} onchoose={(chosen) => chosen === "contacts" && closeContact()} />
-    <main class="content place" class:wide={place === "contacts" || place === "settings"} data-testid="place-{place}">
+    <main class="content place" class:wide={place === "contacts" || place === "settings"} class:start={place === "exchange"} data-testid="place-{place}">
         <!-- a temporary identity with a contact: the offer to secure it, at the top of every place.
              Inside the column: before it, it lay under Carbon's fixed header -->
         <SecureOffer />
@@ -299,6 +299,22 @@
         }
         :global(body:has(.main-nav)) {
             padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+        }
+        /* the start screen ends where the room for the navigation begins (Exchange.svelte) */
+        .place.start {
+            margin-bottom: 0;
+        }
+        /* the start screen reaches down to the navigation: a notice lies over its top, under
+           the header, where it neither pushes the buttons away nor ends up under the navigation */
+        .place.start > :global(.toast) {
+            position: fixed;
+            top: 3.5rem;
+            left: 50%;
+            translate: -50% 0;
+            width: min(24rem, calc(100% - 2rem));
+            max-width: none;
+            margin: 0;
+            z-index: 6000;
         }
     }
     /* the open Fold: wide like a tablet, held like a phone (#110). The navigation stays at the
