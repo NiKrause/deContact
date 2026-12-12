@@ -57,6 +57,14 @@ application/json`. A browser that does not know them (Firefox, at the
 end of 2026) makes passkeys for the instance's own address instead, and the start screen
 offers "Use a passkey of …" for those (`src/lib/identity/passkey-domains.js`).
 
+**What sharing means.** Every address in that list may ask a passkey of the domain for the
+key that opens its person's vault, and so may every page served there: an address is the
+whole host, so `https://nikrause.github.io` is every project page of that account, not
+deContact's alone. The instances that share a passkey domain therefore stand and fall
+together. A fault in one of them, or in whoever serves it, reaches the people of all of
+them, and all of them depend on the passkey domain being served. Share a passkey domain
+only among instances of one operator, or of operators who trust each other that far.
+
 deContact made passkeys for `nikrause.github.io` before. Those keep working: the page's own
 address always counts as a former passkey domain, and the app offers to move them to
 `kontakt.nicokrause.com`.
