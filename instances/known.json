@@ -1,1 +1,5 @@
-[{ "name": "deContact", "url": "https://nikrause.github.io/deContact/" }]
+[
+	{ "name": "deContact", "url": "https://nikrause.github.io/deContact/" },
+	{ "name": "P2P-Kontakt", "url": "https://kontakt.nicokrause.com/" },
+	{ "name": "Le Space Kontakte", "url": "https://kontakte.le-space.de/" }
+]
