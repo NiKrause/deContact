@@ -3,7 +3,8 @@
 	"shortName": "deContact",
 	"url": "https://nikrause.github.io/deContact/",
 	"hosting": "github-pages",
-	"passkeyDomain": "nikrause.github.io",
+	"passkeyDomain": "kontakt.nicokrause.com",
+	"passkeyDomainOperator": "Nico Krause, Lichtenberg 44, 84307 Eggenfelden",
 	"colors": {
 		"theme": "#262626",
 		"background": "#262626"
