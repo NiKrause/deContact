@@ -8,7 +8,7 @@ import {
 	showCard,
 	showDetails
 } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { chooseCodeCard, fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 
 // A business card on the whole screen (docs/business-card-templates.md, phase 3).
 // 1. Alice's card has the design Bold, which turns with the phone, and she has another
@@ -209,7 +209,7 @@ test('show my code: the business card behind it, and a business card chosen for 
 			await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
 		});
 
-		await test.step('the start screen shows the business card chosen last for a code; the code has no card behind it', async () => {
+		await test.step('the start screen shows the business card chosen there; the code is for it, and has no card behind it', async () => {
 			const { page } = alice;
 			await page.getByRole('link', { name: 'Exchange' }).click();
 			const shown = async () =>
@@ -222,20 +222,48 @@ test('show my code: the business card behind it, and a business card chosen for 
 			// her card, large: her default business card
 			await expect(page.getByTestId('exchange-card')).toHaveAttribute('alt', 'Business card of Alice Wolkenfabrik');
 			expect(await shown()).toContain('Wolkenfabrik GmbH');
-			await page.getByRole('button', { name: 'Show my code' }).click();
-			await expect(page.getByTestId('qr-stage').locator('img.qrcode')).toBeVisible();
-			await expect(page.getByTestId('qr-stage').getByTestId('qr-card')).toHaveCount(0);
-			await page.getByLabel('Business card for this code').selectOption({ label: 'Le Space' });
-			await page.keyboard.press('Escape');
-			await expect(page.locator('img.qrcode')).toHaveCount(0);
-			// the one chosen for the code is the one the start screen shows now
+			// two business cards: which one shows, with the arrows, the dots and the arrow keys
+			const which = page.getByTestId('card-shown');
+			await page.getByTestId('exchange-card').hover({ position: { x: 24, y: 24 } });
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+			await page.getByRole('button', { name: 'Next business card' }).click();
+			await expect(which).toHaveText('Le Space · 2 of 2');
 			await expect.poll(shown).toContain('Le Space UG');
 			expect(await shown()).toContain('CTO');
 			expect(await shown()).not.toContain('Wolkenfabrik GmbH');
-			// and the code starts with it next time
+			// round and round, and back with the keyboard
+			await page.getByRole('button', { name: 'Next business card' }).click();
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+			await page.getByRole('button', { name: 'Next business card' }).blur();
+			await page.keyboard.press('ArrowLeft');
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await chooseCodeCard(page, 'Wolkenfabrik GmbH');
+			await expect.poll(shown).toContain('Wolkenfabrik GmbH');
+			// a swipe over the card, as a finger does it
+			const box = await page.getByTestId('exchange-card-stage').boundingBox();
+			const swipe = (fromX, toX) =>
+				page.getByTestId('exchange-card').evaluate(
+					(card, { fromX, toX, y }) => {
+						const at = (clientX) => ({ pointerId: 7, pointerType: 'touch', clientX, clientY: y, bubbles: true });
+						card.dispatchEvent(new PointerEvent('pointerdown', at(fromX)));
+						card.dispatchEvent(new PointerEvent('pointerup', at(toX)));
+					},
+					{ fromX, toX, y: box.y + box.height / 2 }
+				);
+			await swipe(box.x + box.width * 0.7, box.x + box.width * 0.3);
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await expect.poll(shown).toContain('Le Space UG');
+			// the code is for the card on screen, and says so; "Change" leads back
 			await page.getByRole('button', { name: 'Show my code' }).click();
-			await expect(page.getByLabel('Business card for this code').locator('option:checked')).toHaveText('Le Space');
-			await page.keyboard.press('Escape');
+			await expect(page.getByTestId('qr-stage').locator('img.qrcode')).toBeVisible();
+			await expect(page.getByTestId('qr-stage').getByTestId('qr-card')).toHaveCount(0);
+			await expect(page.getByTestId('qr-for')).toContainText('Le Space · everything');
+			await page.getByTestId('qr-change').click();
+			await expect(page.locator('img.qrcode')).toHaveCount(0);
+			// it stays the one the start screen shows
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await page.getByRole('link', { name: 'Exchange' }).click();
+			await expect.poll(shown).toContain('Le Space UG');
 		});
 
 		await test.step('Bob opens the code for Le Space: he gets that business card', async () => {

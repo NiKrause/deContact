@@ -267,6 +267,8 @@ export const SOURCE_AREAS = [
 	// --- card
 	// what a code or a request carries of the card, and the invitee's form
 	['src/lib/card/circles.js', ['card', 'exchange']],
+	['src/lib/card/active-circle.js', ['card', 'exchange']],
+	['src/lib/card/active-business-card.js', ['card', 'exchange']],
 	// our card as a contact gets it (cardForContact), and the text of a request's name
 	['src/lib/card/business-cards.js', ['card', 'exchange']],
 	['src/lib/card/text.js', ['card', 'exchange']],

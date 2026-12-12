@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { addVirtualAuthenticator, contactAddressOf, didOf, newPerson, names, recordCeremonies, takeCeremonies, askByAddress } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
-import { onboardingStep } from './helpers/onboarding.js';
+import { onboardingStep, openCodeOptions } from './helpers/onboarding.js';
 import { OPERATOR } from '../src/lib/legal/legal.js';
 
 // The app in English and German (#89). The suite runs its browsers in en-US
@@ -181,6 +181,10 @@ test('the onboarding in German, switched in the header on the first screen', asy
 			await alice.page.getByRole('link', { name: 'Austausch' }).click();
 			await alice.page.getByRole('button', { name: 'Meinen Code zeigen' }).click();
 			await expect(alice.page.getByRole('heading', { name: 'Kontakt teilen' })).toBeVisible();
+			await expect(alice.page.getByText('Lass die andere Person diesen Code mit der Kamera scannen.')).toBeVisible();
+			await expect(alice.page.getByTestId('qr-for')).toContainText('· alles');
+			await expect(alice.page.getByTestId('qr-options-line')).toHaveText(/^Optionen · sofort teilen, gegenseitig/);
+			await openCodeOptions(alice.page);
 			await expect(alice.page.getByRole('radio', { name: 'Sofort teilen' })).toBeChecked();
 			await expect(alice.page.getByRole('checkbox', { name: 'Auch um ihre Kontaktdaten bitten' })).toBeChecked();
 			await expect(alice.page.getByTestId('qr-summary')).toHaveText(

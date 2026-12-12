@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { newPerson } from './helpers/passkeys.js';
-import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, fillOnboardingCard, invitationLink, names, newBrowser, openLink, times, startOnTheForm } from './helpers/onboarding.js';
+import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, fillOnboardingCard, invitationLink, names, newBrowser, openCodeOptions, openLink, times, startOnTheForm } from './helpers/onboarding.js';
 
 // The onboarding of an invitation link (#86): Alice shows her QR code, Bob opens the link,
 // gets her card at once, types his own and chooses whether she gets it.
@@ -216,16 +216,31 @@ test('the QR dialog says what the code does, and shows the contact address for a
 		const summary = page.getByTestId('qr-summary');
 		await expect(summary).toHaveText(QR_SUMMARY.both);
 		await expect(qrCode).toHaveAttribute('alt', /#\/onboarding\/.*onBoardingToken=1\./);
-		await expect(page.getByText('Tap the code to copy the link', { exact: true })).toBeVisible();
-		// the checklist above the code: every step done, folded into one line (#110)
-		await expect(page.getByTestId('readiness-summary')).toHaveText('Ready · reachable through the relay', { timeout: 60000 });
-		await expect(page.getByTestId('readiness')).toHaveCount(0);
+		await expect(page.getByText('Let the other person scan this code with their camera.', { exact: true })).toBeVisible();
+		await expect(page.getByText('Not in the same room? Tap the code to copy the link, and send it by messenger or e-mail.', { exact: true })).toBeVisible();
+		await expect(page.getByTestId('qr-for')).toContainText('Your main business card · everything');
+		// the checklist in one line: every step done (#110); a tap opens it, with a tick for each step
+		const steps = page.getByTestId('readiness');
+		await expect(page.getByTestId('readiness-summary')).toHaveText('Ready to scan', { timeout: 60000 });
+		await expect(steps).toBeHidden();
+		await page.getByTestId('readiness-line').click();
+		await expect(steps.locator('li')).toHaveText([/^\s*Address book open/, /^\s*Network started/, /^\s*Relay found and connected/, /^\s*Reachable for the other phone/, /^\s*Invitation link signed/, /^\s*Your business card has a name/]);
+		await expect(steps.locator('li[data-state="done"]')).toHaveCount(6);
+		await page.getByTestId('readiness-line').click();
+		await expect(steps).toBeHidden();
+		// the options are one line that says what is chosen; a tap unfolds them
+		await expect(page.getByTestId('qr-options-line')).toHaveText(/^Options · share right away, two-way/);
+		await expect(page.getByRole('radio', { name: 'Let them ask first' })).toHaveCount(0);
+		await openCodeOptions(page);
 
 		await test.step('Let them ask first: the contact address, no link and no token', async () => {
 			await page.getByText('Let them ask first', { exact: true }).click();
 			await expect(page.getByRole('radio', { name: 'Let them ask first' })).toBeChecked();
 			await expect(summary).toHaveText(QR_SUMMARY.ask);
 			await expect(page.getByRole('checkbox', { name: 'Also ask for their contact details' })).toHaveCount(0);
+			await expect(page.getByTestId('qr-options-line')).toHaveText(/^Options · let them ask first/);
+			// a contact address is for no circle and no business card of its own
+			await expect(page.getByTestId('qr-for')).toHaveCount(0);
 			await expect(page.getByText('Tap the code to copy it as text, e.g. for a messenger', { exact: true })).toBeVisible();
 			await expect(qrCode).toHaveAttribute('alt', new RegExp(`^${alice.did}\\?peer=`));
 			expect(await qrCode.getAttribute('alt')).not.toContain('onBoardingToken');

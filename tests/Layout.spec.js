@@ -214,9 +214,18 @@ test('the start screen: our business card fills the room, the controls come in o
 			// a monitor is not turned in the hand: the card is never laid on its side
 			await expect(stage).toHaveAttribute('data-turned', 'false');
 		}
-		// the mouse over the card brings them in, leaving takes them out again
-		await card.hover();
+		// the mouse over the card brings them in, leaving takes them out again. Hidden, they
+		// lie over the card's lower part: the mouse goes to its upper corner
+		await card.hover({ position: { x: 24, y: 24 } });
 		await expect(controls).toHaveAttribute('data-shown', 'true');
+		// while they are in, the card stands whole above them
+		await expect
+			.poll(async () => {
+				const shown = await card.boundingBox();
+				const under = await controls.boundingBox();
+				return shown.y + shown.height - under.y;
+			})
+			.toBeLessThanOrEqual(1);
 		await page.mouse.move(1, 1);
 		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 5000 });
 		// a button is one click away, hidden or not

@@ -1,7 +1,7 @@
 <script>
     import { onMount, untrack } from 'svelte';
-    import { Button, Modal, Checkbox, RadioButtonGroup, RadioButton, Select, SelectItem } from 'carbon-components-svelte';
-    import Share from "carbon-icons-svelte/lib/Share.svelte";
+    import { Modal, Checkbox, RadioButtonGroup, RadioButton } from 'carbon-components-svelte';
+    import ChevronDown from "carbon-icons-svelte/lib/ChevronDown.svelte";
     import QrCodeImage from "./QrCodeImage.svelte"
     import { circles, dbMyAddressBook, libp2p, myAddressBook, myRelays, networkState, orbitdb } from "../../stores.js";
     import { circleName, fieldsOf } from "#lib/card/circles.js";
@@ -13,7 +13,8 @@
     import { fullNameOf } from "#lib/card-template/fields.js";
     import { renderBusinessCard, renderCover } from "#lib/card-template/builtins.js";
     import { canvasMeasure } from "#lib/card-template/render.js";
-    import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
+    import { activeBusinessCardOf } from "#lib/card/active-business-card.js";
+    import { circleForCode } from "#lib/card/active-circle.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import ReadinessList from "./ReadinessList.svelte";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
@@ -42,41 +43,23 @@
     /** with 'now': whoever opens the link may share their card with us in return (#86) */
     let twoWay = $state(true)
     /**
-     * with 'now': the circle whoever opens the link joins (#100), the default for a new code
-     * at first (from Settings; the whole card, '', unless one was chosen there). It stays on
-     * this device, not in the link.
+     * with 'now': the circle whoever opens the link joins (#100), and the business card they
+     * get (business-cards.js, '' our main one). Both are chosen on the start screen
+     * (Exchange.svelte) and kept on this device (active-circle.js, active-business-card.js),
+     * not in the link: the dialog takes them as it opens, and "Change" leads back there.
      */
-    let circle = $state($circles.defaultCircle)
-    /**
-     * with 'now': the business card whoever opens the link gets (business-cards.js), '' our default
-     * one. It stays on this device, not in the link. The one chosen last is the one this device
-     * shows (active-business-card.js): the start screen shows it, and the dialog starts with it.
-     */
+    let circle = $state('')
     let businessCard = $state('')
-    // each time the dialog opens: the default circle, as Settings has it now, and the business
-    // card this device shows
+    /** the options are folded away: the line says what is chosen */
+    let optionsOpen = $state(false)
     let wasOpen = false
     $effect(() => {
         if (qrCodeOpen && !wasOpen) {
-            circle = untrack(() => $circles.defaultCircle)
+            circle = untrack(() => circleForCode(deviceStorage, me, $circles))
             businessCard = untrack(() => activeBusinessCardOf(deviceStorage, me, businessCards))
+            optionsOpen = false
         }
         wasOpen = qrCodeOpen
-    })
-    // a circle with a business card of its own (circles.js): the code gives that one, unless
-    // another is chosen here after
-    let circleBefore
-    $effect(() => {
-        const chosenCircle = circle
-        if (chosenCircle === circleBefore) return
-        circleBefore = chosenCircle
-        const ofCircle = untrack(() => $circles.circles.find((it) => it.id === chosenCircle)?.businessCard)
-        if (ofCircle && untrack(() => businessCards).some((it) => it.id === ofCircle)) businessCard = ofCircle
-    })
-    // a business card chosen here is the one this device shows from now on
-    $effect(() => {
-        const chosen = businessCard
-        if (qrCodeOpen) untrack(() => keepActiveBusinessCard(deviceStorage, me, chosen))
     })
     const shareNow = $derived(mode === 'now')
     /** one sentence that says what happens when somebody scans the code */
@@ -136,6 +119,14 @@
      * and drop the text.
      */
     const canPicture = canSharePictures()
+    /** a tap on the code: the link through the share sheet where the phone has one, else copied */
+    const sharesPicture = $derived(shareNow && canPicture)
+    async function tapped() {
+        if (sharesPicture) return shareWithPicture()
+        await navigator.clipboard.writeText(linkUrl)
+        onclose()
+        notify($_(shareNow ? 'notify.invitationCopied' : 'notify.addressCopied'))
+    }
     const measure = canvasMeasure()
     let sharing = $state(false)
     async function shareWithPicture() {
@@ -157,8 +148,20 @@
         }
     }
     const me = $derived($orbitdb?.identity?.id)
-    /** our other business cards, to choose one for the code */
+    /** our other business cards: the code gives one of them, or the main one */
     const businessCards = $derived(businessCardsOf(ownCardOf($myAddressBook, me)))
+    /** what the code gives, in words: the business card's name and the circle's */
+    const cardName = $derived.by(() => {
+        const index = businessCards.findIndex((it) => it.id === businessCard)
+        if (index === -1) return entriesOf(ownCardOf($myAddressBook, me)).organization || $_('contacts.businessCard.default')
+        const chosen = businessCards[index]
+        return chosen.name || chosen.organization || $_('form.businessCards.untitled', { n: index + 1 })
+    })
+    const circleOfCode = $derived($circles.circles.find((it) => it.id === circle))
+    /** the options in a few words, for their line */
+    const optionsNow = $derived(
+        !shareNow ? $_('qr.optionsAsk') : twoWay ? `${$_('qr.optionsNow')}, ${$_('qr.optionsTwoWay')}` : $_('qr.optionsNow')
+    )
     /** the checklist (readiness.js): the code shows once book, network, link and card are there */
     const readiness = $derived(readinessOf({
         bookOpen: Boolean(me && $dbMyAddressBook?.address),
@@ -188,67 +191,69 @@
 
 <!-- What the person shows: the code first and as large as the screen allows, what it does
      in one sentence, the options below -->
+<!-- the focus goes to the close button: Carbon would give it to the first input, which is in
+     the options, folded away, and the dialog would be left without it (no Escape, no Tab) -->
 <Modal bind:open={ qrCodeOpen }
        passiveModal
        size="sm"
+       class="qr-modal"
+       selectorPrimaryFocus=".bx--modal-close"
        modalHeading={$_('qr.heading')}
        iconDescription={$_('common.close')}
        on:close={() => onclose()}>
     <div class="qr-dialog">
-        <ReadinessList {readiness} onfillcard={fillCard} />
+        {#if shareNow}
+            <!-- what this code gives; both are chosen on the start screen, behind the dialog -->
+            <p class="for" data-testid="qr-for">
+                <span>{circleOfCode ? $_('qr.cardFor', { card: cardName, circle: circleName($_, circleOfCode) }) : $_('qr.cardForAll', { card: cardName })}</span>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => onclose()} data-testid="qr-change">{$_('qr.change')}</button>
+            </p>
+        {/if}
         {#if qrCodeData && qrCodeOpen && readiness.codeReady}
-            <!-- a tap copies what the code holds, for sending it another way -->
-            <button type="button" class="qr-copy" aria-label={$_(shareNow ? 'qr.copyLink' : 'qr.copyAddress')} onclick={async () => {
-                    await navigator.clipboard.writeText(linkUrl);
-                    onclose()
-                    notify($_(shareNow ? 'notify.invitationCopied' : 'notify.addressCopied'));
-                }}>
+            <!-- a tap sends what the code holds another way: the share sheet, or the clipboard -->
+            <button type="button" class="qr-copy" disabled={sharing} aria-label={$_(sharesPicture ? 'qr.shareLink' : shareNow ? 'qr.copyLink' : 'qr.copyAddress')} onclick={tapped} data-testid="qr-tap">
                 <!-- the code alone, on its white tile: the business card is on the start screen -->
                 <span class="qr-stage" data-testid="qr-stage">
                     <span class="qr-tile"><QrCodeImage value={linkUrl} /></span>
                 </span>
             </button>
-            <p class="summary" data-testid="qr-summary">{$_(summary)}</p>
-            <p class="hint">{$_(shareNow ? 'qr.copyLink' : 'qr.copyAddress')}</p>
-            {#if shareNow && canPicture}
-                <div class="share">
-                    <Button kind="tertiary" size="field" icon={Share} disabled={sharing} on:click={shareWithPicture} data-testid="qr-share-picture">{$_('qr.shareWithPicture')}</Button>
-                    <p class="hint">{$_('qr.shareWithPictureHint')}</p>
-                </div>
-            {/if}
+            <p class="scan">{$_(shareNow ? 'qr.scan' : 'qr.scanAsk')}</p>
+            <p class="hint">{$_(sharesPicture ? 'qr.shareLinkHint' : shareNow ? 'qr.copyLinkHint' : 'qr.copyAddress')}</p>
         {:else if qrCodeOpen && readiness.steps.card !== 'problem'}
             <p class="getting-ready" role="status">{$_('readiness.gettingReady')}</p>
         {/if}
+        <ReadinessList {readiness} onfillcard={fillCard} />
         <div class="options">
-            <RadioButtonGroup legendText={$_('qr.mode')} name="qr-mode" bind:selected={mode}>
-                <RadioButton value="now" labelText={$_('qr.shareNow')} />
-                <RadioButton value="ask" labelText={$_('qr.letThemAsk')} />
-            </RadioButtonGroup>
-            {#if shareNow}
-                <div>
-                    <Checkbox id="two-way-exchange" labelText={$_('qr.twoWay')} bind:checked={twoWay} />
-                    <div class="bx--form__helper-text">{$_('qr.twoWayHelp')}</div>
-                </div>
-                {#if businessCards.length > 0}
-                    <!-- which of our business cards they get (business-cards.js) -->
-                    <Select labelText={$_('qr.businessCardFor')} bind:selected={businessCard} data-testid="qr-business-card">
-                        <SelectItem value="" text={$_('contacts.businessCard.default')} />
-                        {#each businessCards as option, i (option.id)}
-                            <SelectItem value={option.id} text={option.name || option.organization || $_('form.businessCards.untitled', { n: i + 1 })} />
-                        {/each}
-                    </Select>
+            <button type="button" class="options-line" aria-expanded={optionsOpen} aria-controls="qr-options" onclick={() => (optionsOpen = !optionsOpen)} data-testid="qr-options-line">
+                <span>{$_('qr.options')} · {optionsNow}</span>
+                <ChevronDown size={16} class={optionsOpen ? 'chevron turned' : 'chevron'} aria-hidden="true" />
+            </button>
+            <div class="options-panel" id="qr-options" hidden={!optionsOpen}>
+                <RadioButtonGroup legendText={$_('qr.mode')} name="qr-mode" bind:selected={mode}>
+                    <RadioButton value="now" labelText={$_('qr.shareNow')} />
+                    <RadioButton value="ask" labelText={$_('qr.letThemAsk')} />
+                </RadioButtonGroup>
+                {#if shareNow}
+                    <div>
+                        <Checkbox id="two-way-exchange" labelText={$_('qr.twoWay')} bind:checked={twoWay} />
+                        <div class="bx--form__helper-text">{$_('qr.twoWayHelp')}</div>
+                    </div>
                 {/if}
-                <!-- which fields of our card they get (#100) -->
-                <Select labelText={$_('circles.codeFor')} helperText={$_('circles.codeForHelp')} bind:selected={circle}>
-                    <SelectItem value="" text={$_('circles.wholeCard')} />
-                    {#each $circles.circles as option (option.id)}<SelectItem value={option.id} text={circleName($_, option)} />{/each}
-                </Select>
-            {/if}
+                <!-- what the chosen options mean for whoever has the code -->
+                <p class="summary" data-testid="qr-summary">{$_(summary)}</p>
+            </div>
         </div>
     </div>
 </Modal>
 
 <style>
+    /* from a tablet on Carbon keeps a dialog to a part of the screen's height: this one takes
+       what it needs, so that the line that says whether the code is ready is in sight */
+    @media (min-width: 42rem) {
+        :global(.qr-modal .bx--modal-container) {
+            max-height: calc(100dvh - 2rem);
+        }
+    }
     .qr-dialog {
         display: flex;
         flex-direction: column;
@@ -277,8 +282,31 @@
         background: #fff;
         box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.35);
     }
-    .summary {
+    .for {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        margin: 0;
+    }
+    .for span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-weight: 600;
+    }
+    .for .bx--btn {
+        flex: none;
+        margin: 0;
+    }
+    .scan {
+        margin: 0;
         text-align: center;
+        font-size: 1.125rem;
+    }
+    .summary {
+        margin: 0;
+        font-size: 0.875rem;
+        color: var(--cds-text-secondary, #c6c6c6);
     }
     .getting-ready {
         text-align: center;
@@ -289,21 +317,47 @@
         opacity: 0.75;
         font-size: 0.875rem;
     }
-    .share {
+    .hint {
+        margin: 0;
+    }
+    .options-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0 0.875rem;
+        border: 0;
+        background: none;
+        color: var(--cds-text-secondary, #c6c6c6);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+    .options-line:focus-visible {
+        outline: 2px solid var(--cds-focus, #fff);
+        outline-offset: -2px;
+    }
+    .options-line :global(.chevron) {
+        flex: none;
+        transition: transform 150ms ease;
+    }
+    .options-line :global(.chevron.turned) {
+        transform: rotate(180deg);
+    }
+    .options-panel {
         display: flex;
         flex-direction: column;
-        align-items: center;
-        gap: 0.5rem;
+        gap: 1rem;
+        padding: 0.5rem 0.875rem 0;
     }
-    .share :global(.bx--btn) {
-        margin-bottom: 0;
+    .options-panel[hidden] {
+        display: none;
     }
-    .options {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 1rem 2rem;
-    }
-    .options > div {
-        flex: 1 1 14rem;
+    @media (prefers-reduced-motion: reduce) {
+        .options-line :global(.chevron) {
+            transition: none;
+        }
     }
 </style>

@@ -153,7 +153,20 @@ export default {
 		link: 'Einladungslink signiert',
 		card: 'Deine Visitenkarte hat einen Namen',
 		fillCard: 'Meine Visitenkarte ausfüllen',
-		ready: 'Bereit · über das Relay erreichbar',
+		ready: 'Bereit zum Scannen',
+		count: '{n} von {total}',
+		doing: {
+			book: 'Adressbuch wird geöffnet …',
+			network: 'Netzwerk startet …',
+			relay: 'Relay wird gesucht …',
+			reachable: 'Verbindung für das andere Handy wird eingerichtet …',
+			link: 'Einladungslink wird signiert …'
+		},
+		problem: {
+			relay: 'Noch kein Relay gefunden',
+			reachable: 'Noch nicht erreichbar',
+			card: 'Deine Visitenkarte braucht einen Namen'
+		},
 		gettingReady: 'Dein Code wird vorbereitet …',
 		notReachable:
 			'Noch nicht erreichbar. Die Person kann jetzt scannen; der Austausch klappt, sobald ihr beide online seid (der Link gilt 24 Stunden).',
@@ -183,7 +196,7 @@ export default {
 		organization: 'Organisation und Position',
 		shows: '{circle} sieht {field}',
 		defaultCircle: 'Ein neuer Code ist für',
-		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Im Code-Dialog kannst du einen anderen wählen.',
+		defaultCircleHelp: 'Wer deinen Code öffnet, kommt in diesen Kreis. Auf dem Startbildschirm kannst du einen anderen wählen; dieses Gerät merkt ihn sich.',
 		// eine Visitenkarte je Kreis (circles.js businessCard), wenn es weitere Visitenkarten gibt
 		businessCards: 'Visitenkarte je Kreis',
 		businessCardsHelp: 'Seine Mitglieder bekommen diese, außer du hast ihnen auf ihrer Seite eine andere gegeben.',
@@ -195,7 +208,10 @@ export default {
 		rename: '{name} umbenennen',
 		renameDone: 'Fertig',
 		removeShort: 'Entfernen',
-		codeFor: 'Dieser Code ist für',
+		codeFor: 'Für wen ist der Code?',
+		all: 'Alles',
+		codeShowsAll: 'Die Karte oben zeigt, was ankommt: alle deine Angaben.',
+		codeLeavesOut: 'Die Karte oben zeigt, was ankommt. Nicht dabei: {fields}.',
 		codeForHelp: 'Die Person bekommt, was dieser Kreis zeigt. Was jeder Kreis sieht, steht in den Einstellungen.',
 		defaults: {
 			family: 'Familie',
@@ -269,6 +285,10 @@ export default {
 		fillCard: 'Füll deine Visitenkarte aus: Damit bekommen andere deinen Namen',
 		fillCardNow: 'Jetzt ausfüllen',
 		showCode: 'Meinen Code zeigen',
+		cards: 'Deine Visitenkarten',
+		previousCard: 'Vorherige Visitenkarte',
+		nextCard: 'Nächste Visitenkarte',
+		cardOf: '{name} · {n} von {total}',
 		scan: 'Code scannen',
 		// der Text eines QR-Codes, den jemand mit einem Tipp darauf kopiert und geschickt hat (contact-address.js)
 		paste: 'Stattdessen einen kopierten Code einfügen',
@@ -559,22 +579,32 @@ export default {
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
 	},
 	qr: {
-		businessCardFor: 'Visitenkarte für diesen Code',
 		heading: 'Kontakt teilen',
+		cardFor: '{card} · für {circle}',
+		cardForAll: '{card} · alles',
+		change: 'Ändern',
+		scan: 'Lass die andere Person diesen Code mit der Kamera scannen.',
+		scanAsk: 'Lass die andere Person diesen Code in ihrer App mit „Code scannen“ scannen.',
 		summaryBoth:
 			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.',
 		summaryNow: 'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist.',
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
-		shareWithPicture: 'Link mit Kartenbild teilen',
-		shareWithPictureHint: 'Der Link wird auch kopiert: Nimmt eine App nur das Bild, füge ihn dort ein.',
+		copyLinkHint: 'Nicht im selben Raum? Tippe auf den Code, um den Link zu kopieren, und schick ihn per Messenger oder E-Mail.',
+		shareLink: 'Tippe auf den Code, um den Link zu teilen',
+		shareLinkHint:
+			'Nicht im selben Raum? Tippe auf den Code und schick den Link mit einem Bild deiner Karte per Messenger, E-Mail oder Social Media. Der Link wird auch kopiert.',
 		copyAddress: 'Tippe auf den Code, um ihn als Text zu kopieren, zum Beispiel für einen Messenger',
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
 		letThemAsk: 'Erst anfragen lassen',
 		twoWay: 'Auch um ihre Kontaktdaten bitten',
-		twoWayHelp: 'Die Person entscheidet, ob sie ihre schickt.'
+		twoWayHelp: 'Die Person entscheidet, ob sie ihre schickt.',
+		options: 'Optionen',
+		optionsNow: 'sofort teilen',
+		optionsAsk: 'erst anfragen lassen',
+		optionsTwoWay: 'gegenseitig'
 	},
 	request: {
 		label: 'Kontaktanfrage',

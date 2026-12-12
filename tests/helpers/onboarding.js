@@ -37,16 +37,48 @@ export const answerRequests = (page, answering) =>
 		answering
 	);
 
+/** the options of "Show my code", unfolded: they are one line until then (QRCodeModal.svelte) */
+export async function openCodeOptions(page) {
+	const line = page.getByTestId('qr-options-line');
+	if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click();
+	await expect(line).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * The circle the codes of `page` are for, chosen on the start screen (#100): '' for the whole
+ * card. The focus first: it brings the controls in, also on a touch screen where they take no
+ * tap while they are out.
+ */
+export async function chooseCodeCircle(page, circle) {
+	const chip = page.getByTestId(`code-circle-${circle || 'all'}`);
+	await chip.locator('input').focus();
+	await chip.click();
+	await expect(chip.locator('input')).toBeChecked();
+}
+
+/** the business card the codes of `page` give, chosen on the start screen by the name its owner gave it */
+export async function chooseCodeCard(page, name) {
+	const pip = page.getByTestId('card-switcher').getByRole('button', { name, exact: true });
+	await pip.focus();
+	await pip.click();
+	await expect(pip).toHaveAttribute('aria-current', 'true');
+}
+
 /**
  * The invitation link in the QR code of `page`, pointing at the app under test.
  * "Share right away" and "Also ask for their contact details" are on by default;
  * `twoWay: false` turns the second off first. `circle`: the one whoever opens it joins
- * (#100), '' for the whole card; else the default for a new code. `businessCard`: the name of the
- * business card they get (business-cards.js); else the default card.
+ * (#100), '' for the whole card; else the one chosen last on this device, or the default for
+ * a new code. `businessCard`: the name of the business card they get (business-cards.js);
+ * else the one the start screen shows.
  */
 export async function invitationLink(page, { twoWay = true, circle, businessCard } = {}) {
 	await page.getByRole('link', { name: 'Exchange' }).click();
+	// what the code gives is chosen on the start screen, before it is shown
+	if (circle !== undefined) await chooseCodeCircle(page, circle);
+	if (businessCard !== undefined) await chooseCodeCard(page, businessCard);
 	await page.getByRole('button', { name: 'Show my code' }).click();
+	await openCodeOptions(page);
 	await expect(page.getByRole('radio', { name: 'Share right away' })).toBeChecked();
 	const option = page.getByRole('checkbox', { name: 'Also ask for their contact details' });
 	await expect(option).toBeChecked();
@@ -55,23 +87,6 @@ export async function invitationLink(page, { twoWay = true, circle, businessCard
 		await page.getByText('Also ask for their contact details', { exact: true }).click();
 		await expect(option).not.toBeChecked();
 		await expect(page.getByTestId('qr-summary')).toHaveText(QR_SUMMARY.now);
-	}
-	const circles = page.getByLabel('This code is for');
-	if (circle !== undefined && (await circles.inputValue()) !== circle) {
-		// a new choice issues a new token: the link to read is the one after it
-		await expect(page.locator('img.qrcode')).toHaveAttribute('alt', /onBoardingToken=/);
-		const before = await page.locator('img.qrcode').getAttribute('alt');
-		await circles.selectOption(circle);
-		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
-	}
-	// the business card the code gives (business-cards.js), by the name its owner gave it; the
-	// dialog starts with the one chosen last (active-business-card.js): a new token only for a change
-	const businessCards = page.getByLabel('Business card for this code');
-	if (businessCard !== undefined && (await businessCards.locator('option:checked').textContent())?.trim() !== businessCard) {
-		await expect(page.locator('img.qrcode')).toHaveAttribute('alt', /onBoardingToken=/);
-		const before = await page.locator('img.qrcode').getAttribute('alt');
-		await businessCards.selectOption({ label: businessCard });
-		await expect(page.locator('img.qrcode')).not.toHaveAttribute('alt', before);
 	}
 	// a token of 1.<nonce>.<expiry>.<two-way>.<signature>, issued again for the new choice
 	const qrCode = page.locator('img.qrcode');

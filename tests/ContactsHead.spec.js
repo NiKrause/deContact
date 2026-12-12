@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { newPerson } from './helpers/passkeys.js';
+import { openCodeOptions } from './helpers/onboarding.js';
 
 // The head of the contact list, the navigation's labels, and the invitation link shared
 // together with a picture of the card (#213).
@@ -131,9 +132,10 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			await page.setViewportSize(DESKTOP);
 			await page.getByRole('link', { name: 'Exchange' }).click();
 			await page.getByRole('button', { name: 'Show my code' }).click();
-			const share = page.getByTestId('qr-share-picture');
-			await expect(share).toHaveText('Share link and card picture');
-			await share.click();
+			// a tap on the code: the phone's share sheet, where it takes pictures
+			const code = page.getByRole('button', { name: 'Tap the code to share the link' });
+			await expect(page.getByText('Not in the same room? Tap the code to send the link with a picture of your card', { exact: false })).toBeVisible();
+			await code.click();
 			await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
 			const [shared] = await page.evaluate(() => window.__shared);
 			expect(shared.text).toMatch(/#\/onboarding\/did:key:[^?]+\?onBoardingToken=[^&]+&peer=[^&]+&k=[A-Za-z0-9_-]{22}$/);
@@ -142,9 +144,11 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			expect(shared.files[0].type).toBe('image/png');
 			expect(shared.files[0].name).toMatch(/\.png$/);
 			expect(shared.files[0].size).toBeGreaterThan(2000);
-			// a contact address is no link to share with a picture
+			// a contact address is no link to share with a picture: a tap copies it
+			await openCodeOptions(page);
 			await page.getByText('Let them ask first', { exact: true }).click();
-			await expect(share).toHaveCount(0);
+			await expect(code).toHaveCount(0);
+			await expect(page.getByRole('button', { name: 'Tap the code to copy it as text, e.g. for a messenger' })).toBeVisible();
 		});
 	} finally {
 		await alice.close();

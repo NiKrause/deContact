@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CIRCLE_FIELDS, DEFAULT_CIRCLES, businessCardOfContact, MAX_CIRCLES, NAME_ONLY, cardForCircle, changesOf, circleName, circlesOf, fieldName, fieldsOf, hasCircle, membersOf, movedMembers, newCircle, showsLess } from './circles.js';
+import { CIRCLE_FIELDS, DEFAULT_CIRCLES, businessCardOfContact, MAX_CIRCLES, NAME_ONLY, cardForCircle, changesOf, circleName, circlesOf, fieldName, fieldsOf, hasCircle, hiddenFieldsOf, membersOf, movedMembers, newCircle, showsLess } from './circles.js';
 import { FROM_FIELDS } from '../network/contact-messages.js';
 import { entriesOf, withEntries } from './entries.js';
 
@@ -264,5 +264,33 @@ describe('the business card of a circle', () => {
 		const draft = structuredClone(circles);
 		draft.circles[0].businessCard = 'le-space';
 		expect(changesOf(circles, draft)).toBe(1);
+	});
+});
+
+describe('what a circle leaves out of a card', () => {
+	it('is nothing for the whole card, and for a circle that shows everything', () => {
+		expect(hiddenFieldsOf(alice, undefined)).toEqual([]);
+		expect(hiddenFieldsOf(alice, family)).toEqual([]);
+	});
+
+	it('names the fields the card has and the circle does not show, in the order of the card', () => {
+		expect(hiddenFieldsOf(alice, business)).toEqual(['phones.home', 'emails.private', 'addresses.home', 'social.instagram']);
+		expect(hiddenFieldsOf(alice, NAME_ONLY)).toEqual([
+			'photo',
+			'organization',
+			'phones.mobile',
+			'phones.home',
+			'emails.private',
+			'emails.work',
+			'addresses.home',
+			'addresses.work',
+			'social.github',
+			'social.instagram'
+		]);
+	});
+
+	it('names nothing the card does not have', () => {
+		expect(hiddenFieldsOf({ firstName: 'Bob' }, NAME_ONLY)).toEqual([]);
+		expect(hiddenFieldsOf(undefined, NAME_ONLY)).toEqual([]);
 	});
 });

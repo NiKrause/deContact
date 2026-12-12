@@ -100,13 +100,13 @@ test("the installed app's shortcut opens Show my code once the address book is o
 		await page.goto('about:blank');
 		await page.goto(`${process.env.PAGE_URL}#/?open=code`);
 		await page.getByRole('button', { name: 'Unlock with passkey' }).click();
-		await expect(page.getByTestId('qr-summary')).toBeVisible({ timeout: 60000 });
+		await expect(page.getByTestId('qr-for')).toBeVisible({ timeout: 60000 });
 		// the address drops the request: a reload does not open the code again
 		expect(await page.evaluate(() => location.hash)).toBe('#/');
 		await page.reload();
 		await page.getByRole('button', { name: 'Unlock with passkey' }).click();
 		await expect(page.getByTestId('exchange')).toBeVisible({ timeout: 60000 });
-		await expect(page.getByTestId('qr-summary')).toBeHidden();
+		await expect(page.getByTestId('qr-for')).toBeHidden();
 	} finally {
 		await alice.close();
 	}

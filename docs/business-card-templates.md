@@ -312,7 +312,9 @@ every book it goes to, like the photo today; the limits keep that small.
 the stage behind the code, as whoever scans it will see it: with the business card and the
 circle chosen for the code. The code stays on its white tile in front, at the size it had, so
 that it scans as well as before. A tap on the code copies it, as today (decision 1). With
-other business cards, _Business card for this code_ chooses the one whoever opens it gets;
+other business cards, the one whoever opens it gets was chosen in the dialog (_Business card
+for this code_; since then on the start screen, with the circle, see
+[how it works](how-it-works.md#what-a-card-holds));
 like the circle, the choice stays on this device, with the token, not in the link
 (`contact-messages.js`), and is kept for them when they open it
 (`p2p-operations.js businessCardForNewContact`). On a phone the dialog fills the screen already;
