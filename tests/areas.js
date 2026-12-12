@@ -47,6 +47,7 @@ export const SPEC_AREAS = {
 	'DesignCollection.spec.js': ['card', 'exchange', 'network'],
 	'Encryption.spec.js': ['exchange'],
 	'ExchangeDone.spec.js': ['exchange'],
+	'FirefoxInvitee.spec.js': ['exchange'],
 	'InstallOnAndroid.spec.js': ['identity', 'shell'],
 	'InstallOnIphone.spec.js': ['identity', 'shell'],
 	'InvitationAgain.spec.js': ['identity', 'exchange'],
@@ -258,6 +259,9 @@ export const SOURCE_AREAS = [
 	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
 	// the invitee's form: their card, their temporary identity
 	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// the inviter's card on its way: the step it is at in one line, the steps on a tap
+	...components(['exchange'], ['CardArriving.svelte']),
+	['src/lib/network/onboarding-steps.js', ['exchange']],
 	// an invitation in an app's own browser: the way into the phone's browser first
 	...components(['exchange'], ['InAppBrowserHint.svelte']),
 	['src/lib/pwa/in-app-browser.js', ['exchange', 'shell']],

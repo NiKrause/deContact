@@ -715,9 +715,37 @@ export default {
 			noRelay: 'Looking for a relay…',
 			asking: { one: 'Connected to {count} relay. Asking the other phone…', other: 'Connected to {count} relays. Asking the other phone…' },
 			delivered: 'The other phone got the request. Its card is coming through the relay…',
+			// a link that expired or lost a part: the inviter answers the request themselves
+			asked: 'The other phone got the request. The person who invited you is asked whether you get their business card.',
+			noAnswerAsked: {
+				one: 'The other phone does not answer yet (asked {count} time). deContact has to be open on it.',
+				other: 'The other phone does not answer yet (asked {count} times). deContact has to be open on it.'
+			},
 			noAnswer: {
 				one: 'The other phone does not answer yet (asked {count} time). Is deContact open on it, with the QR code on screen?',
 				other: 'The other phone does not answer yet (asked {count} times). Is deContact open on it, with the QR code on screen?'
+			}
+		},
+		// the step it is at, in one line (CardArriving.svelte): words that need no relay; the steps open on a tap
+		now: {
+			identity: 'One moment…',
+			node: 'Connecting…',
+			relay: 'Connecting…',
+			request: 'Asking for the business card…',
+			card: 'The business card is coming…',
+			asked: 'Waiting for the answer…'
+		},
+		// a link that expired, or lost a part on its way: said instead of "on its way" (onboarding-steps.js)
+		link: {
+			expired: {
+				title: 'This invitation link has expired',
+				text: 'An invitation link works for {hours} hours. The person who invited you is asked now whether you get their business card all the same: that works only while they have deContact open. If nothing arrives, ask them for a new link.',
+				step: 'The invitation link has expired'
+			},
+			invalid: {
+				title: 'This invitation link is incomplete',
+				text: 'A part of the link is missing or was changed, as can happen when it is copied or passed on. The person who invited you is asked now whether you get their business card all the same: that works only while they have deContact open. If nothing arrives, ask them for the link again.',
+				step: 'The invitation link is incomplete'
 			}
 		},
 		// the person's own card, in steps (OnBoarding.svelte)
@@ -742,8 +770,9 @@ export default {
 		// the steps the inviter's card takes, and where it waits after 20 s without one (onboarding-steps.js)
 		stall: {
 			title: 'The steps the business card takes',
-			identity: 'The address book on this phone',
-			node: 'This phone joins the network',
+			link: 'The invitation link is valid',
+			identity: 'The address book on this device',
+			node: 'This device joins the network',
 			relay: 'A relay is reached',
 			request: 'The other phone gets the request',
 			card: 'The business card arrives',
@@ -967,6 +996,8 @@ export default {
 		peersHelp: 'This is the amount of peers which are connected in our peer-to-peer network',
 		webrtc: 'WebRTC',
 		webrtcHelp: 'Direct connections to other browsers. Off: only through the relay.',
+		// a browser without WebRTC, e.g. Firefox with media.peerconnection.enabled off (webrtc-support.js)
+		webrtcMissing: 'This browser does not offer WebRTC, or has it switched off: other browsers are reached through the relay.',
 		// the network reads WebRTC only when it starts (NetworkSettings.svelte)
 		webrtcAfterReload: 'Applies after a reload.',
 		reloadNow: 'Reload now',

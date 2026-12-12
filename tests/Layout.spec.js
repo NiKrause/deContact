@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/policy.js';
-import { newPerson } from './helpers/passkeys.js';
+import { editMyCard, formTab, newPerson } from './helpers/passkeys.js';
+import { finger } from './helpers/touch.js';
 import { DEVICES, size } from './helpers/devices.js';
 
 // Where things are at each device of #110 (helpers/devices.js):
@@ -180,6 +181,111 @@ test('the start screen on an upright phone: a landscape card is turned, in the m
 		expect(Math.abs(box.y + box.height / 2 - (room.y + room.height / 2))).toBeLessThan(2);
 		const width = await page.evaluate(() => document.documentElement.scrollWidth);
 		expect(width, 'nothing reaches past the screen').toBeLessThanOrEqual(390);
+	} finally {
+		await alice.close?.();
+	}
+});
+
+test('the start screen on a phone: a finger swipes through the business cards, and the card goes with it', async ({ browser }) => {
+	test.setTimeout(240000);
+	const alice = await newPerson(
+		browser,
+		{ first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
+		{ contextOptions: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
+	);
+	const { page } = alice;
+	try {
+		// a second business card
+		await editMyCard(page);
+		await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+		await formTab(page, 'cards');
+		await page.getByTestId('add-business-card').click();
+		const second = page.getByTestId('business-card');
+		await second.getByLabel('Name of this card (only you see it)').fill('Le Space');
+		await second.getByLabel('Organization (optional)').first().fill('Le Space UG');
+		await page.getByRole('button', { name: 'Update' }).click();
+		await expect(page.getByTestId('my-other-cards')).toHaveText('Other business cards: Le Space');
+
+		await page.getByRole('link', { name: 'Exchange' }).click();
+		const card = page.getByTestId('exchange-card');
+		const controls = page.getByTestId('exchange-controls');
+		const which = page.getByTestId('card-shown');
+		await expect(card).toBeVisible();
+		// the screen is the card's: the controls are out
+		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 30000 });
+		const shown = async () => decodeURIComponent((await card.getAttribute('src')).replace('data:image/svg+xml;charset=utf-8,', ''));
+		/** how far the card stands to the side of its place, in px */
+		const aside = async () => Math.round(Number.parseFloat((await card.evaluate((img) => getComputedStyle(img).translate)).split(' ')[0]) || 0);
+		const box = await card.boundingBox();
+		const middle = box.y + box.height / 2;
+		const hand = await finger(page);
+
+		await test.step('the finger moves to the side: the card goes with it, and it is still the first one', async () => {
+			await hand.down({ x: 300, y: middle });
+			await hand.move({ x: 180, y: middle + 15 });
+			expect(await aside()).toBe(-120);
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+		});
+
+		await test.step('it lifts: the next card comes in, the controls with it, and stands in its place', async () => {
+			await hand.up();
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await expect.poll(shown).toContain('Le Space UG');
+			await expect(controls).toHaveAttribute('data-shown', 'true');
+			await expect.poll(aside).toBe(0);
+			await expect.poll(() => card.evaluate((img) => img.getAnimations().length)).toBe(0);
+		});
+
+		await test.step('with the controls in, the card is still large, and the two buttons stand right above the navigation', async () => {
+			// a phone, then the open Fold: the same screen
+			for (const viewport of [{ width: 390, height: 844 }, { width: 884, height: 905 }]) {
+				await page.setViewportSize(viewport);
+				// a touch on them, here on the card's name, keeps them in
+				const name = await which.boundingBox();
+				await hand.down({ x: name.x + name.width / 2, y: name.y + name.height / 2 });
+				await hand.up();
+				await expect(controls).toHaveAttribute('data-shown', 'true');
+				const navigation = await page.getByTestId('main-nav').boundingBox();
+				await expect
+					.poll(async () => {
+						const buttons = await controls.getByRole('button', { name: 'Show my code' }).boundingBox();
+						return Math.round(navigation.y - (buttons.y + buttons.height));
+					}, 'the room between the buttons and the navigation, in px')
+					.toBeLessThanOrEqual(24);
+				// the card above the controls: more than a third of the screen's height
+				await expect
+					.poll(async () => (await card.boundingBox()).height / viewport.height, 'the part of the screen the card takes')
+					.toBeGreaterThan(0.36);
+				const shownCard = await card.boundingBox();
+				expect(shownCard.y + shownCard.height, 'the card ends above the controls').toBeLessThanOrEqual((await controls.boundingBox()).y + 1);
+				// the last of the controls are the two buttons: nothing stands under them
+				const paste = await controls.getByRole('button', { name: 'Paste a copied code instead' }).boundingBox();
+				expect(paste.y, 'the link to paste a code is above the buttons').toBeLessThan((await controls.getByRole('button', { name: 'Scan a code' }).boundingBox()).y);
+				expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 'the page does not scroll').toBeLessThanOrEqual(0);
+				expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'nothing reaches past the screen').toBeLessThanOrEqual(0);
+			}
+			await page.setViewportSize({ width: 390, height: 844 });
+		});
+
+		await test.step('a swipe the other way, begun low on the screen where the controls come in: the card before', async () => {
+			await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 30000 });
+			const low = box.y + box.height - 24;
+			await hand.swipe({ x: 90, y: low }, { x: 300, y: low - 40 });
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+			await expect.poll(shown).toContain('Wolkenfabrik GmbH');
+		});
+
+		await test.step('let go after a short way, the card goes back; up and down is no swipe', async () => {
+			await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 30000 });
+			await hand.down({ x: 300, y: middle });
+			await hand.move({ x: 270, y: middle });
+			expect(await aside()).toBe(-30);
+			await hand.up();
+			await expect.poll(aside).toBe(0);
+			await hand.swipe({ x: 200, y: middle }, { x: 190, y: middle + 150 });
+			await expect.poll(aside).toBe(0);
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+		});
 	} finally {
 		await alice.close?.();
 	}

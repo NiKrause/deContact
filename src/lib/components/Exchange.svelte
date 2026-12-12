@@ -25,7 +25,8 @@
      * stands whole above them.
      *
      * What a code gives is chosen here, before it is shown: the business card, by a swipe
-     * over the card, the arrows or the dots under it (active-business-card.js), and the
+     * over the screen (the card follows the finger and slides over to the next one), the
+     * arrows or the dots under it (active-business-card.js), and the
      * circle whoever opens the code joins, by its chip (active-circle.js). Both stay on this
      * device, so that at a conference they are chosen once. The card on screen is the one
      * the circle gets, and a line says what it leaves out.
@@ -35,7 +36,7 @@
     import Scan from "carbon-icons-svelte/lib/Scan.svelte";
     import ChevronLeft from "carbon-icons-svelte/lib/ChevronLeft.svelte";
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
-    import { untrack } from "svelte";
+    import { tick, untrack } from "svelte";
     import QrScanner from "./QrScanner.svelte";
     import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, qrCodeData, qrCodeOpen } from "../../stores.js";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
@@ -105,10 +106,14 @@
         const card = businessCards[index - 1];
         return card?.name || card?.organization || $_("form.businessCards.untitled", { n: index });
     }
-    /** the card before or after, round and round */
-    function showCard(index) {
+    /**
+     * The card before or after, round and round. `from`: the side it comes in from, 1 for the
+     * right (the next one) and -1 for the left; none: it is simply there.
+     */
+    function showCard(index, from = 0) {
         const count = cardIds.length;
         keepActiveBusinessCard(deviceStorage, me, cardIds[((index % count) + count) % count]);
+        if (from) void comeIn(from);
     }
     // a circle with a business card of its own (circles.js): its codes give that one, unless
     // another is shown after
@@ -181,34 +186,91 @@
     }
     $effect(() => () => clearTimeout(quietTimer));
     /**
-     * A touch on the card: a swipe to the side shows the business card before or after, a tap
-     * brings the controls in, or takes them out again while they are in. A touch elsewhere
-     * brings them in.
+     * A touch on the screen: a swipe to the side shows the business card before or after, a
+     * tap on the card brings the controls in, or takes them out again while they are in. A
+     * touch on the controls is theirs.
+     *
+     * With more than one business card the card follows the finger, so the person sees at once
+     * that the swipe does something. Let go far enough to the side, it slides out that way and
+     * the next one comes in from the other; let go earlier, it goes back. Where the system asks
+     * for less motion the card stays where it is and the next one is simply there.
      */
     const SWIPE_PX = 48;
     const TAP_PX = 10;
+    const SLIDE_OUT_MS = 140;
+    const SLIDE_IN_MS = 220;
     /** @type {{ id: number, x: number, y: number } | undefined} */
     let touched;
+    /** how far the finger has taken the card to the side, in px */
+    let drag = $state(0);
+    let dragging = $state(false);
+    /** @type {HTMLImageElement | undefined} */
+    let cardImage = $state();
+    /** the card's way out, held at its end until the next one comes in @type {Animation | undefined} */
+    let goingOut;
+    const sideways = (dx, dy) => Math.abs(dx) > 1.5 * Math.abs(dy);
+    const slides = () => !lessMotion() && typeof cardImage?.animate === "function";
     function pointerDown(event) {
         if (event.pointerType === "mouse") return;
-        const onCard = event.target instanceof Element && event.target.closest(".stage");
-        if (onCard) touched = { id: event.pointerId, x: event.clientX, y: event.clientY };
-        else reveal();
+        // a touch on a control that shows is that control's; anywhere else it may become a swipe
+        const onControls = event.target instanceof Element && event.target.closest(".controls");
+        if (onControls && controlsShown) reveal();
+        else touched = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+    function pointerMove(event) {
+        if (event.pointerType === "mouse") return reveal(0);
+        if (!touched || touched.id !== event.pointerId || cardIds.length < 2 || lessMotion()) return;
+        const dx = event.clientX - touched.x;
+        const dy = event.clientY - touched.y;
+        // to the side from the start: the card goes with the finger
+        if (dragging || (Math.abs(dx) > TAP_PX && sideways(dx, dy))) {
+            dragging = true;
+            drag = dx;
+        }
     }
     function pointerUp(event) {
         if (!touched || touched.id !== event.pointerId) return;
         const dx = event.clientX - touched.x;
         const dy = event.clientY - touched.y;
+        const onCard = event.target instanceof Element && event.target.closest(".stage");
         touched = undefined;
-        if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > 1.5 * Math.abs(dy)) {
-            if (cardIds.length > 1) showCard(cardIndex + (dx < 0 ? 1 : -1));
+        dragging = false;
+        if (Math.abs(dx) >= SWIPE_PX && sideways(dx, dy)) {
+            if (cardIds.length > 1) void swipeTo(cardIndex + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+            else drag = 0;
             reveal();
-        } else if (Math.hypot(dx, dy) <= TAP_PX) {
-            if (revealed) {
-                clearTimeout(quietTimer);
-                revealed = false;
-            } else reveal();
+            return;
         }
+        drag = 0;
+        if (Math.hypot(dx, dy) > TAP_PX) return;
+        if (onCard && revealed) {
+            clearTimeout(quietTimer);
+            revealed = false;
+        } else reveal();
+    }
+    function pointerCancel() {
+        // the browser took the touch for a scroll: the card goes back
+        touched = undefined;
+        dragging = false;
+        drag = 0;
+    }
+    /** how far a card slides to be out of sight */
+    const farSide = () => (section?.clientWidth ?? 400) + 32;
+    /** after a swipe: the card goes on out the way the finger went, then the one before or after comes in from the other side */
+    async function swipeTo(index, from) {
+        if (slides()) {
+            goingOut = cardImage.animate({ translate: [`${drag}px 0`, `${-from * farSide()}px 0`], opacity: [1, 0] }, { duration: SLIDE_OUT_MS, easing: "ease-in", fill: "forwards" });
+            await goingOut.finished.catch(() => {});
+        }
+        drag = 0;
+        showCard(index, from);
+    }
+    /** the card now shown comes in from a side: 1 from the right, -1 from the left */
+    async function comeIn(from) {
+        await tick();
+        goingOut?.cancel();
+        goingOut = undefined;
+        if (slides()) cardImage.animate({ translate: [`${from * farSide()}px 0`, "0px 0"], opacity: [0, 1] }, { duration: SLIDE_IN_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     }
     /** the arrow keys show the business card before or after, unless something else takes them */
     function keyDown(event) {
@@ -219,11 +281,9 @@
         const typing = target instanceof Element && target.closest("input, textarea, select, [contenteditable]");
         if (elsewhere || typing || document.querySelector(".bx--modal.is-visible")) return;
         event.preventDefault();
-        showCard(cardIndex + (event.key === "ArrowRight" ? 1 : -1));
+        const from = event.key === "ArrowRight" ? 1 : -1;
+        showCard(cardIndex + from, from);
         reveal();
-    }
-    function pointerMove(event) {
-        if (event.pointerType === "mouse") reveal(0);
     }
     function pointerLeave(event) {
         if (event.pointerType === "mouse") {
@@ -232,6 +292,26 @@
         }
     }
     const controlsShown = $derived(!rendered || revealed || pasting);
+    /**
+     * Where the section starts in the page, in px: with our card it reaches from there down to
+     * the navigation, so the two buttons stand at the bottom and the card has all the room
+     * above the controls. Measured, as an offer above it (to secure the address book, the
+     * safeguards) moves it down.
+     */
+    let top = $state(0);
+    $effect(() => {
+        if (!section || typeof ResizeObserver !== "function") return;
+        const measure = () => (top = Math.round(section.getBoundingClientRect().top + window.scrollY));
+        measure();
+        // the column the section stands in grows and shrinks with what is above it
+        const column = new ResizeObserver(measure);
+        column.observe(section.parentElement ?? section);
+        window.addEventListener("resize", measure);
+        return () => {
+            column.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    });
     /** how tall the controls are: while they are in, the card stands above them */
     let controlsHeight = $state(0);
 
@@ -293,8 +373,8 @@
 
 <!-- the pointer and focus only bring the controls in; every control is a button of its own -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px"
-         onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={() => (touched = undefined)} onpointermove={pointerMove} onpointerleave={pointerLeave}
+<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px" style:--top={top ? `${top}px` : undefined}
+         onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerCancel} onpointermove={pointerMove} onpointerleave={pointerLeave}
          onfocusin={() => reveal(0)} onfocusout={() => reveal()}>
     <h2 class="bx--visually-hidden">{$_("nav.exchange")}</h2>
     {#if rendered}
@@ -302,6 +382,7 @@
             <!-- the room the card has: all of the stage, or what the controls leave of it -->
             <div class="frame">
                 <img src={rendered.url} width={rendered.width} height={rendered.height} style:--ratio={rendered.width / rendered.height} draggable="false"
+                     bind:this={cardImage} class:dragging style:translate={drag ? `${drag}px 0` : undefined}
                      alt={shownName ? $_("card.businessCardOf", { name: shownName }) : $_("card.businessCard")} data-testid="exchange-card" />
             </div>
         </div>
@@ -322,16 +403,16 @@
         {#if cardIds.length > 1}
             <!-- which business card the code gives: the arrows, the dots, or a swipe over the card -->
             <div class="cards" role="group" aria-label={$_("exchange.cards")} data-testid="card-switcher">
-                <button type="button" class="arrow" aria-label={$_("exchange.previousCard")} onclick={() => showCard(cardIndex - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+                <button type="button" class="arrow" aria-label={$_("exchange.previousCard")} onclick={() => showCard(cardIndex - 1, -1)}><ChevronLeft size={20} aria-hidden="true" /></button>
                 <div class="which">
                     <span class="card-name" aria-live="polite" data-testid="card-shown">{$_("exchange.cardOf", { name: cardNameOf(cardIndex), n: cardIndex + 1, total: cardIds.length })}</span>
                     <span class="pips">
                         {#each cardIds as id, index (id)}
-                            <button type="button" class="pip" aria-label={cardNameOf(index)} aria-current={index === cardIndex ? "true" : undefined} onclick={() => showCard(index)} data-testid="card-pip"></button>
+                            <button type="button" class="pip" aria-label={cardNameOf(index)} aria-current={index === cardIndex ? "true" : undefined} onclick={() => showCard(index, Math.sign(index - cardIndex))} data-testid="card-pip"></button>
                         {/each}
                     </span>
                 </div>
-                <button type="button" class="arrow" aria-label={$_("exchange.nextCard")} onclick={() => showCard(cardIndex + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
+                <button type="button" class="arrow" aria-label={$_("exchange.nextCard")} onclick={() => showCard(cardIndex + 1, 1)}><ChevronRight size={20} aria-hidden="true" /></button>
             </div>
         {/if}
         <!-- who the code is for: the circle whoever opens it joins (#100); the card above is what they get -->
@@ -369,6 +450,10 @@
         </form>
     {/if}
 
+    {#if !pasting}
+        <Button kind="ghost" size="sm" class="paste-instead" on:click={() => (pasting = true)}>{$_("exchange.paste")}</Button>
+    {/if}
+    <!-- the two buttons last: at the bottom of the screen, under the thumb -->
     <div class="actions">
         <!-- the QR dialog gives the focus back here when it closes by itself (QRCodeModal.svelte) -->
         <Button id="show-my-code" class="big" kind="primary" on:click={showCode}>
@@ -378,9 +463,6 @@
             <span class="big-label"><Scan size={32} aria-hidden="true" />{$_("exchange.scan")}</span>
         </Button>
     </div>
-    {#if !pasting}
-        <Button kind="ghost" size="sm" class="paste-instead" on:click={() => (pasting = true)}>{$_("exchange.paste")}</Button>
-    {/if}
     </div>
     <QrScanner bind:this={scanner} onscan={scanned} />
 </section>
@@ -396,6 +478,8 @@
     @media (max-width: 65.98rem) {
         .exchange {
             min-height: calc(100dvh - 14rem);
+            /* wider than the column and not yet the open Fold: in the middle */
+            margin-inline: auto;
         }
     }
     /* a desktop: the buttons right under the status line, and the whole block in the middle of
@@ -484,10 +568,13 @@
             opacity 300ms ease,
             transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
-    /* our card: the room between the header and the navigation, the controls over it */
+    /* our card: the room between the header and the navigation, the controls over it. A phone
+       and the open Fold: from where the section starts (--top, measured) down to the room the
+       page keeps free for the navigation at the bottom (+page.svelte), so the buttons stand
+       right above it and the page does not scroll */
     .exchange.with-card {
         position: relative;
-        height: calc(100dvh - 14rem);
+        height: calc(100dvh - var(--top, 4rem) - 4.5rem - env(safe-area-inset-bottom));
         min-height: 16rem;
     }
     @media (min-width: 66rem) {
@@ -523,6 +610,12 @@
         box-shadow: 0 0.5rem 2rem rgba(0, 0, 0, 0.35);
         user-select: none;
         -webkit-user-drag: none;
+        /* let go before it was a swipe: back to its place */
+        transition: translate 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    /* under the finger: where the finger is, without a delay */
+    .stage img.dragging {
+        transition: none;
     }
     /* a phone held the other way than the card's only format: the card turned to fill it */
     /* out of the grid's flow and centred by hand: wider than the room before it is turned, the
@@ -543,6 +636,7 @@
         border-radius: 0.5rem;
         background: var(--cds-layer-01, var(--cds-ui-01, #262626));
     }
+    /* close together: every line they do not take is the card's */
     .with-card .controls {
         position: absolute;
         left: 0;
@@ -550,19 +644,33 @@
         bottom: 0;
         z-index: 1;
         flex: none;
-        padding-top: 2rem;
-        background: linear-gradient(to top, var(--cds-background, #161616) 65%, transparent);
+        gap: 0.625rem;
+        padding-top: 1rem;
+        background: linear-gradient(to top, var(--cds-background, #161616) 80%, transparent);
+    }
+    .with-card .circles {
+        gap: 0.25rem;
+    }
+    .with-card .actions :global(.bx--btn.big) {
+        min-height: 5rem;
+        padding: 0.5rem;
+    }
+    .with-card .big-label {
+        gap: 0.25rem;
     }
     .with-card .spacer {
         display: none;
     }
     .with-card .controls:not(.shown) {
         opacity: 0;
-        transform: translateY(1.5rem);
+        /* a short way down: out of sight they still take a click, and stay above the navigation */
+        transform: translateY(0.75rem);
     }
-    /* a touch screen: the first tap brings them in, it does not press a button it cannot see.
-       A mouse brings them in as it moves over them, before it can click */
-    @media (hover: none) {
+    /* a touch screen: the first tap brings them in, it does not press a button it cannot see,
+       and a swipe over where they will be is the card's. A mouse brings them in as it moves
+       over them, before it can click. Some phones say that they can hover (a pen): the finger
+       there is coarse all the same */
+    @media (hover: none), (pointer: coarse) {
         .with-card .controls:not(.shown) {
             pointer-events: none;
         }
