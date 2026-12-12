@@ -89,6 +89,7 @@ import { addressBookOwner } from "./book-owner.js";
 // localStorage, held in memory while the identity is temporary (#97)
 import { deviceStorage } from "#lib/identity/held-storage.js";
 import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
+import { adoptActiveCircle, cardBecameMain, followCard } from "#lib/card/active-circle.js";
 import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
 import { collectionBlocks } from "#lib/card/design-collection.js";
@@ -3103,7 +3104,13 @@ export async function makeMainBusinessCard(id, { name } = {}) {
         const circles = { ..._circles, circles: _circles.circles.map(({ businessCard, ...circle }) => (businessCard === id ? circle : { ...circle, ...(businessCard ? { businessCard } : {}) })) }
         await _dbMyAddressBook.put({ _id: CIRCLES_KEY, ...circlesOf(circles), changedAt: Date.now() })
     }
-    if (activeBusinessCardOf(deviceStorage, me) === id) keepActiveBusinessCard(deviceStorage, me, '')
+    // on this device: each card keeps its circle under its new id (active-circle.js), and
+    // where the new main card or the former one was shown, the new one is
+    const shown = activeBusinessCardOf(deviceStorage, me)
+    adoptActiveCircle(deviceStorage, me, shown)
+    cardBecameMain(deviceStorage, me, id, swapped.previous)
+    if (shown === id) keepActiveBusinessCard(deviceStorage, me, '')
+    if (shown === id || shown === '') followCard(deviceStorage, me, '')
     await saveOwnCard(swapped.card)
     notify(t('notify.mainBusinessCard'))
     return true

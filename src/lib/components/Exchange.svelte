@@ -39,7 +39,7 @@
     import { ownCardOf } from "#lib/card/own.js";
     import { businessCardsOf, cardForContact } from "#lib/card/business-cards.js";
     import { activeBusinessCardChanged, activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
-    import { activeCircleChanged, activeCircleOf, circleForCard, circleForCode, keepActiveCircle, keepCircleOfCard } from "#lib/card/active-circle.js";
+    import { activeCircleChanged, adoptActiveCircle, choseHere, circleForCode, followCard, forgetCirclesOfCardsGone, keepCircleOfCard } from "#lib/card/active-circle.js";
     import { circleName, fieldName, fieldsOf, hiddenFieldsOf } from "#lib/card/circles.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import { formatsOf, renderBusinessCard, viewOf } from "#lib/card-template/builtins.js";
@@ -89,7 +89,7 @@
     });
     const activeCircle = $derived.by(() => {
         void $activeCircleChanged;
-        return circleForCode(deviceStorage, me, $circles);
+        return circleForCode(deviceStorage, me, $circles, activeCard);
     });
     const cardIndex = $derived(Math.max(0, cardIds.indexOf(activeCard)));
     /** a business card's name: the one its owner gave it, its organisation, or its number */
@@ -105,23 +105,31 @@
     function showCard(index, from = 0) {
         const count = cardIds.length;
         const card = cardIds[((index % count) + count) % count];
-        keepActiveBusinessCard(deviceStorage, me, card);
-        // the card comes with its circle: the one chosen for it, else the circle that gives
-        // this card, else the default for a new code
-        keepActiveCircle(deviceStorage, me, circleForCard(deviceStorage, me, card, $circles));
+        if (card !== activeCard) {
+            // a circle kept before each card had its own was the one of the card shown till now
+            adoptActiveCircle(deviceStorage, me, activeCard);
+            keepActiveBusinessCard(deviceStorage, me, card);
+            // the card comes with its circle: the one chosen for it, else the circle that
+            // gives this card, else the default for a new code (circleForCode)
+            followCard(deviceStorage, me, card);
+        }
         if (from) void comeIn(from);
     }
-    /** a circle chosen by its chip: the one the codes are for, and the one of the card on screen */
-    function chooseCircle(id) {
-        keepActiveCircle(deviceStorage, me, id);
-        keepCircleOfCard(deviceStorage, me, activeCard, id);
-    }
+    /** a circle chosen by its chip: the circle of the card on screen */
+    const chooseCircle = (id) => keepCircleOfCard(deviceStorage, me, activeCard, id);
     // nothing chosen on this device yet: the default circle stands, and if that circle gives
     // a business card of its own (circles.js), the screen starts with that one
     $effect(() => {
-        if (!me || !own || activeCard !== "" || activeCircleOf(deviceStorage, me, $circles) !== undefined) return;
-        const ofCircle = $circles.circles.find((it) => it.id === activeCircle)?.businessCard;
+        if (!me || !own || activeCard !== "") return;
+        void $activeCircleChanged;
+        if (choseHere(deviceStorage, me)) return;
+        const ofCircle = $circles.circles.find((it) => it.id === $circles.defaultCircle)?.businessCard;
         if (ofCircle && untrack(() => businessCards).some((it) => it.id === ofCircle)) keepActiveBusinessCard(deviceStorage, me, ofCircle);
+    });
+    // a business card that is gone takes its circle with it; one made later under its name
+    // starts without
+    $effect(() => {
+        if (me && own) forgetCirclesOfCardsGone(deviceStorage, me, businessCards);
     });
     /** the business card on screen as it is, and as the circle of the code gets it */
     const wholeCard = $derived(own && status !== "exchange.fillCard" ? cardForContact(own, { businessCard: activeCard || undefined }) : undefined);
