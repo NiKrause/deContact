@@ -1,0 +1,47 @@
+name: Sync with deContact
+
+# Runs in a fork that serves an instance (Le-Space/kontakte), never in deContact itself:
+# brings main up to NiKrause/deContact's main, so that the fork is always the current
+# deContact. The fork has no commits of its own (docs/run-your-own-instance.md); development
+# happens in deContact only. The push that a sync makes starts the fork's tests, and after
+# them aleph.yml publishes the instance.
+#
+# Needs the secret SYNC_TOKEN in the fork: a fine-grained personal access token with
+# "Contents: write" and "Workflows: write" on the fork. GitHub's own GITHUB_TOKEN may not
+# bring changes of workflow files, and a push made with it starts no workflows.
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: sync-fork
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository != 'NiKrause/deContact' && github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Bring main up to deContact's
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::SYNC_TOKEN is not set. Set it with: gh secret set SYNC_TOKEN -R $GITHUB_REPOSITORY"
+            exit 1
+          fi
+          if ! how=$(gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main --jq '.merge_type' 2>&1); then
+            echo "$how"
+            echo "::error::main could not be synced. The fork has commits of its own, or one that conflicts: on GitHub, Sync fork → Discard commits makes it deContact's main again."
+            exit 1
+          fi
+          echo "main synced with NiKrause/deContact: ${how:-none}"
+          if [ "$how" = "merge" ]; then
+            echo "::warning::main was merged, not fast-forwarded: the fork has commits of its own. Sync fork → Discard commits on GitHub removes them."
+          fi

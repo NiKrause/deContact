@@ -138,7 +138,14 @@ it was built with.
    publishes it, links its domain, and checks that `/.well-known/webauthn` is served as
    `application/json` with exactly its related origins (`scripts/check-related-origins.mjs`).
    GitHub Pages, the daily check of the site and the README screens run in deContact's own
-   repository only, so a fork runs as it is, and *Sync fork* brings deContact's changes.
+   repository only, so a fork runs as it is.
+
+   A fork that serves an instance has no commits of its own: its instance file lives here, in
+   `instances/`, and development happens here only (`AGENTS.md`). `.github/workflows/sync-fork.yml`
+   brings the fork's main up to deContact's every hour; it needs the fork's secret
+   `SYNC_TOKEN`, a fine-grained personal access token with *Contents: write* and *Workflows:
+   write* on the fork. Should the fork have commits of its own after all, *Sync fork → Discard
+   commits* on GitHub makes it deContact's main again.
 
 4. Add the instance to `instances/known.json` once it is served, so that the others offer it.
 
