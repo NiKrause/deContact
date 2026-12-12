@@ -21,6 +21,19 @@
  *
  * The relay's limits per address are lifted (RELAY_WS_*_PER_IP, RELAY_HTTP_*_PER_IP): all the
  * scripted people come from this one machine. Everything else is the relay as it ships.
+ *
+ * With --relay the relay is one that runs elsewhere, on a server, as its operator started it
+ * (docs/relays.md, "On a server"; relay/docker-compose.load-test.yml starts one for this):
+ *
+ *   node scripts/relay-load.mjs --people 300 --relay http://127.0.0.1:9090 \
+ *     --relay-disk-command "ssh server 'docker exec relay-relay-1 du -sb /data | cut -f1'" \
+ *     --relay-restart-command "ssh server 'cd deContact/relay && docker compose restart relay'"
+ *
+ * --relay is the relay's HTTP page as this machine reaches it (through an SSH tunnel: the
+ * guide's relay shows it to its own server only). Its memory, processor time and open files
+ * come from the page's /metrics. Without --relay-disk-command the size of its data is not
+ * measured, without --relay-restart-command step 5 is left out. The scripted people dial the
+ * WebSocket address the page names first, or --relay-address.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -29,7 +42,8 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 import { contactKey, createInvitation } from '@le-space/orbitdb-access-controller-decontact';
 import { newIdentity, startPerson } from './relay-load/person.mjs';
-import { startRelayProcess } from './relay-load/relay-process.mjs';
+import { runCommand, startRelayProcess } from './relay-load/relay-process.mjs';
+import { connectRelay } from './relay-load/remote-relay.mjs';
 
 const { values: options } = parseArgs({
 	options: {
@@ -41,6 +55,11 @@ const { values: options } = parseArgs({
 		online: { type: 'string', default: '' },
 		hold: { type: 'string', default: '60' },
 		port: { type: 'string', default: '29330' },
+		// a relay that runs elsewhere: its HTTP page, and what only its server can say or do
+		relay: { type: 'string', default: '' },
+		'relay-address': { type: 'string', default: '' },
+		'relay-disk-command': { type: 'string', default: '' },
+		'relay-restart-command': { type: 'string', default: '' },
 		'relay-memory': { type: 'string', default: '' },
 		// the most files the relay may hold open (ulimit -n); without it, what this machine allows
 		'relay-open-files': { type: 'string', default: '' },
@@ -162,9 +181,24 @@ const relayOptions = {
 	nodeOptions: options['relay-memory'] ? [`--max-old-space-size=${options['relay-memory']}`] : [],
 	openFiles: options['relay-open-files'] ? Number(options['relay-open-files']) : undefined
 };
-let relay = await startRelayProcess(relayOptions);
+const REMOTE = options.relay !== '';
+if (REMOTE && (options['relay-memory'] || options['relay-open-files']))
+	throw new Error('--relay-memory and --relay-open-files are for a relay this test starts: set them where the relay runs');
+let relay = REMOTE
+	? await connectRelay({
+			http: options.relay,
+			address: options['relay-address'],
+			diskCommand: options['relay-disk-command'],
+			restartCommand: options['relay-restart-command'],
+			run: runCommand
+		})
+	: await startRelayProcess(relayOptions);
 const results = {
 	settings: {
+		// where the relay runs; node, cpus and memoryGb below are those of the machine with the scripted people
+		relay: REMOTE ? options.relay : 'this machine',
+		relayAddress: relay.address,
+		relayVersion: relay.version,
 		people: PEOPLE,
 		contacts: CONTACTS,
 		atOnce: AT_ONCE,
@@ -181,16 +215,27 @@ const results = {
 const print = console.log.bind(console);
 console.log = () => {};
 const say = (...words) => print(`[${new Date().toISOString().slice(11, 19)}]`, ...words);
-const relayUse = () => {
-	const use = relay.use();
+/**
+ * The test cannot go on: said, and the run ends. (An error thrown here would be counted as a
+ * stray one above, and the run would wait for ever on the relay it started.)
+ */
+async function giveUp(why) {
+	say(`giving up: ${why}`);
+	await relay.stop().catch(() => {});
+	process.exit(1);
+}
+/** the relay's use; diskMb is undefined for a relay elsewhere without --relay-disk-command */
+const relayUse = async () => {
+	const use = await relay.use().catch((error) => giveUp(`the relay's use cannot be read: ${error?.message}`));
 	return {
 		memoryMb: mb(use.memory),
-		diskMb: mb(use.disk),
+		diskMb: use.disk === undefined ? undefined : mb(use.disk),
 		cpuSeconds: use.cpuSeconds,
 		openFiles: use.openFiles,
 		openFilesLimit: use.openFilesLimit
 	};
 };
+const diskSaid = (megabytes) => (megabytes === undefined ? 'disk not measured' : `${megabytes} MB on disk`);
 const stats = () =>
 	fetch(`${relay.http}/pinning/stats`)
 		.then((response) => response.json())
@@ -225,11 +270,20 @@ async function settled(timeout = 300_000) {
 	);
 }
 
-const base = relayUse();
-say(
-	`relay started after ${seconds(relay.startedAfterMs)} s: ${base.memoryMb} MB of memory, ${base.diskMb} MB on disk, before anybody came`
-);
-results.steps.empty = { ...base, startedAfterSeconds: seconds(relay.startedAfterMs) };
+const base = await relayUse();
+if (REMOTE) {
+	const held = (await stats())?.totalPinned;
+	say(`relay ${relay.version ?? ''} at ${relay.http}, dialled at ${relay.address}: ${base.memoryMb} MB of memory, ${diskSaid(base.diskMb)}, before anybody came`);
+	// the numbers per book are above what the relay held when the test began
+	if (held > 0) say(`  it holds ${held} address books already: start it on empty data for numbers that compare`);
+	if (held === undefined) say('  its /pinning/stats does not answer: the test cannot see what the relay holds');
+	results.steps.empty = { ...base, heldBefore: held };
+} else {
+	say(
+		`relay started after ${seconds(relay.startedAfterMs)} s: ${base.memoryMb} MB of memory, ${diskSaid(base.diskMb)}, before anybody came`
+	);
+	results.steps.empty = { ...base, startedAfterSeconds: seconds(relay.startedAfterMs) };
+}
 
 const identities = await Promise.all(Array.from({ length: PEOPLE }, () => newIdentity()));
 const dids = identities.map((identity) => identity.signer.did);
@@ -243,7 +297,7 @@ const visit = (index, more) =>
 // 1. books ------------------------------------------------------------------------------------
 {
 	const started = Date.now();
-	const cpuBefore = relayUse().cpuSeconds;
+	const cpuBefore = (await relayUse()).cpuSeconds;
 	const took = [];
 	const series = [];
 	let failed = 0;
@@ -276,11 +330,11 @@ const visit = (index, more) =>
 			await person?.stop();
 		}
 		if (++done % Math.max(10, Math.round(PEOPLE / 10)) === 0) {
-			series.push({ books: done, ...relayUse() });
+			series.push({ books: done, ...(await relayUse()) });
 			say(`  ${done} books: relay ${series.at(-1).memoryMb} MB`);
 		}
 	});
-	const use = relayUse();
+	const use = await relayUse();
 	results.steps.books = {
 		seconds: seconds(Date.now() - started),
 		perSecond: Math.round((PEOPLE / (Date.now() - started)) * 10000) / 10,
@@ -327,7 +381,7 @@ const personInvitation = (ownerIndex, inviteeIndex) =>
 	createInvitation(identities[ownerIndex].signer, dids[ownerIndex], dids[inviteeIndex]);
 {
 	const started = Date.now();
-	const cpuBefore = relayUse().cpuSeconds;
+	const cpuBefore = (await relayUse()).cpuSeconds;
 	const sync = [];
 	const taken = [];
 	let failed = 0;
@@ -356,9 +410,9 @@ const personInvitation = (ownerIndex, inviteeIndex) =>
 			await person?.stop();
 		}
 		if (++done % Math.max(10, Math.round(PEOPLE / 10)) === 0)
-			say(`  ${done} people's cards written: relay ${relayUse().memoryMb} MB`);
+			say(`  ${done} people's cards written: relay ${(await relayUse()).memoryMb} MB`);
 	});
-	const use = relayUse();
+	const use = await relayUse();
 	const cards = PEOPLE * CONTACTS;
 	results.steps.exchange = {
 		seconds: seconds(Date.now() - started),
@@ -382,17 +436,20 @@ const personInvitation = (ownerIndex, inviteeIndex) =>
 async function atRest(name, label) {
 	await settled();
 	await sleep(5000);
-	const use = relayUse();
+	const use = await relayUse();
 	const held = await stats();
 	results.steps[name] = {
 		...use,
 		databases: held?.totalPinned,
 		failedSyncs: held?.failedSyncs,
 		perBookKb: Math.round(((use.memoryMb - base.memoryMb) * 1000) / PEOPLE),
-		diskPerBookKb: Math.round(((use.diskMb - base.diskMb) * 1000) / PEOPLE)
+		diskPerBookKb: use.diskMb === undefined ? undefined : Math.round(((use.diskMb - base.diskMb) * 1000) / PEOPLE)
 	};
+	const disk = use.diskMb === undefined ? diskSaid(undefined) : `${diskSaid(use.diskMb)} (${results.steps[name].diskPerBookKb} KB a book)`;
+	// a relay elsewhere says its open files only where it runs on Linux
+	const files = use.openFiles === undefined ? 'open files not said' : `${use.openFiles} open files of ${use.openFilesLimit} allowed`;
 	say(
-		`${label}: ${use.memoryMb} MB of memory (${results.steps[name].perBookKb} KB a book above the empty relay), ${use.diskMb} MB on disk (${results.steps[name].diskPerBookKb} KB a book), ${use.openFiles} open files of ${use.openFilesLimit} allowed; the relay counts ${held?.totalPinned} books, ${held?.failedSyncs} failed syncs`
+		`${label}: ${use.memoryMb} MB of memory (${results.steps[name].perBookKb} KB a book above the empty relay), ${disk}, ${files}; the relay counts ${held?.totalPinned} books, ${held?.failedSyncs} failed syncs`
 	);
 }
 await atRest('atRest', '3. at rest');
@@ -446,17 +503,25 @@ async function offline(name, label, version) {
 await offline('offline', '4. offline', 2);
 
 // 5. restart ----------------------------------------------------------------------------------
-{
-	await relay.stop();
-	relay = await startRelayProcess({ ...relayOptions, keep: true });
+if (REMOTE && !relay.restart) {
+	say('5. restart: left out, the test cannot restart a relay elsewhere without --relay-restart-command');
+} else {
+	let startedAfterMs;
+	if (REMOTE) {
+		startedAfterMs = await relay.restart().catch((error) => giveUp(error?.message));
+	} else {
+		await relay.stop();
+		relay = await startRelayProcess({ ...relayOptions, keep: true });
+		startedAfterMs = relay.startedAfterMs;
+	}
 	await sleep(5000);
-	const use = relayUse();
-	results.steps.restart = { startedAfterSeconds: seconds(relay.startedAfterMs), ...use };
+	const use = await relayUse();
+	results.steps.restart = { startedAfterSeconds: seconds(startedAfterMs), ...use };
 	say(
 		`5. restart: up again after ${results.steps.restart.startedAfterSeconds} s with ${use.memoryMb} MB of memory, before anybody came back`
 	);
 	await offline('offlineAfterRestart', '   offline, after the restart', 3);
-	results.steps.afterRestartVisits = relayUse();
+	results.steps.afterRestartVisits = await relayUse();
 }
 
 // 6. online -----------------------------------------------------------------------------------
@@ -480,7 +545,7 @@ if (ONLINE.length > 0) {
 			}
 		});
 		const startSeconds = seconds(Date.now() - started);
-		const cpuBefore = relayUse().cpuSeconds;
+		const cpuBefore = (await relayUse()).cpuSeconds;
 		lag.reset();
 		lag.enable();
 		const holdFrom = Date.now();
@@ -525,7 +590,7 @@ if (ONLINE.length > 0) {
 		}
 		await sleep(Math.max(0, HOLD_MS - (Date.now() - holdFrom)));
 		lag.disable();
-		const use = relayUse();
+		const use = await relayUse();
 		const held = (Date.now() - holdFrom) / 1000;
 		const health = await fetch(`${relay.http}/health`)
 			.then((response) => response.json())
@@ -564,6 +629,6 @@ results.stray = Object.fromEntries(stray);
 results.relayExited = relay.exited() ?? null;
 await relay.stop();
 writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, '\t'));
-say(`written to ${path.join(OUT, 'results.json')}; the relay's log is ${relay.logPath}`);
+say(`written to ${path.join(OUT, 'results.json')}${relay.logPath ? `; the relay's log is ${relay.logPath}` : ''}`);
 if (stray.size > 0) say('errors nobody waited for:', JSON.stringify(results.stray));
 process.exit(0);

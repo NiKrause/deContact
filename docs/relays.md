@@ -116,7 +116,7 @@ Measured on 2026-12-05 in a container with 4 cores (Xeon, 2.3 GHz) and 16 GB, No
 - **Open files.** Eight for each book the relay holds (two LevelDB stores of four files each). A relay that may open no more takes no new book, and says nothing about it; it goes on answering for the books it holds. Node raises its own limit to the system's hard limit, so this happens only where that limit is low. The Compose file of the guide sets 65,536, room for about 8,000 books. The test can run the relay with a limit (`--relay-open-files 1024`): with 1,024 it took 120 books and no more.
 - **Processor.** Taking in 1,000 books, ten at a time, kept the relay at about half a core. Writing 20,000 cards, ten people at a time, kept it busy for about three quarters of a core; the scripted people used the rest of the machine.
 - **A changed card.** On the relay 0.1 s after it was written, and on the contact's device 0.1 s after the device came back, with 100, 300 and 1,000 books, before and after the relay restarted. That is on one machine: over the internet add the way there and back.
-- **When something did not arrive.** With 1,000 books, 51 of 20,000 cards had not reached the relay a minute after they were written, and the test gave up on them; 589 others arrived only after the writer sent its heads again, as the app does when it hands a book to a relay ([`relay-heads.js`](../src/lib/network/relay-heads.js)). With 100 and 300 books there were none of either. Why is not known yet.
+- **When something did not arrive.** With 1,000 books, 51 of 20,000 cards had not reached the relay a minute after they were written, and the test gave up on them; 589 others arrived only after the writer sent its heads again, as the app does when it hands a book to a relay ([`relay-heads.js`](../src/lib/network/relay-heads.js)). With 100 and 300 books there were none of either. Why is not known yet, but it is no chance: a second run with 1,000 books (2026-12-12, on another machine, the relay's heap held to 512 MB) had 141 that did not arrive and 499 that arrived after the heads were sent, 640 again. In that run the relay's log has 807 errors of OrbitDB's sync, which could not decode heads it received (`CBOR decode error: too many terminals, data makes no sense`, in `receiveHeads`), and none with 300 books.
 - **A book the relay first sees empty.** A relay opens a book when the app subscribes to it, and keeps it only if it found entries within a few seconds. An app that subscribes and writes later is not looked at again by the relay: the book reaches it only when the app sends its heads, which the app does when it shows a code or opens a link. The test's people bring their books with their first entries in them.
 
 ### How large a server
@@ -131,13 +131,22 @@ From the table, with room for the system and for apps that are open at once:
 
 Open apps come on top: 25 of them at once took about 500 MB more ([below](#what-is-not-measured)).
 
+The table's numbers are what the relay used with 16 GB to spare. Node takes less when it is given less, so the relay was run again with its heap held down (`--relay-memory`, Node's `--max-old-space-size`), on 2026-12-12 on a Mac with orbitdb-relay 0.11.2, where its memory is what it says of itself on `/metrics`:
+
+| Books | Heap held to | Memory of the relay at rest | |
+| --- | --- | --- | --- |
+| 300 | 256 MB | 425 MB | every book and all 6,000 cards taken, none lost |
+| 1,000 | 512 MB | 721 MB | every book taken; 640 of 20,000 cards did not arrive by themselves, as many as before (see above) |
+
+The relay did not stop in either run. That is not yet a relay in a container or on a server with 1 GB or 2 GB in all: [on a server](#on-a-server) says how to measure that.
+
 A relay with owners keeps the books of their circle only ([above](#who-a-relay-keeps-address-books-for)), and only the books that are brought to it. At depth 1 that is the owners and their contacts: a family of four with 200 contacts each is at most about 800 books, a small server's worth. At depth 2, the default, their contacts' contacts may come too. Disk is no concern below a few GB unless many cards carry photos and change often.
 
 ### What is not measured
 
 - **Many apps open at once.** An app that stays open dials every other deContact app it hears of on the discovery topic, which without WebRTC means through the relay. With 100 books and 25 such apps the relay used 1,009 MB instead of 503 MB and 60 % of a core, with 50 apps 1,284 MB. The machine running the scripted apps was then the limit, not the relay (they lagged by up to 3.6 s), so the times a change took to reach an open app in this step are not reported. Measuring more needs the scripted apps spread over several machines.
 - **Many apps reached through one relay share one IP address for gossipsub.** gossipsub scores down the peers behind one IP address once there are more than ten. An app reached through a relay counts at the relay's address, and so does the relay itself. With 20 open apps on one relay, a writing app had nobody left in its gossipsub mesh for the contact's book: a card it wrote reached neither the relay nor the open app of the contact, until the writer sent its heads. Without that score (`--one-address-ok`) it arrived within 7 s, and the measurements with 25 and 50 open apps above ran without it. The test's apps all ran on one machine, so their direct connections shared an address as well, and the apps had WebRTC off; whether real phones, which mostly reach each other over WebRTC, run into this has not been tried.
-- **A real server, the internet, real phones.** Everything above ran on one machine. The test starts a relay of its own; pointing it at a relay on a server is not built yet.
+- **A real server, the internet, real phones.** Everything above ran on one machine, the relay in a container with 16 GB. That 1 GB is enough for 300 books is what the relay used there, not a relay that was held to 1 GB. The test can measure a relay on a server now ([below](#on-a-server)); no such run is reported here yet.
 
 To run it:
 
@@ -147,4 +156,33 @@ pnpm relay:load --people 100 --photos 1          # every card with a photo
 pnpm relay:load --people 100 --online 10,25      # and then 10, then 25 apps open at once
 ```
 
-It prints each step and writes `results.json` into `--out` (by default a folder in the system's temporary directory), the relay's log beside it.
+It prints each step and writes `results.json` into `--out` (by default a folder in the system's temporary directory), the relay's log beside it. On Linux the relay's numbers are what the system says of its process; elsewhere (a Mac) what the relay says of itself on its `/metrics` page, where its open files are not counted.
+
+### On a server
+
+With `--relay` the test starts no relay: it measures one that runs elsewhere, as its operator started it, with the scripted people on another machine and the internet between them.
+
+On the server, the relay of [the guide](run-a-relay.md) with a second Compose file for the test ([`relay/docker-compose.load-test.yml`](../relay/docker-compose.load-test.yml)):
+
+```bash
+cd deContact/relay    # with .env as in the guide
+RELAY_MEMORY=1g docker compose -f docker-compose.yml -f docker-compose.load-test.yml up -d --build
+```
+
+That file makes three changes, none of them for a relay people use. The relay keeps every address book, since the scripted people are nobody's contacts. It has no limits per address, since they all come from one machine. And the container may use `RELAY_MEMORY` and no swap, so that a larger server stands in for one of that size: Node sizes its heap by the container's limit as it would by a small server's memory.
+
+On the machine that runs the test, the relay's HTTP page through an SSH tunnel (the relay shows it to its own server only), then the test:
+
+```bash
+ssh -N -L 9090:127.0.0.1:9090 user@server &
+pnpm relay:load --people 300 --contacts 20 --relay http://127.0.0.1:9090 \
+  --relay-disk-command "ssh user@server 'docker exec relay-relay-1 du -sb /data | cut -f1'" \
+  --relay-restart-command "ssh user@server 'cd deContact/relay && docker compose restart relay'"
+```
+
+- **What it reads.** The relay's memory, processor time and open files from `/metrics` on that page; the books it holds from `/pinning/stats`. The scripted people dial the WebSocket address the page names first (`--relay-address` names another).
+- **What needs a command.** The size of the relay's data and a restart: only the server can say or do that. Without `--relay-disk-command` the disk is not measured, without `--relay-restart-command` step 5 is left out.
+- **Start on empty data** for numbers that compare: what the relay held before counts into its memory. The test says so when the relay holds books already. `docker compose down -v` empties it.
+- **Afterwards** start the relay again without the second file, or remove it: as the test needs it, it keeps every address book anybody brings.
+
+Tried on one machine only so far: against a relay started by hand, with 30 scripted people, every step ran, the restart by its command included.

@@ -199,6 +199,9 @@ export const SOURCE_AREAS = [
 	// the check of the production build, which the workflow runs with every change of code
 	['scripts/check-production-build.mjs', UNIT],
 	['scripts/test-hooks.js', UNIT],
+	// the load test of a relay (docs/relays.md): run by hand, no spec starts it
+	['scripts/relay-load.mjs', UNIT],
+	['scripts/relay-load/**', UNIT],
 	// imported by nothing in the app
 	['src/lib/doichain/**', UNIT],
 
