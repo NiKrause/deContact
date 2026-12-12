@@ -31,7 +31,8 @@ passkey can be the same, see below.
 ## One passkey for every instance
 
 A passkey belongs to one domain for good. Instances share one, `passkeyDomain` in their file:
-`kontakt.nicokrause.com`, P2P-Kontakt's own address, for P2P-Kontakt and Le Space Kontakte.
+`kontakt.nicokrause.com`, P2P-Kontakt's own address, for P2P-Kontakt, Le Space Kontakte and
+deContact on GitHub Pages.
 The instance served at the passkey domain names the others in `relatedOrigins`, and its build
 writes them to `/.well-known/webauthn` (`vite.config.js`):
 
@@ -55,6 +56,10 @@ refuse, so a passkey domain cannot be on GitHub Pages. Check it once it is serve
 application/json`. A browser that does not know them (Firefox, at the
 end of 2026) makes passkeys for the instance's own address instead, and the start screen
 offers "Use a passkey of …" for those (`src/lib/identity/passkey-domains.js`).
+
+deContact made passkeys for `nikrause.github.io` before. Those keep working: the page's own
+address always counts as a former passkey domain, and the app offers to move them to
+`kontakt.nicokrause.com`.
 
 An instance without `passkeyDomain` makes passkeys for its own address. Away from the
 instance's own address (the development server, a preview) passkeys are always the page's own.
@@ -159,9 +164,3 @@ they name.
   build for icons of your own.
 - An instance whose apps should use relays of their own enters them in the app (Settings →
   Relays), as anybody can; they are not yet part of the instance's file.
-- deContact on GitHub Pages still makes passkeys for `nikrause.github.io`. Once
-  `kontakt.nicokrause.com` serves its list, `instances/decontact.json` takes it as
-  `passkeyDomain` too, and those passkeys move as above (the page's own address always counts
-  as a former domain).
-- Le Space Kontakte is served from the fork `Le-Space/kontakte` (`aleph.yml`); P2P-Kontakt and Le Space Kontakte are not yet in
-  `instances/known.json`, as long as they are not served.
