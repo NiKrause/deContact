@@ -57,7 +57,7 @@ test('the passkey screen with a kept vault, and when a passkey opens nothing (#1
 		await alice.page.reload();
 		await expect(alice.page.getByRole('button', { name: 'Unlock with passkey' })).toBeVisible();
 		await checkEveryWidth(alice.page, 'the passkey screen with a kept vault (en)');
-		await alice.page.getByTestId('gate-language-de').click();
+		await alice.page.getByTestId('header-language').selectOption('de');
 		await expect(alice.page.getByRole('button', { name: 'Mit Passkey entsperren' })).toBeVisible();
 		await checkEveryWidth(alice.page, 'the passkey screen with a kept vault (de)');
 
@@ -133,7 +133,7 @@ test("the app's screens, the QR code and the invitation form", async ({ browser 
 			await expect(alice.page.getByRole('link', { name: tabs.en[3] })).toBeVisible();
 			bob = await openLink(browser, await invitationLink(alice.page));
 			await checkEveryWidth(bob.page, 'the invitation form (en)');
-			await bob.page.getByTestId('onboarding-language-de').click();
+			await bob.page.getByTestId('header-language').selectOption('de');
 			await expect(bob.page.locator('html')).toHaveAttribute('lang', 'de');
 			await checkEveryWidth(bob.page, 'the invitation form (de)');
 		});

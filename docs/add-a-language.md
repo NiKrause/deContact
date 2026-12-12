@@ -71,11 +71,11 @@ For whoever adds the file to the code, with French (`fr`) as the example. Setup 
 
 3. **The type**, in [`src/lib/i18n/locale.svelte.js`](../src/lib/i18n/locale.svelte.js): `@typedef {'en' | 'de' | 'fr'} Locale`.
 
-4. **Its name**, in every catalogue: `language.fr: 'Français'`, the language's own name, the same in each file. The list in the header and the two buttons on the first screen show it.
+4. **Its name**, in every catalogue: `language.fr: 'Français'`, the language's own name, the same in each file. The list in the header shows it.
 
 5. **The test**: `pnpm exec vitest --run src/lib/i18n`. *Every language is in the list, has the keys and placeholders of English, and its name in each catalogue* fails until the steps above are done, and names the key that is missing or whose placeholders differ.
 
-That is all the app needs to speak the language. The list in the header and the buttons on the first screen read `LOCALES`; a browser set to the language starts in it (`initialLocale`); dates, times and the choice between `one` and `other` come from the browser's `Intl`; the passkey step dialog gets the app's wording for its purposes (`passkeyStepStrings`).
+That is all the app needs to speak the language. The list in the header reads `LOCALES`; a browser set to the language starts in it (`initialLocale`); dates, times and the choice between `one` and `other` come from the browser's `Intl`; the passkey step dialog gets the app's wording for its purposes (`passkeyStepStrings`).
 
 Then start the app (`pnpm dev`), choose the language in the header and go through it at a phone's width first: a text that is much longer than the English one may wrap or push a button out of its row. The automated tests read the app in English and German only.
 
@@ -89,4 +89,3 @@ Then start the app (`pnpm dev`), choose the language in the header and go throug
 
 - **Right to left.** The app is laid out left to right only; a language such as Arabic or Hebrew needs the layout mirrored first. (A business card can carry Arabic or Hebrew beside another language already; that is the card, not the app.)
 - **More than two plural forms**, as said above.
-- **Many languages on the first screen.** The first screen shows one button per language. With more than three or four, that row needs another form.

@@ -80,11 +80,10 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 			// the version line starts where the column does
 			expect(Math.round((await page.getByTestId('app-info').boundingBox()).x)).toBe(Math.round(column.x));
 			await page.setViewportSize(size(CLICK_AT));
-			await page.getByTestId('gate-language-de').click();
+			// the language is in the header only: the start screen has no buttons for it
+			await expect(page.getByTestId('gate-language-switch')).toHaveCount(0);
+			await page.getByTestId('header-language').selectOption('de');
 			await expect(page.getByRole('button', { name: 'Neues Adressbuch anlegen' })).toBeVisible();
-			// the switch is at the bottom: back to the top, or the full-page picture draws the
-			// fixed header across the middle of the screen
-			await page.evaluate(() => window.scrollTo(0, 0));
 			await shoot(page, '02-passkey-de', 'First start: the passkey screen, in German');
 			const wozu = page.getByRole('button', { name: 'Wozu ist das gut?' });
 			await wozu.click();
@@ -92,7 +91,7 @@ test('a screenshot of every screen at every reference width', async ({ browser }
 			await wozu.blur();
 			await shoot(page, '02-passkey-de-useful', 'First start: why it is useful, unfolded, in German');
 			await wozu.click();
-			await page.getByTestId('gate-language-en').click();
+			await page.getByTestId('header-language').selectOption('en');
 
 			const did = await createAddressBook(page, people.alice.first);
 			alice = { page, did, close: () => context.close() };
