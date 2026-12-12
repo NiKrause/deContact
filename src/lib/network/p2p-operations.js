@@ -1374,8 +1374,34 @@ async function countingRecords() {
     // our book is not open yet: nothing to count
     if (typeof _dbMyAddressBook?.all !== 'function') return []
     const { visible, ignored } = withoutRevoked(await _dbMyAddressBook.all())
-    for (const did of ignored) console.log(`ignored the card of ${did}: we removed them`)
+    for (const did of ignored) {
+        console.log(`ignored the card of ${did}: we removed them`)
+        await deleteCardWrittenBack(did)
+    }
     return visible
+}
+
+/** the contacts whose removal is under way: removeContact deletes their documents itself */
+const _removing = new Set()
+/** the removed contacts whose card, written back, we deleted on this page: once each */
+const _deletedAgain = new Set()
+
+/**
+ * A contact we removed wrote their card back with their old invitation: it goes again.
+ * Our list ignores it anyway (countingRecords). But the revocation's key says no more whom
+ * it means (#273), so whoever goes by the keys of our book alone, a relay that keeps the
+ * books of a circle (relay-circle.js), takes a card that is there for a contact. Once per
+ * contact and page: somebody who keeps writing does not make us write as often.
+ */
+async function deleteCardWrittenBack(did) {
+    if (_removing.has(did) || _deletedAgain.has(did)) return
+    _deletedAgain.add(did)
+    try {
+        await _dbMyAddressBook.del(contactKey(did))
+        console.log(`deleted the card ${did} wrote back: we removed them`)
+    } catch (error) {
+        console.warn(`could not delete the card ${did} wrote back`, error)
+    }
 }
 
 /**
@@ -2687,7 +2713,7 @@ async function writeMyCardInto(book, ownCard, change) {
     const address = book.address
     try {
         // its owner removed us (#82): our card stays out, the one we have of theirs stays here
-        const removed = await removedUs(book, me)
+        const removed = await removedUs(book, me, { owner: book.bookOwner, keys: _keys })
         // we stopped sharing with them (stopSharing): their book is followed for their card only
         const withheld = isWithheld(_aboutContact?.get(book.bookOwner))
         let ours
@@ -2802,7 +2828,17 @@ export async function removeContact(did, { withdrawCard = true } = {}) {
     if (!did || did === me) return
     // removed: a merge into them is off; one out of them as well
     pendingMerges().forget(did)
-    await revoke(_dbMyAddressBook, did, { owner: me })
+    _removing.add(did)
+    try {
+        await removeRevoked(did, me, { withdrawCard })
+    } finally {
+        _removing.delete(did)
+    }
+}
+
+/** removeContact, while the list leaves the documents of `did` to it (deleteCardWrittenBack) */
+async function removeRevoked(did, me, { withdrawCard }) {
+    await revoke(_dbMyAddressBook, did, { owner: me, keys: _keys })
     console.log(`revoked the invitation of ${did}`)
     // a link of theirs we opened is resent no more: each resend would invite them again
     exchanges().forget(did)
@@ -3178,7 +3214,9 @@ function cardFor(ownCard, invitation, bookOwner) {
  */
 async function invite(did) {
     const invitation = await createInvitation(await signer(), _orbitdb.identity.id, did)
-    if (await liftRevocation(_dbMyAddressBook, did)) {
+    // a card they write from now on is no card written back
+    _deletedAgain.delete(did)
+    if (await liftRevocation(_dbMyAddressBook, did, { owner: _orbitdb.identity.id, keys: _keys })) {
         console.log(`lifted the revocation of ${did}: we invite them again`)
         await getAddressRecords()
     }

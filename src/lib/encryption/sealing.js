@@ -47,6 +47,11 @@ const concat = (...parts) => {
     return out
 }
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
+/** an order of byte strings of one length */
+const byBytes = (a, b) => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
+    return 0
+}
 
 /** the X25519 public key of an Ed25519 did:key (32 bytes), or null for anything else */
 export function encryptionKeyOfDid(did) {
@@ -155,6 +160,45 @@ export async function openSeal(keys, sealed, { context }) {
             bytes.subarray(NONCE_BYTES)
         )
     )
+}
+
+/** changed, no name made before is found again */
+const NAME_INFO = 'decontact/name/v1'
+const NAME_BYTES = 16
+
+/**
+ * A name that only two identities can work out: each gets the same one from their own
+ * private key and the other's DID (X25519 between the two keys, HKDF-SHA256 with both
+ * public keys as salt and the context as info). Nobody else can compute it, and nobody
+ * else can check a guess at whom it means: a document's key made of it says nothing of
+ * the two to a relay or to whoever else keeps the book (revocations.js).
+ *
+ * @param {{ publicKey: Uint8Array, privateKey: CryptoKey }} keys ours, from `encryptionKeysFromSeed`
+ * @param {string} did the other's DID
+ * @param {{ context: string }} options what the name is for, and where: the same for both
+ * @returns {Promise<string>} 22 characters, base64url
+ */
+export async function sharedName(keys, did, { context }) {
+    const theirs = encryptionKeyOfDid(did)
+    if (!theirs) throw new Error(`${did} has no key to agree with`)
+    if (!(keys?.publicKey instanceof Uint8Array) || !keys.privateKey) throw new TypeError('No keys to agree with')
+    if (typeof context !== 'string' || context.length === 0) throw new TypeError('A name needs a context')
+    if (sameBytes(theirs, keys.publicKey)) throw new Error('A name is shared by two')
+    const theirKey = await crypto.subtle.importKey('raw', theirs, X25519, false, [])
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: theirKey }, keys.privateKey, 256))
+    try {
+        const material = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits'])
+        // the same for both: the two public keys in one order
+        const [first, second] = [keys.publicKey, theirs].sort(byBytes)
+        const bits = await crypto.subtle.deriveBits(
+            { name: 'HKDF', hash: 'SHA-256', salt: concat(first, second), info: encode(`${NAME_INFO}\n${context}`) },
+            material,
+            NAME_BYTES * 8
+        )
+        return base64url.baseEncode(new Uint8Array(bits))
+    } finally {
+        shared.fill(0)
+    }
 }
 
 /** seals a JSON value */

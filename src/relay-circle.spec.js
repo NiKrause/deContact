@@ -101,6 +101,22 @@ describe('who is in the circle', () => {
         expect(circle.keeps(bob)).toBe(true)
     })
 
+    it('skips a revocation that names nobody (#273): the owner deletes the card instead', () => {
+        const circle = createCircle({ owners: [alice] })
+        circle.note(alice, card(bob, 1))
+        // as the app writes them now: a name only Alice and Bob can work out
+        expect(circle.note(alice, entry('PUT', 'revoked:Zm9vYmFyYmF6cXV4MTIzNA', 2))).toBe(false)
+        expect(circle.keeps(bob)).toBe(true)
+        expect(JSON.stringify(circle)).not.toContain('revoked:')
+        // the removal itself: his card goes, and one he writes back goes again
+        circle.note(alice, entry('DEL', `contact:${bob}`, 3))
+        expect(circle.keeps(bob)).toBe(false)
+        circle.note(alice, card(bob, 4, 'bob'))
+        expect(circle.keeps(bob)).toBe(true)
+        circle.note(alice, entry('DEL', `contact:${bob}`, 5))
+        expect(circle.keeps(bob)).toBe(false)
+    })
+
     it('goes by the entry latest in the log, in whatever order the entries arrive', () => {
         const circle = createCircle({ owners: [alice] })
         circle.note(alice, entry('DEL', `contact:${bob}`, 5))

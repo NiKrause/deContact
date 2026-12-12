@@ -8,14 +8,19 @@
  *
  * What the relay goes by is what every holder of a book can read without a key: the book's
  * owner (its access controller names them), and the keys of its documents. A contact's card
- * lies under `contact:<their DID>`; the owner's revocation of an invitation under
- * `revoked:<their DID>` (lib/network/revocations.js). Whoever has a card, or the place the
- * owner made for one, in a book and is not revoked there is a contact of the book's owner.
- * The cards themselves stay sealed.
+ * lies under `contact:<their DID>`. Whoever has a card, or the place the owner made for one,
+ * in a book is a contact of the book's owner; an owner who removes somebody deletes both,
+ * and deletes a card the removed contact writes back (lib/network/p2p-operations.js
+ * `deleteCardWrittenBack`). The cards themselves stay sealed.
+ *
+ * The owner's revocation of an invitation (lib/network/revocations.js) no longer says whom
+ * it means (#273): its key is a name only the two of them can work out, and the relay skips
+ * it. One written before that, `revoked:<their DID>`, still counts here: the card under it
+ * may still be in the book.
  *
  * The relay learns the keys as OrbitDB hands it the entries: each new entry of a book passes
- * the access controller once (`canAppend`), and the wrapper below notes those under the two
- * prefixes, once the entry is allowed and its signature holds. Per key the entry latest in the
+ * the access controller once (`canAppend`), and the wrapper below notes the ones that count,
+ * once the entry is allowed and its signature holds. Per key the entry latest in the
  * log's order counts, as in the documents database. Entries the relay already stored are not
  * shown to it again, so what it noted is kept in a file beside its data (src/relay.js) and
  * read at the next start.
@@ -32,7 +37,9 @@ export const DEFAULT_DEPTH = 2
 export const MAX_DEPTH = 3
 
 const CONTACT = 'contact:'
+/** a revocation from before #273: the DID it revokes follows. Later ones name nobody */
 const REVOKED = 'revoked:'
+const counts = (key) => key.startsWith(CONTACT) || key.startsWith(`${REVOKED}did:`)
 /** a did:key inside a longer text: the text of a code as the app copies it */
 const DID_IN_TEXT = /did:key:z[1-9A-HJ-NP-Za-km-z]+/
 
@@ -133,8 +140,8 @@ export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
             return sizes
         },
         /**
-         * An entry the book of `owner` took. Only a contact's card and a revocation count,
-         * and of each key the entry latest in the log's order.
+         * An entry the book of `owner` took. Only a contact's card and a revocation that
+         * names its contact count, and of each key the entry latest in the log's order.
          *
          * @param {string} owner
          * @param {{ payload?: { op?: string, key?: string }, clock?: { time?: number, id?: string } }} entry
@@ -143,7 +150,7 @@ export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
         note(owner, entry) {
             const { op, key } = entry?.payload ?? {}
             const { time, id } = entry?.clock ?? {}
-            if (typeof key !== 'string' || !(key.startsWith(CONTACT) || key.startsWith(REVOKED))) return false
+            if (typeof key !== 'string' || !counts(key)) return false
             if ((op !== 'PUT' && op !== 'DEL') || typeof time !== 'number' || typeof id !== 'string') return false
             let keys = noted.get(owner)
             if (!keys) noted.set(owner, (keys = new Map()))

@@ -14,9 +14,10 @@ import { times } from './helpers/onboarding.js';
 //    Each write is refused in the writer's browser, Alice's book stays as it was, and
 //    Dave, who opens it later through the relay alone, finds none of it. Bob's update of
 //    his own card still reaches Alice.
-// 2. Alice removes Bob: his invitation is revoked. His app stops writing his card into her
-//    book; a card he writes anyway does not show in her list. They exchange cards again,
-//    and Bob is back.
+// 2. Alice removes Bob: his invitation is revoked, under a key that names neither of them
+//    (#273). His app finds it all the same and stops writing his card into her book; a card
+//    he writes anyway does not show in her list, and her app deletes it again. They exchange
+//    cards again, and Bob is back.
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -25,6 +26,8 @@ const people = {
 	dave: { first: 'Dave', last: 'Example', city: 'Example City' }
 };
 const REFUSED = /is not allowed to write to the log/;
+/** a revocation in a book's documents (src/lib/network/revocations.js) */
+const isRevocation = (doc) => typeof doc.key === 'string' && doc.key.startsWith('revoked:');
 const relayHttp = `http://127.0.0.1:${process.env.E2E_RELAY_HTTP_PORT || '29300'}`;
 
 test('only the owner, and an invited contact with their own card, write into an address book', async ({ browser }) => {
@@ -121,6 +124,8 @@ test("a removed contact's card stays out until they are invited again", async ({
 	const bob = await newPerson(browser, people.bob);
 	try {
 		const book = await bookOf(alice.page);
+		/** the key of Alice's revocation of Bob */
+		let revocation;
 		await test.step('Alice and Bob exchange cards', async () => {
 			await exchangeCards(bob, alice);
 		});
@@ -138,15 +143,21 @@ test("a removed contact's card stays out until they are invited again", async ({
 			await expect.poll(() => alice.saw(`revoked the invitation of ${bob.did}`), { timeout: 30000 }).toBe(true);
 			await expect.poll(() => alice.saw(`removed our card from the address book of ${bob.did}`), { timeout: 60000 }).toBe(true);
 			const docs = await documents(alice.page, book);
-			const revocation = docs.find((doc) => doc.key === `revoked:${bob.did}`);
-			// only the key in the clear; who removed him and when are sealed to Alice
-			expect(Object.keys(revocation.value).sort()).toEqual(['_id', 'sealed']);
+			const revocations = docs.filter(isRevocation);
+			expect(revocations).toHaveLength(1);
+			// only the key in the clear; whom she removed and when are sealed to Alice
+			expect(Object.keys(revocations[0].value).sort()).toEqual(['_id', 'sealed']);
+			// and the key names neither of them (#273): 16 bytes only the two can work out
+			expect(revocations[0].key).toMatch(/^revoked:[A-Za-z0-9_-]{22}$/);
+			expect(JSON.stringify(revocations)).not.toContain(bob.did);
+			expect(JSON.stringify(revocations)).not.toContain(alice.did);
+			revocation = revocations[0].key;
 			expect(docs.some((doc) => doc.key === contactKey(bob.did))).toBe(false);
 			await expect.poll(() => listedContacts(alice.page)).not.toContainEqual(expect.stringContaining(people.bob.last));
 		});
 
 		await test.step("Bob's app stops writing his card into Alice's book", async () => {
-			await expect.poll(() => documents(bob.page, book).then((docs) => docs.some((doc) => doc.key === `revoked:${bob.did}`)), {
+			await expect.poll(() => documents(bob.page, book).then((docs) => docs.some((doc) => doc.key === revocation)), {
 				timeout: 90000,
 				message: "the revocation in Bob's copy of Alice's book"
 			}).toBe(true);
@@ -164,26 +175,31 @@ test("a removed contact's card stays out until they are invited again", async ({
 			const card = { _id: contactKey(bob.did), owner: bob.did, firstName: 'Bob', lastName: 'Unwanted', invitation: bobsInvitation };
 			const result = await write(bob.page, book, { put: card });
 			expect(result.ok, JSON.stringify(result)).toBe(true);
-			await expect.poll(() => documents(alice.page, book).then((docs) => docs.find((doc) => doc.key === card._id)?.value.lastName), {
+			await expect.poll(() => alice.saw(`ignored the card of ${bob.did}: we removed them`), {
 				timeout: 90000,
-				message: "Bob's card in Alice's book"
-			}).toBe('Unwanted');
-			await expect.poll(() => alice.saw(`ignored the card of ${bob.did}: we removed them`), { timeout: 30000 }).toBe(true);
+				message: "Bob's card reaching Alice's book"
+			}).toBe(true);
 			const rows = await listedContacts(alice.page);
 			expect(rows.some((row) => row.includes('Unwanted') || row.includes(people.bob.last)), rows.join(' | ')).toBe(false);
+			// and her app deletes it again: the keys of her book show no card of somebody she removed
+			await expect.poll(() => alice.saw(`deleted the card ${bob.did} wrote back: we removed them`), { timeout: 30000 }).toBe(true);
+			await expect.poll(() => documents(alice.page, book).then((docs) => docs.some((doc) => doc.key === card._id)), {
+				timeout: 30000,
+				message: "Bob's card gone from Alice's book again"
+			}).toBe(false);
 		});
 
 		await test.step('Alice and Bob exchange cards again: Bob is back', async () => {
 			await exchangeCards(bob, alice);
 			await expect.poll(() => alice.saw(`lifted the revocation of ${bob.did}: we invite them again`), { timeout: 30000 }).toBe(true);
-			expect((await documents(alice.page, book)).some((doc) => doc.key === `revoked:${bob.did}`)).toBe(false);
+			expect((await documents(alice.page, book)).some(isRevocation)).toBe(false);
 			await expect.poll(() => listedContacts(alice.page), { timeout: 90000, message: "Bob's card in Alice's list" })
 				.toContainEqual(expect.stringContaining(people.bob.last));
 			await expect.poll(() => listedContacts(alice.page)).not.toContainEqual(expect.stringContaining('Unwanted'));
 		});
 
 		await test.step("Bob's updates reach Alice again", async () => {
-			await expect.poll(() => documents(bob.page, book).then((docs) => docs.some((doc) => doc.key === `revoked:${bob.did}`)), {
+			await expect.poll(() => documents(bob.page, book).then((docs) => docs.some(isRevocation)), {
 				timeout: 60000,
 				message: "the revocation gone from Bob's copy of Alice's book"
 			}).toBe(false);
