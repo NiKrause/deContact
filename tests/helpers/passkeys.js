@@ -253,14 +253,26 @@ export function names(page) {
 /**
  * `from` scans `to`'s DID; `to` sends their card and asks back; `from` answers. Then
  * each has the other's card.
+ *
+ * `from` is asked in a dialog, but for one case: they shared with `to` before and have
+ * `to`'s card again by the time the request arrives. Their app then writes their card
+ * without asking (p2p-operations.js answerKnown, #263). Which of the two arrives first, the
+ * card or the request, is not decided here: either way `from`'s card ends up with `to`.
  */
 export async function exchangeCards(from, to) {
 	await askByAddress(from.page, await contactAddressOf(to.page));
 	await expect(to.page.getByTestId('request-from')).toBeVisible({ timeout: 90000 });
 	await to.page.getByRole('button', { name: 'Share and ask for theirs' }).click({ timeout: 90000 });
-	await from.page.getByRole('button', { name: 'Share mine' }).click({ timeout: 90000 });
 	const fromName = await firstAndLast(from.page);
 	const toName = await firstAndLast(to.page);
+	const share = from.page.getByRole('button', { name: 'Share mine' });
+	// what the app logs when it answers without a dialog: only a line that is new counts
+	const unasked = () => (from.lines ?? []).filter((line) => line.includes('they have our card and we have theirs, nothing to ask')).length;
+	const before = unasked();
+	await expect(async () => {
+		if (await share.isVisible()) return share.click({ timeout: 5000 });
+		expect(unasked(), `${fromName} is asked for their card, or their app answered ${toName} without asking`).toBeGreaterThan(before);
+	}).toPass({ timeout: 90000 });
 	await expect.poll(() => names(from.page), { timeout: 90000, message: `${toName} in the book of ${fromName}` }).toContain(toName);
 	await expect.poll(() => names(to.page), { timeout: 90000, message: `${fromName} in the book of ${toName}` }).toContain(fromName);
 }
