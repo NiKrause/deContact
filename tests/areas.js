@@ -41,6 +41,7 @@ export const SPEC_AREAS = {
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
 	'ContactsHead.spec.js': ['card', 'shell', 'exchange'],
+	'ContactsMove.spec.js': ['exchange', 'card'],
 	'ContactPhoto.spec.js': ['card', 'exchange'],
 	'ContactRequestSecurity.spec.js': ['exchange', 'identity'],
 	'Csp.spec.js': ['shell'],
@@ -233,6 +234,8 @@ export const SOURCE_AREAS = [
 	['src/lib/network/answered.js', ['exchange']],
 	['src/lib/network/arrivals.js', ['exchange']],
 	['src/lib/network/book-owner.js', ['exchange']],
+	// contacts from before #273 move under a DID for one book alone
+	['src/lib/network/moves.js', ['exchange', 'card']],
 	// who signs a write into somebody's book (#273)
 	['src/lib/network/book-writer.js', ['exchange', 'card', 'network']],
 	['src/lib/network/contact-address.js', ['exchange']],

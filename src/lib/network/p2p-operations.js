@@ -54,6 +54,7 @@ import { sealedBook } from "../encryption/sealed-book.js";
 import { createPairwise } from "../identity/pairwise.js";
 import { identityFor } from "../identity/vault-directory.js";
 import { DocumentsWithWriter, writeAs } from "./book-writer.js";
+import { contactsBefore, createMovesOffered, moveStep, offersIn, withoutMoved } from "./moves.js";
 import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withOffer, withOfferSeen, withWithheld } from "#lib/card/about.js";
 import { newOffer, offerOf, offersFor } from "#lib/card/design-offer.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
@@ -332,6 +333,10 @@ export async function startAddressBook(signer, keys) {
     _capable.clear()
     _toldRelays.clear()
     _ourContacts = []
+    _before = new Set()
+    _theirOffers = new Map()
+    _ourOffers.clear()
+    _movedOurs.clear()
     _orbitdb = await getIdentityAndCreateOrbitDB(signer, _helia)
     orbitdb.set(_orbitdb)
     window.orbitdb = _orbitdb
@@ -383,6 +388,12 @@ export async function startAddressBook(signer, keys) {
             open: (address) => (address === _dbMyAddressBook.address ? _dbMyAddressBook.raw : openBook(address)),
             ourDidIn,
             didInOurBook: (contact) => _pairwise.didInOurBook(contact),
+            // this page as an app from before #273, until told otherwise (tests/ContactsMove.spec.js)
+            older: async (on) => {
+                _older = on === true
+                if (_older) _capable.clear()
+                await getAddressRecords()
+            },
             as: async (db, did, write) => {
                 if (db === _dbMyAddressBook.raw) return write()
                 return writeAs(db, await writerOf({ bookOwner: db.access?.owner, address: db.address }, did), write)
@@ -391,7 +402,7 @@ export async function startAddressBook(signer, keys) {
     }
     // the links opened before the book was: what their inviters' apps can do (#273), and whether
     // we had them already (#263), before anything of theirs is asked for or read from a mailbox
-    for (const exchange of exchanges().all()) if (exchange.pairwise === true) _capable.add(exchange.inviter)
+    for (const exchange of exchanges().all()) if (exchange.pairwise === true) noteCapable(exchange.inviter)
     await lookForInviters()
     await getAddressRecords()
     // what waits for us in the mailboxes of our links, and of the links we opened (#163)
@@ -445,14 +456,14 @@ export async function close() {
  * @returns {Promise<boolean>} whether it was a request for us: the receipt says so
  */
 async function handleMessage(text, from, { maxAgeMs, claim } = {}) {
-    const opened = await openMessage(text, { me: _orbitdb?.identity?.id, keys: _keys, ourDidIn: (owner) => _pairwise.ourDidIn(owner), ...(maxAgeMs ? { maxAgeMs } : {}) })
+    const opened = await openMessage(text, { me: _orbitdb?.identity?.id, keys: _keys, ...(_older ? {} : { ourDidIn: (owner) => _pairwise.ourDidIn(owner) }), ...(maxAgeMs ? { maxAgeMs } : {}) })
     if (!opened.ok) {
         console.log(`dropped contact message${opened.sender ? ` from ${opened.sender}` : ''}: ${opened.reason}`)
         return false
     }
     const request = opened.message
     // their app invites and writes under a DID per relationship (#273): so do we, for them
-    if (request.pairwise === true) _capable.add(request.sender)
+    if (request.pairwise === true) noteCapable(request.sender)
     // the device of the sender: where our answer goes (none for a request that waited in a mailbox)
     if (from) peerOf.set(request.sender, from)
     if (!replayGuard.firstTime(request)) {
@@ -1440,7 +1451,7 @@ async function readAddressRecords() {
         _theyHaveOurCard = new Map()
         for (const { value } of addressRecords) {
             // a card under their DID for our book, or what we noted with their book (#273)
-            if (typeof value?.owner === 'string' && (typeof value.as === 'string' || (value.subscriber === true && value.pairwise === true))) _capable.add(value.owner)
+            if (typeof value?.owner === 'string' && (typeof value.as === 'string' || (value.subscriber === true && value.pairwise === true))) noteCapable(value.owner)
             if (value?.subscriber !== true || typeof value.owner !== 'string') continue
             if (!_theyHaveOurCard.has(value.owner)) _theyHaveOurCard.set(value.owner, new Set())
             _theyHaveOurCard.get(value.owner).add(value.sharedAddress)
@@ -1461,6 +1472,8 @@ async function readAddressRecords() {
             .filter(({ key, value }) => typeof key === 'string' && key.startsWith(contactKey('')) && publicKeyFromDid(value?.owner))
             .map(({ value }) => value.owner))
         void tellOwnRelays()
+        // contacts from before #273: we offer them the move, and take the offers of theirs (moves.js)
+        await readMoves(addressRecords)
         // a merge chosen in the request dialog whose card arrived now
         void settlePendingMerges()
         // how many, never what: the console is no place for the address book in clear
@@ -1492,7 +1505,8 @@ async function countingRecords() {
         console.log(`ignored the card of ${did}: we removed them`)
         await deleteCardWrittenBack(did, ignoredKeys[at])
     }
-    return visible
+    // a card that moved under the DID its writer has in our book (#273, moves.js) counts once
+    return withoutMoved(visible).visible
 }
 
 /** the contacts whose removal is under way: removeContact deletes their documents itself */
@@ -1650,7 +1664,105 @@ async function oursIn(book) {
 async function invitedPairwise(did) {
     if (!_capable.has(did)) return false
     const before = await _dbMyAddressBook.get(contactKey(did))
-    return !before || isOurPlaceFor(before.value, did)
+    if (!before || isOurPlaceFor(before.value, did)) return true
+    // their card from before is on its way out: the one they moved is here (moves.js)
+    return Boolean(await _dbMyAddressBook.get(contactKey(await _pairwise.didInOurBook(did))))
+}
+
+/** this page behaves as an app from before #273: only the end-to-end tests' hook says so */
+let _older = false
+/** their app invites and writes under a DID per relationship: so do we, for them */
+function noteCapable(did) {
+    if (!_older) _capable.add(did)
+}
+
+/** the contacts whose card lies in our book under their own DID, from before #273 (moves.js) */
+let _before = new Set()
+/** our invitation for the DID each of them has in our book alone: what our card in their book offers */
+const _ourOffers = new Map()
+/** the offers our contacts' cards carry: their invitation for the DID we have in their book */
+let _theirOffers = new Map()
+/** which of those invitations were checked, and how they held */
+const _offersChecked = new Map()
+/** the contacts in whose book our card moved, or needed no move, on this page */
+const _movedOurs = new Set()
+let _movesOffered
+/** the contacts this device offered the move (moves.js) */
+function movesOffered() {
+    _movesOffered ??= createMovesOffered(deviceStorage)
+    return _movesOffered
+}
+let _moving = Promise.resolve()
+
+/**
+ * Contacts from before #273 move under a DID for one book alone (moves.js): what our book
+ * says about it, read with every look into it.
+ *
+ * @param {{ key: string, value: any }[]} records our book as it counts
+ */
+async function readMoves(records) {
+    const me = _orbitdb?.identity?.id
+    if (!me || _older) {
+        _before = new Set()
+        _theirOffers = new Map()
+        return
+    }
+    _before = contactsBefore(records, me)
+    for (const did of _before) {
+        if (!_ourOffers.has(did)) _ourOffers.set(did, await createInvitation(await signer(), me, await _pairwise.didInOurBook(did)))
+    }
+    _theirOffers = await offersIn(records, { me, ourDidIn, checked: _offersChecked })
+    // whoever offers it can do it
+    for (const did of _theirOffers.keys()) noteCapable(did)
+    _moving = _moving.then(offerMoves).then(takeOffers).catch((error) => console.log('could not move a card under its new DID:', error?.message))
+}
+
+/**
+ * Our card goes once more into the book of each contact from before, with the offer in it
+ * (cardFor): once per contact and device, since an app that does not know the offer leaves
+ * it alone, and we cannot read our card there to see whether it carries it.
+ */
+async function offerMoves() {
+    const own = ownCard()
+    if (!own || !_followList) return
+    const offering = new Set()
+    for (const did of _before) {
+        // without a book of theirs we follow, we have no card there that could carry it
+        if (movesOffered().has(did) || !_followList.some((followed) => followed.value?.owner === did)) continue
+        movesOffered().add(did)
+        offering.add(did)
+    }
+    if (offering.size === 0) return
+    console.log(`offering ${offering.size} contact(s) from before to move under a DID for our book alone`)
+    await writeMyCardIntoFollowedBooks(own, { only: offering })
+}
+
+/**
+ * Our card in the book of each contact who offered: written as the DID we have there alone,
+ * with their invitation for it, and the one under our own DID taken out (moveStep).
+ */
+async function takeOffers() {
+    const me = _orbitdb?.identity?.id
+    const own = ownCard()
+    if (!me || !own) return
+    for (const [owner, invitation] of _theirOffers) {
+        if (_movedOurs.has(owner)) continue
+        const book = _followList?.find((followed) => followed.value?.owner === owner && followed.db)?.db
+        // their book is not open yet: at the next look into ours
+        if (!book) continue
+        await afterCardWrites(book.address, async () => {
+            const step = moveStep({
+                before: Boolean(await book.get(contactKey(me))),
+                moved: Boolean(await book.get(contactKey(invitation.invitee))),
+                removed: await removedUs(book, me, { owner, keys: _keys }),
+                withheld: isWithheld(_aboutContact?.get(owner))
+            })
+            if (step === 'move') await putInto(book, cardFor(own, invitation, owner))
+            if (step === 'move' || step === 'clear') await delFrom(book, me)
+            if (step !== 'leave') _movedOurs.add(owner)
+            if (step === 'move') console.log(`moved our card in ${book.address} under the DID we have there alone`)
+        }).catch((error) => console.log(`could not move our card in ${book.address}:`, error?.message))
+    }
 }
 
 /** what we wrote ourselves under a contact's key: the place for their card, or a copy from a link's mailbox */
@@ -1691,7 +1803,7 @@ async function addressRequest(recipient, { onBoardingToken, nopingpong, twoWay, 
     const about = _aboutContact?.get(recipient)
     const from = card && cardForContact(card, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles) })
     const photo = await requestPhotoOf(from)
-    return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf, pairwise: true }, { now })
+    return sealMessage(await signer(), { command: REQUEST_ADDRESS, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf, pairwise: !_older }, { now })
 }
 
 /** the last thumbnail made for a request, and the card photo it was made from */
@@ -1829,7 +1941,7 @@ function handBookToRelay() {
 /** a card from a mailbox as our book keeps it: theirs, under their key (keyInOurBook), without what only an own card has */
 function cardFromMail(card, did, key) {
     // eslint-disable-next-line no-unused-vars
-    const { own, subscriber, about, businessCards, invitation, onBoardingToken, id, person, as, ...rest } = card
+    const { own, subscriber, about, businessCards, invitation, onBoardingToken, id, person, as, invites, ...rest } = card
     return { ...rest, _id: key, owner: did }
 }
 
@@ -2375,7 +2487,7 @@ export async function openInvitationLink(inviter, onBoardingToken, peer, key, re
     onboardingWith = inviter
     holdDialogs()
     // the link says their app uses a DID per relationship (#273): kept with the exchange, for after a reload
-    if (pairwise === true) _capable.add(inviter)
+    if (pairwise === true) noteCapable(inviter)
     if (peer) peerOf.set(inviter, peer)
     const named = noteRelayOf(inviter, relay)
     const verified = onBoardingToken === undefined
@@ -2629,7 +2741,7 @@ async function retryExchanges() {
 export const requestAddress = async (_scannedAddress, nopingpong, onBoardingToken, peer, relay, { pairwise } = {}) => {
     const scannedAddress = _scannedAddress.trim()
     if (relay) noteRelayOf(scannedAddress, relay)
-    if (pairwise === true) _capable.add(scannedAddress)
+    if (pairwise === true) noteCapable(scannedAddress)
 
     try {
         console.log("request requestAddress from", scannedAddress);
@@ -2879,13 +2991,13 @@ function owedCards() {
  * (writeOwedCards).
  *
  * @param ownCard our card as shown in our own address book
- * @param {{ only?: string }} options only: the DID of the one contact whose book is written
- *   (their circle changed, #100)
+ * @param {{ only?: string | Set<string> }} options only: the DID of the one contact whose book
+ *   is written (their circle changed, #100), or of several (moves.js)
  */
 export async function writeMyCardIntoFollowedBooks(ownCard, { only } = {}) {
     const me = _orbitdb?.identity?.id
     if (!me) return
-    const meant = (followed) => only === undefined || followed.value?.owner === only
+    const meant = (followed) => only === undefined || (only instanceof Set ? only.has(followed.value?.owner) : followed.value?.owner === only)
     const change = owedCards().owe((await booksToFollow(me)).filter(meant).map((followed) => followed.value.sharedAddress))
     await initReplicationBackup(me)
     for (const followed of (_followList ?? []).filter(meant)) {
@@ -3407,7 +3519,10 @@ function cardFor(ownCard, invitation, bookOwner) {
     // under the DID the invitation is for: the one we have in their book alone (#273), where
     // the card says inside whose it is, or our own, for a contact from before
     const as = typeof invitation?.invitee === 'string' ? invitation.invitee : me
-    return { ...card, ...(designs ? { designs } : {}), _id: contactKey(as), owner: as, ...(as !== me ? { person: me } : {}), invitation }
+    // their card lies in our book under their own DID, from before #273: our invitation for
+    // the DID they have in our book alone, for their app to move it (moves.js)
+    const invites = _before.has(bookOwner) ? _ourOffers.get(bookOwner) : undefined
+    return { ...card, ...(designs ? { designs } : {}), ...(invites ? { invites } : {}), _id: contactKey(as), owner: as, ...(as !== me ? { person: me } : {}), invitation }
 }
 
 /**

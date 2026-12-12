@@ -19,7 +19,7 @@ import * as json from 'multiformats/codecs/json'
 
 /**
  * @param {any} orbitdb the page's OrbitDB
- * @param {{ pauseRequests: () => void, resumeRequests: () => void, deliver: (peer: string, text: string) => Promise<object>, open: (address: string) => Promise<any>, ourDidIn: (owner: string) => Promise<string | undefined>, didInOurBook: (contact: string) => Promise<string>, as: (db: any, did: string, write: () => Promise<string>) => Promise<string> }} requests
+ * @param {{ pauseRequests: () => void, resumeRequests: () => void, deliver: (peer: string, text: string) => Promise<object>, open: (address: string) => Promise<any>, ourDidIn: (owner: string) => Promise<string | undefined>, didInOurBook: (contact: string) => Promise<string>, older: (on: boolean) => Promise<void>, as: (db: any, did: string, write: () => Promise<string>) => Promise<string> }} requests
  *   pauseRequests: the app answers no contact request, as an app in the background
  *   (tests/Onboarding.spec.js); deliver: a message of the test's own making, sent as the
  *   app sends requests (tests/ContactRequestSecurity.spec.js); open: a book as the app
@@ -55,6 +55,12 @@ export function installE2EHook(orbitdb, requests) {
         didIn: (owner) => requests.ourDidIn(owner),
         /** the DID `contact` has in this page's own book alone (#273) */
         didOf: (contact) => requests.didInOurBook(contact),
+        /**
+         * This page behaves as an app from before #273 (`true`), or as it is (`false`): it says
+         * nothing of a DID per relationship, takes no invitation for one and moves no card
+         * (tests/ContactsMove.spec.js).
+         */
+        older: (on) => requests.older(on),
         /** the documents as this page stores them, sealed or not: `[{ key, value, hash }]` */
         async all(address) {
             const records = await (await open(address)).all()
