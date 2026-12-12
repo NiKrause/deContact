@@ -942,6 +942,9 @@ export default {
 			title: 'Your own relay',
 			help: "A relay connects your devices with your contacts' devices and keeps your address book while your devices are off. Beside the built-in relays, deContact can use one that you run yourself, or somebody you trust. Your business card then names it, so that your other devices and your contacts' apps use it too.",
 			guide: 'How to run a relay of your own',
+			// the guide's first step: the relay's RELAY_OWNER_DIDS
+			did: 'A relay you set up is told whom it is run for: it needs your DID in its settings.',
+			copyDid: 'Copy my DID',
 			address: "The relay's address",
 			addressHelp: 'Paste what the relay prints. It starts with /dns4/ or /ip4/ and ends with /p2p/ and the relay\'s peer id. Several addresses are fine: deContact takes the ones a browser can dial.',
 			add: 'Check and save',
@@ -1027,6 +1030,7 @@ export default {
 		contactDeletedNameless: 'Deleted.',
 		invitationCopied: 'Invitation link copied.',
 		addressCopied: 'Code copied. The other person pastes it on Exchange.',
+		didCopied: 'Your DID is copied.',
 		cardAddressCopied: 'Address copied.',
 		cardTooLong: 'Not saved: a field is too long. It is marked in the form.',
 		noteSaved: 'Note saved.',

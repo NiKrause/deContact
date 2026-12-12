@@ -112,6 +112,12 @@ test('a relay of her own: entered in Settings, checked, reserved at once and at 
 		await expect(guide).toHaveText('How to run a relay of your own');
 		await expect(guide).toHaveAttribute('href', /\/docs\/run-a-relay\.md$/);
 		await expect(guide).toHaveAttribute('target', '_blank');
+		// the guide's first step: her DID, for the relay's RELAY_OWNER_DIDS, and nothing else with it
+		await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+		await expect(section).toContainText('A relay you set up is told whom it is run for: it needs your DID in its settings.');
+		await section.getByRole('button', { name: 'Copy my DID' }).click();
+		await expect(page.getByText('Your DID is copied.')).toBeVisible();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(person.did);
 		await expect(kept).toHaveCount(0);
 		await expect(page.getByTestId('own-relay-add')).toBeDisabled();
 
