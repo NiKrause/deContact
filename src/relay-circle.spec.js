@@ -23,8 +23,10 @@ describe('the circle a relay is set to', () => {
         expect(circleSettings({ RELAY_OWNER_DIDS: alice })).toEqual({ owners: [alice], depth: 2 })
         expect(circleSettings({ RELAY_OWNER_DIDS: `${alice}, ${bob}\n${alice}`, RELAY_CIRCLE_DEPTH: '1' })).toEqual({ owners: [alice, bob], depth: 1 })
         expect(circleSettings({ RELAY_OWNER_DIDS: alice, RELAY_CIRCLE_DEPTH: '0' })).toEqual({ owners: [alice], depth: 0 })
-        // the text of one's own code, as the app copies it
+        // the text of one's own code, as the app copies it: a contact address, or an invitation link
         expect(circleSettings({ RELAY_OWNER_DIDS: `${alice}?peer=12D3KooWRBhwfeP2Y4TCx1SM6s9rUoHhR5STiGwxBhgFRcw3UERE` })).toEqual({ owners: [alice], depth: 2 })
+        const link = `https://example.com/en/#/onboarding/${alice}?onBoardingToken=1.AAAAAAAAAAAAAAAAAAAAAA.1.1.sig&peer=12D3KooWRBhwfeP2Y4TCx1SM6s9rUoHhR5STiGwxBhgFRcw3UERE&k=AAAAAAAAAAAAAAAAAAAAAA`
+        expect(circleSettings({ RELAY_OWNER_DIDS: `${link},${bob}` })).toEqual({ owners: [alice, bob], depth: 2 })
     })
 
     it('stops the relay on what is no DID, and on a depth it cannot go by', () => {

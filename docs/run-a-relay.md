@@ -15,15 +15,15 @@ This page takes you from a rented server to a relay your app uses. You need no d
 
 ## 1. Copy your DID
 
-Your DID is the name your address book goes by. The relay needs it to know whom it is run for.
+Your DID is the name your address book goes by. It is yours, not the relay's: the relay has an address of its own (step 3). The relay is given your DID to know whom it is run for. With it, it keeps your address book, those of your contacts and those of their contacts, and nobody else's. Without it, it would keep the address book of anybody who finds it, on your server.
 
-In the app, open **Exchange** and tap your own code. That copies its text, which looks like this:
+In the app, open **Settings → Network → Your own relay** and press **Copy my DID**. What you copied looks like this:
 
 ```
-did:key:z6MkvKud344bLaZNDnDNKa3SjKLwJRpM7GKqjssagUPot7Nv?peer=12D3KooW…
+did:key:z6MkvKud344bLaZNDnDNKa3SjKLwJRpM7GKqjssagUPot7Nv
 ```
 
-Send it to yourself, so that you have it on the computer you set the server up from. You can paste it as it is.
+Send it to yourself, so that you have it on the computer you set the server up from.
 
 ## 2. Start the relay
 
@@ -40,7 +40,7 @@ In `.env`, set two lines:
 
 ```
 PUBLIC_IP=203.0.113.50
-RELAY_OWNER_DIDS=did:key:z6MkvKud344bLaZNDnDNKa3SjKLwJRpM7GKqjssagUPot7Nv?peer=12D3KooW…
+RELAY_OWNER_DIDS=did:key:z6MkvKud344bLaZNDnDNKa3SjKLwJRpM7GKqjssagUPot7Nv
 ```
 
 `PUBLIC_IP` is the server's public address, as your hoster shows it. `RELAY_OWNER_DIDS` is what you copied in step 1. Then:
@@ -113,7 +113,7 @@ The relay's address depends on its key. If the volume is lost, the relay comes b
 | What you see | What to check |
 | --- | --- |
 | `docker compose up` says a variable is missing | `.env` is not in the `relay` folder, or one of the two lines is empty |
-| The relay keeps starting again, and `docker compose logs relay` says `RELAY_OWNER_DIDS: … is not a deContact DID` | The DID was not copied whole. It starts with `did:key:z6Mk` |
+| The relay keeps starting again, and `docker compose logs relay` says `RELAY_OWNER_DIDS: … is not a deContact DID` | The DID was not copied whole. It starts with `did:key:z6Mk`. The text of your own code does too: the relay takes the DID out of it |
 | No address with `/tls/` after several minutes | Ports `9091` and `12345` are not open from the internet (the server's firewall, the hoster's firewall), or `PUBLIC_IP` is not the server's public address. The server also has to reach the internet over HTTPS |
 | The app says the relay did not answer | The same two causes; or you pasted the address before it had `/tls/` in it |
 | The app says *A browser cannot dial this address* | The answer you pasted has no address with `/tls/` yet: wait and ask the relay again |

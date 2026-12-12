@@ -33,6 +33,8 @@ export const MAX_DEPTH = 3
 
 const CONTACT = 'contact:'
 const REVOKED = 'revoked:'
+/** a did:key inside a longer text: the text of a code as the app copies it */
+const DID_IN_TEXT = /did:key:z[1-9A-HJ-NP-Za-km-z]+/
 
 /**
  * The circle as the relay's environment sets it.
@@ -43,8 +45,10 @@ const REVOKED = 'revoked:'
  *   as an open relay because of a typing mistake
  */
 export function circleSettings(env) {
-    // a contact address as the app copies it (`<DID>?peer=<peer id>`, contact-address.js) names the DID too
-    const owners = [...new Set((env[OWNERS_ENV] ?? '').split(/[\s,]+/).map((text) => text.split('?')[0]).filter(Boolean))]
+    // the DID as Settings copies it, or the text of one's own code, which names it too: a contact
+    // address (`<DID>?peer=<peer id>`, contact-address.js) or an invitation link
+    // (`https://…#/onboarding/<DID>?onBoardingToken=…`)
+    const owners = [...new Set((env[OWNERS_ENV] ?? '').split(/[\s,]+/).filter(Boolean).map((text) => DID_IN_TEXT.exec(text)?.[0] ?? text))]
     if (owners.length === 0) return null
     for (const did of owners) {
         if (!publicKeyFromDid(did)) throw new Error(`${OWNERS_ENV}: "${did}" is not a deContact DID (did:key:z6Mk…)`)

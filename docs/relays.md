@@ -39,7 +39,7 @@ docker run -p 12345:12345 -e RELAY_PRIV_KEY=<hex protobuf private key> -v relay-
 
 ## A relay of your own in the app
 
-**Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), steps 1 and 2 of 5; for whom a relay keeps books is [below](#who-a-relay-keeps-address-books-for)). The section links to [Run a relay of your own](run-a-relay.md) (step 4).
+**Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), steps 1 and 2 of 5; for whom a relay keeps books is [below](#who-a-relay-keeps-address-books-for)). The section links to [Run a relay of your own](run-a-relay.md) (step 4), and *Copy my DID* there copies what that guide's first step asks for: the DID the relay is run for.
 
 - **What to paste.** Whatever the relay prints: one address, several lines, or the JSON of its `/multiaddrs` page. The app takes the addresses a browser can dial, which are the WebSocket ones that end in `/p2p/<peer id>`, and leaves out TCP and QUIC. From the published app (an https page) only an encrypted address counts, with `/tls/ws` or `/wss` in it: the relay needs a certificate, which orbitdb-relay's AutoTLS gets by itself on a server with a public address.
 - **What the app asks before it saves.** The relay has to answer at the address, offer the circuit relay's hop protocol, and hold your address book after the app sent it the book's heads. Only a relay that knows deContact's access controller does the last: `src/relay.js`, or orbitdb-relay 0.11 and later started with `RELAY_ACCESS_CONTROLLERS=@le-space/orbitdb-access-controller-decontact`. The check takes up to half a minute and says what failed.
@@ -63,11 +63,11 @@ Your own card carries the relays you entered, as `relays: [{ id, addresses }]`. 
 A deContact relay (`src/relay.js`) keeps every address book a browser brings, unless you tell it whom it is run for. With `RELAY_OWNER_DIDS` it keeps the books of the people named there, of their contacts and of their contacts' contacts, and no others ([#228](https://github.com/NiKrause/deContact/issues/228), step 3).
 
 ```bash
-# your DID: tap your own code in the app to copy its text; the DID is the part before "?peer="
+# your DID: in the app, Settings → Network → Your own relay → "Copy my DID"
 docker run -p 12345:12345 -e RELAY_OWNER_DIDS=did:key:z6Mk… -v relay-data:/data decontact-relay
 ```
 
-- **The owners.** One DID or several, separated by commas: a family, a club, a company. The text of a code as the app copies it (`did:key:…?peer=…`) is taken too. What is no DID stops the relay at the start, so that a typing mistake does not leave it open.
+- **The owners.** One DID or several, separated by commas: a family, a club, a company. *Copy my DID* under **Settings → Network → Your own relay** copies it. The text of one's own code names the DID too, and the relay takes it out of either form: the contact address (`did:key:…?peer=…`) and the invitation link (`https://…#/onboarding/did:key:…?onBoardingToken=…`), which is what a tap on the code copies by default; an invitation link carries a one-time token, so the DID alone is the better thing to keep on a server. What is no DID stops the relay at the start, so that a typing mistake does not leave it open.
 - **How far.** `RELAY_CIRCLE_DEPTH` says how many steps from an owner a book may be: `0` the owners alone, `1` their contacts too, `2` their contacts' contacts too (the default), `3` at most. Each step multiplies the people.
 - **How the relay knows.** From what every holder of an address book can read without a key: whom the book belongs to, and the keys of its documents. A contact's card lies under `contact:<their DID>`; a revoked invitation under `revoked:<their DID>`. Whoever has a card in a book, or the place its owner made for one, and is not revoked there, is a contact of that owner. The cards stay sealed.
 - **What happens to a book from outside.** The relay does not open it: it fetches nothing of it, stores nothing and answers no question about it. The app that brought it carries on with its other relays. Somebody who enters such a relay as their own is told that it does not keep their address book.
