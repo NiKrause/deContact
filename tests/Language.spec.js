@@ -5,14 +5,15 @@ import { onboardingStep } from './helpers/onboarding.js';
 import { OPERATOR } from '../src/lib/legal/legal.js';
 
 // The app in English and German (#89). The suite runs its browsers in en-US
-// (playwright.config.js); here the language comes from the browser, from the list in the
-// header, and from the switch on the first screen.
+// (playwright.config.js); here the language comes from the browser and from the list in the
+// header, which is on every screen: the start screen and an invitation have no buttons of
+// their own for it.
 // 1. A browser in German starts in German: the start screen's text and the seed-migration notice.
 // 2. Alice switches to German in the header; it stays after a reload. Bob's request reaches her
 //    as a German dialog, and its German button sends her card.
-// 3. Carol opens Alice's invitation link and switches to German on the first screen, the
-//    form (#97): the onboarding is German, sharing works, and so do the passkey steps of
-//    securing it afterwards.
+// 3. Carol opens Alice's invitation link and switches to German in the header, on the first
+//    screen, the form (#97): the onboarding is German, sharing works, and so do the passkey
+//    steps of securing it afterwards.
 // 4. The list's last entry is not a language: "Your language is missing?" opens a dialog
 //    with the guide to adding one and a link that starts an email; the language stays.
 
@@ -169,7 +170,7 @@ test('German after switching in the header: kept after a reload, and in the requ
 	}
 });
 
-test('the onboarding in German, switched on the first screen', async ({ browser }) => {
+test('the onboarding in German, switched in the header on the first screen', async ({ browser }) => {
 	test.setTimeout(300000);
 	const alice = await newPerson(browser, people.alice);
 	let carolContext;
@@ -196,14 +197,16 @@ test('the onboarding in German, switched on the first screen', async ({ browser 
 		});
 
 		const carol = {};
-		await test.step('Carol opens the link in English and switches to German on the form', async () => {
+		await test.step('Carol opens the link in English and switches to German in the header', async () => {
 			carolContext = await browser.newContext();
 			carol.page = await carolContext.newPage();
 			await addVirtualAuthenticator(carol.page);
 			await recordCeremonies(carol.page);
 			await carol.page.goto(link);
 			await expect(carol.page.getByRole('button', { name: 'Already have a deContact passkey? Sign in' })).toBeVisible();
-			await carol.page.getByTestId('onboarding-language-de').click();
+			// the language is in the header only: the invitation has no buttons for it
+			await expect(carol.page.getByTestId('onboarding-language-switch')).toHaveCount(0);
+			await carol.page.getByTestId('header-language').selectOption('de');
 			await expect(carol.page.getByTestId('waiting-for-phone')).toHaveText('Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …');
 			await expect(carol.page.getByRole('button', { name: 'Du hast schon einen deContact-Passkey? Anmelden' })).toBeVisible();
 			expect(await htmlLang(carol.page)).toBe('de');

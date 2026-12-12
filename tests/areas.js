@@ -350,7 +350,6 @@ export const SOURCE_AREAS = [
 			'HeaderLanguage.svelte',
 			'InstallApp.svelte',
 			'LanguageMissing.svelte',
-			'LanguageSwitch.svelte',
 			'MainNav.svelte',
 			'Settings.svelte',
 			'SettingsList.svelte',
