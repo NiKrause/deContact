@@ -49,9 +49,10 @@ jobs:
     - name: Install dependencies
       if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm install --frozen-lockfile
-    - name: Install Playwright Chromium
+    # Firefox for the one spec whose invitee opens the link in it (tests/FirefoxInvitee.spec.js)
+    - name: Install Playwright's Chromium and Firefox
       if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
-      run: pnpm exec playwright install --with-deps chromium
+      run: pnpm exec playwright install --with-deps chromium firefox
     # the build users get has no test hook (#81); the end-to-end tests build their own
     - name: Production build without test hook
       if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
@@ -87,6 +88,61 @@ jobs:
         path: test-results/screens
         if-no-files-found: ignore
         retention-days: 14
+
+  # An invitation opened in Firefox on Windows (tests/FirefoxInvitee.spec.js): that one spec,
+  # with its relays, its build and both browsers on a Windows runner. It runs whenever the
+  # change needs end-to-end tests at all. The runner is Windows Server, and the Firefox is
+  # Playwright's build of it: the engine people have, not their Windows 10 or their profile.
+  firefox-on-windows:
+    if: github.event.action != 'labeled' || github.event.label.name == 'full-tests'
+    timeout-minutes: 30
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+    # the files as they are in the repository, not with Windows line endings
+    - run: git config --global core.autocrlf false
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 2
+    - name: Whether this change needs end-to-end tests
+      id: tests
+      env:
+        EVENT: ${{ github.event_name }}
+        BRANCH: ${{ github.ref_name }}
+        FULL_TESTS: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
+      run: |
+        if [ "$EVENT" != pull_request ]; then
+          node scripts/tests-for-changes.mjs --github --everything "a push to \`$BRANCH\`, where every test always runs"
+        elif [ "$FULL_TESTS" = true ]; then
+          node scripts/tests-for-changes.mjs --github --everything 'the label `full-tests` on the pull request'
+        else
+          git diff --name-only --no-renames HEAD^1 HEAD | node scripts/tests-for-changes.mjs --github --stdin
+        fi
+    - uses: pnpm/action-setup@v4
+      if: steps.tests.outputs.e2e != 'none'
+    - uses: actions/setup-node@v4
+      if: steps.tests.outputs.e2e != 'none'
+      with:
+        node-version: 22
+        cache: pnpm
+    - name: Install dependencies
+      if: steps.tests.outputs.e2e != 'none'
+      run: pnpm install --frozen-lockfile
+    - name: Install Playwright's Chromium and Firefox
+      if: steps.tests.outputs.e2e != 'none'
+      run: pnpm exec playwright install chromium firefox
+    # the reporter "github" puts what failed on the pull request, beside the list in the log
+    - name: The invitation in Firefox
+      if: steps.tests.outputs.e2e != 'none'
+      run: pnpm exec playwright test tests/FirefoxInvitee.spec.js --reporter=github,list
+    - uses: actions/upload-artifact@v4
+      if: failure()
+      with:
+        name: firefox-on-windows
+        path: test-results
+        retention-days: 7
 
   # Pages only gets a build whose tests passed, and only from main; deContact's own
   # repository only (a fork such as Le-Space/kontakte serves its instance on Aleph, aleph.yml)

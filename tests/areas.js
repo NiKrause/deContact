@@ -47,6 +47,7 @@ export const SPEC_AREAS = {
 	'DesignCollection.spec.js': ['card', 'exchange', 'network'],
 	'Encryption.spec.js': ['exchange'],
 	'ExchangeDone.spec.js': ['exchange'],
+	'FirefoxInvitee.spec.js': ['exchange'],
 	'InstallOnAndroid.spec.js': ['identity', 'shell'],
 	'InstallOnIphone.spec.js': ['identity', 'shell'],
 	'InvitationAgain.spec.js': ['identity', 'exchange'],
