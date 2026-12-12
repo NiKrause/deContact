@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { get } from 'svelte/store'
-import { ACTIVE_CIRCLE_KEY, activeCircleChanged, activeCircleOf, circleForCode, keepActiveCircle } from './active-circle.js'
+import {
+    ACTIVE_CIRCLE_KEY,
+    CARD_CIRCLES_KEY,
+    activeCircleChanged,
+    activeCircleOf,
+    circleForCard,
+    circleForCode,
+    circleOfCard,
+    keepActiveCircle,
+    keepCircleOfCard
+} from './active-circle.js'
 import { DEFAULT_CIRCLES } from './circles.js'
 
 function memory(initial = {}) {
@@ -59,5 +69,72 @@ describe("the circle this device's codes are for", () => {
         expect(activeCircleOf(memory({ [ACTIVE_CIRCLE_KEY]: 'not json' }), 'did:key:alice')).toBeUndefined()
         expect(activeCircleOf(memory({ [ACTIVE_CIRCLE_KEY]: '[]' }), 'did:key:alice')).toBeUndefined()
         expect(activeCircleOf(memory({ [ACTIVE_CIRCLE_KEY]: '{"did:key:alice":7}' }), 'did:key:alice')).toBeUndefined()
+    })
+})
+
+describe('the circle of each business card', () => {
+    const alice = 'did:key:alice'
+    /** Business gives the card "work" to its members */
+    const circles = {
+        ...DEFAULT_CIRCLES,
+        circles: DEFAULT_CIRCLES.circles.map((circle) => (circle.id === 'business' ? { ...circle, businessCard: 'work' } : circle))
+    }
+
+    it('is none until one is chosen while the card is shown', () => {
+        expect(circleOfCard(memory(), alice, '')).toBeUndefined()
+        expect(circleOfCard(memory(), alice, 'work')).toBeUndefined()
+        expect(circleOfCard(memory(), undefined, '')).toBeUndefined()
+    })
+
+    it('is kept per card and per identity, the main card among them', () => {
+        const storage = memory()
+        keepCircleOfCard(storage, alice, '', 'family')
+        keepCircleOfCard(storage, alice, 'work', 'business')
+        keepCircleOfCard(storage, 'did:key:bob', '', 'friends')
+        expect(circleOfCard(storage, alice, '')).toBe('family')
+        expect(circleOfCard(storage, alice, 'work')).toBe('business')
+        expect(circleOfCard(storage, alice, 'club')).toBeUndefined()
+        expect(circleOfCard(storage, 'did:key:bob', '')).toBe('friends')
+        expect(JSON.parse(storage.getItem(CARD_CIRCLES_KEY))).toEqual({
+            [alice]: { '': 'family', work: 'business' },
+            'did:key:bob': { '': 'friends' }
+        })
+        // the circle the codes are for is another record, and stays as it is
+        expect(storage.getItem(ACTIVE_CIRCLE_KEY)).toBeNull()
+    })
+
+    it('a card shown comes with the circle chosen for it, the whole card too', () => {
+        const storage = memory()
+        keepCircleOfCard(storage, alice, 'work', '')
+        keepCircleOfCard(storage, alice, '', 'family')
+        expect(circleForCard(storage, alice, 'work', circles)).toBe('')
+        expect(circleForCard(storage, alice, '', { ...circles, defaultCircle: 'friends' })).toBe('family')
+    })
+
+    it('a card without a choice comes with the circle that gives it, else with the default for a new code', () => {
+        const storage = memory()
+        expect(circleForCard(storage, alice, 'work', circles)).toBe('business')
+        expect(circleForCard(storage, alice, 'work', { ...circles, defaultCircle: 'friends' })).toBe('business')
+        expect(circleForCard(storage, alice, 'club', circles)).toBe('')
+        expect(circleForCard(storage, alice, 'club', { ...circles, defaultCircle: 'friends' })).toBe('friends')
+        // the main card is given by no circle: the default
+        expect(circleForCard(storage, alice, '', { ...circles, defaultCircle: 'friends' })).toBe('friends')
+        expect(circleForCard(storage, alice, '', undefined)).toBe('')
+    })
+
+    it('forgets a circle that is gone', () => {
+        const storage = memory()
+        keepCircleOfCard(storage, alice, 'work', 'circle-5')
+        expect(circleOfCard(storage, alice, 'work', circles)).toBeUndefined()
+        expect(circleForCard(storage, alice, 'work', circles)).toBe('business')
+    })
+
+    it('reads nothing from what is not its record, and writes over it', () => {
+        expect(circleOfCard(memory({ [CARD_CIRCLES_KEY]: 'not json' }), alice, '')).toBeUndefined()
+        expect(circleOfCard(memory({ [CARD_CIRCLES_KEY]: JSON.stringify({ [alice]: 'family' }) }), alice, '')).toBeUndefined()
+        expect(circleOfCard(memory({ [CARD_CIRCLES_KEY]: JSON.stringify({ [alice]: { '': 7 } }) }), alice, '')).toBeUndefined()
+        const storage = memory({ [CARD_CIRCLES_KEY]: JSON.stringify({ [alice]: 'family' }) })
+        keepCircleOfCard(storage, alice, '', 'friends')
+        expect(circleOfCard(storage, alice, '')).toBe('friends')
     })
 })

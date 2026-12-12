@@ -37,6 +37,7 @@ export const SPEC_AREAS = {
 	'CardMedia.spec.js': ['card', 'exchange', 'network'],
 	'CardViewer.spec.js': ['card', 'exchange'],
 	'ChristmasCard.spec.js': ['card', 'exchange'],
+	'CardCircles.spec.js': ['card'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
 	'ContactsHead.spec.js': ['card', 'shell', 'exchange'],

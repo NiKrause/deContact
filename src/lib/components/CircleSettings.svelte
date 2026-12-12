@@ -29,6 +29,7 @@
     import { entriesOf } from "#lib/card/entries.js";
     import { saveCircles } from "#lib/network/p2p-operations.js";
     import { keepActiveCircle } from "#lib/card/active-circle.js";
+    import { keepActiveBusinessCard } from "#lib/card/active-business-card.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import { CIRCLE_FIELDS, MAX_CIRCLES, MAX_CIRCLE_NAME, MIN_CIRCLES, changesOf, circleName, circlesOf, fieldName, membersOf, movedMembers, newCircle } from "#lib/card/circles.js";
     import { _ } from "#lib/i18n/index.js";
@@ -127,8 +128,14 @@
         try {
             await saveCircles($state.snapshot(draft), { moves: $state.snapshot(moves) });
             // a new default for codes is the newest choice: the start screen shows it, also
-            // where another circle was chosen there before (active-circle.js)
-            if (draft.defaultCircle !== defaultBefore) keepActiveCircle(deviceStorage, $orbitdb?.identity?.id, draft.defaultCircle);
+            // where another circle was chosen there before (active-circle.js), and with it the
+            // business card that circle gives, if it has one of its own
+            if (draft.defaultCircle !== defaultBefore) {
+                const me = $orbitdb?.identity?.id;
+                keepActiveCircle(deviceStorage, me, draft.defaultCircle);
+                const ofCircle = draft.circles.find((circle) => circle.id === draft.defaultCircle)?.businessCard;
+                if (ofCircle) keepActiveBusinessCard(deviceStorage, me, ofCircle);
+            }
             // as saved: the next change starts from there
             moves = {};
             draft = structuredClone($state.snapshot($circles));
