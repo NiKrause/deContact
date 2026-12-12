@@ -1,12 +1,14 @@
 /**
- * The relay under test (scripts/relay-load.mjs): src/relay.js as a process of its own, on this
- * machine, with nothing but what the test hands it, and what the operating system says of it:
- * its memory, its processor time and the size of its data.
+ * The relay the load test starts itself (scripts/relay-load.mjs): src/relay.js as a process of
+ * its own, on this machine, with nothing but what the test hands it, and what the operating
+ * system says of it: its memory, its processor time and the size of its data. A relay that
+ * runs elsewhere is remote-relay.mjs's.
  */
-import { spawn } from 'node:child_process';
+import { exec, spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addressOf, metricsUse } from './remote-relay.mjs';
 
 const relayScript = path.join(
 	path.dirname(fileURLToPath(import.meta.url)),
@@ -58,6 +60,14 @@ export function processUse(pid) {
 		openFilesLimit: limit
 	};
 }
+
+/** runs `command` in a shell: what it printed, trimmed */
+export const runCommand = (command, timeout = 120_000) =>
+	new Promise((resolve, reject) =>
+		exec(command, { timeout }, (error, stdout, stderr) =>
+			error ? reject(new Error(`"${command}" failed: ${String(stderr || error.message).trim().slice(0, 300)}`)) : resolve(stdout.trim())
+		)
+	);
 
 /**
  * @param {{ directory: string, ports: { http: number, tcp: number, ws: number, webrtc: number }, env?: Record<string, string>, nodeOptions?: string[] }} options
@@ -124,31 +134,27 @@ export async function startRelayProcess({
 	child.once('exit', (code, signal) => (exited = { code, signal }));
 
 	const http = `http://127.0.0.1:${ports.http}`;
-	let address;
-	const started = Date.now();
-	while (!address) {
-		if (exited)
-			throw new Error(
-				`the relay stopped while starting (${JSON.stringify(exited)}), see ${logPath}`
-			);
-		if (Date.now() - started > 60_000)
-			throw new Error(`the relay did not start within a minute, see ${logPath}`);
-		const printed = await fetch(`${http}/multiaddrs`)
-			.then((response) => response.json())
-			.catch(() => undefined);
-		address = printed?.best?.websocket ?? undefined;
-		if (!address) await new Promise((resolve) => setTimeout(resolve, 250));
-	}
+	const found = await addressOf(http, {
+		stopped: () => exited,
+		onStopped: () => {
+			throw new Error(`the relay stopped while starting (${JSON.stringify(exited)}), see ${logPath}`);
+		}
+	});
+	if (!found) throw new Error(`the relay did not start within a minute, see ${logPath}`);
+	// what Linux says of the process; elsewhere (a Mac) what the relay says of itself
+	const linux = process.platform === 'linux';
 
 	return {
-		address,
+		remote: false,
+		address: found.address,
 		http,
-		startedAfterMs: Date.now() - started,
+		version: found.version,
+		startedAfterMs: found.afterMs,
 		logPath,
 		pid: child.pid,
 		/** undefined while it runs */
 		exited: () => exited,
-		use: () => ({ ...processUse(child.pid), disk: sizeOf(datastore) }),
+		use: async () => ({ ...(linux ? processUse(child.pid) : await metricsUse(http)), disk: sizeOf(datastore) }),
 		stop: async () => {
 			if (exited) return;
 			child.kill('SIGTERM');
