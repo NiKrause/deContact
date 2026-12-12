@@ -6,20 +6,28 @@
      * DesignCollection.svelte). Nothing is on our card until we take a design.
      *
      * The picture shows the card it would be: a business card puts its work entries first.
+     *
+     * A design taken as a new business card changes nothing anybody gets: so we are asked at
+     * once what it is for. Our main business card (p2p-operations.js makeMainBusinessCard),
+     * the contact who made the designs only (setBusinessCard, when they are a contact of ours),
+     * or another business card, kept for later. Never made the main card without asking: that
+     * changes what most of our contacts get.
      */
     import { Button, Select, SelectItem, TextInput } from "carbon-components-svelte";
     import BusinessCard from "./BusinessCard.svelte";
-    import { takeDesign } from "#lib/network/p2p-operations.js";
+    import { makeMainBusinessCard, setBusinessCard, takeDesign } from "#lib/network/p2p-operations.js";
+    import { entriesOf } from "#lib/card/entries.js";
     import { businessCardsOf, cardWithBusinessCard } from "#lib/card/business-cards.js";
     import { MAX_DESIGN_NAME, roomFor, withDesignAsBusinessCard, withDesignFor } from "#lib/card/design-set.js";
     import { formatsOf } from "#lib/card-template/builtins.js";
     import { _ } from "#lib/i18n/index.js";
 
     /**
-     * @type {{ card: any, designs: { key: string, name: string, description?: string, template: object }[], testid?: string }}
-     *   key: the design's, apart from the others; name: '' when it has none; testid: the prefix of the test ids
+     * @type {{ card: any, designs: { key: string, name: string, description?: string, template: object }[], contact?: { did: string, name: string }, testid?: string }}
+     *   key: the design's, apart from the others; name: '' when it has none; contact: who made
+     *   the designs, when they are a contact of ours; testid: the prefix of the test ids
      */
-    let { card, designs, testid = "design-set" } = $props();
+    let { card, designs, contact, testid = "design-set" } = $props();
 
     const NEW = "+";
     const businessCards = $derived(businessCardsOf(card));
@@ -28,8 +36,10 @@
     /** what we chose for each design, by its key: where it goes, and the new card's name */
     let where = $state({});
     let names = $state({});
-    /** what became of each design, by its key: `{ into, name }`, or a problem */
+    /** what became of each design, by its key: `{ into, name }`, `{ added, id }`, or a problem */
     let taken = $state({});
+    /** what a new business card is for, by the design's key: 'main', 'contact' or 'kept'; a problem */
+    let answered = $state({});
     let busy = $state();
     const text = (value) => (typeof value === "string" ? value.trim() : "");
     const nameOfDesign = (design) => design.name || $_("designs.untitled", { n: designs.indexOf(design) + 1 });
@@ -56,10 +66,29 @@
         try {
             const id = await takeDesign({ name: text(nameFor(design)), template: design.template }, into === NEW ? {} : { into });
             if (id === undefined) throw new Error("not taken");
-            taken = { ...taken, [design.key]: into === NEW ? { added: text(nameFor(design)) || nameOfDesign(design) } : { into, name: into ? nameOfCard(into) : "" } };
+            taken = { ...taken, [design.key]: into === NEW ? { added: text(nameFor(design)) || nameOfDesign(design), id } : { into, name: into ? nameOfCard(into) : "" } };
         } catch (error) {
             console.log("could not take the design:", error?.message);
             taken = { ...taken, [design.key]: { problem: true } };
+        } finally {
+            busy = undefined;
+        }
+    }
+
+    /** a design taken as a new business card: what it is for */
+    async function answer(design, what) {
+        const { id } = taken[design.key];
+        busy = design.key;
+        try {
+            if (what === "main") {
+                if (!(await makeMainBusinessCard(id, { name: entriesOf(card).organization || $_("card.previousMain") }))) throw new Error("not made the main card");
+            } else if (what === "contact") {
+                await setBusinessCard(contact.did, id);
+            }
+            answered = { ...answered, [design.key]: what };
+        } catch (error) {
+            console.log("could not use the new business card:", error?.message);
+            answered = { ...answered, [design.key]: "problem" };
         } finally {
             busy = undefined;
         }
@@ -87,6 +116,26 @@
                     {done.added !== undefined ? $_("designs.taken", { name: done.added }) : done.into === "" ? $_("designs.takenForMain") : $_("designs.takenFor", { name: done.name })}
                     <a href="#/card">{$_("designs.show")}</a>
                 </p>
+                {#if done.added !== undefined}
+                    {@const what = answered[design.key]}
+                    {#if what === "main" || what === "contact" || what === "kept"}
+                        <p class="done" role="status" data-testid="{testid}-answered">
+                            {what === "main" ? $_("designs.madeMain", { name: done.added }) : what === "contact" ? $_("designs.givenTo", { contact: contact.name, name: done.added }) : $_("designs.kept", { name: done.added })}
+                        </p>
+                    {:else}
+                        <div class="ask" role="group" aria-label={$_("designs.makeMain")} data-testid="{testid}-ask-main">
+                            <p>{contact ? $_("designs.askMainContact", { name: done.added, contact: contact.name }) : $_("designs.askMain", { name: done.added })}</p>
+                            <div class="ask-actions">
+                                <Button size="small" disabled={busy !== undefined} on:click={() => answer(design, "main")}>{$_("designs.makeMain")}</Button>
+                                {#if contact}
+                                    <Button size="small" kind="secondary" disabled={busy !== undefined} on:click={() => answer(design, "contact")}>{$_("designs.onlyFor", { name: contact.name })}</Button>
+                                {/if}
+                                <Button size="small" kind="ghost" disabled={busy !== undefined} on:click={() => answer(design, "kept")}>{$_("designs.keepOther")}</Button>
+                            </div>
+                            {#if what === "problem"}<p class="problem" role="alert">{$_("designs.answerProblem")}</p>{/if}
+                        </div>
+                    {/if}
+                {/if}
             {:else}
                 <div class="take">
                     <Select labelText={$_("designs.where")} selected={whereOf(design)} on:update={(event) => (where = { ...where, [design.key]: event.detail })} data-testid="{testid}-where">
@@ -180,6 +229,17 @@
         .take :global(.bx--btn) {
             margin-top: 0;
         }
+    }
+    .ask {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        max-width: 40rem;
+    }
+    .ask-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
     }
     .done a {
         margin-left: 0.5rem;

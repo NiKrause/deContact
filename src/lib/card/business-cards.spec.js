@@ -186,6 +186,18 @@ describe('our card as a contact gets it', () => {
 		expect(JSON.stringify(card)).not.toContain('Managing director');
 	});
 
+	it('says it changed when another business card was chosen for them, though our card did not', () => {
+		const ours = { ...alice, updatedAt: Date.UTC(2026, 0, 1) };
+		const later = Date.UTC(2026, 5, 1);
+		expect(cardForContact(ours, { businessCard: 'le-space', chosenAt: later }).updatedAt).toBe(later);
+		// back to the main card is a change for them too
+		expect(cardForContact(ours, { businessCard: '', chosenAt: later }).updatedAt).toBe(later);
+		// our card changed after the choice: that time
+		expect(cardForContact(ours, { businessCard: 'le-space', chosenAt: Date.UTC(2025, 0, 1) }).updatedAt).toBe(ours.updatedAt);
+		expect(cardForContact(ours, { businessCard: 'le-space' }).updatedAt).toBe(ours.updatedAt);
+		expect(cardForContact(ours, { businessCard: 'le-space', chosenAt: 'soon' }).updatedAt).toBe(ours.updatedAt);
+	});
+
 	it('keeps what the app needs to work', () => {
 		expect(cardForContact(alice, { businessCard: 'le-space' })).toMatchObject({ sharedAddress: alice.sharedAddress, devices: alice.devices, owner: alice.owner });
 	});

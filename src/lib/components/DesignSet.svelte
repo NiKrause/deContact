@@ -11,6 +11,8 @@
      *   business card puts its work entries first.
      * - Designs a contact offered us without a link (design-offer.js) open here too, by the
      *   key their card carries; once they are on screen, the offer counts as looked at.
+     * - A design taken as a new business card asks at once what it is for: our main card, the
+     *   maker only (when they are a contact of ours), or kept for later (DesignChoices.svelte).
      * - Without a card of our own there is nothing to show the designs with: the page says so,
      *   and My business card says that designs wait, once the card is saved (design-link.js).
      */
@@ -56,8 +58,10 @@
         if (set.maker === me) return { own: true };
         const theirs = ($myAddressBook ?? []).find((it) => it?.owner === set.maker && it.own !== true);
         const name = [text(theirs?.firstName), text(theirs?.lastName)].filter(Boolean).join(" ");
-        return name ? { name } : {};
+        return name ? { name, did: set.maker } : {};
     });
+    /** the maker, when they are a contact of ours: a new business card can go to them only (DesignChoices.svelte) */
+    const contact = $derived(maker?.name && maker.did ? { did: maker.did, name: maker.name } : undefined);
 </script>
 
 <section class="design-set" data-testid="design-set">
@@ -86,7 +90,7 @@
             {/if}
         </div>
         {#if set && card}
-            <DesignChoices {card} designs={set.designs.map((design) => ({ key: String(design.n), name: design.name, template: design.template }))} />
+            <DesignChoices {card} {contact} designs={set.designs.map((design) => ({ key: String(design.n), name: design.name, template: design.template }))} />
         {/if}
     {/if}
 </section>

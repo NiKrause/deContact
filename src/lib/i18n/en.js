@@ -1101,6 +1101,16 @@ export default {
 		taken: 'Added as the business card “{name}”.',
 		takenFor: 'The business card “{name}” has this design now.',
 		takenForMain: 'Your main business card has this design now.',
+		// asked at once when a design became a new business card (DesignChoices.svelte)
+		askMain: 'Make “{name}” your main business card? Everybody who gets your main card, and has no other chosen for them, gets it from now on.',
+		askMainContact: 'Make “{name}” your main business card, or give it to {contact} only? Your main card goes to everybody who has no other chosen for them.',
+		makeMain: 'Make it my main card',
+		onlyFor: 'Only for {name}',
+		keepOther: 'Keep it as another card',
+		madeMain: '“{name}” is your main business card now. The former one stays as another business card.',
+		givenTo: '{contact} gets “{name}” from now on. Everybody else keeps your main card.',
+		kept: '“{name}” stays another business card. On a contact’s page you choose which business card they get.',
+		answerProblem: 'That could not be saved. Try again.',
 		show: 'Show my business cards',
 		problem: 'The design could not be saved.',
 		// on My business card, once it is saved (MyCard.svelte)

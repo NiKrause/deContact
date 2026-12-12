@@ -22,6 +22,9 @@ import {
 } from './design-set.js';
 import { DESIGNS_PLACE, designKeyOf, designLink } from './design-link.js';
 import { entriesOf } from './entries.js';
+import { withBusinessCard } from './about.js';
+import { businessCardOfContact } from './circles.js';
+import { withMainBusinessCard } from './business-cards.js';
 import { BUILTIN_IDS } from '../card-template/builtins.js';
 import { newLinkKey } from '../network/link-mail.js';
 
@@ -270,6 +273,34 @@ describe('a design taken', () => {
 		expect(cardForContact(card, { businessCard: id }).template.fonts).toEqual([
 			{ family: 'Harp Sans', data: FONT.data }
 		]);
+	});
+
+	it('from a contact, chosen for that contact only: they get it, everybody else the main card', () => {
+		const contact = 'did:key:z6MkNico';
+		const saved = { ...anna, updatedAt: Date.UTC(2026, 0, 1) };
+		const { card, id } = withDesignAsBusinessCard(saved, { name: 'Strings', template: harp });
+		const chosenAt = Date.UTC(2026, 11, 9);
+		const about = withBusinessCard(undefined, contact, id, { now: chosenAt, key: () => 'about:nico' });
+		// as p2p-operations.js cardFor writes it into their book
+		const theirs = cardForContact(card, { businessCard: businessCardOfContact(about, undefined), chosenAt: about.businessCardAt });
+		expect(theirs.template.variants).toEqual(harp.variants);
+		expect(theirs.updatedAt).toBe(chosenAt);
+		expect(theirs).not.toHaveProperty('businessCards');
+		// nobody else got anything new
+		const others = cardForContact(card, { businessCard: businessCardOfContact(undefined, undefined) });
+		expect(others.template).toBeUndefined();
+		expect(others.updatedAt).toBe(saved.updatedAt);
+	});
+
+	it('made the main card at once: everybody without another chosen gets it', () => {
+		const { card, id } = withDesignAsBusinessCard(anna, { name: 'Strings', template: harp });
+		const { card: main, previous } = withMainBusinessCard(card, id, { name: 'Harfenstudio' });
+		expect(main.template.variants).toEqual(harp.variants);
+		expect(cardForContact(main, {}).template.variants).toEqual(harp.variants);
+		// the former main card stays as another business card, in the app's design it had:
+		// who had it chosen keeps what they saw
+		expect(businessCardsOf(main).map((it) => it.id)).toEqual([previous]);
+		expect(cardForContact(main, { businessCard: previous }).template).toEqual({ v: 1, builtin: 'classic' });
 	});
 
 	it('gets a name of its own beside one of the same name, and needs room', () => {
