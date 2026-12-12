@@ -11,7 +11,15 @@ export default {
 		imageAlt: 'deContact: zwei Visitenkarten, die getauscht werden, und die Worte: Selbstaktualisierend, Lokal, Peer-to-Peer.',
 		imageLead: 'Selbstaktualisierend ·<br />Lokal · Peer-to-Peer',
 		noscript: 'Das selbstaktualisierende, lokale Peer-to-Peer-Adressbuch. deContact läuft in deinem Browser und braucht JavaScript.',
-		source: 'Quellcode und Dokumentation auf GitHub'
+		source: 'Quellcode und Dokumentation auf GitHub',
+		// die Seite, über die ein Einladungslink führt (lib/seo.js INVITATION_PAGES): was ein Messenger davon zeigt
+		invitation: {
+			title: 'Du hast eine Visitenkarte bekommen',
+			description: 'Jemand hat dir mit deContact eine Visitenkarte geschickt. Öffne den Link, um sie anzusehen. Wenn du magst, gibst du deine zurück. Ohne Konto und ohne Installation.',
+			previewDescription: 'Öffne den Link, um sie anzusehen. Wenn du magst, gibst du deine zurück. Ohne Konto und ohne Installation.',
+			imageAlt: 'deContact: zwei Visitenkarten, die getauscht werden, und die Worte: Du hast eine Visitenkarte bekommen.',
+			imageLead: 'Du hast eine<br />Visitenkarte bekommen'
+		}
 	},
 	// das Web-App-Manifest (lib/web-manifest.js): die Beschriftungen seiner Screenshots im Installationsdialog
 	manifest: {
@@ -595,6 +603,10 @@ export default {
 		shareLink: 'Tippe auf den Code, um den Link zu teilen',
 		shareLinkHint:
 			'Nicht im selben Raum? Tippe auf den Code und schick den Link mit einem Bild deiner Karte per Messenger, E-Mail oder Social Media. Der Link wird auch kopiert.',
+		// the words sent with the link through the share sheet (QRCodeModal.svelte)
+		shareMine: 'Hier ist meine Visitenkarte ({name}). Öffne den Link, um sie anzusehen.',
+		shareMineNameless: 'Hier ist meine Visitenkarte. Öffne den Link, um sie anzusehen.',
+		shareBack: 'Wenn du magst, gibst du mir deine zurück.',
 		copyAddress: 'Tippe auf den Code, um ihn als Text zu kopieren, zum Beispiel für einen Messenger',
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
@@ -656,7 +668,22 @@ export default {
 		phonePlaceholder: 'Telefonnummer',
 		saveAndShare: 'Speichern und mit {name} teilen',
 		saveAndShareNameless: 'Speichern und teilen',
-		onTheWay: 'Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …',
+		onTheWay: 'Jemand hat dir eine Visitenkarte geschickt. Sie ist unterwegs …',
+		// unter der Karte, die angekommen ist: wer sie geschickt hat, und wie es weitergeht
+		sent: '{name} hat dir diese Visitenkarte geschickt.',
+		sentNameless: 'Diese Visitenkarte wurde dir geschickt.',
+		giveBack: 'Meine Kontaktdaten zurückgeben',
+		keep: 'In meinen Kontakten speichern',
+		what: {
+			ask: 'Was ist das?',
+			title: 'Eine Visitenkarte, die sich selbst aktuell hält',
+			card: 'Das ist die digitale Visitenkarte von {name}. Sie steht jetzt in deinem Adressbuch in diesem Browser: ohne Konto und ohne Server, dem deine Kontakte gehören.',
+			cardNameless: 'Das ist eine digitale Visitenkarte. Sie steht jetzt in deinem Adressbuch in diesem Browser: ohne Konto und ohne Server, dem deine Kontakte gehören.',
+			updates: 'Ändert sich etwas an der Karte, aktualisiert sie sich hier von selbst.',
+			back: 'Gibst du deine Kontaktdaten zurück, bekommt nur {name} sie, und auch deine Karte hält sich dort von selbst aktuell.',
+			backNameless: 'Gibst du deine Kontaktdaten zurück, bekommt sie nur, wer dir diese Karte geschickt hat, und auch deine Karte hält sich dort von selbst aktuell.',
+			close: 'Verstanden'
+		},
 		net: {
 			connecting: 'Verbinde mit dem Netz …',
 			noRelay: 'Suche ein Relay …',
@@ -701,8 +728,6 @@ export default {
 			next: 'Weiter',
 			back: 'Zurück',
 			enough: 'Das reicht: speichern',
-			yourTurn: 'Magst du {name} deine Kontaktdaten zurückgeben? Ein paar kurze Schritte, so viel du willst.',
-			yourTurnNameless: 'Magst du deine Kontaktdaten zurückgeben? Ein paar kurze Schritte, so viel du willst.',
 			meanwhile: 'Das kann einen Moment dauern. Du kannst inzwischen deine eigene Karte ausfüllen.',
 			fillMine: 'Meine Karte ausfüllen',
 			name: { short: 'Name', title: 'Wer bist du?', lead: 'Alles ist freiwillig: Ein Name oder eine E-Mail genügt.' },
@@ -879,11 +904,12 @@ export default {
 		open: 'In {name} öffnen'
 	},
 	inApp: {
-		title: 'Öffne diese Einladung in {browser}',
-		titleBrowser: 'Öffne diese Einladung in deinem Browser',
+		title: 'Diese Visitenkarte öffnest du am besten in {browser}',
+		titleBrowser: 'Diese Visitenkarte öffnest du am besten in deinem Browser',
 		where: 'Du bist im eingebauten Browser von {app}.',
 		whereNameless: 'Du bist im eingebauten Browser einer App.',
-		why: 'Passkeys funktionieren hier meist nicht, und ein Adressbuch, das hier beginnt, lässt sich nicht behalten. Installieren lässt sich deContact hier auch nicht.',
+		why: 'Um die Karte zu behalten, öffne den Link in {browser}: Passkeys funktionieren hier meist nicht, die Karte bliebe also nicht bei dir. Installieren lässt sich deContact hier auch nicht.',
+		whyBrowser: 'Um die Karte zu behalten, öffne den Link in deinem Browser: Passkeys funktionieren hier meist nicht, die Karte bliebe also nicht bei dir. Installieren lässt sich deContact hier auch nicht.',
 		open: 'In {browser} öffnen',
 		openBrowser: 'Im Browser öffnen',
 		copy: 'Link kopieren',

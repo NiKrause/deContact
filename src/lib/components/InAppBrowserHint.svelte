@@ -33,7 +33,7 @@
 
 <section class="in-app" aria-labelledby="in-app-title" data-testid="in-app-browser" data-app={where.app ?? ''}>
     <h3 id="in-app-title">{browser ? $_('inApp.title', { browser }) : $_('inApp.titleBrowser')}</h3>
-    <p>{where.app ? $_('inApp.where', { app: where.app }) : $_('inApp.whereNameless')} {$_('inApp.why')}</p>
+    <p>{where.app ? $_('inApp.where', { app: where.app }) : $_('inApp.whereNameless')} {browser ? $_('inApp.why', { browser }) : $_('inApp.whyBrowser')}</p>
     <div class="buttons">
         {#if link}
             <a class="bx--btn bx--btn--primary" href={link} data-testid="in-app-open">{browser ? $_('inApp.open', { browser }) : $_('inApp.openBrowser')}</a>

@@ -21,7 +21,7 @@
     import { notify } from "../../utils/utils.js";
     import { issueOnboardingToken, onLinkOutcome } from "#lib/network/p2p-operations.js";
     import { _, language } from "#lib/i18n/index.js";
-    import { appUrlIn } from "#lib/app-url.js";
+    import { appUrlIn, invitationUrlIn } from "#lib/app-url.js";
     import { contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
 
 
@@ -116,21 +116,21 @@
      * a chat the card shows above the link, with nothing published anywhere. The picture is
      * the card as the code gives it (its circle, its business card), or its cover where the
      * design has one; it stands still. The link is copied too: some apps take the picture
-     * and drop the text.
+     * and drop the text. Before the link, a sentence that says whose card it is.
      */
     const canPicture = canSharePictures()
     /** a tap on the code: the link through the share sheet where the phone has one, else copied */
     const sharesPicture = $derived(shareNow && canPicture)
     async function tapped() {
         if (sharesPicture) return shareWithPicture()
-        await navigator.clipboard.writeText(linkUrl)
+        await navigator.clipboard.writeText(sentLink)
         onclose()
         notify($_(shareNow ? 'notify.invitationCopied' : 'notify.addressCopied'))
     }
     const measure = canvasMeasure()
     let sharing = $state(false)
     async function shareWithPicture() {
-        const link = linkUrl
+        const link = sentLink
         sharing = true
         try {
             const own = ownCardOf($myAddressBook, me)
@@ -140,7 +140,10 @@
             const file = await cardPng(picture, vCardFileName(card).replace(/\.vcf$/, ''))
             await navigator.clipboard?.writeText(link).catch(() => {})
             const name = fullNameOf(entriesOf(card))
-            await shareFiles([file], { title: name ? $_('card.businessCardOf', { name }) : $_('card.businessCard'), text: link })
+            // a sentence of our own before the link: in a chat it says whose card this is and
+            // what to do with the link; whoever sends it can change it there
+            const words = [name ? $_('qr.shareMine', { name }) : $_('qr.shareMineNameless'), ...(twoWay ? [$_('qr.shareBack')] : [])].join(' ')
+            await shareFiles([file], { title: name ? $_('card.businessCardOf', { name }) : $_('card.businessCard'), text: `${words}\n${link}` })
         } catch (error) {
             console.log("could not share the link with the card's picture:", error?.message)
         } finally {
@@ -184,9 +187,14 @@
     // the invitation link leads back to this app, wherever it runs, to the page of the
     // language on screen: a messenger's preview of it is in that language (app-url.js,
     // seo.js); with 'ask', the contact address for the Scan field (contact-address.js)
-    const linkUrl = $derived((shareNow && onBoardingToken)
-        ? `${appUrlIn($language)}#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}`
-        : contactAddress(qrCodeData, peer, codeRelay))
+    const invitation = $derived((shareNow && onBoardingToken)
+        ? `#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}`
+        : undefined)
+    const linkUrl = $derived(invitation ? `${appUrlIn($language)}${invitation}` : contactAddress(qrCodeData, peer, codeRelay))
+    // the link as it is sent (copied, or through the share sheet): over the page of an
+    // invitation, whose preview in a messenger says what it is (seo.js INVITATION_PAGES). The
+    // code itself keeps the shorter address: a camera shows no preview
+    const sentLink = $derived(invitation ? `${invitationUrlIn($language)}${invitation}` : linkUrl)
 </script>
 
 <!-- What the person shows: the code first and as large as the screen allows, what it does

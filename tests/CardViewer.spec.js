@@ -94,14 +94,19 @@ test('a business card on the whole screen, turning with the phone; shared from t
 			await bob.page.screenshot({ path: test.info().outputPath('viewer-upright.png') });
 		});
 
-		await test.step('nothing but the card: a tap brings nothing up, and nothing shares or saves here', async () => {
+		await test.step('the card, and under it who sent it and the ways on: a tap on the card brings nothing up', async () => {
 			await viewer().getByTestId('card-viewer-card').click();
 			await expect(viewer()).toBeVisible();
-			await expect(viewer().getByRole('button')).toHaveText([/^$/, `Your card for ${people.alice.first}`]);
+			await expect(viewer().getByTestId('card-viewer-sent')).toHaveText('Alice Wolkenfabrik sent you this business card.');
+			await expect(viewer().getByRole('button')).toHaveText([/^$/, 'Send my contact details back', 'Save to my contacts', 'What is this?']);
 			await expect(viewer().getByRole('button').first()).toHaveAccessibleName('Close');
+			// the card ends above what stands under it
+			const card = await viewer().getByTestId('card-viewer-image').boundingBox();
+			const sent = await viewer().getByTestId('card-viewer-sent').boundingBox();
+			expect(card.y + card.height).toBeLessThanOrEqual(sent.y);
 		});
 
-		await test.step('"Your card for Alice": to his form, which he fills in and shares', async () => {
+		await test.step('"Send my contact details back": to his form, which he fills in and shares', async () => {
 			// the way on comes in under the card by itself
 			await viewer().getByTestId('card-viewer-next').click();
 			await expect(viewer()).toHaveCount(0);

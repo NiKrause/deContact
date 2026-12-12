@@ -11,7 +11,15 @@ export default {
 		imageAlt: 'deContact: two business cards being exchanged, and the words: self-updating, local, peer-to-peer.',
 		imageLead: 'self-updating · local ·<br />peer-to-peer',
 		noscript: 'The self-updating, local, peer-to-peer address book. deContact runs in your browser and needs JavaScript.',
-		source: 'Source code and documentation on GitHub'
+		source: 'Source code and documentation on GitHub',
+		// the page an invitation link leads over (lib/seo.js INVITATION_PAGES): what a messenger shows of it
+		invitation: {
+			title: 'You received a business card',
+			description: 'Somebody sent you their business card with deContact. Open the link to look at it. If you like, send yours back. No account and nothing to install.',
+			previewDescription: 'Open the link to look at it. If you like, send yours back. No account and nothing to install.',
+			imageAlt: 'deContact: two business cards being exchanged, and the words: You received a business card.',
+			imageLead: 'You received<br />a business card'
+		}
 	},
 	// the web app manifest (lib/web-manifest.js): the labels of its screenshots in the install dialog
 	manifest: {
@@ -645,6 +653,10 @@ export default {
 		shareLink: 'Tap the code to share the link',
 		shareLinkHint:
 			'Not in the same room? Tap the code to send the link with a picture of your card, by messenger, e-mail or social media. The link is copied too.',
+		// the words sent with the link through the share sheet (QRCodeModal.svelte)
+		shareMine: 'Here is my business card ({name}). Open the link to look at it.',
+		shareMineNameless: 'Here is my business card. Open the link to look at it.',
+		shareBack: 'If you like, send me yours back.',
 		copyAddress: 'Tap the code to copy it as text, e.g. for a messenger',
 		mode: 'Your contact details',
 		shareNow: 'Share right away',
@@ -708,7 +720,22 @@ export default {
 		saveAndShare: 'Save and share with {name}',
 		saveAndShareNameless: 'Save and share',
 		// until the inviter's card is here: their name is not known yet, and the DID is no name (#110)
-		onTheWay: 'The business card of the person who invited you is on its way…',
+		onTheWay: 'Somebody sent you a business card. It is on its way…',
+		// under the card that arrived: who sent it, and the ways on from here
+		sent: '{name} sent you this business card.',
+		sentNameless: 'This business card was sent to you.',
+		giveBack: 'Send my contact details back',
+		keep: 'Save to my contacts',
+		what: {
+			ask: 'What is this?',
+			title: 'A business card that keeps itself up to date',
+			card: 'This is the digital business card of {name}. It is in your address book in this browser now: no account, and no server that owns your contacts.',
+			cardNameless: 'This is a digital business card. It is in your address book in this browser now: no account, and no server that owns your contacts.',
+			updates: 'When something on the card changes, it updates itself here.',
+			back: 'If you send your contact details back, only {name} gets them, and your card keeps itself up to date there as well.',
+			backNameless: 'If you send your contact details back, only the person who sent you this card gets them, and your card keeps itself up to date there as well.',
+			close: 'Got it'
+		},
 		// under "on its way": how far the request got, so that a long wait says why (#86)
 		net: {
 			connecting: 'Connecting to the network…',
@@ -754,8 +781,6 @@ export default {
 			next: 'Next',
 			back: 'Back',
 			enough: "That's enough: save",
-			yourTurn: 'Would you like to give {name} your contact details in return? A few short steps, as much as you like.',
-			yourTurnNameless: 'Would you like to give your contact details in return? A few short steps, as much as you like.',
 			meanwhile: 'This can take a moment. You can fill in your own card meanwhile.',
 			fillMine: 'Fill in my card',
 			name: { short: 'Name', title: 'Who are you?', lead: 'All of it is up to you: a name or an email is enough.' },
@@ -942,11 +967,13 @@ export default {
 	},
 	// an invitation that opened in an app's own browser (in-app-browser.js)
 	inApp: {
-		title: 'Open this invitation in {browser}',
-		titleBrowser: 'Open this invitation in your browser',
+		title: 'This business card opens best in {browser}',
+		titleBrowser: 'This business card opens best in your browser',
 		where: 'You are in the built-in browser of {app}.',
 		whereNameless: "You are in an app's built-in browser.",
-		why: 'Passkeys usually do not work here, so an address book that starts here cannot be kept. Nor can deContact be installed from here.',
+		// the link is good once without asking: what opens here does not stay, so the hint comes before the card
+		why: 'To keep the card, open the link in {browser}: passkeys usually do not work here, so the card would not stay with you. Nor can deContact be installed from here.',
+		whyBrowser: 'To keep the card, open the link in your browser: passkeys usually do not work here, so the card would not stay with you. Nor can deContact be installed from here.',
 		open: 'Open in {browser}',
 		openBrowser: 'Open in the browser',
 		copy: 'Copy the link',

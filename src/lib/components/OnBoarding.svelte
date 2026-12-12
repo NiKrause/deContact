@@ -8,7 +8,11 @@
      *    may start on their own card meanwhile. A link that expired, or lost a part on its way,
      *    is said so here: the inviter is then asked as for any request.
      * 2. The card is here: it opens on the whole screen (CardViewer.svelte, the view then shows
-     *    their name and photo, #87), and a moment later "Your card for Alice" comes in under it.
+     *    their name and photo, #87), and a moment later what can be done with it comes in under
+     *    it, for somebody who never saw such a card: who sent it, "Send my contact details
+     *    back" (the form), "Save to my contacts" (their card stays, nothing of ours goes to
+     *    them) and "What is this?", a few sentences in place of the buttons. The same stands on
+     *    the page once the card is closed.
      * 3. Their own card, in steps of at most four fields: email and name; a phone and profiles
      *    (#183); an address (#109); then what the inviter will get, the terms, and the choice:
      *    "Save and share with Alice" or "Save only"; a link without a two-way exchange offers
@@ -38,7 +42,7 @@
      */
     import { onDestroy, tick } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, myAddressBook, networkState, orbitdb } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
     import {
         askEvenIfTaken,
         chooseExchange,
@@ -244,6 +248,42 @@
         go('save')
     }
     const toContacts = () => (window.location.hash = '/contacts')
+    /** the inviter's whole name, for the sentence that says who sent the card */
+    const inviterFullName = $derived(inviterCard ? [inviterCard.firstName, inviterCard.lastName].filter(Boolean).join(' ') || inviterCard.email || '' : '')
+    /** "What is this?": a few sentences for somebody who never saw such a card, in place of the buttons */
+    let explaining = $state(false)
+    /**
+     * "What is this?" and back: the focus goes along, to what took the place of the button
+     * that had it (the block stands under the card on the whole screen and on the page).
+     */
+    async function explain(event, on) {
+        const around = event.currentTarget.closest('.your-turn, .on-card')
+        explaining = on
+        await tick()
+        around?.querySelector(on ? '.what' : '.ask-what')?.focus()
+    }
+    /** keeping their card without giving ours: the choice is being noted */
+    let keeping = $state(false)
+    /**
+     * "Save to my contacts": their card is in this address book already; this is the choice
+     * not to give ours ('only' declines the invitation a two-way link brings, as "Save only"
+     * does at the end of the form), and the way to their page under Contacts. No card of our
+     * own is needed for it.
+     */
+    async function keep(close) {
+        if (keeping) return
+        keeping = true
+        touched = true
+        try {
+            await chooseExchange(inviter, twoWay ? 'only' : 'save')
+        } catch (error) {
+            console.log('could not note the choice to keep their card only:', error?.message)
+        }
+        close?.()
+        const id = inviterCard?.id ?? inviterCard?._id
+        if (id) selectedRowIds.set([id])
+        toContacts()
+    }
     /** the inviter's card on the whole screen: not by itself once the exchange is done, as its button asks for the person's card */
     const viewing = $derived(Boolean(inviterCard) && (viewerOpened || (!touched && !viewerClosed && !done && !taken)))
     /** the inviter's first name once their card is here; until then nobody's: the DID is no name (#110) */
@@ -576,10 +616,7 @@
         <!-- their own card: asked for gently, once they want to; meanwhile, when the inviter's takes long -->
         <div class="your-turn" data-testid="onboarding-your-turn">
             {#if inviterCard}
-                <p>{inviterName ? $_('onboarding.wizard.yourTurn', { name: inviterName }) : $_('onboarding.wizard.yourTurnNameless')}</p>
-                <button type="button" class="bx--btn bx--btn--primary" onclick={() => go(step, { byPerson: false })} data-testid="onboarding-start-form">
-                    {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
-                </button>
+                {@render wayOn(() => go(step, { byPerson: false }), 'onboarding')}
             {:else}
                 <p>{$_('onboarding.wizard.meanwhile')}</p>
                 <button type="button" class="bx--btn bx--btn--tertiary" onclick={() => go(step, { byPerson: false })} data-testid="onboarding-start-form">{$_('onboarding.wizard.fillMine')}</button>
@@ -604,13 +641,41 @@
             {#if done}
                 <button type="button" class="bx--btn bx--btn--primary" onclick={toContacts} data-testid="card-viewer-next">{$_('onboarding.again.contacts')}</button>
             {:else}
-                <button type="button" class="bx--btn bx--btn--primary" onclick={() => toForm(close)} data-testid="card-viewer-next">
-                    {inviterName ? $_('viewer.yourCardFor', { name: inviterName }) : $_('viewer.yourCard')}
-                </button>
+                <div class="on-card">{@render wayOn(() => toForm(close), 'card-viewer', close)}</div>
             {/if}
         {/snippet}
     </CardViewer>
 {/if}
+
+<!-- What can be done with the card that arrived, under it on the whole screen and on the page:
+     who sent it, the two ways on, and "What is this?". `toForm`: to the person's own card;
+     `prefix`: of the test ids ('card-viewer' on the whole screen, 'onboarding' on the page);
+     `close`: closes the whole-screen view before the address book opens -->
+{#snippet wayOn(toForm, prefix, close)}
+    {@const next = prefix === 'card-viewer' ? 'card-viewer-next' : 'onboarding-start-form'}
+    {#if explaining}
+        <div class="what" role="region" tabindex="-1" aria-labelledby="{prefix}-what-title" data-testid="{prefix}-what">
+            <h4 id="{prefix}-what-title">{$_('onboarding.what.title')}</h4>
+            <p>{inviterFullName ? $_('onboarding.what.card', { name: inviterFullName }) : $_('onboarding.what.cardNameless')}</p>
+            <p>{$_('onboarding.what.updates')}</p>
+            {#if twoWay}<p>{inviterName ? $_('onboarding.what.back', { name: inviterName }) : $_('onboarding.what.backNameless')}</p>{/if}
+            <button type="button" class="bx--btn bx--btn--secondary bx--btn--sm" onclick={(event) => explain(event, false)} data-testid="{prefix}-what-close">{$_('onboarding.what.close')}</button>
+        </div>
+    {:else}
+        <p class="sent" data-testid="{prefix}-sent">{inviterFullName ? $_('onboarding.sent', { name: inviterFullName }) : $_('onboarding.sentNameless')}</p>
+        <div class="ways">
+            {#if twoWay}
+                <button type="button" class="bx--btn bx--btn--primary" onclick={toForm} data-testid={next}>{$_('onboarding.giveBack')}</button>
+                <button type="button" class="bx--btn bx--btn--tertiary keep" disabled={keeping} onclick={() => keep(close)} data-testid="{prefix}-keep">{$_('onboarding.keep')}</button>
+            {:else}
+                <!-- a link that asks for nothing back: keeping their card is the way on, a card of one's own the other -->
+                <button type="button" class="bx--btn bx--btn--primary" disabled={keeping} onclick={() => keep(close)} data-testid="{prefix}-keep">{$_('onboarding.keep')}</button>
+                <button type="button" class="bx--btn bx--btn--tertiary keep" onclick={toForm} data-testid={next}>{$_('onboarding.wizard.fillMine')}</button>
+            {/if}
+        </div>
+        <button type="button" class="ask-what" onclick={(event) => explain(event, true)} data-testid="{prefix}-what-ask">{$_('onboarding.what.ask')}</button>
+    {/if}
+{/snippet}
 
 <style>
     /* below Carbon's fixed header, 3rem tall: the line about the inviter's card comes first */
@@ -839,5 +904,111 @@
     }
     .problem {
         color: #fa4d56;
+    }
+    /* what can be done with their card: a sentence, the two ways on, "What is this?" */
+    .sent {
+        margin: 0;
+        font-size: 1rem;
+        line-height: 1.4;
+    }
+    .ways {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .ways :global(.bx--btn) {
+        max-width: none;
+        min-height: 3rem;
+        padding-inline: 1rem;
+        justify-content: center;
+        text-align: center;
+    }
+    .ask-what {
+        align-self: flex-start;
+        min-height: 2.75rem;
+        padding: 0 0.25rem;
+        border: 0;
+        background: none;
+        color: var(--cds-link-primary, #0f62fe);
+        font: inherit;
+        font-size: 0.875rem;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+    .what {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.5rem;
+        max-width: 32rem;
+    }
+    .what h4,
+    .what p {
+        margin: 0;
+    }
+    .what:focus {
+        outline: none;
+    }
+    .what p {
+        font-size: 0.875rem;
+        line-height: 1.45;
+    }
+    .what :global(.bx--btn) {
+        margin-top: 0.5rem;
+    }
+    /* under the card on the whole screen: on its dark ground, in the middle, and taking taps
+       (the row around it takes none, CardViewer.svelte) */
+    .on-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+        width: min(100%, 26rem);
+        color: #fff;
+        text-align: center;
+        pointer-events: auto;
+    }
+    .on-card .sent {
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    }
+    .on-card .ways {
+        flex-direction: column;
+        align-self: stretch;
+    }
+    .on-card .ways :global(.bx--btn) {
+        width: 100%;
+    }
+    .on-card .keep {
+        border-color: #fff;
+        color: #fff;
+        background: rgba(11, 11, 12, 0.6);
+    }
+    .on-card .keep:hover,
+    .on-card .keep:focus {
+        background: #fff;
+        color: #161616;
+    }
+    .on-card .ask-what {
+        align-self: center;
+        color: #fff;
+    }
+    .on-card .what {
+        align-self: stretch;
+        align-items: flex-start;
+        /* above the viewer's Close button, which stands in the corner below */
+        margin-bottom: 3.25rem;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        background: rgba(38, 38, 38, 0.96);
+        text-align: left;
+    }
+    .on-card .what h4 {
+        color: #fff;
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+    .on-card .what p {
+        color: #f4f4f4;
     }
 </style>

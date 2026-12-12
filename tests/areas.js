@@ -51,6 +51,7 @@ export const SPEC_AREAS = {
 	'InstallOnAndroid.spec.js': ['identity', 'shell'],
 	'InstallOnIphone.spec.js': ['identity', 'shell'],
 	'InvitationAgain.spec.js': ['identity', 'exchange'],
+	'InvitationPage.spec.js': ['exchange', 'shell'],
 	'InvitationProfiles.spec.js': ['exchange', 'card'],
 	'InvitationRelay.spec.js': ['exchange', 'network'],
 	'InvitationTabs.spec.js': ['identity', 'exchange'],
@@ -344,7 +345,8 @@ export const SOURCE_AREAS = [
 	['src/lib/pwa/**', ['shell']],
 	['src/hooks.server.js', ['shell']],
 	['src/routes/manifest.json/**', ['shell']],
-	['src/routes/de/**', ['shell']],
+	['src/routes/de/**', ['shell', 'exchange']],
+	['src/routes/invite/**', ['shell', 'exchange']],
 	['static/**', ['shell']],
 	// what the build is made with: its version, its fonts, the check of its policy
 	['scripts/app-version.js', ['shell']],
