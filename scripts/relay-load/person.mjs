@@ -31,6 +31,7 @@ import {
 	MAX_RELAY_RESERVATIONS,
 	startPeerConnectivity
 } from '../../src/lib/network/peer-connectivity.js';
+import { pubsubLimits } from '../../src/lib/network/pubsub-limits.js';
 import { catchUp, relayHolding } from '../../src/lib/network/relay-heads.js';
 
 useAccessController(AddressBookAccessController);
@@ -102,6 +103,8 @@ export async function startPerson(
 					allowPublishToZeroTopicPeers: true,
 					canRelayMessage: true,
 					runOnLimitedConnection: true,
+					// as the app (src/config.js): every book a relay names is kept, not the first 968
+					...pubsubLimits,
 					...(oneAddressOk ? { scoreParams: { IPColocationFactorWeight: 0 } } : {})
 				})
 			}
