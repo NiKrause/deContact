@@ -60,7 +60,6 @@
     import BusinessCard from './BusinessCard.svelte'
     import OpenElsewhere from './OpenElsewhere.svelte'
     import CardViewer from './CardViewer.svelte'
-    import LanguageSwitch from './LanguageSwitch.svelte'
     import CardArriving from './CardArriving.svelte'
     import InAppBrowserHint from './InAppBrowserHint.svelte'
     import { browserLink, inAppBrowser } from '#lib/pwa/in-app-browser.js'
@@ -589,8 +588,6 @@
         <OpenElsewhere hash={window.location.hash} />
     {/if}
     {/if}
-    <!-- the first screen of an invitation link (#89, #97): Settings is out of reach until the card is saved -->
-    <LanguageSwitch testid="onboarding-language" />
 </div>
 
 {#if viewing && inviterCard}

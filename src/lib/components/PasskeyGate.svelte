@@ -28,7 +28,6 @@
     import { parseVaultRecord } from '#lib/identity/vault.js'
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
-    import LanguageSwitch from './LanguageSwitch.svelte'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
     import { newPasskeyLabel } from './passkey-name.js'
@@ -210,8 +209,6 @@
 
     {#if busy}<p role="status">{$_('gate.opening')}</p>{/if}
     {#if problem}<p class="problem" role="alert" data-testid="passkey-problem">{problem()}</p>{/if}
-
-    <LanguageSwitch testid="gate-language" />
 </div>
 
 <style>

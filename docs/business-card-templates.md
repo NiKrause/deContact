@@ -118,8 +118,17 @@ card = {
   the contact's circle applies. So every app version reads the copy as it reads any card,
   and nothing needed migrating: a card without `businessCards` is a default card.
 - **Which card a contact gets.** Our document about a contact (`about.js`) holds the
-  business card they get (`businessCard: 'le-space'`) next to their circle; without one, the default
-  card. Choosing it in the app comes with phases 3 and 4.
+  business card they get (`businessCard: 'le-space'`) next to their circle; without one, the one
+  of their circle, else the default card. It is chosen on the contact's page (*Business card
+  they get*), and our card goes into their book again at once, as that business card makes it
+  (`p2p-operations.js setBusinessCard`). Our card did not change, the one they get did: the
+  copy carries the time of the choice as its `updatedAt` (`businessCardAt`), so their page says
+  *Changed on* with it.
+- **Another business card made the main one** (*Make it the main business card*, My business
+  card, `withMainBusinessCard`): who got the main card gets it from now on; the former main
+  card stays as another business card. When the new main card brings its own design, the
+  former one keeps its own, or the app's default by name, so whoever had it chosen sees what
+  they saw before.
 - **Circles** keep deciding which entries a contact sees. The title goes with the
   organisation, in every language: a circle that hides the organisation hides the title.
 - **vCard.** vCard 3.0 stays (iOS, Android and Outlook read it). It cannot pair a value with
@@ -561,6 +570,13 @@ receiver's own card, and a tap to take one.
   business card replaces those; a business card puts its work entries first). Or she uses it
   **for a business card she has**, the main one included. Or nothing: closing the page takes
   nothing, and looking tells nobody.
+- **Asked at once** (`DesignChoices.svelte`). A new business card changes nothing anybody gets,
+  and nothing on the screen said so: the app asks right after she takes the design. *Make it
+  my main card*: everybody who gets her main card, and has no other chosen for them, gets it.
+  *Only for …*, when the maker is a contact of hers: it is chosen for the maker alone, and goes
+  into the maker's book at once. *Keep it as another card*: chosen later on a contact's page.
+  It is never made the main card without asking, even where the main card has no design of
+  its own: that changes what most of her contacts get.
 - **Checked as it is read** (`designOf`, `setOf`): a template of the owner's-own form only,
   every variant cleaned again, names cut, at most six designs. The set is of whoever left the
   first design in the mailbox; what anybody else wrote there is no part of it. A contact is

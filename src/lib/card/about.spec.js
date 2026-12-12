@@ -86,7 +86,7 @@ describe('the businessCard a contact gets (docs/business-card-templates.md)', ()
 	it('is kept in our document about them, with the note and the circle', () => {
 		const about = { _id: 'about:x', about: 'did:key:z6MkBob', note: 'met at the stand', circle: 'business', changedAt: 1 };
 		const next = withBusinessCard(about, 'did:key:z6MkBob', 'le-space', { now: 2 });
-		expect(next).toEqual({ ...about, businessCard: 'le-space', changedAt: 2 });
+		expect(next).toEqual({ ...about, businessCard: 'le-space', businessCardAt: 2, changedAt: 2 });
 		expect(withBusinessCard(next, 'did:key:z6MkBob', undefined, { now: 3 })).not.toHaveProperty('businessCard');
 		expect(withBusinessCard(undefined, 'did:key:z6MkBob', 'le-space', { now: 4, key: () => 'about:new' })).toMatchObject({ _id: 'about:new', businessCard: 'le-space' });
 		expect(() => withBusinessCard(about, '', 'le-space')).toThrow();
@@ -94,8 +94,35 @@ describe('the businessCard a contact gets (docs/business-card-templates.md)', ()
 
 	it("keeps '' as the main business card chosen for them; undefined follows their circle", () => {
 		const about = { _id: 'about:x', about: 'did:key:z6MkBob', circle: 'business', changedAt: 1 };
-		expect(withBusinessCard(about, 'did:key:z6MkBob', '', { now: 2 })).toEqual({ ...about, businessCard: '', changedAt: 2 });
+		expect(withBusinessCard(about, 'did:key:z6MkBob', '', { now: 2 })).toEqual({ ...about, businessCard: '', businessCardAt: 2, changedAt: 2 });
 		expect(circleOnly({ _id: 'about:x', about: 'did:key:z6MkBob', businessCard: '' }, { now: 9 })).toEqual({ _id: 'about:x', about: 'did:key:z6MkBob', businessCard: '', changedAt: 9 });
+	});
+});
+
+describe('when the business card a contact gets was last chosen (businessCardAt)', () => {
+	const about = { _id: 'about:x', about: bob, note: 'met at the stand', changedAt: 1 };
+
+	it('is the time of each change of the choice: chosen, another, none again', () => {
+		const chosen = withBusinessCard(about, bob, 'strings', { now: 2 });
+		expect(chosen.businessCardAt).toBe(2);
+		expect(withBusinessCard(chosen, bob, '', { now: 3 }).businessCardAt).toBe(3);
+		// none chosen again: they get another card than before, so it changed then too
+		const none = withBusinessCard(chosen, bob, undefined, { now: 4 });
+		expect(none).not.toHaveProperty('businessCard');
+		expect(none.businessCardAt).toBe(4);
+	});
+
+	it('stays when the same business card is chosen again: nothing changed for them', () => {
+		const chosen = withBusinessCard(about, bob, 'strings', { now: 2 });
+		expect(withBusinessCard(chosen, bob, 'strings', { now: 5 })).toMatchObject({ businessCardAt: 2, changedAt: 5 });
+		expect(withBusinessCard(about, bob, undefined, { now: 6 })).not.toHaveProperty('businessCardAt');
+	});
+
+	it('stays with the business card of a contact removed who keeps our card', () => {
+		const chosen = withBusinessCard(about, bob, 'strings', { now: 2 });
+		expect(circleOnly(chosen, { now: 9 })).toEqual({ _id: 'about:x', about: bob, businessCard: 'strings', businessCardAt: 2, changedAt: 9 });
+		// without a business card chosen there is no time to keep
+		expect(circleOnly({ ...about, circle: 'business', businessCardAt: 2 }, { now: 9 })).not.toHaveProperty('businessCardAt');
 	});
 });
 

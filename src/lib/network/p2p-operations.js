@@ -3012,7 +3012,7 @@ function cardFor(ownCard, invitation, bookOwner) {
     const about = _aboutContact?.get(bookOwner)
     // the business card chosen for them and what their circle shows; never our other business cards
     // eslint-disable-next-line no-unused-vars
-    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles) })
+    const { own, id, ...card } = cardForContact(ownCard, { fields: fieldsOf(_circles, about?.circle), businessCard: businessCardOfContact(about, _circles), chosenAt: about?.businessCardAt })
     // designs we offer them (design-offer.js): the key of their set's link travels with our card
     const designs = offerOf(about?.designs)
     return { ...card, ...(designs ? { designs } : {}), _id: contactKey(me), owner: me, invitation }

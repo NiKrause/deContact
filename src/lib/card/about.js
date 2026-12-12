@@ -5,7 +5,7 @@
  * A contact's card is written by the contact, so a note cannot live in it: their next update
  * would overwrite it, and it would travel back to them. It is a document of its own in our
  * own book, sealed to us like every document there (cards.js): `{ _id, about, note,
- * circle, business card, designs, seenDesigns, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
+ * circle, businessCard, businessCardAt, designs, seenDesigns, changedAt }`, `about` being their DID. Our other devices replicate our book, so it reaches
  * them; a contact cannot write it, the access controller lets them write only
  * `contact:<their DID>`.
  *
@@ -60,12 +60,18 @@ export function withCircle(about, did, circle, { now = Date.now(), key = newAbou
  * The document about `did` with the business card of our card they get (business-cards.js): an
  * id, or '' for our main business card, chosen for them; undefined: none chosen, they get the one
  * of their circle, else the main one (circles.js businessCardOfContact).
+ *
+ * `businessCardAt` is when the choice last changed: the card they get changed then, though our
+ * card did not (business-cards.js cardForContact chosenAt), so their app says so.
  */
 export function withBusinessCard(about, did, businessCard, { now = Date.now(), key = newAboutKey } = {}) {
     if (typeof did !== 'string' || did === '') throw new TypeError('A businessCard is for a DID')
     const next = { ...about, _id: about?._id ?? key(), about: did, changedAt: now }
-    if (typeof businessCard === 'string') next.businessCard = businessCard
+    const chosen = typeof businessCard === 'string' ? businessCard : undefined
+    if (chosen !== undefined) next.businessCard = chosen
     else delete next.businessCard
+    const before = typeof about?.businessCard === 'string' ? about.businessCard : undefined
+    if (chosen !== before) next.businessCardAt = now
     return next
 }
 
@@ -152,5 +158,13 @@ export function circleOnly(about, { now = Date.now() } = {}) {
     // '' too: the main business card, chosen for them
     const businessCard = typeof about?.businessCard === 'string' ? about.businessCard : undefined
     if (!circle && businessCard === undefined) return undefined
-    return { _id: about._id, about: about.about, ...(circle ? { circle } : {}), ...(businessCard !== undefined ? { businessCard } : {}), changedAt: now }
+    const businessCardAt = businessCard !== undefined && Number.isSafeInteger(about.businessCardAt) ? about.businessCardAt : undefined
+    return {
+        _id: about._id,
+        about: about.about,
+        ...(circle ? { circle } : {}),
+        ...(businessCard !== undefined ? { businessCard } : {}),
+        ...(businessCardAt !== undefined ? { businessCardAt } : {}),
+        changedAt: now
+    }
 }

@@ -1,7 +1,8 @@
 <script>
     /**
      * @component The language of the app (#89), in the header: on every screen, also on the
-     * first one and on an invitation, which come before anything else can be reached. A
+     * first one and on an invitation, which come before anything else can be reached, and
+     * which have no buttons of their own for it. A
      * globe-and-letters icon and the language's code (DE, EN); a tap opens the system's own
      * list with the languages by their names. At once, kept in this browser, offline (both
      * catalogues are in the bundle).

@@ -25,6 +25,7 @@ import { clean, cut, lengthOf } from './text.js'
 import { cardForCircle } from './circles.js'
 import { isPhoto } from '../photo/photo.js'
 import { templateOf, withTemplate } from './template.js'
+import { DEFAULT_TEMPLATE } from '../card-template/builtins.js'
 
 /** the most business cards a card holds besides the default one */
 export const MAX_BUSINESS_CARDS = 5
@@ -195,11 +196,17 @@ export function cardWithBusinessCard(card, businessCard) {
  * Our card as a contact gets it: the business card chosen for them (none, or one that is gone:
  * the default card), then what their circle shows. Never with our business cards.
  *
+ * The card they get changes when another business card is chosen for them, though ours does
+ * not: `chosenAt`, when that was, is its `updatedAt` (updated.js) where it is later than our
+ * card's. Their page then says "Changed on" with that time.
+ *
  * @param {object} card our card, as saved
- * @param {{ fields?: string[], businessCard?: string }} [options] fields: the circle's (circles.js
- *   fieldsOf), undefined for the whole card; businessCard: the id chosen for this contact
+ * @param {{ fields?: string[], businessCard?: string, chosenAt?: number }} [options] fields: the
+ *   circle's (circles.js fieldsOf), undefined for the whole card; businessCard: the id chosen
+ *   for this contact; chosenAt: when the business card they get was last chosen (about.js
+ *   businessCardAt)
  */
-export function cardForContact(card, { fields, businessCard } = {}) {
+export function cardForContact(card, { fields, businessCard, chosenAt } = {}) {
     const chosen = businessCardOf(card, businessCard)
     // eslint-disable-next-line no-unused-vars
     const { businessCards: _profiles, ...base } = card
@@ -211,6 +218,7 @@ export function cardForContact(card, { fields, businessCard } = {}) {
         // eslint-disable-next-line no-unused-vars
         out.template = { ...out.template, fonts: out.template.fonts.map(({ source: _source, ...font }) => font) }
     }
+    if (Number.isSafeInteger(chosenAt) && chosenAt > (typeof out.updatedAt === 'number' ? out.updatedAt : 0)) out.updatedAt = chosenAt
     return out
 }
 
@@ -245,9 +253,10 @@ export function withMainBusinessCard(card, id, { name = '' } = {}) {
         ...newBusinessCard(all.filter((it) => it.id !== id), clean(name) || organization),
         organization,
         title,
-        // the photo and the design go with it only when the chosen card brings its own
+        // the photo and the design go with it only when the chosen card brings its own; a main
+        // card in the app's default design keeps it by name, or it would show the chosen one's
         ...(chosen.photo && isPhoto(card.photo) ? { photo: card.photo } : {}),
-        ...(chosen.template && templateOf(card.template) ? { template: templateOf(card.template) } : {}),
+        ...(chosen.template ? { template: templateOf(card.template) ?? { v: 1, builtin: DEFAULT_TEMPLATE } } : {}),
         phones: phones.filter(work),
         emails: emails.filter(work),
         addresses: addresses.filter(work),
