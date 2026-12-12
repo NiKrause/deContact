@@ -26,6 +26,7 @@ import { cardForCircle } from './circles.js'
 import { isPhoto } from '../photo/photo.js'
 import { templateOf, withTemplate } from './template.js'
 import { DEFAULT_TEMPLATE } from '../card-template/builtins.js'
+import { templateWithoutValues } from '../card-template/neutral.js'
 
 /** the most business cards a card holds besides the default one */
 export const MAX_BUSINESS_CARDS = 5
@@ -218,6 +219,9 @@ export function cardForContact(card, { fields, businessCard, chosenAt } = {}) {
         // eslint-disable-next-line no-unused-vars
         out.template = { ...out.template, fonts: out.template.fonts.map(({ source: _source, ...font }) => font) }
     }
+    // a design made from a file says our own values where the fields go: they get what
+    // their circle shows, not what the design was drawn with (card-template/neutral.js)
+    if (out.template) out.template = templateWithoutValues(out.template)
     if (Number.isSafeInteger(chosenAt) && chosenAt > (typeof out.updatedAt === 'number' ? out.updatedAt : 0)) out.updatedAt = chosenAt
     return out
 }

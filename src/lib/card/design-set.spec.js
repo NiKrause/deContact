@@ -26,6 +26,7 @@ import { withBusinessCard } from './about.js';
 import { businessCardOfContact } from './circles.js';
 import { withMainBusinessCard } from './business-cards.js';
 import { BUILTIN_IDS } from '../card-template/builtins.js';
+import { withoutValues } from '../card-template/neutral.js';
 import { newLinkKey } from '../network/link-mail.js';
 
 const svg = (colour, more = '') =>
@@ -245,6 +246,15 @@ describe('a set, from the mails of its mailbox', () => {
 });
 
 describe('a design taken', () => {
+	// as a set carries it and a taker keeps it: no placeholder says what its maker wrote there (card-template/neutral.js)
+	const taken = harp.variants.map(withoutValues);
+	it('keeps nothing its maker wrote into a placeholder', () => {
+		expect(harp.variants.join()).toContain('>Name</text>');
+		expect(taken.join()).not.toContain('Name');
+		expect(taken.join()).toContain('id="dc-fn">fn</text>');
+		expect(designOf({ name: 'Harp', template: harp }).template.variants).toEqual(taken);
+	});
+
 	it('as a new business card: like the main card, in this design', () => {
 		const { card, id } = withDesignAsBusinessCard(anna, { name: 'Harp, concert', template: harp });
 		expect(id).toBe('harp-concert');
@@ -259,7 +269,7 @@ describe('a design taken', () => {
 		expect(added.phones).toEqual([{ label: 'work', value: '+49 30 9' }]);
 		expect(added.emails).toEqual([{ label: 'work', value: 'anna@harfe.example' }]);
 		expect(added.addresses).toEqual([]);
-		expect(added.template.variants).toEqual(harp.variants);
+		expect(added.template.variants).toEqual(taken);
 		// the main card is as it was
 		expect({ ...card, businessCards: undefined }).toEqual({ ...anna, businessCards: undefined });
 		// what a contact gets with it: everything the main card shows, the work entries first, in the new design
@@ -269,7 +279,7 @@ describe('a design taken', () => {
 			phones: [...entriesOf(anna).phones].reverse()
 		});
 		expect(shown.photo).toBe(anna.photo);
-		expect(shown.template.variants).toEqual(harp.variants);
+		expect(shown.template.variants).toEqual(taken);
 		expect(cardForContact(card, { businessCard: id }).template.fonts).toEqual([
 			{ family: 'Harp Sans', data: FONT.data }
 		]);
@@ -283,7 +293,7 @@ describe('a design taken', () => {
 		const about = withBusinessCard(undefined, contact, id, { now: chosenAt, key: () => 'about:nico' });
 		// as p2p-operations.js cardFor writes it into their book
 		const theirs = cardForContact(card, { businessCard: businessCardOfContact(about, undefined), chosenAt: about.businessCardAt });
-		expect(theirs.template.variants).toEqual(harp.variants);
+		expect(theirs.template.variants).toEqual(taken);
 		expect(theirs.updatedAt).toBe(chosenAt);
 		expect(theirs).not.toHaveProperty('businessCards');
 		// nobody else got anything new
@@ -295,8 +305,8 @@ describe('a design taken', () => {
 	it('made the main card at once: everybody without another chosen gets it', () => {
 		const { card, id } = withDesignAsBusinessCard(anna, { name: 'Strings', template: harp });
 		const { card: main, previous } = withMainBusinessCard(card, id, { name: 'Harfenstudio' });
-		expect(main.template.variants).toEqual(harp.variants);
-		expect(cardForContact(main, {}).template.variants).toEqual(harp.variants);
+		expect(main.template.variants).toEqual(taken);
+		expect(cardForContact(main, {}).template.variants).toEqual(taken);
 		// the former main card stays as another business card, in the app's design it had:
 		// who had it chosen keeps what they saw
 		expect(businessCardsOf(main).map((it) => it.id)).toEqual([previous]);
@@ -326,12 +336,12 @@ describe('a design taken', () => {
 	it('as the design of a business card we have, or of the main one', () => {
 		const { card, id } = withDesignAsBusinessCard(anna, { name: 'Harp', template: concert });
 		const changed = withDesignFor(card, id, { template: harp });
-		expect(businessCardsOf(changed)[0].template.variants).toEqual(harp.variants);
+		expect(businessCardsOf(changed)[0].template.variants).toEqual(taken);
 		expect(businessCardsOf(changed)[0].name).toBe('Harp');
 		expect(changed.template).toBeUndefined();
 		const main = withDesignFor(card, '', { template: harp });
-		expect(main.template.variants).toEqual(harp.variants);
-		expect(businessCardsOf(main)[0].template.variants).toEqual(concert.variants);
+		expect(main.template.variants).toEqual(taken);
+		expect(businessCardsOf(main)[0].template.variants).toEqual(concert.variants.map(withoutValues));
 		expect(withDesignFor(card, 'gone', { template: harp })).toBeUndefined();
 		expect(withDesignFor(card, id, { template: { v: 1, builtin: 'from-a-newer-app' } })).toBeUndefined();
 	});

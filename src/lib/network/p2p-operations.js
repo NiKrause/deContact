@@ -93,6 +93,7 @@ import { adoptActiveCircle, cardBecameMain, followCard } from "#lib/card/active-
 import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
 import { collectionBlocks } from "#lib/card/design-collection.js";
+import { withoutValues } from "#lib/card-template/neutral.js";
 import { withPublished } from "#lib/card/published-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
@@ -1767,9 +1768,10 @@ export async function publishDesignCollection({ name, description, designs }) {
     for (const design of Array.isArray(designs) ? designs : []) {
         const checked = designOf(design)
         if (!checked) throw new TypeError('Not a design')
-        // one of the app's own goes with its variants, its cover and its melody
+        // one of the app's own goes with its variants, its cover and its melody; one of ours
+        // without the values it was drawn with: a collection is public (card-template/neutral.js)
         const { builtin } = /** @type {any} */ (checked.template)
-        files.push(builtin ? { name: checked.name, variants: variantsOf(checked.template), cover: coverOf(checked.template), melody: melodyOf(checked.template) } : { name: checked.name, variants: checked.template.variants, fonts: checked.template.fonts })
+        files.push(builtin ? { name: checked.name, variants: variantsOf(checked.template), cover: coverOf(checked.template), melody: melodyOf(checked.template) } : { name: checked.name, variants: checked.template.variants.map(withoutValues), fonts: checked.template.fonts })
     }
     const blocks = await collectionBlocks({ name, description, designs: files })
     await putBlocks(_helia, [...blocks.designs, blocks.collection])

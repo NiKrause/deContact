@@ -23,6 +23,7 @@ import { entriesOf } from './entries.js'
 import { clean, cut } from './text.js'
 import { templateOf } from './template.js'
 import { importDesign } from '../card-template/import.js'
+import { withoutValues } from '../card-template/neutral.js'
 import { BUILTIN_IDS } from '../card-template/builtins.js'
 
 /** the most designs of a set: as many as a card has business cards, the main one counted */
@@ -34,13 +35,17 @@ export const MAX_SET_NAME = 60
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
-/** a template of one's own as a set carries it: checked, without where its fonts lie; undefined for anything else */
+/**
+ * A template of one's own as a set carries it: checked, without where its fonts lie and
+ * without the values its maker drew it with (card-template/neutral.js); undefined for
+ * anything else.
+ */
 function ownTemplateForSet(value) {
     const template = templateOf(value)
     if (!template || !('variants' in template)) return undefined
     // eslint-disable-next-line no-unused-vars
     const fonts = (template.fonts ?? []).map(({ source: _source, ...font }) => font)
-    return { v: 1, variants: template.variants, ...(fonts.length > 0 ? { fonts } : {}) }
+    return { v: 1, variants: template.variants.map(withoutValues), ...(fonts.length > 0 ? { fonts } : {}) }
 }
 
 /** one of the app's own designs as a set carries it: by its id, without fonts; undefined for an id this app does not know */

@@ -26,6 +26,7 @@ import { businessCardsOf } from './business-cards.js';
 import { MAX_VARIANT_LENGTH } from './template.js';
 import { CHRISTMAS_COLLECTION, christmasCollection } from '../card-template/collections.js';
 import { BUILTINS, EXTRAS } from '../card-template/builtins.js';
+import { withoutValues } from '../card-template/neutral.js';
 import { fetchBlock, putBlocks, readCollection } from '../network/design-blocks.js';
 
 const svg = (colour, more = '') =>
@@ -195,10 +196,13 @@ describe('a design of a collection', () => {
 		);
 		const template = templateOfDesign(design);
 		expect(template).toEqual({ v: 1, variants: design.variants });
-		expect(designOf({ name: design.name, template })?.template).toEqual(template);
+		// kept without what its maker wrote into its placeholders (card-template/neutral.js)
+		const kept = { ...template, variants: template.variants.map(withoutValues) };
+		expect(kept.variants.join()).not.toContain('Name');
+		expect(designOf({ name: design.name, template })?.template).toEqual(kept);
 		const card = { firstName: 'Bob', lastName: 'Smith', organization: 'Bob & Co' };
 		const added = withDesignAsBusinessCard(card, { name: design.name, template });
-		expect(businessCardsOf(added.card)[0].template).toEqual(template);
+		expect(businessCardsOf(added.card)[0].template).toEqual(kept);
 	});
 });
 
