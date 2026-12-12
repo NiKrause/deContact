@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { circleRelay } from './helpers/circle-relay.js';
 import { askByAddress, newPerson } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, names, openLink, times } from './helpers/onboarding.js';
+import { fillOnboardingCard, invitationLink, names, openCodeOptions, openLink, times } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
 
 // An invitation names the inviter's relay (#234, step 1; src/lib/network/contact-address.js).
@@ -84,6 +84,7 @@ async function meetThroughHerRelay(browser, alice, relay, a, others) {
 		others.push(carol);
 		await alice.page.getByRole('link', { name: 'Exchange' }).click();
 		await alice.page.getByRole('button', { name: 'Show my code' }).click();
+		await openCodeOptions(alice.page);
 		await alice.page.getByText('Let them ask first', { exact: true }).click();
 		const code = alice.page.locator('img.qrcode');
 		await expect(code).toHaveAttribute('alt', new RegExp(`^${alice.did}\\?peer=`));

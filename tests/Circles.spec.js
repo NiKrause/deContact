@@ -1,6 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { editMyCard, listedContacts, newPerson, openContact, showProfile } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { chooseCodeCircle, fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
 import { DEVICES, size } from './helpers/devices.js';
 
@@ -153,11 +153,26 @@ test('Settings: the circle for a new code, and what a circle sees', async ({ bro
 			await expect(settings.getByRole('button', { name: 'Save circles' })).toHaveCount(0);
 		});
 
-		await test.step('the QR dialog: this code is for Business', async () => {
-			await alice.page.getByRole('link', { name: 'Exchange' }).click();
-			await alice.page.getByRole('button', { name: 'Show my code' }).click();
-			await expect(alice.page.getByLabel('This code is for')).toHaveValue('business');
-			await alice.page.keyboard.press('Escape');
+		await test.step('the start screen: the code is for Business, the card shows what Business gets, and the dialog says so', async () => {
+			const { page } = alice;
+			await page.getByRole('link', { name: 'Exchange' }).click();
+			const circles = page.getByTestId('code-circles');
+			await expect(circles.getByRole('radio')).toHaveCount(5);
+			await expect(circles.getByRole('radio', { name: 'Business' })).toBeChecked();
+			await expect(page.getByTestId('code-shows')).toContainText('Left out: ');
+			await expect(page.getByTestId('code-shows')).toContainText('Address · Home');
+			// another circle, chosen here: kept on this device, also when the screen is left
+			await chooseCodeCircle(page, 'family');
+			await expect(page.getByTestId('code-shows')).toHaveText('The card above shows what they get: all your details.');
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await page.getByRole('link', { name: 'Exchange' }).click();
+			await expect(circles.getByRole('radio', { name: 'Family' })).toBeChecked();
+			expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('decontact.active-circle.v1') ?? '{}')))).toEqual(['family']);
+			await chooseCodeCircle(page, 'business');
+			await page.getByRole('button', { name: 'Show my code' }).click();
+			await expect(page.getByTestId('qr-for')).toContainText('for Business');
+			await page.getByTestId('qr-change').click();
+			await expect(page.locator('img.qrcode')).toHaveCount(0);
 		});
 
 		await test.step('Carol opens the code: she is in Business and gets the work email, not the home address', async () => {

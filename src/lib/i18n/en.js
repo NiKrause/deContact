@@ -162,7 +162,21 @@ export default {
 		link: 'Invitation link signed',
 		card: 'Your business card has a name',
 		fillCard: 'Fill in my business card',
-		ready: 'Ready · reachable through the relay',
+		ready: 'Ready to scan',
+		// the checklist in one line (ReadinessList.svelte): the step under way, how far it is
+		count: '{n} of {total}',
+		doing: {
+			book: 'Opening the address book…',
+			network: 'Starting the network…',
+			relay: 'Looking for a relay…',
+			reachable: 'Getting reachable for the other phone…',
+			link: 'Signing the invitation link…'
+		},
+		problem: {
+			relay: 'No relay found yet',
+			reachable: 'Not reachable yet',
+			card: 'Your business card needs a name'
+		},
 		gettingReady: 'Getting your code ready…',
 		notReachable:
 			'Not reachable yet. They can scan now, and the exchange completes as soon as you are both online (the link works for 24 hours).',
@@ -195,7 +209,7 @@ export default {
 		organization: 'Organization and job title',
 		shows: '{circle} sees {field}',
 		defaultCircle: 'A new code is for',
-		defaultCircleHelp: 'Who opens your code joins this circle. The code dialog lets you choose another.',
+		defaultCircleHelp: 'Who opens your code joins this circle. The start screen lets you choose another, and remembers it on this device.',
 		// a business card per circle (circles.js businessCard), when there are other business cards
 		businessCards: 'Business card per circle',
 		businessCardsHelp: 'Its members get this one, unless you chose another for them on their page.',
@@ -210,8 +224,12 @@ export default {
 		rename: 'Rename {name}',
 		renameDone: 'Done',
 		removeShort: 'Remove',
-		// the QR dialog
-		codeFor: 'This code is for',
+		// the start screen: the circle whoever opens the code joins (Exchange.svelte)
+		codeFor: 'Who is the code for?',
+		all: 'Everything',
+		codeShowsAll: 'The card above shows what they get: all your details.',
+		codeLeavesOut: 'The card above shows what they get. Left out: {fields}.',
+		// the request dialog
 		codeForHelp: 'They get what this circle shows. Settings says what each circle sees.',
 		defaults: {
 			family: 'Family',
@@ -294,6 +312,11 @@ export default {
 		// not "my card": the navigation's link has that name
 		fillCardNow: 'Fill it in now',
 		showCode: 'Show my code',
+		// the business cards, one after the other on the start screen (Exchange.svelte)
+		cards: 'Your business cards',
+		previousCard: 'Previous business card',
+		nextCard: 'Next business card',
+		cardOf: '{name} · {n} of {total}',
 		scan: 'Scan a code',
 		// the text of a QR code, copied with a tap on it and sent by its owner (contact-address.js)
 		paste: 'Paste a copied code instead',
@@ -603,9 +626,13 @@ export default {
 		deleteText: 'The business card leaves your address book.'
 	},
 	qr: {
-		// which of our business cards whoever opens the code gets (business-cards.js)
-		businessCardFor: 'Business card for this code',
 		heading: 'Share your contact',
+		// what the code gives, chosen on the start screen: the business card and the circle
+		cardFor: '{card} · for {circle}',
+		cardForAll: '{card} · everything',
+		change: 'Change',
+		scan: 'Let the other person scan this code with their camera.',
+		scanAsk: 'Let the other person scan this code with “Scan a code” in their app.',
 		// the card waits on the relay, sealed to the code, for whoever opens it (#163)
 		summaryBoth:
 			'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.',
@@ -613,15 +640,22 @@ export default {
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
+		copyLinkHint: 'Not in the same room? Tap the code to copy the link, and send it by messenger or e-mail.',
 		// the link and the card as a picture, through the phone's share sheet (#213)
-		shareWithPicture: 'Share link and card picture',
-		shareWithPictureHint: 'The link is copied too: an app that takes only the picture gets it by pasting.',
+		shareLink: 'Tap the code to share the link',
+		shareLinkHint:
+			'Not in the same room? Tap the code to send the link with a picture of your card, by messenger, e-mail or social media. The link is copied too.',
 		copyAddress: 'Tap the code to copy it as text, e.g. for a messenger',
 		mode: 'Your contact details',
 		shareNow: 'Share right away',
 		letThemAsk: 'Let them ask first',
 		twoWay: 'Also ask for their contact details',
-		twoWayHelp: 'They decide whether to send theirs.'
+		twoWayHelp: 'They decide whether to send theirs.',
+		// the options, folded into one line that says what is chosen
+		options: 'Options',
+		optionsNow: 'share right away',
+		optionsAsk: 'let them ask first',
+		optionsTwoWay: 'two-way'
 	},
 	// the request dialog (AddressModal.svelte): somebody asks for our card
 	request: {

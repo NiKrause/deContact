@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LATE_AFTER_MS, NEEDED_FOR_CODE, STEPS, hasName, readinessOf } from './readiness.js';
+import { LATE_AFTER_MS, NEEDED_FOR_CODE, STEPS, hasName, headlineOf, readinessOf } from './readiness.js';
 
 // The checklist of "Show my code" (#110): what the code needs, what may come later.
 
@@ -57,5 +57,16 @@ describe('readiness (#110)', () => {
 		expect(hasName({ email: 'alice@example.com' })).toBe(true);
 		expect(hasName({ lastName: 'Wolkenfabrik' })).toBe(true);
 		expect(hasName({})).toBe(false);
+	});
+
+	it('says in one line which step it is at, the card without a name first', () => {
+		expect(headlineOf(readinessOf(ready))).toEqual({ step: undefined, state: 'done', done: 6, total: 6 });
+		expect(headlineOf(readinessOf({ ...ready, bookOpen: false, network: {} }))).toEqual({ step: 'book', state: 'waiting', done: 2, total: 6 });
+		const noRelay = { ...ready, network: { started: true, relays: 0, reachable: false } };
+		expect(headlineOf(readinessOf(noRelay))).toEqual({ step: 'relay', state: 'waiting', done: 4, total: 6 });
+		expect(headlineOf(readinessOf({ ...noRelay, late: true }))).toEqual({ step: 'relay', state: 'problem', done: 4, total: 6 });
+		expect(headlineOf(readinessOf({ ...ready, network: { started: true, relays: 1, reachable: false } }))).toMatchObject({ step: 'reachable', state: 'waiting' });
+		expect(headlineOf(readinessOf({ ...ready, linkSigned: false }))).toMatchObject({ step: 'link', state: 'waiting' });
+		expect(headlineOf(readinessOf({ ...noRelay, ownCard: {} }))).toMatchObject({ step: 'card', state: 'problem' });
 	});
 });
