@@ -138,7 +138,13 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			await code.click();
 			await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
 			const [shared] = await page.evaluate(() => window.__shared);
-			expect(shared.text).toMatch(/#\/onboarding\/did:key:[^?]+\?onBoardingToken=[^&]+&peer=[^&]+&k=[A-Za-z0-9_-]{22}$/);
+			// a sentence that says whose card it is, then the link, over the page of an invitation:
+			// a messenger's preview of it says what it is (lib/seo.js)
+			const [words, link, ...more] = shared.text.split('\n');
+			expect(words).toBe('Here is my business card (Alice Wolkenfabrik). Open the link to look at it. If you like, send me yours back.');
+			expect(more).toEqual([]);
+			expect(link.startsWith(`${process.env.PAGE_URL}invite/#/onboarding/did:key:`)).toBe(true);
+			expect(link).toMatch(/#\/onboarding\/did:key:[^?]+\?onBoardingToken=[^&]+&peer=[^&]+&k=[A-Za-z0-9_-]{22}$/);
 			expect(shared.title).toBe('Business card of Alice Wolkenfabrik');
 			expect(shared.files).toHaveLength(1);
 			expect(shared.files[0].type).toBe('image/png');

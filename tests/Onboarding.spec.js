@@ -44,7 +44,7 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 
 		await test.step('Bob opens the link: her card on its way, the step it is at in one line, and no form yet', async () => {
 			bob = await openLink(browser, link);
-			await expect(bob.page.getByTestId('waiting-for-phone')).toHaveText('The business card of the person who invited you is on its way…');
+			await expect(bob.page.getByTestId('waiting-for-phone')).toHaveText('Somebody sent you a business card. It is on its way…');
 			await expect(bob.page.getByTestId('card-arriving')).toBeVisible();
 			await expect(bob.page.getByTestId('onboarding-form')).toHaveCount(0);
 			await expect(bob.page.getByTestId('onboarding').locator('input')).toHaveCount(0);
@@ -139,7 +139,10 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 			await expect(bob.page.getByTestId('inviter-card')).toHaveText(`${fullName(people.alice)} was added to your address book`, { timeout: 120000 });
 			await expect.poll(() => bob.saw(`holding the request of ${alice.did} until we chose`), { timeout: 60000 }).toBe(true);
 			// his own card is asked for, not put before him: no form until he wants it
-			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText(`Your card for ${people.alice.first}`);
+			// under her card: who sent it, and the ways on
+			await expect(bob.page.getByTestId('onboarding-sent')).toHaveText(`${fullName(people.alice)} sent you this business card.`);
+			await expect(bob.page.getByTestId('onboarding-start-form')).toHaveText('Send my contact details back');
+			await expect(bob.page.getByTestId('onboarding-keep')).toHaveText('Save to my contacts');
 			await expect(bob.page.getByTestId('onboarding-form')).toHaveCount(0);
 			await expect(dialog(bob)).toHaveCount(0);
 		});
@@ -352,8 +355,8 @@ test("in an app's own browser the invitation offers the phone's browser first; o
 			await bob.page.goto(link);
 			const hint = bob.page.getByTestId('in-app-browser');
 			await expect(hint).toHaveAttribute('data-app', 'Instagram');
-			await expect(hint.getByRole('heading')).toHaveText('Open this invitation in your browser');
-			await expect(hint).toContainText('You are in the built-in browser of Instagram. Passkeys usually do not work here');
+			await expect(hint.getByRole('heading')).toHaveText('This business card opens best in your browser');
+			await expect(hint).toContainText('You are in the built-in browser of Instagram. To keep the card, open the link in your browser: passkeys usually do not work here');
 			// out of the app: an intent for the system, the invitation in front of it
 			const open = hint.getByTestId('in-app-open');
 			await expect(open).toHaveText('Open in the browser');
@@ -380,7 +383,7 @@ test("in an app's own browser the invitation offers the phone's browser first; o
 			others.push(carol);
 			await carol.page.goto(link);
 			const hint = carol.page.getByTestId('in-app-browser');
-			await expect(hint.getByRole('heading')).toHaveText('Open this invitation in Safari');
+			await expect(hint.getByRole('heading')).toHaveText('This business card opens best in Safari');
 			await expect(hint.getByTestId('in-app-open')).toHaveText('Open in Safari');
 			expect(await hint.getByTestId('in-app-open').getAttribute('href')).toBe(`x-safari-${link}`);
 		});

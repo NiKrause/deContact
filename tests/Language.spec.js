@@ -211,7 +211,7 @@ test('the onboarding in German, switched in the header on the first screen', asy
 			// the language is in the header only: the invitation has no buttons for it
 			await expect(carol.page.getByTestId('onboarding-language-switch')).toHaveCount(0);
 			await carol.page.getByTestId('header-language').selectOption('de');
-			await expect(carol.page.getByTestId('waiting-for-phone')).toHaveText('Die Visitenkarte der Person, die dich eingeladen hat, ist unterwegs …');
+			await expect(carol.page.getByTestId('waiting-for-phone')).toHaveText('Jemand hat dir eine Visitenkarte geschickt. Sie ist unterwegs …');
 			await expect(carol.page.getByRole('button', { name: 'Du hast schon einen deContact-Passkey? Anmelden' })).toBeVisible();
 			expect(await htmlLang(carol.page)).toBe('de');
 			expect(await takeCeremonies(carol.page)).toEqual([]);
@@ -225,7 +225,8 @@ test('the onboarding in German, switched in the header on the first screen', asy
 				timeout: 120000
 			});
 			// her own card is asked for, in German, and comes in steps
-			await expect(carol.page.getByTestId('onboarding-start-form')).toHaveText(`Deine Karte für ${people.alice.first}`);
+			await expect(carol.page.getByTestId('onboarding-sent')).toHaveText(`${fullName(people.alice)} hat dir diese Visitenkarte geschickt.`);
+			await expect(carol.page.getByTestId('onboarding-your-turn').getByRole('button')).toHaveText(['Meine Kontaktdaten zurückgeben', 'In meinen Kontakten speichern', 'Was ist das?']);
 			await onboardingStep(carol.page, 'name');
 			await expect(onboarding.getByRole('heading', { name: 'Wer bist du?' })).toBeVisible();
 			await carol.page.getByPlaceholder('E-Mail eingeben …').fill(people.carol.email);

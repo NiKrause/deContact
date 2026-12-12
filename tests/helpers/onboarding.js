@@ -166,8 +166,8 @@ export async function openLink(browser, link, settings) {
 }
 
 /**
- * The person's own card in the onboarding: the form, opened if it is not ("Your card for
- * Alice", or "Fill in my card" while hers is on its way), at the step named: 'name' (email,
+ * The person's own card in the onboarding: the form, opened if it is not ("Send my
+ * contact details back", or "Fill in my card" while hers is on its way), at the step named: 'name' (email,
  * first and last name), 'contact' (phone and profiles), 'address' or 'save'.
  *
  * @param {import('@playwright/test').Page} page

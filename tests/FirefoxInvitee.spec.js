@@ -8,7 +8,7 @@ import { fillOnboardingCard, invitationLink } from './helpers/onboarding.js';
 // did not know how to go on). Every other spec runs both sides in Chromium.
 // 1. Alice shows her code in Chromium: the virtual authenticator her passkey needs is Chromium's.
 // 2. Bob opens her link in Firefox, without a passkey: her card arrives and opens on the whole
-//    screen, with "Your card for Alice" under it, within the window.
+//    screen, with "Send my contact details back" under it, within the window.
 // 3. He fills in his card, saves and shares: he is in her book.
 // 4. Nothing was thrown in his page, and the policy refused nothing (helpers/policy.js).
 //
@@ -76,7 +76,7 @@ test('an invitation opened in Firefox: her card arrives, and he shares his', asy
 			expect(box.x + box.width).toBeLessThanOrEqual(LAPTOP.width);
 			// the way on comes in under it, a moment later
 			const next = viewer.getByTestId('card-viewer-next');
-			await expect(next).toHaveText(`Your card for ${people.alice.first}`);
+			await expect(next).toHaveText('Send my contact details back');
 			await expect(next).toBeInViewport({ ratio: 1 });
 			await expect.poll(() => next.evaluate((button) => getComputedStyle(button.parentElement).opacity)).toBe('1');
 			await page.screenshot({ path: test.info().outputPath('card-arrived.png') });

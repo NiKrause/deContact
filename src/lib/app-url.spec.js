@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appUrl, appUrlIn } from './app-url.js';
+import { appUrl, appUrlIn, invitationUrlIn, onInvitationPage } from './app-url.js';
 
 const at = (href) => ({ href });
 
@@ -56,5 +56,36 @@ describe('appUrl', () => {
 		expect(appUrlIn('en', at('https://example.github.io/deContact/de/'), '')).toBe('https://example.github.io/deContact/');
 		expect(appUrlIn('de', at('http://localhost:5173/'), 'https://contacts.example.com')).toBe('https://contacts.example.com/de/');
 		expect(appUrlIn('fr', at('https://example.github.io/deContact/'), '')).toBe('https://example.github.io/deContact/');
+	});
+
+	it("is the app's address on the page of an invitation too", () => {
+		expect(appUrl(at('https://example.github.io/deContact/invite/#/onboarding/did:key:z6Mk'), '')).toBe(
+			'https://example.github.io/deContact/'
+		);
+		expect(appUrl(at('https://example.github.io/deContact/de/einladung/#/onboarding/did:key:z6Mk'), '')).toBe(
+			'https://example.github.io/deContact/'
+		);
+		expect(appUrl(at('http://localhost:4431/de/einladung/'), undefined)).toBe('http://localhost:4431/');
+		// a link made on the page of an invitation leads over the page of the language again
+		expect(appUrlIn('de', at('https://example.github.io/deContact/invite/'), '')).toBe('https://example.github.io/deContact/de/');
+	});
+
+	it('gives the page of an invitation in the language on screen for a link that is sent', () => {
+		expect(invitationUrlIn('en', at('https://example.github.io/deContact/'), '')).toBe('https://example.github.io/deContact/invite/');
+		expect(invitationUrlIn('de', at('https://example.github.io/deContact/'), '')).toBe(
+			'https://example.github.io/deContact/de/einladung/'
+		);
+		expect(invitationUrlIn('de', at('https://example.github.io/deContact/de/einladung/'), '')).toBe(
+			'https://example.github.io/deContact/de/einladung/'
+		);
+		expect(invitationUrlIn('de', at('http://localhost:5173/'), 'https://contacts.example.com')).toBe(
+			'https://contacts.example.com/de/einladung/'
+		);
+		for (const page of ['invite/', 'de/einladung/', 'invite/#/contacts', 'de/einladung/index.html'])
+			expect(onInvitationPage(at(`https://example.github.io/deContact/${page}`))).toBe(true);
+		for (const page of ['', 'de/', '#/onboarding/did:key:z6Mk', 'de/#/invite/'])
+			expect(onInvitationPage(at(`https://example.github.io/deContact/${page}`))).toBe(false);
+		// a language without a page of its own: the English one
+		expect(invitationUrlIn('fr', at('https://example.github.io/deContact/'), '')).toBe('https://example.github.io/deContact/invite/');
 	});
 });
