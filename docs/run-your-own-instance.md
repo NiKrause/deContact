@@ -139,8 +139,10 @@ it was built with.
    From a repository, `.github/workflows/aleph.yml` does it after the tests of every push to
    main: `instances/deploy.json` names the instances each repository serves (deContact
    P2P-Kontakt, its fork `Le-Space/kontakte` Le Space Kontakte), and the repository needs the
-   secret `ALEPH_PRIVATE_KEY` of that Aleph account. The workflow builds each with `INSTANCE`,
-   publishes it, links its domain, and checks that `/.well-known/webauthn` is served as
+   secret `ALEPH_PRIVATE_KEY` of that Aleph account. Before it publishes, the workflow checks
+   that the key's address is the one `_control.<name>` names (`scripts/check-aleph-control.mjs`):
+   a link by another account is stored all the same, but Aleph does not serve the domain (its
+   default certificate and a 404). The workflow builds each with `INSTANCE`, publishes it, links its domain, and checks that `/.well-known/webauthn` is served as
    `application/json` with exactly its related origins (`scripts/check-related-origins.mjs`).
    GitHub Pages, the daily check of the site and the README screens run in deContact's own
    repository only, so a fork runs as it is.

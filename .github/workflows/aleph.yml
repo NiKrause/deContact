@@ -81,6 +81,10 @@ jobs:
           domain=$(node --input-type=module -e "import('./instances/load.js').then(({ loadInstance }) => console.log(new URL(loadInstance().url).hostname))")
           echo "domain=$domain" >> "$GITHUB_OUTPUT"
           echo "$INSTANCE at $domain"
+      - name: The deploy key's account is the one the domain's _control record names
+        env:
+          ALEPH_PRIVATE_KEY: ${{ secrets.ALEPH_PRIVATE_KEY }}
+        run: node scripts/check-aleph-control.mjs "${{ steps.domain.outputs.domain }}"
 
       - name: Install isolated Aleph deploy tooling
         run: npm install --prefix /tmp/le-space-deployer @le-space/node@0.12.9 --ignore-scripts
