@@ -74,9 +74,10 @@ export async function chooseCodeCard(page, name) {
  */
 export async function invitationLink(page, { twoWay = true, circle, businessCard } = {}) {
 	await page.getByRole('link', { name: 'Exchange' }).click();
-	// what the code gives is chosen on the start screen, before it is shown
-	if (circle !== undefined) await chooseCodeCircle(page, circle);
+	// what the code gives is chosen on the start screen, before it is shown: the card first,
+	// which comes with the circle chosen for it, then the circle
 	if (businessCard !== undefined) await chooseCodeCard(page, businessCard);
+	if (circle !== undefined) await chooseCodeCircle(page, circle);
 	await page.getByRole('button', { name: 'Show my code' }).click();
 	await openCodeOptions(page);
 	await expect(page.getByRole('radio', { name: 'Share right away' })).toBeChecked();
