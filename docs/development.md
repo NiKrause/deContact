@@ -196,6 +196,7 @@ src/
 │   ├── relay-search.js          what the search for relays did: Aleph's answer, each relay's fate
 │   ├── relay-book.js            the relays' addresses, and libp2p's record of them kept dialable
 │   ├── relay-heads.js           what a relay holds of a book, by OrbitDB's head exchange; a copy catches up before we write
+│   ├── pubsub-limits.js         how many of a relay's books an app hears of: gossipsub's bounds on one peer's subscriptions
 │   ├── removed-books.js         our copy of a removed contact's book, deleted once a relay holds it
 │   └── getIdendityAndCreateOrbitDB.js   the vault's identity → OrbitDB
 ├── config.js                    libp2p configuration, relays from Aleph and configured ones
