@@ -56,6 +56,7 @@ export const SPEC_AREAS = {
 	'InvitationRelay.spec.js': ['exchange', 'network'],
 	'InvitationTabs.spec.js': ['identity', 'exchange'],
 	'InvitationTwice.spec.js': ['exchange', 'card'],
+	'KnownAgain.spec.js': ['exchange', 'card'],
 	'Language.spec.js': ['shell'],
 	'Layout.spec.js': ['shell', 'screens'],
 	'LegalTexts.spec.js': ['shell', 'identity'],

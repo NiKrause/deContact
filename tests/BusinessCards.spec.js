@@ -29,7 +29,7 @@ const people = {
 const hersAtBob = (bob, did) =>
 	bob.page.evaluate(
 		async (did) =>
-			(await window.mydb.all()).map((record) => record.value).find((value) => value.owner === did),
+			(await window.mydb.all()).map((record) => record.value).find((value) => value.owner === did && !value.subscriber),
 		did
 	);
 
@@ -143,7 +143,7 @@ test('a job title, a second language and another business card', async ({ browse
 			const hers = await bob.page.evaluate(async (did) => {
 				return (await window.mydb.all())
 					.map((record) => record.value)
-					.find((value) => value.owner === did);
+					.find((value) => value.owner === did && !value.subscriber);
 			}, alice.did);
 			expect(hers).toMatchObject({
 				template: { v: 1, builtin: 'bold' },

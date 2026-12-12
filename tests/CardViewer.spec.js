@@ -32,7 +32,7 @@ const TURNED_PHONE = { width: 915, height: 412 };
 const hersAtBob = (bob, did) =>
 	bob.page.evaluate(
 		async (did) =>
-			(await window.mydb.all()).map((record) => record.value).find((value) => value.owner === did),
+			(await window.mydb.all()).map((record) => record.value).find((value) => value.owner === did && !value.subscriber),
 		did
 	);
 

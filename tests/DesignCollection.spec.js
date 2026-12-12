@@ -164,7 +164,7 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 							async (did) =>
 								(await window.mydb.all())
 									.map((it) => it.value)
-									.find((it) => it.owner === did && !it.own)?.template?.variants?.[0] ?? '',
+									.find((it) => it.owner === did && !it.own && !it.subscriber)?.template?.variants?.[0] ?? '',
 							bob.did
 						),
 					{ timeout: WAIT, message: "Bob's card in Carol's book" }

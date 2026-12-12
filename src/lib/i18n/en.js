@@ -346,7 +346,13 @@ export default {
 		givenNameless: 'Your business card was received',
 		complete: "{name}'s business card is in your contacts",
 		completeNameless: 'Their business card is in your contacts',
-		open: 'Open their card'
+		open: 'Open their card',
+		// somebody we had already opened a code of ours (#263)
+		again: '{name} opened your invitation. Their business card is in your contacts already.',
+		againNameless: 'Somebody from your contacts opened your invitation.',
+		// a card arrived under a new identity, with the name or an email of a contact we have (#263, duplicates.js)
+		twice: '{name} is in your contacts twice now',
+		twiceWhy: 'Likely the same person under a new identity, from a browser that had nothing of theirs. On their card you can merge the two.'
 	},
 	// the camera that reads a contact's QR code (QrScanner.svelte, <qr-scanner> of
 	// @le-space/libp2p-webrtc-qr)
@@ -725,6 +731,15 @@ export default {
 		sent: '{name} sent you this business card.',
 		sentNameless: 'This business card was sent to you.',
 		giveBack: 'Send my contact details back',
+		// a link of somebody whose card was here before it was opened (#263, OnBoarding.svelte)
+		known: {
+			title: 'You already have {name} in your contacts',
+			shared: '{name} has your business card too. Both cards keep themselves up to date.',
+			mayGive: 'If {name} does not have your business card yet, you can send it now.',
+			open: "Open {name}'s card"
+		},
+		// above the form's first step, where no address book is kept (#263): the way back to one
+		usedBefore: 'Used deContact before? Sign in with your passkey: your contacts are there, and nothing has to be filled in again.',
 		keep: 'Save to my contacts',
 		what: {
 			ask: 'What is this?',
@@ -1133,6 +1148,9 @@ export default {
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
 		mainBusinessCard: 'Saved. Whoever got your main business card gets this one from now on.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
+		// the code of somebody we have, scanned or pasted again (#263)
+		requestKnown: '{name} is in your contacts already. Their business card keeps itself up to date.',
+		requestKnownNameless: 'This contact is in your address book already. Their business card keeps itself up to date.',
 		requestNotDelivered: 'Not reached yet. The app keeps trying while it is open.',
 		noDevice: 'This code names no device. Scan the QR code of the person you want to ask.',
 		noContactAddress: 'This is no deContact code. Scan the QR code of the person you want to ask.',

@@ -92,6 +92,48 @@ describe('the exchanges of this device', () => {
 		expect(store.opened(link({ token: '1.other', twoWay: false }), now)).toEqual(link({ token: '1.other', twoWay: false }));
 	});
 
+	it('remembers whether we had the inviter when the link was opened first (#263)', () => {
+		const storage = memoryStorage();
+		const store = createExchangeStore(storage);
+		const me = 'did:key:zBob';
+		// no exchange, nothing to remember
+		expect(store.knew(alice, true, me, now)).toBeUndefined();
+		store.opened(link(), now);
+		expect(store.knew(alice, false, me, now)).toBe(false);
+		// the link opened again finds the card this exchange brought: they are still new
+		expect(createExchangeStore(storage).knew(alice, true, me, now)).toBe(false);
+		expect(createExchangeStore(storage).get(alice, now).known).toBe(false);
+		// another identity on this device has a book of its own: it looks anew
+		expect(store.knew(alice, true, 'did:key:zBobsPasskey', now)).toBe(true);
+		// another link of theirs, later: now we have them
+		store.opened({ ...link(), token: '1.other' }, now);
+		expect(store.get(alice, now).known).toBeUndefined();
+		expect(store.knew(alice, true, me, now)).toBe(true);
+		expect(store.knew(alice, false, me, now)).toBe(true);
+	});
+
+	it('tells the phone of an inviter we had already once that the link was opened (#263)', () => {
+		const store = createExchangeStore(memoryStorage());
+		const me = 'did:key:zBob';
+		store.opened(link(), now);
+		store.knew(alice, true, me, now);
+		const here = { cardArrived: true };
+		// their card is here and nothing is needed, but their code is still on their screen
+		expect(exchangeNeeds(store.get(alice, now), here)).toEqual({ send: true, twoWay: false, waiting: false });
+		store.heard(alice, now);
+		expect(exchangeNeeds(store.get(alice, now), here)).toEqual({ send: false, twoWay: false, waiting: false });
+		// "Send my contact details back": the invitation is asked for, as for anybody
+		store.chose(alice, 'share', now);
+		expect(exchangeNeeds(store.get(alice, now), here)).toEqual({ send: true, twoWay: true, waiting: true });
+		// another identity looks anew, and their phone has not heard of it
+		store.knew(alice, true, 'did:key:zBobsPasskey', now);
+		expect(store.get(alice, now).heard).toBeUndefined();
+		// somebody new is asked as before
+		store.opened(link({ inviter: carol }), now);
+		store.knew(carol, false, me, now);
+		expect(exchangeNeeds(store.get(carol, now), here)).toEqual({ send: false, twoWay: false, waiting: false });
+	});
+
 	it('forgets a link when its token expires', () => {
 		const storage = memoryStorage();
 		const store = createExchangeStore(storage);

@@ -15,6 +15,10 @@
  * - 'complete': the token allowed a two-way exchange, Alice's app sent Bob an invitation,
  *   and his card arrived in her book: one that was not there when the token was taken, or
  *   one that changed since.
+ * - Somebody we had already (their card was in our book when the token was taken, #263):
+ *   'taken' and 'given' say `again`, with the `id` of their card, and nothing is waited for:
+ *   no 'complete', and they are not among those whose card may still come. The notice then
+ *   says that the two have each other already, not that somebody new has our card.
  * - 'asked': somebody's request is in the request dialog. With "Let them ask first" the
  *   request dialog takes over from the code.
  *
@@ -41,14 +45,14 @@ export function isCardOf(card, did) {
 const fingerprint = (card) => (card ? JSON.stringify(card) : undefined)
 
 /**
- * @typedef {{ kind: 'taken', token: string, did: string, name?: string, twoWay: boolean }
- *   | { kind: 'given', token: string, did: string, name?: string, twoWay: boolean }
+ * @typedef {{ kind: 'taken', token: string, did: string, name?: string, twoWay: boolean, again?: true, id?: string }
+ *   | { kind: 'given', token: string, did: string, name?: string, twoWay: boolean, again?: true, id?: string }
  *   | { kind: 'complete', token: string, did: string, name?: string, id?: string }
  *   | { kind: 'asked', did: string, token?: string }} LinkEvent
  */
 
 export function createLinkOutcomes() {
-    /** token -> { did, twoWay, name, before, expiresAt, given, complete } */
+    /** token -> { did, twoWay, name, before, expiresAt, given, complete, again, id } */
     const links = new Map()
     /** @type {Set<(event: LinkEvent) => void>} */
     const listeners = new Set()
@@ -64,6 +68,8 @@ export function createLinkOutcomes() {
         return event
     }
     const current = (entry, now) => !(entry.expiresAt <= now)
+    /** what an event says of somebody we had already */
+    const known = (entry) => (entry.again ? { again: true, ...(entry.id ? { id: entry.id } : {}) } : {})
 
     return {
         /** @param {(event: LinkEvent) => void} listener @returns {() => void} unsubscribes */
@@ -79,30 +85,36 @@ export function createLinkOutcomes() {
          * @param {string} did the person who opened the link
          * @param {{ name?: string, twoWay?: boolean, card?: object, expiresAt?: number }} options
          *   name: the one their request carries; twoWay: we sent them an invitation into our
-         *   book; card: the card of theirs our book holds now, if any; expiresAt: the token's
+         *   book; card: the card of theirs our book holds now, if any: with one, they come
+         *   again; expiresAt: the token's
          * @returns {boolean} whether it is the first time
          */
         accepted(token, did, { name, twoWay = false, card, expiresAt } = {}) {
-            const known = links.get(token)
-            if (known) {
-                if (name && !known.name) known.name = name
-                if (twoWay && !known.twoWay) {
-                    known.twoWay = true
-                    known.complete = false
+            const earlier = links.get(token)
+            if (earlier) {
+                if (name && !earlier.name) earlier.name = name
+                if (twoWay && !earlier.twoWay) {
+                    earlier.twoWay = true
+                    earlier.complete = earlier.again
                 }
                 return false
             }
+            const again = Boolean(card)
             const entry = {
                 did,
                 twoWay: Boolean(twoWay),
-                name: name || undefined,
+                // somebody we have: by the name on their card, which their request may not carry
+                name: name || (again ? nameOf(card) : '') || undefined,
                 before: fingerprint(card),
                 expiresAt,
                 given: false,
-                complete: !twoWay
+                // their card is here already: nothing to wait for
+                complete: !twoWay || again,
+                again,
+                id: again ? (card.id ?? card._id) : undefined
             }
             links.set(token, entry)
-            emit({ kind: 'taken', token, did, name: entry.name, twoWay: entry.twoWay })
+            emit({ kind: 'taken', token, did, name: entry.name, twoWay: entry.twoWay, ...known(entry) })
             return true
         },
         /**
@@ -114,7 +126,7 @@ export function createLinkOutcomes() {
             const entry = links.get(token)
             if (!entry || entry.given) return undefined
             entry.given = true
-            return emit({ kind: 'given', token, did: entry.did, name: entry.name, twoWay: entry.twoWay })
+            return emit({ kind: 'given', token, did: entry.did, name: entry.name, twoWay: entry.twoWay, ...known(entry) })
         },
         /**
          * Our book as it is now (its cards with their `id`): 'complete' for each two-way
