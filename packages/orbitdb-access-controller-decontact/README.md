@@ -8,6 +8,7 @@ OrbitDB access controller `decontact-address-book`, used by [deContact](https://
   - `owner` is set to their DID;
   - the card carries an invitation that the owner signed with the key of their `did:key`.
 - A contact may also delete their own card.
+- A writer's identity is of the type deContact's apps use: `webauthn`, from `@le-space/orbitdb-identity-provider-webauthn-did`. Its proof binds the DID to the key that signs the entries. A writer of another type is refused, also on a node that has a provider registered for it.
 
 The owner's DID is kept in the controller's manifest. Every peer that registers this controller therefore checks entries the same way, including a relay that replicates the books. It runs in the browser and in Node.
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { base58btc } from 'multiformats/bases/base58';
 import AddressBookAccessController, {
+	WRITER_IDENTITY_TYPE,
 	contactKey,
 	createInvitation,
 	mayWrite,
@@ -103,7 +104,7 @@ describe('AddressBookAccessController', () => {
 		return { put: async (hash, bytes) => blocks.set(hash, bytes), get: async (hash) => blocks.get(hash) };
 	};
 	const identitiesWith = (ids) => ({
-		getIdentity: async (hash) => (ids[hash] ? { id: ids[hash] } : undefined),
+		getIdentity: async (hash) => (ids[hash] ? { id: ids[hash], type: WRITER_IDENTITY_TYPE } : undefined),
 		verifyIdentity: async () => true
 	});
 
@@ -130,8 +131,22 @@ describe('AddressBookAccessController', () => {
 	});
 
 	it('refuses a writer whose identity does not verify', async () => {
-		const identities = { getIdentity: async () => ({ id: alice.did }), verifyIdentity: async () => false };
+		const identities = { getIdentity: async () => ({ id: alice.did, type: WRITER_IDENTITY_TYPE }), verifyIdentity: async () => false };
 		const ac = await AddressBookAccessController({ storage: memoryStorage() })({ orbitdb: { identity: { id: alice.did } }, identities });
 		expect(await ac.canAppend({ identity: 'a', payload: { op: 'PUT', key: 'x', value: { _id: 'x' } } })).toBe(false);
+	});
+
+	it('refuses a writer of another identity type, even one a provider of the node vouches for', async () => {
+		// the node that checks may have providers for other types registered: what they vouch
+		// for is not what deContact's own type proves about a DID
+		const write = { identity: 'a', payload: { op: 'PUT', key: 'x', value: { _id: 'x' } } };
+		for (const other of ['did', 'publickey', undefined]) {
+			const identities = { getIdentity: async () => ({ id: alice.did, type: other }), verifyIdentity: async () => true };
+			const ac = await AddressBookAccessController({ storage: memoryStorage() })({ orbitdb: { identity: { id: alice.did } }, identities });
+			expect(await ac.canAppend(write), `type ${other}`).toBe(false);
+		}
+		const identities = { getIdentity: async () => ({ id: alice.did, type: WRITER_IDENTITY_TYPE }), verifyIdentity: async () => true };
+		const ac = await AddressBookAccessController({ storage: memoryStorage() })({ orbitdb: { identity: { id: alice.did } }, identities });
+		expect(await ac.canAppend(write)).toBe(true);
 	});
 });

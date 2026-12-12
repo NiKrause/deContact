@@ -22,7 +22,7 @@
 import 'dotenv/config'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { useAccessController } from '@orbitdb/core'
+import { useAccessController, useIdentityProvider } from '@orbitdb/core'
 import { startRelay } from 'orbitdb-relay'
 import AddressBookAccessController from '@le-space/orbitdb-access-controller-decontact'
 import { DEPTH_ENV, OWNERS_ENV, circleAccessController, circleSettings, createCircle } from './relay-circle.js'
@@ -107,7 +107,24 @@ process.env.RELAY_ATTEST_BRIDGE ??= 'off'
 // a relay that hangs on its way up says how far it got
 const uptime = () => `${process.uptime().toFixed(1)} s`
 console.log(`relay: modules loaded after ${uptime()}, starting`)
+// A promise nobody waits for must not end the relay: Node exits on one that rejects, and
+// some of what runs here starts work without awaiting it. Said once per reason, so that a
+// peer that provokes one again and again does not fill the log.
+const rejections = new Set()
+process.on('unhandledRejection', (reason) => {
+	const message = String(reason?.message ?? reason).slice(0, 200)
+	if (rejections.has(message)) return
+	if (rejections.size >= 100) rejections.clear()
+	rejections.add(message)
+	console.warn(`relay: a promise nobody waited for was rejected: ${message}`)
+})
+
 const relay = await startRelay({ testMode: process.argv.includes('--test') })
+// orbitdb-relay registers an identity provider for the type "did" too. deContact's apps
+// have identities of the type "webauthn" only, so none of another type is taken here: the
+// address books refuse them by themselves (WRITER_IDENTITY_TYPE), and the logs anybody may
+// write to (link mailboxes, vault records) with this.
+useIdentityProvider({ type: 'did', verifyIdentity: async () => false })
 console.log(`relay: started after ${uptime()}`)
 
 let stopping = false
