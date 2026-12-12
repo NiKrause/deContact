@@ -102,6 +102,30 @@ export async function invitationLink(page, { twoWay = true, circle, businessCard
 }
 
 /**
+ * An invitation link of `page` as it is 25 hours after it was made: its token expired an hour
+ * ago (contact-messages.js ONBOARDING_TOKEN_TTL_MS). The token is signed, so the link cannot
+ * be changed afterwards: the page's clock goes back while its code is made. `options`: as
+ * invitationLink's.
+ */
+export async function expiredInvitationLink(page, options) {
+	await page.evaluate(() => {
+		const now = Date.now;
+		window.__e2eNow = now;
+		Date.now = () => now() - 25 * 60 * 60 * 1000;
+	});
+	try {
+		const link = await invitationLink(page, options);
+		const expiresAt = Number(/onBoardingToken=1\.[A-Za-z0-9_-]{22}\.(\d+)\./.exec(link)?.[1]);
+		expect(expiresAt, 'the token expired').toBeLessThan(Date.now());
+		return link;
+	} finally {
+		await page.evaluate(() => {
+			Date.now = window.__e2eNow;
+		});
+	}
+}
+
+/**
  * a browser of its own with a virtual authenticator, its console collected
  *
  * @param {{ webRTC?: boolean, relays?: { use?: string[], deny?: string[] }, setup?: (context: import('@playwright/test').BrowserContext) => Promise<void>, context?: import('@playwright/test').BrowserContextOptions }} [settings]

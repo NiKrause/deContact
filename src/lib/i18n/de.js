@@ -662,9 +662,37 @@ export default {
 			noRelay: 'Suche ein Relay …',
 			asking: { one: 'Mit {count} Relay verbunden. Frage das andere Telefon an …', other: 'Mit {count} Relays verbunden. Frage das andere Telefon an …' },
 			delivered: 'Das andere Telefon hat die Anfrage erhalten. Seine Karte kommt über das Relay …',
+			// ein Link, der abgelaufen ist oder dem ein Teil fehlt: die einladende Person beantwortet die Anfrage selbst
+			asked: 'Das andere Telefon hat die Anfrage erhalten. Die Person, die dich eingeladen hat, wird gefragt, ob du ihre Visitenkarte bekommst.',
+			noAnswerAsked: {
+				one: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Dort muss deContact offen sein.',
+				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Dort muss deContact offen sein.'
+			},
 			noAnswer: {
 				one: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?',
 				other: 'Das andere Telefon antwortet noch nicht ({count}-mal angefragt). Ist deContact dort offen und der QR-Code zu sehen?'
+			}
+		},
+		// der Schritt, an dem es gerade ist, in einer Zeile (CardArriving.svelte): Worte ohne Relay; die Schritte klappen auf
+		now: {
+			identity: 'Einen Moment …',
+			node: 'Verbinde …',
+			relay: 'Verbinde …',
+			request: 'Frage nach der Visitenkarte …',
+			card: 'Die Visitenkarte kommt …',
+			asked: 'Warte auf die Antwort …'
+		},
+		// ein Link, der abgelaufen ist oder dem unterwegs ein Teil verloren ging: steht da statt „ist unterwegs“ (onboarding-steps.js)
+		link: {
+			expired: {
+				title: 'Dieser Einladungslink ist abgelaufen',
+				text: 'Ein Einladungslink gilt {hours} Stunden. Die Person, die dich eingeladen hat, wird jetzt gefragt, ob du ihre Visitenkarte trotzdem bekommst: Das geht nur, solange sie deContact geöffnet hat. Kommt nichts an, bitte sie um einen neuen Link.',
+				step: 'Der Einladungslink ist abgelaufen'
+			},
+			invalid: {
+				title: 'Dieser Einladungslink ist unvollständig',
+				text: 'Ein Teil des Links fehlt oder wurde verändert, wie es beim Kopieren oder Weiterleiten passieren kann. Die Person, die dich eingeladen hat, wird jetzt gefragt, ob du ihre Visitenkarte trotzdem bekommst: Das geht nur, solange sie deContact geöffnet hat. Kommt nichts an, bitte sie noch einmal um den Link.',
+				step: 'Der Einladungslink ist unvollständig'
 			}
 		},
 		// die eigene Karte, in Schritten (OnBoarding.svelte)
@@ -689,8 +717,9 @@ export default {
 		// die Schritte, die die Karte der einladenden Person nimmt, und wo sie nach 20 s wartet (onboarding-steps.js)
 		stall: {
 			title: 'Die Schritte, die die Visitenkarte nimmt',
-			identity: 'Das Adressbuch auf diesem Handy',
-			node: 'Dieses Handy tritt dem Netz bei',
+			link: 'Der Einladungslink ist gültig',
+			identity: 'Das Adressbuch auf diesem Gerät',
+			node: 'Dieses Gerät tritt dem Netz bei',
 			relay: 'Ein Relay wird erreicht',
 			request: 'Das andere Telefon bekommt die Anfrage',
 			card: 'Die Visitenkarte kommt an',
@@ -904,6 +933,8 @@ export default {
 		peersHelp: 'So viele Peers sind gerade mit unserem Peer-to-Peer-Netzwerk verbunden',
 		webrtc: 'WebRTC',
 		webrtcHelp: 'Direkte Verbindungen zu anderen Browsern. Aus: nur über den Relay.',
+		// ein Browser ohne WebRTC, z. B. Firefox mit media.peerconnection.enabled aus (webrtc-support.js)
+		webrtcMissing: 'Dieser Browser bietet kein WebRTC an oder hat es abgeschaltet: Andere Browser werden über das Relay erreicht.',
 		// the network reads WebRTC only when it starts (NetworkSettings.svelte)
 		webrtcAfterReload: 'Gilt nach dem Neuladen.',
 		reloadNow: 'Jetzt neu laden',

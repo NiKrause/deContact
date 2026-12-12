@@ -3,9 +3,10 @@
      * @component Somebody opened an invitation link (#86). First what they came for: the
      * inviter's card. Then, gently, their own.
      *
-     * 1. The card on its way (CardArriving.svelte): the shape of a card and the steps it takes,
-     *    ticked off as they are done. No form yet. If it takes long, the person may start on
-     *    their own card meanwhile.
+     * 1. The card on its way (CardArriving.svelte): the shape of a card and one line that says
+     *    which step it is at; a tap opens the steps. No form yet. If it takes long, the person
+     *    may start on their own card meanwhile. A link that expired, or lost a part on its way,
+     *    is said so here: the inviter is then asked as for any request.
      * 2. The card is here: it opens on the whole screen (CardViewer.svelte, the view then shows
      *    their name and photo, #87), and a moment later "Your card for Alice" comes in under it.
      * 3. Their own card, in steps of at most four fields: email and name; a phone and profiles
@@ -97,6 +98,8 @@
     /** whether the link lets us share back, once it is checked (locally, against the DID) */
     let twoWay = $state(false)
     let linkChecked = $state(false)
+    /** what the check of the link said (onboarding-steps.js): 'valid', or 'expired' or 'invalid', which the page says */
+    let linkState = $state(/** @type {'valid' | 'expired' | 'invalid' | undefined} */ (undefined))
     let saving = $state(false)
     /** what went wrong, read in the language on screen @type {(() => string) | undefined} */
     let problem = $state()
@@ -111,6 +114,7 @@
     if (wantsSignIn($query)) askEvenIfTaken(inviter)
     const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey, inviterRelay).then((link) => {
         twoWay = link.twoWay
+        linkState = link.problem ?? 'valid'
         linkChecked = true
     })
     // leaving without a choice: a request of the inviter is asked for in the dialog
@@ -259,8 +263,10 @@
         if ($networkState.relays === 0) return { key: 'onboarding.net.noRelay' }
         const delivery = $invitationDelivery[inviter]
         if (!delivery) return { key: 'onboarding.net.asking', values: { count: $networkState.relays } }
-        if (delivery.delivered) return { key: 'onboarding.net.delivered' }
-        return { key: 'onboarding.net.noAnswer', values: { count: delivery.tries } }
+        // a link that expired: the request is one the inviter answers themselves
+        const asked = linkState === 'expired' || linkState === 'invalid'
+        if (delivery.delivered) return { key: asked ? 'onboarding.net.asked' : 'onboarding.net.delivered' }
+        return { key: asked ? 'onboarding.net.noAnswerAsked' : 'onboarding.net.noAnswer', values: { count: delivery.tries } }
     })
 
     /**
@@ -269,6 +275,7 @@
      * with the relay search. Not while the identity waits for the page to be seen.
      */
     const steps = $derived(onboardingSteps({
+        link: linkState,
         me,
         started: $networkState.started,
         relays: $networkState.relays,
@@ -407,7 +414,7 @@
         {/if}
     {:else}
         <!-- until their card is here, their name is not known: the line says whose card it is, without the DID -->
-        <CardArriving steps={steps.steps} {stuck} {stalled} {stuckSince} {reach} />
+        <CardArriving steps={steps.steps} {stuck} problem={steps.problem} {stalled} {stuckSince} {reach} />
     {/if}
 
     {#if taken}
