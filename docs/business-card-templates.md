@@ -275,7 +275,9 @@ text survive. Safari and Firefox are still to be checked.
 - **Showing it.** The renderer writes an `@font-face` for each font from checked values only
   (a family of letters, digits, spaces and dashes; an embedded TTF or OTF) and, on the app's
   own templates, puts the font first. The same bytes go into the page as a `FontFace`, so that
-  fitting measures with the font the card shows (`document-fonts.js`).
+  fitting measures with the font the card shows (`document-fonts.js`). In the page the font
+  has a name of its own (`deContact card font: <family>`), which only the measuring asks
+  for: a card's font never stands in for a font of the app or of the system.
 - **Limits.** At most two fonts per template, their cuts at most 96 KB together.
 - **Characters a font lacks** show in the reader's system font, as any SVG text does: a
   phone draws Arabic, Devanagari, Thai or Chinese with its own fonts.
@@ -734,6 +736,11 @@ and the Christmas designs leave the bundle. That needs the pinning above first.
    text with the field it shows or _Fixed text_. A second file of the other format makes the
    design turn with the phone. The first design made so is Le-Space's
    (`docs/templates/le-space-business-card.svg`, see `docs/templates/README.md`).
+   The file keeps the texts it was drawn with. Before a design leaves its owner's devices
+   (with a card into a contact's book, in a set, in a collection), every placeholder says
+   its field's name instead (`fn`, `tel-mobile`) and a photo placeholder shows one clear
+   pixel (`card-template/neutral.js`): a contact gets the fields their circle shows, never
+   what the maker's own card said. Fixed text stays.
 3. **From a photo or PDF, with AI (after 0.6).** A vision model (e.g. Claude) gets the image
    and the owner's fields and returns the text boxes and their fields; the app keeps the
    original as the background, covers the boxes with their background colour and sets live

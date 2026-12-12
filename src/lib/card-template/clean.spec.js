@@ -81,6 +81,26 @@ describe('a template, cleaned', () => {
         expect(out).not.toMatch(/sodipodi|inkscape|data-name/)
     })
 
+    it('reads url() in one pass: an unclosed one costs no time and does not stay', () => {
+        // a pattern with a lazy middle took seconds for 2,000 spaces here, eight times more for twice as many
+        const spaces = ' '.repeat(100_000)
+        const started = Date.now()
+        expect(cleaned(`<rect fill="url(${spaces}" width="1"/>`)).toContain('<rect width="1"/>')
+        expect(cleaned(`<rect style="fill:url(${spaces}" width="1"/>`)).toContain('<rect width="1"/>')
+        expect(cleaned(`<style>.a{fill:url(${spaces}}</style><rect width="1"/>`)).not.toContain('<style')
+        expect(cleanCss('url('.repeat(30_000))).toBeUndefined()
+        expect(cleanCss(`.a{fill:${'url('.repeat(30_000)}#g)}`)).toBeUndefined()
+        expect(Date.now() - started).toBeLessThan(2000)
+        // CSS reads an unclosed url( to the end of the value: it names somewhere outside
+        expect(cleaned('<rect fill="url(https://evil.example/p.svg#x" width="1"/>')).not.toContain('evil')
+        expect(cleaned('<rect fill="url(\'#g\' x)" width="1"/>')).toContain('<rect width="1"/>')
+        // what was read before is read as before, quoted or not, in either case
+        for (const fill of ['url(#g)', 'url( #g )', 'url("#g")', "url( '#g' )", 'URL(#g)']) {
+            expect(cleaned(`<rect fill="${fill.replaceAll('"', '&quot;')}" width="1"/>`), fill).toContain('fill=')
+        }
+        expect(cleanCss('.a{fill:url("#a");stroke:url( #b )}')).toBeDefined()
+    })
+
     it('keeps CSS only without anything that loads or runs', () => {
         expect(cleanCss('.a { fill: url(#g); font-size: 12px }')).toBeDefined()
         for (const css of ['@import url(https://evil.example/x.css);', '.a{background:url(https://evil.example)}', '.a{x:expression(alert(1))}', '.a{background:url(javascript:alert(1))}', '.a{fill:u\\rl(x)}', '.a{fill:url(#a}', '</style><script>']) {

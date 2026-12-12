@@ -434,6 +434,39 @@ describe('invitation link tokens', () => {
 		expect(await redeem(bob.did, token.expiresAt)).toEqual({ ok: false, reason: 'has expired' });
 	});
 
+	it('is worth nothing to its invitee once it was withdrawn from them, also after a reload', async () => {
+		const storage = memoryStorage();
+		const store = createOnboardingTokenStore(storage);
+		const used = await createOnboardingToken(alice.signer, { now });
+		const unused = await createOnboardingToken(alice.signer, { now });
+		const carols = await createOnboardingToken(alice.signer, { now });
+		store.issued({ ...used, key: 'k'.repeat(22) }, now);
+		store.issued(unused, now);
+		store.issued(carols, now);
+		store.offered(used.nonce, now);
+		expect(store.redeem(used, bob.did, now)).toMatchObject({ ok: true });
+		expect(store.redeem(carols, carol.did, now)).toMatchObject({ ok: true });
+		expect(store.mailboxes(now).map((link) => link.nonce)).toEqual([used.nonce]);
+
+		// nobody used a link under this DID: nothing to withdraw
+		expect(store.withdrawFrom('did:key:z6MkNobody', now)).toBe(0);
+		// Alice removes Bob, or stops sharing with him: the link he used, and only that one
+		expect(store.withdrawFrom(bob.did, now)).toBe(1);
+		expect(store.withdrawFrom(bob.did, now)).toBe(0);
+
+		// Bob's app resends its request with the link: it gets him nothing any more
+		const reloaded = createOnboardingTokenStore(storage);
+		expect(reloaded.redeem(used, bob.did, now + 1000)).toEqual({ ok: false, reason: 'was withdrawn' });
+		// what lies in its mailbox is read no more
+		expect(reloaded.mailboxes(now)).toEqual([]);
+		// somebody else with the same link is still told who came first, and its mailbox is still found for that note
+		expect(reloaded.redeem(used, carol.did, now)).toEqual({ ok: false, reason: 'was already used', usedBy: bob.did });
+		expect(reloaded.linkOf(used.text, now)).toEqual({ nonce: used.nonce, key: 'k'.repeat(22) });
+		// the links of others, and the ones nobody used, are as they were
+		expect(reloaded.redeem(carols, carol.did, now)).toMatchObject({ ok: true });
+		expect(reloaded.redeem(unused, bob.did, now)).toMatchObject({ ok: true });
+	});
+
 	it('keeps the circle and the business card chosen for it on this device, not in the link (docs/business-card-templates.md)', async () => {
 		const store = createOnboardingTokenStore(memoryStorage());
 		const token = await createOnboardingToken(alice.signer, { now });

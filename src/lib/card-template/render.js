@@ -11,6 +11,7 @@
 import { TemplateError, attributeOf, serializeXml, withAttribute } from './xml.js'
 import { cleanSvg, viewBoxOf } from './clean.js'
 import { fillTemplate } from './fill.js'
+import { familiesForMeasuring } from '../fonts/document-fonts.js'
 
 /** @typedef {'landscape' | 'portrait' | 'square'} Orientation */
 
@@ -61,7 +62,8 @@ export function canvasMeasure() {
     const context = canvas?.getContext('2d')
     if (!context) return undefined
     return (text, { family, size, weight, style }) => {
-        context.font = `${style} ${weight} ${size}px ${family}`
+        // a card's own font is in the page under another name than the card gives it (document-fonts.js)
+        context.font = `${style} ${weight} ${size}px ${familiesForMeasuring(family)}`
         return context.measureText(text).width
     }
 }

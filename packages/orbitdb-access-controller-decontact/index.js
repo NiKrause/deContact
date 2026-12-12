@@ -23,6 +23,14 @@ import { ComposedStorage, IPFSBlockStorage, LRUStorage } from '@orbitdb/core'
 
 export const type = 'decontact-address-book'
 
+/**
+ * The identity type of deContact's apps (@le-space/orbitdb-identity-provider-webauthn-did).
+ * Its proof binds the DID to the key that signs the writer's entries. A writer of any other
+ * type is refused, whatever the node that checks has registered: a provider that takes a
+ * DID on the writer's word would let anybody write as the owner.
+ */
+export const WRITER_IDENTITY_TYPE = 'webauthn'
+
 const INVITATION_CONTEXT = 'decontact/invitation/v1'
 const ED25519_PUBLIC_KEY_PREFIX = [0xed, 0x01] // multicodec ed25519-pub
 
@@ -116,7 +124,7 @@ const AddressBookAccessController = ({ owner, storage } = {}) => async ({ orbitd
 
     const canAppend = async (entry) => {
         const writer = await identities.getIdentity(entry.identity)
-        if (!writer) return false
+        if (!writer || writer.type !== WRITER_IDENTITY_TYPE) return false
         if (!(await mayWrite({ owner, writer: writer.id, payload: entry.payload }))) return false
         return identities.verifyIdentity(writer)
     }

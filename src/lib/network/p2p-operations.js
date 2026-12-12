@@ -93,6 +93,7 @@ import { adoptActiveCircle, cardBecameMain, followCard } from "#lib/card/active-
 import { createPendingMerges } from "./pending-merges.js";
 import { thumbnailOf } from "#lib/photo/photo.js";
 import { collectionBlocks } from "#lib/card/design-collection.js";
+import { withoutValues } from "#lib/card-template/neutral.js";
 import { withPublished } from "#lib/card/published-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
@@ -392,8 +393,7 @@ export async function startAddressBook(signer, keys) {
         getAddressRecords()
     })
 
-    _dbMyAddressBook.events.on('update', async (entry) => {
-        console.log("someone updated my address book",entry) //TODO
+    _dbMyAddressBook.events.on('update', async () => {
         getAddressRecords()
     })
 }
@@ -880,6 +880,12 @@ async function answerRequest(request) {
             initReplicationBackup(me) //init replication of all subscriber ids
             return
         }
+        // a link of ours they used before we removed them or stopped sharing with them: their
+        // app sends it again until it has our card, and it gets them nothing any more
+        if (redeemed.reason === 'was withdrawn') {
+            console.log(`dropped contact message from ${sender}: the invitation link they used was withdrawn`)
+            return
+        }
         // our link, answered in the dialog: a resend is answered as a link's is, without asking again
         const answered = linkAnswers.get(`${sender} ${request.onBoardingToken}`)
         if (answered) {
@@ -1195,6 +1201,18 @@ async function decline(requesterDB, invitation) {
             const canceled = { _id: contactKey(me), owner: me, firstName: "request canceled", lastName: me, invitation }
             const hash = await requesterDB.put(canceled)
             console.log(`declined the request in ${requesterDB.address}:`, hash)
+            // Somebody whose card we have: we follow their book, and what we wrote there now
+            // carries their invitation as a card of ours would, sealed to them, so we cannot
+            // tell the two apart later. Without a note of our own, the next change of our card
+            // would be written into their book (writeMyCardInto), to whom we just said no.
+            // The note is the one of "no longer sharing" (about.js): their page says they do
+            // not get our card, and sharing with them takes it off again.
+            const owner = requesterDB.bookOwner
+            const about = _aboutContact?.get(owner)
+            if (cardOf(owner) && !isWithheld(about)) {
+                await _dbMyAddressBook.put(withWithheld(about, owner, true))
+                console.log(`${owner} does not get our card: noted for the changes to come`)
+            }
             notify(t('notify.requestDeclined'));
         }
     } catch (error) {
@@ -1222,6 +1240,9 @@ async function answerInviter(request, requesterBook, exchange) {
             await decline(await requesterBook(), data.invitation)
             return true
         case 'share': {
+            // we chose to share when we opened their link, and stopped since (stopSharing): the
+            // choice of then answers nothing any more, they are asked for in the dialog
+            if (isWithheld(_aboutContact?.get(sender))) return false
             // their answer to our link comes without a placeholder for us in their book
             const answersOurLink = request.onBoardingToken === exchange.token
             if (await writeMyAddressIntoRequesterDB(await requesterBook(), data.invitation, { waitForPlaceholder: !answersOurLink, to: request.from })) {
@@ -1335,7 +1356,8 @@ async function readAddressRecords() {
         void followRelaysOfCards()
         // a merge chosen in the request dialog whose card arrived now
         void settlePendingMerges()
-        console.log("records in dbMyAddressBook ",addressRecords)
+        // how many, never what: the console is no place for the address book in clear
+        console.log(`read ${addressRecords.length} record(s) of our address book`)
         return addressRecords
     } catch (e) {
         console.log("exception while opening (reading) dbMyAddressBook",e)
@@ -1767,9 +1789,10 @@ export async function publishDesignCollection({ name, description, designs }) {
     for (const design of Array.isArray(designs) ? designs : []) {
         const checked = designOf(design)
         if (!checked) throw new TypeError('Not a design')
-        // one of the app's own goes with its variants, its cover and its melody
+        // one of the app's own goes with its variants, its cover and its melody; one of ours
+        // without the values it was drawn with: a collection is public (card-template/neutral.js)
         const { builtin } = /** @type {any} */ (checked.template)
-        files.push(builtin ? { name: checked.name, variants: variantsOf(checked.template), cover: coverOf(checked.template), melody: melodyOf(checked.template) } : { name: checked.name, variants: checked.template.variants, fonts: checked.template.fonts })
+        files.push(builtin ? { name: checked.name, variants: variantsOf(checked.template), cover: coverOf(checked.template), melody: melodyOf(checked.template) } : { name: checked.name, variants: checked.template.variants.map(withoutValues), fonts: checked.template.fonts })
     }
     const blocks = await collectionBlocks({ name, description, designs: files })
     await putBlocks(_helia, [...blocks.designs, blocks.collection])
@@ -2783,6 +2806,8 @@ export async function removeContact(did, { withdrawCard = true } = {}) {
     console.log(`revoked the invitation of ${did}`)
     // a link of theirs we opened is resent no more: each resend would invite them again
     exchanges().forget(did)
+    // and a link of ours they used gets them our card no more
+    withdrawLinksOf(did)
     // their card, our placeholder, the record of their book, and our notes about them (#109)
     const records = (await _dbMyAddressBook.all()).filter((record) => record.value?.owner === did || (isAbout(record.value) && record.value.about === did))
     const addresses = new Set(records.map((record) => record.value.sharedAddress).filter((address) => typeof address === 'string'))
@@ -2855,6 +2880,20 @@ async function keepSharingWith(did, records, addresses) {
 }
 
 /**
+ * `did` gets our card no more, by our own choice (removeContact, stopSharing): what would
+ * give it to them again without asking is taken back. The links of ours they used
+ * (contact-messages.js withdrawFrom), and our answers in the dialog to a link of ours,
+ * which a resend is answered with for this page's life (linkAnswers).
+ */
+function withdrawLinksOf(did) {
+    const withdrawn = onboardingTokens().withdrawFrom(did)
+    for (const key of [...linkAnswers.keys()]) {
+        if (key.startsWith(`${did} `)) linkAnswers.delete(key)
+    }
+    if (withdrawn > 0) console.log(`withdrew ${withdrawn} invitation link(s) ${did} used`)
+}
+
+/**
  * Our card is no longer shared with `did`: it leaves their book, and they get no more
  * changes of ours. A contact we have stays in our list, marked (about.js withWithheld), and
  * their changes still reach us; somebody our list does not show (recipients.js) is forgotten.
@@ -2863,6 +2902,8 @@ async function keepSharingWith(did, records, addresses) {
 export async function stopSharing(did) {
     const me = _orbitdb?.identity?.id
     if (!did || did === me) return
+    // a link of ours they used: their app's next resend would be answered with our card again
+    withdrawLinksOf(did)
     const records = (await _dbMyAddressBook.all()).filter((record) => record.value?.owner === did)
     const addresses = new Set(records.map((record) => record.value.sharedAddress).filter((address) => typeof address === 'string'))
     const theirBooks = await withdrawOurCard(did, addresses)
