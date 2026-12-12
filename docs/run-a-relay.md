@@ -123,4 +123,5 @@ The relay's address depends on its key. If the volume is lost, the relay comes b
 ## What this page leaves out
 
 - Running the relay without Docker: `node src/relay.js`, see [Relays](relays.md#run-your-own-relay).
+- What the image is made of, and how it differs from an orbitdb-relay as it ships: [How the relay is built](relays.md#how-the-relay-is-built).
 - Every setting of the relay: [Configuration](configuration.md) and [orbitdb-relay](https://github.com/NiKrause/orbitdb-relay), which deContact's relay is built on.
