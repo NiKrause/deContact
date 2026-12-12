@@ -6,6 +6,10 @@
      * the address a browser can dial is taken (lib/network/own-relays.js), and the relay itself
      * is asked before it is saved (p2p-operations.js addOwnRelay), which takes up to half a
      * minute and says what it does.
+     *
+     * Above the field, "Copy my DID": a relay of one's own is told whom it is run for
+     * (RELAY_OWNER_DIDS, src/relay-circle.js), and the guide's first step is this button. One's
+     * own code would not do: by default it copies an invitation link, with a one-time token.
      */
     import { Button, InlineLoading, TextArea } from "carbon-components-svelte";
     import { _ } from "#lib/i18n/index.js";
@@ -13,8 +17,9 @@
     import { connectionOf, shortHost, shortId } from "#lib/network/peer-list.js";
     import { relaySearch } from "#lib/network/relay-search.js";
     import { addOwnRelay, removeOwnRelay } from "#lib/network/p2p-operations.js";
-    import { myRelays, peerList } from "../../stores.js";
+    import { myRelays, orbitdb, peerList } from "../../stores.js";
     import { RELAY_GUIDE } from "#lib/guides.js";
+    import { notify } from "../../utils/utils.js";
 
     let text = $state("");
     /** @type {'dialling' | 'asking' | undefined} what is being asked of the relay now */
@@ -50,6 +55,13 @@
         }
     }
 
+    /** our DID, for the relay's settings */
+    const did = $derived($orbitdb?.identity?.id ?? "");
+    async function copyDid() {
+        await navigator.clipboard.writeText(did);
+        notify($_("notify.didCopied"));
+    }
+
     /** @param {string} id */
     async function remove(id) {
         if (saved === id) saved = undefined;
@@ -70,6 +82,11 @@
         {$_("settings.ownRelay.help")}
         <a href={RELAY_GUIDE} target="_blank" rel="noopener noreferrer" data-testid="own-relay-guide">{$_("settings.ownRelay.guide")}</a>
     </p>
+    <!-- the guide's first step: the relay is told whom it is run for -->
+    <div class="did">
+        <p class="hint">{$_("settings.ownRelay.did")}</p>
+        <Button kind="ghost" size="small" class="flush" disabled={!did} on:click={copyDid} data-testid="own-relay-copy-did">{$_("settings.ownRelay.copyDid")}</Button>
+    </div>
 
     {#if $myRelays.length > 0}
         <ul class="relays">
@@ -146,6 +163,13 @@
         flex-direction: column;
         gap: 0.75rem;
         min-width: 0;
+    }
+    /* the sentence and its button, close together */
+    .did {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.25rem;
     }
     /* set apart from WebRTC below it, as the peers above are from this */
     .own-relays {
