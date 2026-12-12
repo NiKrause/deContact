@@ -24,7 +24,8 @@ concurrency:
 
 jobs:
   check:
-    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    # deContact's own site; a fork checks its instance in aleph.yml
+    if: github.repository == 'NiKrause/deContact' && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

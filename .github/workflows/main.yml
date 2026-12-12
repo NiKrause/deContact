@@ -88,10 +88,11 @@ jobs:
         if-no-files-found: ignore
         retention-days: 14
 
-  # Pages only gets a build whose tests passed, and only from main
+  # Pages only gets a build whose tests passed, and only from main; deContact's own
+  # repository only (a fork such as Le-Space/kontakte serves its instance on Aleph, aleph.yml)
   build-pages:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'NiKrause/deContact'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
