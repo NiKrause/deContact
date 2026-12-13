@@ -186,6 +186,18 @@
     .place.wide {
         max-width: 62rem;
     }
+    /* room for the notices that lie over the page (ExchangeNotices.svelte): below the header,
+       so that the page starts under them; on a desktop, where they are at the bottom, after
+       the page's end, so that its last control can be scrolled out from under them */
+    .place {
+        padding-top: var(--exchange-notices-space, 0px);
+    }
+    @media (min-width: 66rem) {
+        .place {
+            padding-top: 0;
+            padding-bottom: var(--exchange-notices-space, 0px);
+        }
+    }
     .place :global(.app-info) {
         margin: 2rem 0 1rem;
     }
@@ -300,9 +312,11 @@
         :global(body:has(.main-nav)) {
             padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
         }
-        /* the start screen ends where the room for the navigation begins (Exchange.svelte) */
+        /* the start screen ends where the room for the navigation begins (Exchange.svelte):
+           it keeps no room for the notices, which lie over its top (below) */
         .place.start {
             margin-bottom: 0;
+            padding-top: 0;
         }
         /* the start screen reaches down to the navigation: a notice lies over its top, under
            the header, where it neither pushes the buttons away nor ends up under the navigation */
