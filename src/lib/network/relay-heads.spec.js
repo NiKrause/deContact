@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Entry, Identities, KeyStore, MemoryStorage } from '@orbitdb/core';
 import { CID } from 'multiformats/cid';
 import { base58btc } from 'multiformats/bases/base58';
-import { catchUp, entryHash, fetchHistory, headsOf, headsProtocol, holdsAll, relayHolding } from './relay-heads.js';
+import { Uint8ArrayList } from 'uint8arraylist';
+import { catchUp, entryHash, exchangeHeads, fetchHistory, headsOf, headsProtocol, holdsAll, relayHolding } from './relay-heads.js';
 
 // What a relay holds of a book, through OrbitDB's head exchange. Made-up books, relays and
 // peers; the entries are OrbitDB's own.
@@ -43,7 +44,7 @@ describe('headsOf', () => {
 			send: (bytes) => sent.push(bytes),
 			close: async () => (closed = true),
 			async *[Symbol.asyncIterator]() {
-				yield { subarray: () => theirs.bytes };
+				yield theirs.bytes;
 			}
 		};
 		const dialled = [];
@@ -52,6 +53,48 @@ describe('headsOf', () => {
 		expect(dialled).toEqual([['relay-a', headsProtocol(BOOK)]]);
 		expect(sent).toEqual([ours.bytes]);
 		expect(closed).toBe(true);
+	});
+});
+
+describe('exchangeHeads', () => {
+	// The exchange puts nothing between two heads, and a stream hands its reader whatever it
+	// has buffered (orbitdb/orbitdb#1261): what is read is split where each head ends.
+	/** a relay whose stream yields `chunks` */
+	const relayThatSends = (chunks) => ({
+		dialProtocol: async () => ({
+			send: () => {},
+			close: async () => {},
+			async *[Symbol.asyncIterator]() {
+				yield* chunks;
+			}
+		})
+	});
+	const joined = (...parts) => new Uint8ArrayList(...parts).subarray();
+	const hashes = (heads) => Promise.all(heads.map((bytes) => entryHash(bytes)));
+
+	it('reads every head of a chunk that holds several: a book with more than one head', async () => {
+		const theirs = await entries(3);
+		const heads = await exchangeHeads(relayThatSends([joined(...theirs.map((entry) => entry.bytes))]), peer('relay-a'), BOOK, []);
+		// one piece of bytes per head, each OrbitDB's own entry again
+		expect(await hashes(heads)).toEqual(theirs.map((entry) => entry.hash));
+	});
+
+	it('reads a head that comes in several chunks, and heads cut anywhere', async () => {
+		const theirs = await entries(2);
+		const all = joined(...theirs.map((entry) => entry.bytes));
+		const chunks = [];
+		for (let at = 0; at < all.byteLength; at += 50) chunks.push(all.subarray(at, at + 50));
+		expect(chunks.length).toBeGreaterThan(4);
+		expect(await hashes(await exchangeHeads(relayThatSends(chunks), peer('relay-a'), BOOK, []))).toEqual(theirs.map((entry) => entry.hash));
+		// a chunk as libp2p may hand it over: a list of buffers
+		const asList = [new Uint8ArrayList(all.subarray(0, 70), all.subarray(70))];
+		expect(await hashes(await exchangeHeads(relayThatSends(asList), peer('relay-a'), BOOK, []))).toEqual(theirs.map((entry) => entry.hash));
+	});
+
+	it('fails when the stream ends in the middle of a head: nothing half is taken for a head', async () => {
+		const [whole, cut] = await entries(2);
+		const chunks = [whole.bytes, cut.bytes.subarray(0, cut.bytes.byteLength - 1)];
+		await expect(exchangeHeads(relayThatSends(chunks), peer('relay-a'), BOOK, [])).rejects.toThrow('ended in the middle of a head');
 	});
 });
 

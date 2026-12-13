@@ -20,18 +20,28 @@
  *   want again never comes, and OrbitDB's own fetch waits its 30 seconds per block for
  *   nothing. A try given up cancels the want at the peer; the next try is a new want, which
  *   the peer answers.
+ *
+ * The exchange sends heads one after another with nothing between them, and a stream hands
+ * its reader whatever it has buffered: several heads in one chunk, or one large head in
+ * several (orbitdb/orbitdb#1261). `exchangeHeads` splits what it reads where each head ends,
+ * as the patched OrbitDB does (patches/@orbitdb__core@4.0.2.patch, whose helper it takes).
  */
 import { CID } from 'multiformats/cid'
 import { base58btc } from 'multiformats/bases/base58'
 import { sha256 } from 'multiformats/hashes/sha2'
 import * as dagCbor from '@ipld/dag-cbor'
+import { Uint8ArrayList } from 'uint8arraylist'
 import { Entry } from '@orbitdb/core'
+// added to @orbitdb/core by deContact's patch: where the first CBOR item in a list of bytes ends
+import cborItemLength from '@orbitdb/core/src/utils/cbor-item-length.js'
 
 /** how often a relay is asked, and how long apart: it may still be fetching what our heads name */
 export const RELAY_TRIES = 6
 export const RELAY_TRY_EVERY_MS = 5_000
 /** how long one exchange with a relay may take */
 const EXCHANGE_TIMEOUT_MS = 10_000
+/** the longest head the exchange takes, as OrbitDB's own (sync.js MaxHeadLength) */
+const MAX_HEAD_LENGTH = 4 * 1024 * 1024
 /** how long one try for a block of the history may take, and how many tries a block gets */
 export const BLOCK_TRY_MS = 3_000
 export const BLOCK_TRIES = 5
@@ -55,7 +65,9 @@ export const holdsAll = (theirs, ours) => ours.every((hash) => theirs.includes(h
  * @param {any} peer a PeerId
  * @param {string} address
  * @param {Uint8Array[]} ours the bytes of our heads
- * @returns {Promise<Uint8Array[]>} the bytes of their heads
+ * @returns {Promise<Uint8Array[]>} the bytes of their heads, one head each, however the
+ *   stream cut them
+ * @throws when the stream ends in the middle of a head, or what it sends is no CBOR
  */
 export async function exchangeHeads(libp2p, peer, address, ours, { timeout = EXCHANGE_TIMEOUT_MS } = {}) {
     const signal = AbortSignal.timeout(timeout)
@@ -66,7 +78,16 @@ export async function exchangeHeads(libp2p, peer, address, ours, { timeout = EXC
         const theirs = []
         await Promise.all([
             (async () => {
-                for await (const value of stream) theirs.push(value.subarray())
+                // every head is one dag-cbor block: taken one at a time, where its CBOR item ends
+                const received = new Uint8ArrayList()
+                for await (const value of stream) {
+                    received.append(value)
+                    for (let length = cborItemLength(received, MAX_HEAD_LENGTH); length !== undefined; length = cborItemLength(received, MAX_HEAD_LENGTH)) {
+                        theirs.push(received.slice(0, length))
+                        received.consume(length)
+                    }
+                }
+                if (received.byteLength > 0) throw new Error(`the heads exchange ended in the middle of a head (${received.byteLength} bytes left)`)
             })(),
             (async () => {
                 for (const bytes of ours) stream.send(bytes)
