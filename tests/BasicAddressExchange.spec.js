@@ -23,7 +23,9 @@ test.describe('Simple exchange of address between Alice and Bob', async () => {
 		await expect(pageAlice.getByTestId('peers'), 'connection Alice').toContainText('Swarm connected', { timeout: 15000 });
 		await expect(pageBob.getByTestId('peers'), 'connection Bob').toContainText('Swarm connected');
 
-		await askByAddress(pageBob, await contactAddressOf(pageAlice));
+		// her code as an app from before #273 shows it, without `v=2`: Bob's app does not know
+		// whether hers takes a card under a DID of his for her book alone, and writes as before
+		await askByAddress(pageBob, await contactAddressOf(pageAlice, { older: true }));
 
 
 		const button = pageAlice.getByRole('button', { name: 'Share and ask for theirs' })
@@ -40,8 +42,18 @@ test.describe('Simple exchange of address between Alice and Bob', async () => {
 		await expect.poll(() => cardOf(pageBob, users[0].did), { timeout: 90000, message: "Alice's card in Bob's book" })
 			.toMatchObject({ lastName: users[0].lastname });
 
-
-		//await pageAlice.getByRole('button', { name: 'Cancel' }).click();
+		// His request said that his app can more: his card lies in hers under a DID he has there
+		// alone (#273)
+		const his = await keyOf(pageAlice, users[1].did);
+		expect(his).toMatch(/^contact:did:key:z6Mk/);
+		expect(his).not.toContain(users[1].did);
+		// Her card went into his book under her own DID, as his app asked an app without `v=2`
+		// to write it. His card in her book brought the offer to move, and her app, which can,
+		// took it (src/lib/network/moves.js, tests/ContactsMove.spec.js): one card of hers in his
+		// book, under the DID she has there alone
+		await expect
+			.poll(() => keysOf(pageBob, users[0].did), { timeout: 90000, message: "Alice's card in Bob's book, moved" })
+			.toEqual([expect.not.stringContaining(users[0].did)]);
 	});
 
 	test('Bob updates his address and Alice receives the update', async () => {
@@ -106,6 +118,22 @@ function cardOf(page, did) {
 			// their card: not our placeholder for them, not the record of their book (subscriber)
 			.find((value) => value.owner === did && value.firstName !== 'invited' && !value.subscriber);
 		return card ? { lastName: card.lastName, street: card.street, city: card.city } : undefined;
+	}, did);
+}
+
+/** the keys under which this page's own address book holds cards of `did`: two while one moves */
+function keysOf(page, did) {
+	return page.evaluate(async (did) => {
+		const records = await window.mydb.all();
+		return records.filter(({ value }) => value.owner === did && value.firstName !== 'invited' && !value.subscriber).map(({ key }) => key);
+	}, did);
+}
+
+/** the key the card of `did` lies under in this browser's own book */
+function keyOf(page, did) {
+	return page.evaluate(async (did) => {
+		const records = await window.mydb.all();
+		return records.find(({ value }) => value.owner === did && value.firstName !== 'invited' && !value.subscriber)?.key;
 	}, did);
 }
 

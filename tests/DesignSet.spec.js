@@ -421,7 +421,7 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 /** the card of `did` in this person's book: their card, not the record of their book */
 const contactCardOf = (person, did) =>
 	person.page.evaluate(
-		async (did) => (await window.mydb.all()).map((it) => it.value).find((it) => it._id === `contact:${did}`),
+		async (did) => (await window.mydb.all()).map((it) => it.value).find((it) => it._id.startsWith('contact:') && it.owner === did),
 		did
 	);
 

@@ -89,7 +89,7 @@ async function meetThroughHerRelay(browser, alice, relay, a, others) {
 		const code = alice.page.locator('img.qrcode');
 		await expect(code).toHaveAttribute('alt', new RegExp(`^${alice.did}\\?peer=`));
 		const address = await code.getAttribute('alt');
-		expect(address).toBe(`${alice.did}?peer=${await alice.page.evaluate(() => window.helia.libp2p.peerId.toString())}&relay=${relay.address}`);
+		expect(address).toBe(`${alice.did}?peer=${await alice.page.evaluate(() => window.helia.libp2p.peerId.toString())}&relay=${relay.address}&v=2`);
 		// the dialog opens with the choice made last: back to the link for the next code
 		await alice.page.getByText('Share right away', { exact: true }).click();
 		await alice.page.keyboard.press('Escape');
@@ -163,9 +163,9 @@ test('the relay she names is run for her alone: the people she invites, outside 
 			await expect(alice.page.getByTestId('own-relay')).toHaveCount(1);
 		});
 		await meetThroughHerRelay(browser, alice, hers, a, others);
-		// whom she met is in the circle now, by the place her book has for their card
-		const noted = () => Object.keys(JSON.parse(readFileSync(ownersRelay.circlePath, 'utf8')).books?.[alice.did] ?? {});
-		await expect.poll(noted, { timeout: 60000, message: 'what the relay noted of her book' }).toEqual(expect.arrayContaining([`contact:${others[0].did}`, `contact:${others[1].did}`]));
+		// whom she met is in the circle now: her app told her relay (#273, lib/network/circle-list.js)
+		const told = () => JSON.parse(readFileSync(ownersRelay.circlePath, 'utf8')).lists?.[alice.did]?.[1] ?? [];
+		await expect.poll(told, { timeout: 60000, message: 'whom her app told the relay of' }).toEqual(expect.arrayContaining([others[0].did, others[1].did]));
 	} finally {
 		for (const person of [alice, ...others]) await person.close().catch(() => {});
 	}

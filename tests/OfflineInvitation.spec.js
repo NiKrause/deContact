@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { newPerson } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, names, openLink, secure } from './helpers/onboarding.js';
 
@@ -186,12 +185,15 @@ async function answerOffline(browser, link, alice, who, others) {
  * the clear (cards.js).
  */
 async function herCardOnTheRelay(alice, bobsDid, bobsBook) {
+	// under the DID she has in his book alone (#273), which his invitation is for
 	const hash = await alice.page.evaluate(
-		async ({ book, key, alice, bob }) =>
-			(await window.__decontactE2E.all(book)).find(
-				(doc) => doc.key === key && doc.value?.owner === alice && doc.value?.invitation?.owner === bob && doc.value?.invitation?.invitee === alice
-			)?.hash,
-		{ book: bobsBook, key: contactKey(alice.did), alice: alice.did, bob: bobsDid }
+		async ({ book, bob }) => {
+			const alice = await window.__decontactE2E.didIn(bob);
+			return (await window.__decontactE2E.all(book)).find(
+				(doc) => doc.key === `contact:${alice}` && doc.value?.owner === alice && doc.value?.invitation?.owner === bob && doc.value?.invitation?.invitee === alice
+			)?.hash;
+		},
+		{ book: bobsBook, bob: bobsDid }
 	);
 	return hash ? relayHasEntry(bobsBook, hash) : false;
 }

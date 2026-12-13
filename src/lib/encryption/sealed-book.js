@@ -9,26 +9,41 @@
  *
  * The book's owner is the DID in its access controller's manifest, so a document is
  * never sealed to somebody a writer merely claims.
+ *
+ * A contact's document in our book, `contact:<DID>`, may lie under a DID made for our book
+ * alone (#273, identity/pairwise.js): their card, or the place we made for it. It is read
+ * with the person as `owner` and that DID as `as`.
  */
 import AddressBookAccessController from '@le-space/orbitdb-access-controller-decontact'
+import { contactKey } from '@le-space/orbitdb-access-controller-decontact'
 import { isSealedCard, openCard, sealCard } from './cards.js'
+
+const CONTACT = contactKey('')
 
 const wrapped = new WeakMap()
 
 /**
  * @param {any} db an open documents database
- * @param {{ me: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey } }} options
- *   me: our DID; keys: our pair (used only when the book is ours)
+ * @param {{ me: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey }, didOf?: (person: string) => Promise<string> }} options
+ *   me: our DID; keys: our pair (used only when the book is ours); didOf: the DID a
+ *   contact has in our book (identity/pairwise.js `didInOurBook`)
  */
-export function sealedBook(db, { me, keys }) {
+export function sealedBook(db, { me, keys, didOf }) {
     if (wrapped.has(db)) return wrapped.get(db)
     if (db?.access?.type !== AddressBookAccessController.type || typeof db.access.owner !== 'string') {
         throw new Error(`${db?.address} is not a deContact address book`)
     }
     const bookOwner = db.access.owner
     const ours = bookOwner === me
-    const open = (value) => openCard(value, { bookOwner, keys: ours ? keys : undefined })
-    const openRecord = async (record) => (record ? { ...record, value: await open(record.value) } : record)
+    const open = (value) => openCard(value, { bookOwner, keys: ours ? keys : undefined, didOf: ours ? didOf : undefined })
+    const openRecord = async (record) => {
+        if (!record) return record
+        const value = await open(record.value)
+        // the place we made for a contact's card, under the DID they have here
+        const under = ours && typeof record.key === 'string' && record.key.startsWith(CONTACT) ? record.key.slice(CONTACT.length) : undefined
+        if (under && value && typeof value.owner === 'string' && value.owner !== under && value.sealed !== true) value.as = under
+        return { ...record, value }
+    }
 
     const overrides = {
         bookOwner,

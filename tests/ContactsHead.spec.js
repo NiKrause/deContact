@@ -144,7 +144,7 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			expect(words).toBe('Here is my business card (Alice Wolkenfabrik). Open the link to look at it. If you like, send me yours back.');
 			expect(more).toEqual([]);
 			expect(link.startsWith(`${process.env.PAGE_URL}invite/#/onboarding/did:key:`)).toBe(true);
-			expect(link).toMatch(/#\/onboarding\/did:key:[^?]+\?onBoardingToken=[^&]+&peer=[^&]+&k=[A-Za-z0-9_-]{22}$/);
+			expect(link).toMatch(/#\/onboarding\/did:key:[^?]+\?onBoardingToken=[^&]+&peer=[^&]+&k=[A-Za-z0-9_-]{22}&v=2$/);
 			expect(shared.title).toBe('Business card of Alice Wolkenfabrik');
 			expect(shared.files).toHaveLength(1);
 			expect(shared.files[0].type).toBe('image/png');

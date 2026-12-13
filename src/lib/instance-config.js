@@ -71,15 +71,13 @@ export function instanceOf(raw, known = []) {
 		if (typeof domain !== 'string' || !HOSTNAME.test(domain))
 			problems.push(`passkey domain ${domain} is no hostname`);
 
-	// who serves a passkey domain of another address, as the privacy policy names them
-	// (legal/texts.js): needed unless it is GitHub Pages
+	// who serves a passkey domain of another address, the current one or a former one, as the
+	// privacy policy names them (legal/texts.js): needed unless it is GitHub Pages
 	const passkeyDomainOperator = raw?.passkeyDomainOperator;
-	if (
-		passkeyDomain &&
-		passkeyDomain !== address?.hostname &&
-		!passkeyDomain.endsWith('.github.io')
-	)
-		text(passkeyDomainOperator, `passkeyDomainOperator (who serves ${passkeyDomain})`);
+	const elsewhere = [passkeyDomain, ...(Array.isArray(formerPasskeyDomains) ? formerPasskeyDomains : [])].find(
+		(domain) => typeof domain === 'string' && domain !== address?.hostname && !domain.endsWith('.github.io')
+	);
+	if (elsewhere) text(passkeyDomainOperator, `passkeyDomainOperator (who serves ${elsewhere})`);
 
 	// the instance whose address is the passkey domain names the others that share it: its
 	// build serves them in /.well-known/webauthn (vite.config.js)

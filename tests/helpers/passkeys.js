@@ -259,8 +259,9 @@ export function names(page) {
  * without asking (p2p-operations.js answerKnown, #263). Which of the two arrives first, the
  * card or the request, is not decided here: either way `from`'s card ends up with `to`.
  */
-export async function exchangeCards(from, to) {
-	await askByAddress(from.page, await contactAddressOf(to.page));
+export async function exchangeCards(from, to, { older = false } = {}) {
+	// `older`: with `to`'s code as an app from before #273 shows it (contactAddressOf)
+	await askByAddress(from.page, await contactAddressOf(to.page, { older }));
 	await expect(to.page.getByTestId('request-from')).toBeVisible({ timeout: 90000 });
 	await to.page.getByRole('button', { name: 'Share and ask for theirs' }).click({ timeout: 90000 });
 	const fromName = await firstAndLast(from.page);
@@ -385,8 +386,10 @@ export function spellings(hex) {
  * (src/lib/network/contact-address.js). Requests go peer to peer, so a DID alone reaches
  * nobody.
  */
-export function contactAddressOf(page) {
-	return page.evaluate(() => `${window.orbitdb.identity.id}?peer=${window.helia.libp2p.peerId.toString()}`);
+export function contactAddressOf(page, { older = false } = {}) {
+	// `&v=2` as the app's own code ends (contact-address.js): this app takes its card in our
+	// book under a DID it has there alone (#273). `older`: the code of an app from before that
+	return page.evaluate((older) => `${window.orbitdb.identity.id}?peer=${window.helia.libp2p.peerId.toString()}${older ? '' : '&v=2'}`, older);
 }
 
 /**

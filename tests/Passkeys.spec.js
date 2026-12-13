@@ -2,7 +2,6 @@ import { test, expect } from './helpers/policy.js';
 import { readFileSync } from 'node:fs';
 import { deriveAesKey, deriveSubkey, openVault, rootOf } from '@le-space/orbitdb-identity-provider-webauthn-did/vault';
 import { ed25519 } from '@noble/curves/ed25519.js';
-import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import {
 	addCard,
 	addVirtualAuthenticator,
@@ -19,7 +18,7 @@ import {
 	editMyCard
 } from './helpers/passkeys.js';
 import {
-	everPutUnder,
+	everPutOf,
 	fillOnboardingCard,
 	invitationLink,
 	newBrowser,
@@ -374,7 +373,7 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 			await expect(page.getByRole('link', { name: 'Contacts' })).toBeVisible();
 			await expect.poll(() => names(alice.page), { timeout: 120000, message: "Bob's card in Alice's book" }).toContain(fullName(people.bob));
 			expect(await names(page)).toContain(fullName(people.alice));
-			const cards = await everPutUnder(alice, contactKey(bob.did));
+			const cards = await everPutOf(alice, bob.did);
 			expect(cards.at(-1)).toMatchObject({ owner: bob.did, firstName: people.bob.first, email: people.bob.email });
 			expect(await takeCeremonies(page)).toEqual([]);
 		});
@@ -478,7 +477,7 @@ test('a new browser exchanges cards first and secures them with a passkey afterw
 			await page.getByPlaceholder('Enter city...').fill('Beispielort');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect
-				.poll(async () => (await everPutUnder(alice, contactKey(bob.did))).at(-1)?.city, { timeout: 120000, message: "Bob's new city in Alice's book" })
+				.poll(async () => (await everPutOf(alice, bob.did)).at(-1)?.city, { timeout: 120000, message: "Bob's new city in Alice's book" })
 				.toBe('Beispielort');
 		});
 

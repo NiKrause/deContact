@@ -1,7 +1,6 @@
-import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { test, expect, keepCardViewer } from './helpers/policy.js';
 import { listedContacts, newPerson } from './helpers/passkeys.js';
-import { everPutUnder, invitationLink, names, openLink } from './helpers/onboarding.js';
+import { everPutOf, invitationLink, names, openLink } from './helpers/onboarding.js';
 
 // The page an invitation link leads over (src/lib/seo.js INVITATION_PAGES), and what stands
 // under the card that arrives (OnBoarding.svelte):
@@ -95,7 +94,7 @@ test('a link that is sent leads over the page of an invitation; under the card: 
 			await expect.poll(() => bob.saw(`declined the request of ${alice.did}: we saved our card only`), { timeout: 30000 }).toBe(true);
 			// time enough for anything Bob wrote to reach Alice
 			await bob.page.waitForTimeout(10000);
-			expect(await everPutUnder(alice, contactKey(bob.did))).toEqual([]);
+			expect(await everPutOf(alice, bob.did)).toEqual([]);
 			expect(await listedContacts(alice.page)).toEqual([]);
 			await expect(alice.page.getByTestId('request-dialog')).toHaveCount(0);
 		});

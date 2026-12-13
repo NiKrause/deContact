@@ -26,6 +26,7 @@ import { useAccessController, useIdentityProvider } from '@orbitdb/core'
 import { startRelay } from 'orbitdb-relay'
 import AddressBookAccessController from '@le-space/orbitdb-access-controller-decontact'
 import { DEPTH_ENV, OWNERS_ENV, circleAccessController, circleSettings, createCircle } from './relay-circle.js'
+import { answerLists } from './lib/network/circle-list.js'
 
 // The relay opens an address book from its manifest and checks every entry with the
 // database's access controller, so it has to know deContact's: the owner writes
@@ -33,8 +34,9 @@ import { DEPTH_ENV, OWNERS_ENV, circleAccessController, circleSettings, createCi
 // RELAY_ACCESS_CONTROLLERS can load the same module from there instead.)
 //
 // With RELAY_OWNER_DIDS the controller is wrapped: a book outside the owners' circle is not
-// opened, and what the books say about who is whose contact is kept in a file beside the
-// data, because the relay is shown each entry only once (relay-circle.js).
+// opened. Who is whose contact, the people's apps tell the relay (lib/network/circle-list.js);
+// what they said, and what the books of older apps say, is kept in a file beside the data
+// (relay-circle.js).
 const storageDir = process.env.DATASTORE_PATH || process.env.RELAY_DATASTORE_PATH || './orbitdb/relay'
 const circlePath = join(storageDir, 'decontact-circle.json')
 let settings
@@ -48,9 +50,12 @@ try {
 let keepCircle = () => {}
 if (settings) {
 	let books = {}
+	let lists = {}
 	if (existsSync(circlePath)) {
 		try {
-			books = JSON.parse(readFileSync(circlePath, 'utf8')).books ?? {}
+			const kept = JSON.parse(readFileSync(circlePath, 'utf8'))
+			books = kept.books ?? {}
+			lists = kept.lists ?? {}
 		} catch (error) {
 			console.warn(`relay: could not read ${circlePath}, starting with the owners alone: ${error?.message}`)
 		}
@@ -61,7 +66,7 @@ if (settings) {
 				`It cannot tell the owners' contacts from what it stored: delete ${join(storageDir, 'orbitdb')} once (not the blocks beside it) and start again; the apps hand their books over again.`
 		)
 	}
-	const circle = createCircle({ ...settings, books })
+	const circle = createCircle({ ...settings, books, lists })
 	const people = () => circle.sizes().join(' + ')
 	let timer
 	keepCircle = () => {
@@ -91,7 +96,24 @@ if (settings) {
 		told.add(owner)
 		console.log(`relay: not keeping the address book of ${owner}: outside the circle`)
 	}
-	useAccessController(circleAccessController(AddressBookAccessController, circle, { changed, refused }))
+	// The people's lists come over a protocol of the relay's libp2p, which orbitdb-relay keeps
+	// to itself: the first book a browser brings shows it, opened or not, and from then on the
+	// relay answers. An app asks again until it does (lib/network/p2p-operations.js).
+	let answering = false
+	const opening = (orbitdb) => {
+		const libp2p = orbitdb?.ipfs?.libp2p
+		if (answering || !libp2p) return
+		answering = true
+		answerLists(libp2p, (list) => {
+			const taken = circle.tell(list)
+			if (taken.changed) changed()
+			return taken.list
+		}).catch((error) => {
+			answering = false
+			console.warn(`relay: cannot take the lists of the people's contacts: ${error?.message}`)
+		})
+	}
+	useAccessController(circleAccessController(AddressBookAccessController, circle, { changed, refused, opening }))
 	console.log(
 		`relay: keeps the address books of ${settings.owners.length} owner(s) and of whoever is up to ${settings.depth} step(s) from them (${OWNERS_ENV}, ${DEPTH_ENV}); ${counted} people so far`
 	)

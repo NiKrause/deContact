@@ -17,6 +17,12 @@
  * The owner's own documents (own card, placeholders, the books they were invited into)
  * keep only `_id` in the clear.
  *
+ * A contact who writes under a DID made for this one book (#273, identity/pairwise.js) has
+ * that DID in the clear, as `_id`, `owner` and in the invitation, and says inside who they
+ * are: `person`, their own DID. `openCard` gives the card that person as `owner` and the
+ * DID it was written with as `as`, if that DID is the one the person has in this book, and
+ * does not open it otherwise.
+ *
  * And one field for the relays, not for the access controller: `mediaIds`, the CIDs of the
  * card's sound and film (card/media.js, #236), of its design and of each business card's,
  * and of the design collections the card names, each collection and each of its designs
@@ -91,27 +97,45 @@ export const isSealedCard = (value) => isSeal(value?.sealed)
  * - `own` counts only on a card whose owner is the book's owner: a contact's card cannot
  *   pass for ours.
  *
+ * - A contact's card that names a `person` other than the DID it was written with (#273):
+ *   that person's, if `didOf` gives this very DID for them; not opened otherwise.
+ *
  * @param {object} value as stored
- * @param {{ bookOwner: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey } }} options
- *   keys: our pair, when the book is ours
+ * @param {{ bookOwner: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey }, didOf?: (person: string) => Promise<string> }} options
+ *   keys: our pair, when the book is ours; didOf: the DID a contact has in our book
+ *   (identity/pairwise.js `didInOurBook`)
  */
-export async function openCard(value, { bookOwner, keys }) {
+export async function openCard(value, { bookOwner, keys, didOf }) {
     if (value === null || typeof value !== 'object') return value
     let card
     if (!isSealedCard(value)) {
         card = { ...value }
+        delete card.as
     } else {
         const clear = {}
         for (const field of CHECKED) if (value[field] !== undefined) clear[field] = value[field]
         if (!keys) return { ...clear, sealed: true }
+        const unreadable = { ...clear, sealed: true, unreadable: true }
+        let opened
         try {
-            const opened = await openJson(keys, value.sealed, { context: cardContext(bookOwner, value._id) })
+            opened = await openJson(keys, value.sealed, { context: cardContext(bookOwner, value._id) })
             if (opened === null || typeof opened !== 'object' || Array.isArray(opened)) throw new Error('not a document')
-            card = { ...opened, ...clear }
         } catch {
-            return { ...clear, sealed: true, unreadable: true }
+            return unreadable
+        }
+        card = { ...opened, ...clear }
+        // which DID a card was written with is read off the card, never taken from inside it
+        delete card.as
+        // written under a DID for this book alone: the person's, if it is theirs
+        if (typeof clear.owner === 'string' && typeof opened.person === 'string' && opened.person !== clear.owner) {
+            const theirs = didOf ? await didOf(opened.person).catch(() => undefined) : undefined
+            if (theirs !== clear.owner) return unreadable
+            card.owner = opened.person
+            card.as = clear.owner
         }
     }
+    // only a sealed card of a contact says who it is of
+    delete card.person
     if (card.owner !== bookOwner) delete card.own
     return card
 }

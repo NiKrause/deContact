@@ -6,19 +6,25 @@
  * contacts, and of their contacts' contacts: `RELAY_CIRCLE_DEPTH` steps away, 2 unless set.
  * Everybody else's book is not opened, so nothing of it is fetched, stored or answered for.
  *
- * What the relay goes by is what every holder of a book can read without a key: the book's
- * owner (its access controller names them), and the keys of its documents. A contact's card
- * lies under `contact:<their DID>`; the owner's revocation of an invitation under
- * `revoked:<their DID>` (lib/network/revocations.js). Whoever has a card, or the place the
- * owner made for one, in a book and is not revoked there is a contact of the book's owner.
- * The cards themselves stay sealed.
+ * Who is whose contact, the relay is told by the people themselves (#273): the app of
+ * somebody who entered the relay as their own sends it the DIDs of their contacts, signed
+ * (lib/network/circle-list.js). A book says it no longer: a contact's card lies under a DID
+ * they have in that one book alone, which names nobody. A list is taken from the owners and
+ * from whoever is nearer to them than the circle goes; the latest one of a person counts.
+ *
+ * A person whose app sent no list is an app from before that. For them the relay goes by
+ * what every holder of a book can read without a key, as it did: the keys of the book's
+ * documents. A contact's card lay under `contact:<their DID>`; whoever has a card, or the
+ * place the owner made for one, in a book is a contact of the book's owner, unless the
+ * owner revoked their invitation under `revoked:<their DID>`. A revocation written since
+ * #273 names nobody (lib/network/revocations.js), and the relay skips it.
  *
  * The relay learns the keys as OrbitDB hands it the entries: each new entry of a book passes
- * the access controller once (`canAppend`), and the wrapper below notes those under the two
- * prefixes, once the entry is allowed and its signature holds. Per key the entry latest in the
+ * the access controller once (`canAppend`), and the wrapper below notes the ones that count,
+ * once the entry is allowed and its signature holds. Per key the entry latest in the
  * log's order counts, as in the documents database. Entries the relay already stored are not
- * shown to it again, so what it noted is kept in a file beside its data (src/relay.js) and
- * read at the next start.
+ * shown to it again, so what it noted and was told is kept in a file beside its data
+ * (src/relay.js) and read at the next start.
  *
  * Runs in Node and the browser alike (no built-ins): relay-circle.spec.js.
  */
@@ -32,7 +38,9 @@ export const DEFAULT_DEPTH = 2
 export const MAX_DEPTH = 3
 
 const CONTACT = 'contact:'
+/** a revocation from before #273: the DID it revokes follows. Later ones name nobody */
 const REVOKED = 'revoked:'
+const counts = (key) => key.startsWith(CONTACT) || key.startsWith(`${REVOKED}did:`)
 /** a did:key inside a longer text: the text of a code as the app copies it */
 const DID_IN_TEXT = /did:key:z[1-9A-HJ-NP-Za-km-z]+/
 
@@ -67,11 +75,12 @@ const later = (a, b) => a.time > b.time || (a.time === b.time && a.id > b.id)
 /**
  * The circle of a relay: who is in it, as far as the books it holds say.
  *
- * @param {{ owners: string[], depth?: number, books?: Record<string, Record<string, [number, string, string]>> }} settings
+ * @param {{ owners: string[], depth?: number, books?: Record<string, Record<string, [number, string, string]>>, lists?: Record<string, [number, string[]]> }} settings
  *   books: what was noted before (`toJSON().books`): per book owner and key, the clock and
- *   operation of the latest entry
+ *   operation of the latest entry; lists: what the people said before (`toJSON().lists`):
+ *   per person, when their list was made and the contacts it names
  */
-export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
+export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {}, lists = {} }) {
     /** @type {Map<string, Map<string, { time: number, id: string, op: string }>>} book owner → key → latest entry */
     const noted = new Map()
     for (const [owner, keys] of Object.entries(books ?? {})) {
@@ -83,11 +92,20 @@ export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
         }
         if (kept.size > 0) noted.set(owner, kept)
     }
+    /** @type {Map<string, { at: number, contacts: string[] }>} person → their latest list */
+    const told = new Map()
+    for (const [person, list] of Object.entries(lists ?? {})) {
+        if (!Array.isArray(list)) continue
+        const [at, contacts] = list
+        if (typeof at === 'number' && Array.isArray(contacts) && contacts.every((did) => typeof did === 'string')) told.set(person, { at, contacts })
+    }
     /** @type {Map<string, number> | undefined} DID → steps from an owner, worked out when asked */
     let levels
 
-    /** the contacts of `owner`, as their book says */
+    /** the contacts of `owner`: as they said themselves, else as their book says */
     function contactsOf(owner) {
+        const list = told.get(owner)
+        if (list) return new Set(list.contacts.filter((did) => did !== owner))
         const contacts = new Set()
         const keys = noted.get(owner)
         if (!keys) return contacts
@@ -133,8 +151,8 @@ export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
             return sizes
         },
         /**
-         * An entry the book of `owner` took. Only a contact's card and a revocation count,
-         * and of each key the entry latest in the log's order.
+         * An entry the book of `owner` took. Only a contact's card and a revocation that
+         * names its contact count, and of each key the entry latest in the log's order.
          *
          * @param {string} owner
          * @param {{ payload?: { op?: string, key?: string }, clock?: { time?: number, id?: string } }} entry
@@ -143,7 +161,7 @@ export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
         note(owner, entry) {
             const { op, key } = entry?.payload ?? {}
             const { time, id } = entry?.clock ?? {}
-            if (typeof key !== 'string' || !(key.startsWith(CONTACT) || key.startsWith(REVOKED))) return false
+            if (typeof key !== 'string' || !counts(key)) return false
             if ((op !== 'PUT' && op !== 'DEL') || typeof time !== 'number' || typeof id !== 'string') return false
             let keys = noted.get(owner)
             if (!keys) noted.set(owner, (keys = new Map()))
@@ -154,13 +172,40 @@ export function createCircle({ owners, depth = DEFAULT_DEPTH, books = {} }) {
             levels = undefined
             return true
         },
-        /** what was noted, to keep between starts */
+        /**
+         * The list of somebody's contacts, as they signed it for this relay
+         * (lib/network/circle-list.js `listProblem` found nothing wrong with it).
+         *
+         * @param {{ did: string, at: number, contacts: string[] }} list
+         * @returns {{ list: 'kept' | 'far' | 'outside', changed: boolean }} kept: it counts from
+         *   now on, unless a later one is here already; far: its person is as far from the
+         *   owners as the circle goes, so their contacts are outside; outside: so are they
+         */
+        tell({ did, at, contacts }) {
+            const level = allLevels().get(did)
+            if (level === undefined) return { list: 'outside', changed: false }
+            if (level >= depth) {
+                // what they said when they were nearer does not stay
+                const changed = told.delete(did)
+                return { list: 'far', changed }
+            }
+            const before = told.get(did)
+            if (before && before.at >= at) return { list: 'kept', changed: false }
+            told.set(did, { at, contacts: [...contacts] })
+            levels = undefined
+            return { list: 'kept', changed: true }
+        },
+        /** what was noted and told, to keep between starts */
         toJSON() {
             const books = {}
             for (const [owner, keys] of noted) {
                 books[owner] = Object.fromEntries([...keys].map(([key, { time, id, op }]) => [key, [time, id, op]]))
             }
-            return { v: 1, books }
+            // a list is of use while its person is nearer than the circle goes: no other is kept
+            const reached = allLevels()
+            for (const person of [...told.keys()]) if (!(reached.get(person) < depth)) told.delete(person)
+            const lists = Object.fromEntries([...told].map(([person, { at, contacts }]) => [person, [at, contacts]]))
+            return { v: 1, books, lists }
         }
     }
 }
@@ -176,13 +221,16 @@ export const outsideTheCircle = (owner) => `the address book of ${owner} is outs
  *
  * @param {Function & { type: string }} Inner @le-space/orbitdb-access-controller-decontact
  * @param {ReturnType<typeof createCircle>} circle
- * @param {{ changed?: () => void, refused?: (owner: string) => void, verify?: typeof Entry.verify }} [options]
- *   changed: something new was noted; refused: a book was not opened
+ * @param {{ changed?: () => void, refused?: (owner: string) => void, verify?: typeof Entry.verify, opening?: (orbitdb: any) => void }} [options]
+ *   changed: something new was noted; refused: a book was not opened; opening: a book is
+ *   about to be opened or refused, by this OrbitDB: the relay's own, which orbitdb-relay
+ *   does not hand out otherwise (src/relay.js answers the people's lists on its libp2p)
  */
-export function circleAccessController(Inner, circle, { changed = () => {}, refused = () => {}, verify = Entry.verify } = {}) {
+export function circleAccessController(Inner, circle, { changed = () => {}, refused = () => {}, verify = Entry.verify, opening = () => {} } = {}) {
     const Wrapped = (options) => {
         const create = Inner(options)
         return async (context) => {
+            opening(context.orbitdb)
             const controller = await create(context)
             const { owner } = controller
             if (!circle.keeps(owner)) {

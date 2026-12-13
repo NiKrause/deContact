@@ -1,7 +1,6 @@
 import { test, expect } from './helpers/policy.js';
-import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { newPerson } from './helpers/passkeys.js';
-import { QR_SUMMARY, answerRequests, asIphone, everPutUnder, expiredInvitationLink, fillOnboardingCard, invitationLink, names, newBrowser, openCodeOptions, openLink, times, startOnTheForm } from './helpers/onboarding.js';
+import { QR_SUMMARY, answerRequests, asIphone, everPutOf, expiredInvitationLink, fillOnboardingCard, invitationLink, names, newBrowser, openCodeOptions, openLink, times, startOnTheForm } from './helpers/onboarding.js';
 
 // The onboarding of an invitation link (#86): Alice shows her QR code, Bob opens the link,
 // gets her card at once, types his own and chooses whether she gets it.
@@ -112,7 +111,7 @@ test('Save and share while the inviter\'s phone is not answering', async ({ brow
 		});
 
 		await test.step("Alice's book only ever held Bob's real card, and nobody was asked", async () => {
-			const cards = await everPutUnder(alice, contactKey(bob.did));
+			const cards = await everPutOf(alice, bob.did);
 			expect(cards.length).toBeGreaterThan(0);
 			for (const card of cards) {
 				expect(card).toMatchObject({ owner: bob.did, firstName: people.bob.first, lastName: people.bob.last, email: people.bob.email });
@@ -160,7 +159,7 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 			expect(own).toMatchObject({ email: people.bob.email, firstName: '', lastName: '' });
 			// time enough for anything Bob wrote to reach Alice
 			await bob.page.waitForTimeout(15000);
-			expect(await everPutUnder(alice, contactKey(bob.did))).toEqual([]);
+			expect(await everPutOf(alice, bob.did)).toEqual([]);
 			const stored = JSON.stringify(await alice.page.evaluate(async () => (await window.mydb.all()).map((record) => record.value)));
 			expect(stored).not.toContain(people.bob.email);
 			expect(alice.saw('asking to confirm the request')).toBe(false);
@@ -190,7 +189,7 @@ test('Save only; a second person with the same link is asked for', async ({ brow
 			await carol.page.getByRole('button', { name: `Save and share with ${people.alice.first}` }).click();
 			await expect.poll(() => names(alice.page), { timeout: 120000, message: "Carol's card in Alice's book" }).toContain(fullName(people.carol));
 			// besides Alice's own "invited" entry, only Carol's real card
-			for (const card of await everPutUnder(alice, contactKey(carol.did))) {
+			for (const card of await everPutOf(alice, carol.did)) {
 				if (card.firstName === 'invited') continue;
 				expect(card).toMatchObject({ owner: carol.did, firstName: people.carol.first, lastName: people.carol.last });
 			}
@@ -218,7 +217,7 @@ test('a link without a two-way exchange offers only Save', async ({ browser }) =
 		await expect.poll(() => names(dave.page), { timeout: 120000, message: "Alice's card in Dave's book" }).toContain(fullName(people.alice));
 		expect(dave.saw('asking for an invitation')).toBe(false);
 		expect(alice.saw(`sent an invitation to ${dave.did}`)).toBe(false);
-		expect(await everPutUnder(alice, contactKey(dave.did))).toEqual([]);
+		expect(await everPutOf(alice, dave.did)).toEqual([]);
 	} finally {
 		await Promise.all([alice, dave].filter(Boolean).map((person) => person.close()));
 	}

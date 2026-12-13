@@ -78,12 +78,13 @@
     import { browserLink, inAppBrowser } from '#lib/pwa/in-app-browser.js'
     import { isIos } from '#lib/pwa/install.js'
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
+    import { saysPairwise } from '#lib/network/contact-address.js'
     import AcceptTerms from './AcceptTerms.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
     import { _, t, language, readerLanguages } from '#lib/i18n/index.js'
     import { languageFor } from '#lib/card/languages.js'
 
-    // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>[&k=<key>][&relay=<address>]
+    // #/onboarding/<the inviter's DID>?onBoardingToken=<their one-time token>&peer=<their device>[&k=<key>][&relay=<address>][&v=2]
     const inviter = ($did ?? '').trim()
     const onBoardingToken = new URLSearchParams($query ?? '').get('onBoardingToken') ?? undefined
     // the inviter's device: where our request goes (contact-protocol.js)
@@ -92,6 +93,8 @@
     const linkKey = new URLSearchParams($query ?? '').get('k') ?? undefined
     // the inviter's relay, when they run one: their device is reached through it (#234)
     const inviterRelay = new URLSearchParams($query ?? '').get('relay') ?? undefined
+    // what the inviter's app can do: a DID per relationship (#273, contact-address.js)
+    const inviterPairwise = saysPairwise($query)
 
     const NAME_FIELDS = ['email', 'firstName', 'lastName']
     const ADDRESS_FIELDS = ['street', 'postalCode', 'city', 'countryRegion']
@@ -124,7 +127,7 @@
 
     // signed in from this link's page: a temporary identity of theirs may have taken it just before
     if (wantsSignIn($query)) askEvenIfTaken(inviter)
-    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey, inviterRelay).then((link) => {
+    const opening = openInvitationLink(inviter, onBoardingToken, inviterPeer, linkKey, inviterRelay, { pairwise: inviterPairwise }).then((link) => {
         twoWay = link.twoWay
         linkState = link.problem ?? 'valid'
         linkChecked = true

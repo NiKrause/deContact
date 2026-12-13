@@ -128,7 +128,7 @@ function fromOf(card) {
  * A signed message sealed to its recipient, ready to publish.
  *
  * @param signer from createSigner; its DID is the sender
- * @param {{ command: string, recipient: string, data: { sharedAddress: string, invitation: object }, from?: object, photo?: string, onBoardingToken?: string, nopingpong?: boolean, twoWay?: boolean, quietIfTaken?: boolean, resentOf?: number }} fields
+ * @param {{ command: string, recipient: string, data: { sharedAddress: string, invitation: object }, from?: object, photo?: string, onBoardingToken?: string, nopingpong?: boolean, twoWay?: boolean, quietIfTaken?: boolean, resentOf?: number, pairwise?: boolean }} fields
  *   from: the sender's card; only its name (FROM_FIELDS) goes along;
  *   photo: a thumbnail of the sender's card photo (photo.js thumbnailOf), at the top level and
  *   not in `from`, whose fields an older app checks and would refuse the whole request for;
@@ -136,10 +136,13 @@ function fromOf(card) {
  *   twoWay: with an onBoardingToken, ask the inviter for an invitation into their book;
  *   quietIfTaken: with an onBoardingToken, "if somebody else took this link, ask nobody: my
  *   app reads that in the link's mailbox and says so" (link-mail.js `taken`); an older app
- *   ignores it and asks, as before
+ *   ignores it and asks, as before;
+ *   pairwise: our app writes its card under a DID made for the one book, and invites others
+ *   under theirs (#273, identity/pairwise.js): whoever answers may invite us that way. The
+ *   invitation in `data` is for the recipient's own DID, or for the one they have in our book
  * @returns {Promise<string>}
  */
-export async function sealMessage(signer, { command, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf }, { now = Date.now() } = {}) {
+export async function sealMessage(signer, { command, recipient, data, from, photo, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf, pairwise }, { now = Date.now() } = {}) {
     const recipientKey = encryptionKeyOfDid(recipient)
     if (!recipientKey) throw new Error(`${recipient} is not a did:key we can seal to`)
     if (twoWay === true && onBoardingToken === undefined) throw new Error('a two-way exchange needs an invitation link')
@@ -152,6 +155,7 @@ export async function sealMessage(signer, { command, recipient, data, from, phot
     if (twoWay === true) fields.twoWay = true
     if (quietIfTaken === true && onBoardingToken !== undefined) fields.quietIfTaken = true
     if (resentOf !== undefined) fields.resentOf = resentOf
+    if (pairwise === true) fields.pairwise = true
     const payload = JSON.stringify(fields)
     const signedText = JSON.stringify({ v: 2, payload, sig: await signed(signer, messageBytes(payload)) })
     return JSON.stringify({ v: 3, sealed: await seal(recipientKey, encode(signedText), { context: requestContext(recipient) }) })
@@ -160,7 +164,7 @@ export async function sealMessage(signer, { command, recipient, data, from, phot
 /** what is wrong with the shape of a message, or null */
 function shapeProblem(message) {
     if (!isObject(message)) return 'not a message'
-    const { command, sender, recipient, timestamp, nonce, data, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf } = message
+    const { command, sender, recipient, timestamp, nonce, data, onBoardingToken, nopingpong, twoWay, quietIfTaken, resentOf, pairwise } = message
     if (command !== REQUEST_ADDRESS) return 'unknown command'
     if (!publicKeyFromDid(sender)) return 'sender is not a did:key'
     if (typeof recipient !== 'string') return 'no recipient'
@@ -180,6 +184,7 @@ function shapeProblem(message) {
     if (twoWay === true && onBoardingToken === undefined) return 'two-way exchange without an invitation link'
     if (quietIfTaken !== undefined && typeof quietIfTaken !== 'boolean') return 'bad quietIfTaken'
     if (resentOf !== undefined && (!Number.isSafeInteger(resentOf) || resentOf > timestamp)) return 'bad resentOf'
+    if (pairwise !== undefined && typeof pairwise !== 'boolean') return 'bad pairwise'
     const { from } = message
     if (from !== undefined) {
         if (!isObject(from)) return 'bad name'
@@ -208,21 +213,31 @@ async function unseal(text, { me, keys }) {
  * Checks a received message. Never throws.
  *
  * @param {string} text as received
- * @param {{ me: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey }, now?: number, maxAgeMs?: number }} options
+ * @param {{ me: string, keys?: { publicKey: Uint8Array, privateKey: CryptoKey }, now?: number, maxAgeMs?: number, ourDidIn?: (owner: string) => Promise<string> }} options
  *   me: our DID; keys: our X25519 pair (vault.js `encryptionKeysOf`); maxAgeMs: how old the
  *   message may be: a few minutes for one that arrives peer to peer, as long as an invitation
- *   link lasts for one that waited in the link's mailbox (link-mail.js)
+ *   link lasts for one that waited in the link's mailbox (link-mail.js); ourDidIn: the DID we
+ *   have in somebody's book (identity/pairwise.js): an invitation for it counts as one for us
  * @returns {Promise<{ ok: true, message: object } | { ok: false, reason: string, sender?: string }>}
- *   sender: the DID the message claims to come from, for logging
+ *   sender: the DID the message claims to come from, for logging. A message whose invitation
+ *   is for our DID in the sender's book says `pairwise: true`, whatever it claimed
  */
-export async function openMessage(text, { me, keys, now = Date.now(), maxAgeMs = MAX_CLOCK_SKEW_MS }) {
+export async function openMessage(text, { me, keys, now = Date.now(), maxAgeMs = MAX_CLOCK_SKEW_MS, ourDidIn }) {
     const unsealed = await unseal(text, { me, keys })
     if (unsealed.reason) return { ok: false, reason: unsealed.reason }
-    return openSigned(unsealed.text, { me, now, maxAgeMs })
+    return openSigned(unsealed.text, { me, now, maxAgeMs, ourDidIn })
+}
+
+/** whether the sender's invitation is for us: for our own DID, or for the one we have in their book (#273) */
+async function invitedBy(sender, invitation, { me, ourDidIn }) {
+    if (await verifyInvitation(invitation, { owner: sender, invitee: me })) return 'own'
+    if (!ourDidIn || invitation?.invitee === me) return undefined
+    const there = await ourDidIn(sender).catch(() => undefined)
+    return there !== undefined && (await verifyInvitation(invitation, { owner: sender, invitee: there })) ? 'pairwise' : undefined
 }
 
 /** the checks of a signed message, once unsealed */
-async function openSigned(text, { me, now, maxAgeMs = MAX_CLOCK_SKEW_MS }) {
+async function openSigned(text, { me, now, maxAgeMs = MAX_CLOCK_SKEW_MS, ourDidIn }) {
     if (typeof text !== 'string' || text.length > MAX_MESSAGE_LENGTH) return { ok: false, reason: 'not text or too large' }
     const envelope = parseJson(text)
     if (!isObject(envelope) || envelope.v !== 2 || typeof envelope.payload !== 'string' || typeof envelope.sig !== 'string') {
@@ -239,9 +254,10 @@ async function openSigned(text, { me, now, maxAgeMs = MAX_CLOCK_SKEW_MS }) {
     if (!(await verifySignature(publicKeyFromDid(sender), messageBytes(envelope.payload), envelope.sig))) {
         return { ok: false, reason: 'signature does not match the sender', sender }
     }
-    if (!(await verifyInvitation(message.data.invitation, { owner: sender, invitee: me }))) {
-        return { ok: false, reason: 'invitation is not from the sender for us', sender }
-    }
+    const invited = await invitedBy(sender, message.data.invitation, { me, ourDidIn })
+    if (!invited) return { ok: false, reason: 'invitation is not from the sender for us', sender }
+    // whoever invites us under our DID for their book writes that way themselves
+    if (invited === 'pairwise') message.pairwise = true
     // a photo we do not show (too large, not WebP or JPEG, not a data URL) goes; the request stays
     if (message.photo !== undefined && !isThumbnail(message.photo)) delete message.photo
     return { ok: true, message }
