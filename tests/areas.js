@@ -64,6 +64,7 @@ export const SPEC_AREAS = {
 	'LegalTexts.spec.js': ['shell', 'identity'],
 	'MyDevicesAutoSync.spec.js': ['identity', 'network'],
 	'Notes.spec.js': ['card'],
+	'NoticesRoom.spec.js': ['exchange', 'shell'],
 	'OfflineInvitation.spec.js': ['exchange', 'network'],
 	'Onboarding.spec.js': ['exchange'],
 	'OnboardingToInstalledApp.spec.js': ['identity', 'exchange', 'shell'],

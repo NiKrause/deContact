@@ -19,6 +19,11 @@
      *   link leads to their card, which offers to merge.
      * A phone with a vibration motor gives a short buzz. A screen reader hears them through
      * the live region they are in. No more than MAX at a time, the newest on top.
+     *
+     * The notices lie over the page, and one with something to do stays. The page keeps as
+     * much room free as they are tall (`--exchange-notices-space`, +page.svelte): at its top
+     * where they are at the top, at its end where they are at the bottom. So a control at
+     * the start or the end of a page is never under a notice for good.
      */
     import { onMount } from "svelte";
     import { ToastNotification } from "carbon-components-svelte";
@@ -40,6 +45,16 @@
      */
     let notices = $state([]);
     let next = 0;
+    /** how tall the notices are together, in px */
+    let height = $state(0);
+    /** what the page keeps free for them (+page.svelte): their height and the gap to them */
+    const SPACE = "--exchange-notices-space";
+    $effect(() => {
+        const root = document.documentElement;
+        if (notices.length && height) root.style.setProperty(SPACE, `${height}px`);
+        else root.style.removeProperty(SPACE);
+        return () => root.style.removeProperty(SPACE);
+    });
 
     /** @param {'given' | 'complete' | 'again'} kind */
     function show(kind, { token, name, id }, { twice = false } = {}) {
@@ -99,7 +114,7 @@
 </script>
 
 <!-- the live region is there before anything is said in it; each notice in it is no region of its own -->
-<div class="exchange-notices" role="status" data-testid="exchange-notices">
+<div class="exchange-notices" role="status" data-testid="exchange-notices" bind:clientHeight={height}>
     {#each notices as notice (notice.key)}
         <ToastNotification
             role="none"
@@ -120,7 +135,8 @@
 </div>
 
 <style>
-    /* below the header, at the right (on a desktop at the bottom); under a dialog, which a notice must not cover */
+    /* below the header, at the right (on a desktop at the bottom); under a dialog, which a notice must not cover.
+       The page keeps their height free there (+page.svelte, --exchange-notices-space) */
     .exchange-notices {
         position: fixed;
         top: 3.5rem;
@@ -142,8 +158,8 @@
         margin: 0.25rem 0 0.5rem;
         font-size: 0.875rem;
     }
-    /* a desktop: at the bottom right, where no control lies under them (the tabs and buttons of
-       a contact's page sit at the top) */
+    /* a desktop: at the bottom right, away from the tabs and buttons at the top of a contact's
+       page; what a page ends with is scrolled out from under them */
     @media (min-width: 66rem) {
         .exchange-notices {
             top: auto;
