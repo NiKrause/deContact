@@ -48,7 +48,7 @@ import { confirm } from "../components/addressModal.js"
 import { notify, sha256 } from "../../utils/utils.js";
 import { t } from "#lib/i18n/index.js";
 import { getIdentityAndCreateOrbitDB } from "#lib/network/getIdendityAndCreateOrbitDB.js";
-import AddressBookAccessController, { contactKey, createInvitation, publicKeyFromDid } from '@le-space/orbitdb-access-controller-decontact';
+import AddressBookAccessController, { contactKey, createInvitation, deleteOperation, publicKeyFromDid } from '@le-space/orbitdb-access-controller-decontact';
 import { contactsFor, signList, tellList } from './circle-list.js';
 import { sealedBook } from "../encryption/sealed-book.js";
 import { createPairwise } from "../identity/pairwise.js";
@@ -1636,10 +1636,15 @@ async function putInto(book, doc) {
     return writeAs(book.raw, identity, () => book.put(doc))
 }
 
-/** our document under `did` out of somebody's book */
+/**
+ * Our document under `did` out of somebody's book. The delete carries the invitation our card
+ * lies there with (the controller's `deleteOperation`): a book may ask for it, so that nobody
+ * without one appends anything, and a book that does not ask takes it all the same.
+ */
 async function delFrom(book, did) {
     const identity = await writerOf(book, did)
-    return writeAs(book.raw, identity, () => book.del(contactKey(did)))
+    const invitation = (await book.get(contactKey(did)))?.value?.invitation
+    return writeAs(book.raw, identity, () => (invitation ? book.raw.addOperation(deleteOperation(did, invitation)) : book.del(contactKey(did))))
 }
 
 /**
