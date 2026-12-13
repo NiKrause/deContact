@@ -42,7 +42,7 @@ const escape = (text) =>
  *   siteUrl: the app's public address (link previews need absolute addresses); manifest: the
  *   path of this language's web app manifest (lib/web-manifest.js); invitation: the page of
  *   an invitation (INVITATION_PAGES): what a preview shows is about the invitation, and
- *   search engines are sent to the language's own page
+ *   search engines leave the page out
  * @returns {string} the tags, for the page's <head>
  */
 export function metaTags({ locale, siteUrl, manifest, invitation = false }) {
@@ -74,8 +74,10 @@ export function metaTags({ locale, siteUrl, manifest, invitation = false }) {
 		`<title>${escape(meta.title)}</title>`,
 		tag('name', 'description', meta.description),
 		...(manifest ? [`<link rel="manifest" href="${escape(manifest)}" />`] : []),
-		`<link rel="canonical" href="${escape(url)}" />`,
-		// one page for search engines: the language's own, not the invitation's
+		// the address a preview goes by is the one that was shared: a messenger that follows
+		// `canonical` to another page shows that page's preview, not the invitation's
+		`<link rel="canonical" href="${escape(shared)}" />`,
+		// one page for search engines: the language's own, so the invitation's is kept out
 		...(invitation ? [tag('name', 'robots', 'noindex')] : []),
 		...Object.entries(LOCALE_PAGES).map(([code, page]) => `<link rel="alternate" hreflang="${code}" href="${escape(root + page)}" />`),
 		`<link rel="alternate" hreflang="x-default" href="${escape(root)}" />`,

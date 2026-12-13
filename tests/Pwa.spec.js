@@ -145,9 +145,10 @@ for (const { locale, page, of, title, image, ogLocale } of pages) {
 		expect(url).toMatch(new RegExp(`^https://.+/${page}$`));
 		const root = url.slice(0, url.length - page.length);
 		expect(tag('property', 'og:image')).toBe(`${root}${image}`);
-		// an invitation's page is for previews: search engines get the page of its language
-		const own = `${root}${of ?? page}`;
-		expect(html).toContain(`<link rel="canonical" href="${own}" />`);
+		// each page names its own address: a messenger that follows `canonical` to another
+		// page shows that page's preview. An invitation's page is left out of search engines
+		expect(html).toContain(`<link rel="canonical" href="${url}" />`);
+		expect(html.match(/rel="canonical"/g)).toHaveLength(1);
 		expect(tag('name', 'robots')).toBe(invitation ? 'noindex' : undefined);
 		expect(tag('property', 'og:title')).toBe(title);
 		// what an invitation's preview says names nobody: it is the same page for everybody
@@ -162,8 +163,9 @@ for (const { locale, page, of, title, image, ogLocale } of pages) {
 		expect(picture.status()).toBe(200);
 		expect(pngSize(await picture.body())).toBe(`${tag('property', 'og:image:width')}x${tag('property', 'og:image:height')}`);
 
+		// what the app is and where it is: the page of the language, also on an invitation's page
 		const data = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-		expect(data).toMatchObject({ '@type': 'WebApplication', name: 'deContact', url: own, inLanguage: locale });
+		expect(data).toMatchObject({ '@type': 'WebApplication', name: 'deContact', url: `${root}${of ?? page}`, inLanguage: locale });
 	});
 }
 

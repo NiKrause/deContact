@@ -63,7 +63,10 @@
     let optionsOpen = $state(false)
     let wasOpen = false
     $effect(() => {
-        if (qrCodeOpen && !wasOpen) optionsOpen = false
+        if (qrCodeOpen && !wasOpen) {
+            optionsOpen = false
+            shareProblem = undefined
+        }
         wasOpen = qrCodeOpen
     })
     const shareNow = $derived(mode === 'now')
@@ -120,8 +123,9 @@
      * The link together with a picture of the card, through the phone's share sheet (#213): in
      * a chat the card shows above the link, with nothing published anywhere. The picture is
      * the card as the code gives it (its circle, its business card), or its cover where the
-     * design has one; it stands still. The link is copied too: some apps take the picture
-     * and drop the text. Before the link, a sentence that says whose card it is.
+     * design has one; it stands still. The link is copied too, and first: some apps take the
+     * picture and drop the text, and a share sheet that does not open leaves the link to be
+     * pasted, which the app then says. Before the link, a sentence that says whose card it is.
      */
     const canPicture = canSharePictures()
     /** a tap on the code: the link through the share sheet where the phone has one, else copied */
@@ -134,16 +138,23 @@
     }
     const measure = canvasMeasure()
     let sharing = $state(false)
+    /**
+     * The share sheet did not open: 'copied' (the link is in the clipboard) or 'notCopied'.
+     * Said under the code, as the dialog covers the app's notices.
+     * @type {'copied' | 'notCopied' | undefined}
+     */
+    let shareProblem = $state()
     async function shareWithPicture() {
         const link = sentLink
         sharing = true
+        shareProblem = undefined
+        const copied = (await navigator.clipboard?.writeText(link).then(() => true, () => false)) ?? false
         try {
             const own = ownCardOf($myAddressBook, me)
             const card = cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard ?? '' })
             const options = { measure, still: true }
             const picture = renderCover(card, options) ?? renderBusinessCard(card, options)
             const file = await cardPng(picture, vCardFileName(card).replace(/\.vcf$/, ''))
-            await navigator.clipboard?.writeText(link).catch(() => {})
             const name = fullNameOf(entriesOf(card))
             // a sentence of our own before the link: in a chat it says whose card this is and
             // what to do with the link; whoever sends it can change it there
@@ -151,6 +162,9 @@
             await shareFiles([file], { title: name ? $_('card.businessCardOf', { name }) : $_('card.businessCard'), text: `${words}\n${link}` })
         } catch (error) {
             console.log("could not share the link with the card's picture:", error?.message)
+            // nothing went out: without a word the tap would seem to have done nothing, and a
+            // link pasted from the clipboard arrives without the picture and the sentence
+            shareProblem = copied ? 'copied' : 'notCopied'
         } finally {
             sharing = false
         }
@@ -232,6 +246,9 @@
             </button>
             <p class="scan">{$_(shareNow ? 'qr.scan' : 'qr.scanAsk')}</p>
             <p class="hint">{$_(sharesPicture ? 'qr.shareLinkHint' : shareNow ? 'qr.copyLinkHint' : 'qr.copyAddress')}</p>
+            {#if shareProblem}
+                <p class="problem" role="status" data-testid="qr-share-problem">{$_(shareProblem === 'copied' ? 'qr.shareFailedCopied' : 'qr.shareFailed')}</p>
+            {/if}
         {:else if qrCodeOpen && readiness.steps.card !== 'problem'}
             <p class="getting-ready" role="status">{$_('readiness.gettingReady')}</p>
         {/if}
@@ -332,6 +349,13 @@
     }
     .hint {
         margin: 0;
+    }
+    /* the share sheet did not open: what became of the link, as ReadinessList says a problem */
+    .problem {
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        border-left: 3px solid var(--cds-support-warning, #f1c21b);
+        font-size: 0.875rem;
     }
     .options-line {
         display: flex;

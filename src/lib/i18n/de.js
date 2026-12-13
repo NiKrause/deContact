@@ -613,6 +613,9 @@ export default {
 		shareMine: 'Hier ist meine Visitenkarte ({name}). Öffne den Link, um sie anzusehen.',
 		shareMineNameless: 'Hier ist meine Visitenkarte. Öffne den Link, um sie anzusehen.',
 		shareBack: 'Wenn du magst, gibst du mir deine zurück.',
+		// das Teilen-Menü ging für den Link mit dem Bild der Karte nicht auf: steht unter dem Code
+		shareFailedCopied: 'Das Teilen-Menü ging nicht auf. Der Link ist kopiert: Füge ihn in deinen Messenger ein. Er geht ohne das Bild deiner Karte.',
+		shareFailed: 'Das Teilen-Menü ging nicht auf, und der Link ließ sich nicht kopieren. Lass die andere Person den Code scannen.',
 		copyAddress: 'Tippe auf den Code, um ihn als Text zu kopieren, zum Beispiel für einen Messenger',
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
