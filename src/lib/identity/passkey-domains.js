@@ -1,7 +1,7 @@
 /**
  * Which domain a passkey is made for, and which domain a known one belongs to.
  *
- * A passkey belongs to one domain, its relying party, for good. Instances of deContact share
+ * A passkey belongs to one domain, its relying party, for good. Instances of deContact may share
  * one (instance-config.js `passkeyDomain`, docs/run-your-own-instance.md): the passkey domain
  * lists them in its `/.well-known/webauthn` (WebAuthn Related Origin Requests), and the same
  * passkey opens the same address book at every one of them. The PRF input is computed from the
