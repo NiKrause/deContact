@@ -25,52 +25,64 @@ card sent from one arrives in the other, and a relay of one keeps the address bo
 other.
 
 The address book on a device belongs to the address it was opened at: whoever uses two
-instances on one phone has their address book in each of them, as on two devices. The
-passkey can be the same, see below.
+instances on one phone has their address book in each of them, as on two devices, with a
+passkey for each, see below.
 
-## One passkey for every instance
+## Whose passkeys
 
-A passkey belongs to one domain for good. Instances share one, `passkeyDomain` in their file:
-`kontakt.nicokrause.com`, P2P-Kontakt's own address, for P2P-Kontakt, Le Space Kontakte and
-deContact on GitHub Pages.
-The instance served at the passkey domain names the others in `relatedOrigins`, and its build
+A passkey belongs to one domain for good. Each instance makes its passkeys for its own
+address: P2P-Kontakt for `kontakt.nicokrause.com`, Le Space Kontakte for
+`kontakte.le-space.de`, deContact on GitHub Pages for `nikrause.github.io`. One operator, one
+passkey domain. Whoever uses two instances has the same address book in both with the
+recovery words, the vault file or a device link, and adds a passkey in each.
+
+**Sharing one is possible.** Instances may share a passkey domain, `passkeyDomain` in their
+file. The instance served at that domain names the others in `relatedOrigins`, and its build
 writes them to `/.well-known/webauthn` (`vite.config.js`):
 
 ```json
-{ "origins": ["https://nikrause.github.io", "https://kontakte.le-space.de"] }
+{ "origins": ["https://kontakte.example.org"] }
 ```
 
-An instance whose passkey domain is served by someone else names them in
+An instance whose passkey domain, or a former one, is served by someone else names them in
 `passkeyDomainOperator`, as its privacy policy says who sees the browser's request for that
 list (GitHub Pages excepted, which the policy names by itself).
 
 Browsers that know these *Related Origin Requests* (Chrome from 128, Safari from 18) then let
 every listed instance make and ask for passkeys of that domain, and the same passkey opens
-the same address book at every one of them: whoever opens an invitation in another instance
-than their own signs in with the passkey they have. The file must be served as
-`application/json`, without a redirect. Aleph's IPFS gateway gives a file without an
-extension its type by its content, so a P2P-Kontakt on Aleph serves it right (as Belege does
-for the invoicing app); GitHub Pages serves it as `application/octet-stream`, which browsers
-refuse, so a passkey domain cannot be on GitHub Pages. Check it once it is served:
-`curl -sI https://kontakt.nicokrause.com/.well-known/webauthn` names `content-type:
-application/json`. A browser that does not know them (Firefox, at the
-end of 2026) makes passkeys for the instance's own address instead, and the start screen
-offers "Use a passkey of …" for those (`src/lib/identity/passkey-domains.js`).
+the same address book at every one of them. The file must be served as `application/json`,
+without a redirect. Aleph's IPFS gateway gives a file without an extension its type by its
+content, so an instance on Aleph serves it right (as Belege does for the invoicing app);
+GitHub Pages serves it as `application/octet-stream`, which browsers refuse, so a shared
+passkey domain cannot be on GitHub Pages. Check it once it is served:
+`curl -sI https://kontakt.example.org/.well-known/webauthn` names `content-type:
+application/json`. A browser that does not know them (Firefox, at the end of 2026) makes
+passkeys for the instance's own address instead, and the start screen offers "Use a passkey
+of …" for those (`src/lib/identity/passkey-domains.js`).
 
 **What sharing means.** Every address in that list may ask a passkey of the domain for the
 key that opens its person's vault, and so may every page served there: an address is the
-whole host, so `https://nikrause.github.io` is every project page of that account, not
-deContact's alone. The instances that share a passkey domain therefore stand and fall
+whole host, so `https://<account>.github.io` is every project page of that account, not one
+project's alone. The instances that share a passkey domain therefore stand and fall
 together. A fault in one of them, or in whoever serves it, reaches the people of all of
 them, and all of them depend on the passkey domain being served. Share a passkey domain
 only among instances of one operator, or of operators who trust each other that far.
 
-deContact made passkeys for `nikrause.github.io` before. Those keep working: the page's own
-address always counts as a former passkey domain, and the app offers to move them to
-`kontakt.nicokrause.com`.
+**The three shared one before.** Until December 2026 all three made their passkeys for
+`kontakt.nicokrause.com`. What became of those:
 
-An instance without `passkeyDomain` makes passkeys for its own address. Away from the
-instance's own address (the development server, a preview) passkeys are always the page's own.
+- *Le Space Kontakte* names it in `formerPasskeyDomains`: the start screen offers "Use a
+  passkey of kontakt.nicokrause.com", and whoever signs in with one is offered a passkey of
+  `kontakte.le-space.de` (below). For that, P2P-Kontakt still lists
+  `https://kontakte.le-space.de` in `relatedOrigins`. Once its people have moved, both
+  entries go, and with them the `passkeyDomainOperator` of Le Space Kontakte.
+- *deContact on GitHub Pages* is listed no longer, so a passkey of `kontakt.nicokrause.com`
+  does not open an address book there any more. It opens the same one at P2P-Kontakt; at
+  GitHub Pages the recovery words or the vault file do, and a new passkey is added from
+  there. Passkeys made for `nikrause.github.io` before the three shared one work again.
+
+Away from the instance's own address (the development server, a preview) passkeys are always
+the page's own.
 
 ## Moving to another passkey domain
 
@@ -90,11 +102,11 @@ other passkeys, the recovery words and the vault file. To move:
 
 ## An invitation opened in another instance
 
-A phone's camera opens an invitation in the instance of whoever invited. With one passkey
-for every instance (above), whoever uses another instance signs in right there with their
-passkey ("Already have a … passkey? Sign in"), and gets their own address book. For a browser
-that cannot use the shared passkey, the form also offers "Open in …" for each other instance
-this one knows: the same invitation, at that instance's address.
+A phone's camera opens an invitation in the instance of whoever invited. Whoever uses
+another instance has no passkey there. The form offers "Open in …" for each other instance
+this one knows: the same invitation, at that instance's address, where their passkey and
+their address book are. Between instances that share a passkey domain (above), they can also
+sign in right there with their passkey ("Already have a … passkey? Sign in").
 
 The instances an app knows are in `instances/known.json`, plus `knownInstances` in the
 instance's own file. Only instances that are served belong there: an instance knows the ones

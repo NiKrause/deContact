@@ -36,9 +36,14 @@ const responsible = (o, lang) =>
 /** whom to ask about data protection: a company's representative, or the person */
 /** whether the instance's passkeys belong to another domain than its own address (passkey-domains.js) */
 const sharedPasskeys = (i) => Boolean(i.passkeyDomain) && i.passkeyDomain !== hostOf(i).split('/')[0];
-/** who serves the passkey domain's list of addresses */
-const passkeyHost = (i, lang) =>
-	i.passkeyDomain.endsWith('.github.io')
+/**
+ * The former passkey domains at another address than the instance's own: whoever signs in
+ * with a passkey of one has their browser ask that domain for its list of addresses.
+ */
+const formerElsewhere = (i) => (i.formerPasskeyDomains ?? []).filter((domain) => domain !== hostOf(i).split('/')[0]);
+/** who serves a passkey domain's list of addresses */
+const passkeyHost = (i, lang, domain = i.passkeyDomain) =>
+	domain.endsWith('.github.io')
 		? lang === 'de'
 			? 'GitHub Pages, GitHub Inc., USA, zertifiziert nach dem EU-US Data Privacy Framework'
 			: 'GitHub Pages, GitHub Inc., USA, certified under the EU-US Data Privacy Framework'
@@ -191,7 +196,11 @@ const de = (i) => {
 							? [
 									`Passkeys dieser App gehören zu ${i.passkeyDomain}, damit derselbe Passkey auch in anderen Apps dieser Art dein Adressbuch öffnet. Wenn du einen Passkey anlegst oder dich damit anmeldest, ruft dein Browser dazu die Liste der zugelassenen Adressen von ${i.passkeyDomain} ab (${passkeyHost(i, 'de')}). Dabei werden deine IP-Adresse und technische Angaben des Browsers verarbeitet. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Anmeldung mit Passkey).`
 								]
-							: [])
+							: []),
+						...formerElsewhere(i).map(
+							(domain) =>
+								`Passkeys dieser App gehörten früher zu ${domain}. Wenn du dich mit einem solchen Passkey anmeldest, ruft dein Browser die Liste der zugelassenen Adressen von ${domain} ab (${passkeyHost(i, 'de', domain)}). Dabei werden deine IP-Adresse und technische Angaben des Browsers verarbeitet. Die App bietet dir danach einen Passkey für ${i.passkeyDomain} an, der dein Adressbuch von da an öffnet. Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (Anmeldung mit Passkey).`
+						)
 					]
 				},
 				{
@@ -399,7 +408,11 @@ const en = (i) => {
 							? [
 									`Passkeys of this app belong to ${i.passkeyDomain}, so that the same passkey opens your address book in other apps of this kind too. When you make a passkey or sign in with one, your browser fetches the list of the addresses allowed to use it from ${i.passkeyDomain} (${passkeyHost(i, 'en')}). Your IP address and technical details of your browser are processed. Legal basis: Art. 6(1)(f) GDPR (signing in with a passkey).`
 								]
-							: [])
+							: []),
+						...formerElsewhere(i).map(
+							(domain) =>
+								`Passkeys of this app belonged to ${domain} before. When you sign in with such a passkey, your browser fetches the list of the addresses allowed to use it from ${domain} (${passkeyHost(i, 'en', domain)}). Your IP address and technical details of your browser are processed. The app then offers you a passkey for ${i.passkeyDomain}, which opens your address book from then on. Legal basis: Art. 6(1)(f) GDPR (signing in with a passkey).`
+						)
 					]
 				},
 				{
