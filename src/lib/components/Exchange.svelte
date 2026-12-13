@@ -1,13 +1,3 @@
-<script module>
-    /**
-     * The circle whose own business card was shown last (circles.js `businessCard`), for as
-     * long as the app runs: coming back to the start screen does not put that card on top
-     * again when another was shown after.
-     * @type {string | undefined}
-     */
-    let cardOfCircleShown;
-</script>
-
 <script>
     /**
      * @component The start screen (#110): what deContact is used for at a stand. One status
@@ -28,8 +18,10 @@
      * over the screen (the card follows the finger and slides over to the next one), the
      * arrows or the dots under it (active-business-card.js), and the
      * circle whoever opens the code joins, by its chip (active-circle.js). Both stay on this
-     * device, so that at a conference they are chosen once. The card on screen is the one
-     * the circle gets, and a line says what it leaves out.
+     * device, so that at a conference they are chosen once. Each business card keeps the
+     * circle chosen while it was shown: another card comes with its own circle, not with the
+     * one of the card before. The card on screen is the one the circle gets, and a line says
+     * what it leaves out.
      */
     import { Button, TextInput } from "carbon-components-svelte";
     import QrCode from "carbon-icons-svelte/lib/QrCode.svelte";
@@ -47,7 +39,7 @@
     import { ownCardOf } from "#lib/card/own.js";
     import { businessCardsOf, cardForContact } from "#lib/card/business-cards.js";
     import { activeBusinessCardChanged, activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
-    import { activeCircleChanged, circleForCode, keepActiveCircle } from "#lib/card/active-circle.js";
+    import { activeCircleChanged, adoptActiveCircle, choseHere, circleForCode, followCard, forgetCirclesOfCardsGone, keepCircleOfCard } from "#lib/card/active-circle.js";
     import { circleName, fieldName, fieldsOf, hiddenFieldsOf } from "#lib/card/circles.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import { formatsOf, renderBusinessCard, viewOf } from "#lib/card-template/builtins.js";
@@ -97,7 +89,7 @@
     });
     const activeCircle = $derived.by(() => {
         void $activeCircleChanged;
-        return circleForCode(deviceStorage, me, $circles);
+        return circleForCode(deviceStorage, me, $circles, activeCard);
     });
     const cardIndex = $derived(Math.max(0, cardIds.indexOf(activeCard)));
     /** a business card's name: the one its owner gave it, its organisation, or its number */
@@ -112,18 +104,32 @@
      */
     function showCard(index, from = 0) {
         const count = cardIds.length;
-        keepActiveBusinessCard(deviceStorage, me, cardIds[((index % count) + count) % count]);
+        const card = cardIds[((index % count) + count) % count];
+        if (card !== activeCard) {
+            // a circle kept before each card had its own was the one of the card shown till now
+            adoptActiveCircle(deviceStorage, me, activeCard);
+            keepActiveBusinessCard(deviceStorage, me, card);
+            // the card comes with its circle: the one chosen for it, else the circle that
+            // gives this card, else the default for a new code (circleForCode)
+            followCard(deviceStorage, me, card);
+        }
         if (from) void comeIn(from);
     }
-    // a circle with a business card of its own (circles.js): its codes give that one, unless
-    // another is shown after
+    /** a circle chosen by its chip: the circle of the card on screen */
+    const chooseCircle = (id) => keepCircleOfCard(deviceStorage, me, activeCard, id);
+    // nothing chosen on this device yet: the default circle stands, and if that circle gives
+    // a business card of its own (circles.js), the screen starts with that one
     $effect(() => {
-        const ofCircle = $circles.circles.find((it) => it.id === activeCircle)?.businessCard ?? "";
-        if (!me || !own) return;
-        const key = `${me} ${activeCircle} ${ofCircle}`;
-        if (key === cardOfCircleShown) return;
-        cardOfCircleShown = key;
+        if (!me || !own || activeCard !== "") return;
+        void $activeCircleChanged;
+        if (choseHere(deviceStorage, me)) return;
+        const ofCircle = $circles.circles.find((it) => it.id === $circles.defaultCircle)?.businessCard;
         if (ofCircle && untrack(() => businessCards).some((it) => it.id === ofCircle)) keepActiveBusinessCard(deviceStorage, me, ofCircle);
+    });
+    // a business card that is gone takes its circle with it; one made later under its name
+    // starts without
+    $effect(() => {
+        if (me && own) forgetCirclesOfCardsGone(deviceStorage, me, businessCards);
     });
     /** the business card on screen as it is, and as the circle of the code gets it */
     const wholeCard = $derived(own && status !== "exchange.fillCard" ? cardForContact(own, { businessCard: activeCard || undefined }) : undefined);
@@ -354,7 +360,7 @@
             window.location.hash = target.hash;
             return;
         }
-        return requestAddress(target.did, false, target.onBoardingToken, target.peer, target.relay);
+        return requestAddress(target.did, false, target.onBoardingToken, target.peer, target.relay, { pairwise: target.pairwise });
     }
 
     /** a pasted contact address or invitation link: whom to ask, on which device (contact-address.js) */
@@ -365,7 +371,7 @@
             return;
         }
         pasted = "";
-        return requestAddress(address.did, false, address.onBoardingToken, address.peer, address.relay);
+        return requestAddress(address.did, false, address.onBoardingToken, address.peer, address.relay, { pairwise: address.pairwise });
     }
 </script>
 
@@ -421,7 +427,7 @@
             <div class="chips">
                 {#each [{ id: "" }, ...$circles.circles] as circle (circle.id)}
                     <label class="chip" class:on={activeCircle === circle.id} data-testid="code-circle-{circle.id || 'all'}">
-                        <input type="radio" name="code-circle" value={circle.id} checked={activeCircle === circle.id} onchange={() => keepActiveCircle(deviceStorage, me, circle.id)} />
+                        <input type="radio" name="code-circle" value={circle.id} checked={activeCircle === circle.id} onchange={() => chooseCircle(circle.id)} />
                         <span>{circle.id ? circleName($_, circle) : $_("circles.all")}</span>
                     </label>
                 {/each}

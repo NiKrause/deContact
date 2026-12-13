@@ -3,7 +3,9 @@
 // address book ever held under a key.
 import { expect } from '@playwright/test';
 import { deriveSubkey } from '@le-space/orbitdb-identity-provider-webauthn-did/vault';
+import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { openCard } from '../../src/lib/encryption/cards.js';
+import { createPairwise } from '../../src/lib/identity/pairwise.js';
 import { encryptionKeysFromSeed } from '../../src/lib/encryption/sealing.js';
 import {
 	addVirtualAuthenticator,
@@ -74,9 +76,10 @@ export async function chooseCodeCard(page, name) {
  */
 export async function invitationLink(page, { twoWay = true, circle, businessCard } = {}) {
 	await page.getByRole('link', { name: 'Exchange' }).click();
-	// what the code gives is chosen on the start screen, before it is shown
-	if (circle !== undefined) await chooseCodeCircle(page, circle);
+	// what the code gives is chosen on the start screen, before it is shown: the card first,
+	// which comes with the circle chosen for it, then the circle
 	if (businessCard !== undefined) await chooseCodeCard(page, businessCard);
+	if (circle !== undefined) await chooseCodeCircle(page, circle);
 	await page.getByRole('button', { name: 'Show my code' }).click();
 	await openCodeOptions(page);
 	await expect(page.getByRole('radio', { name: 'Share right away' })).toBeChecked();
@@ -266,21 +269,35 @@ export function names(page) {
 }
 
 /**
- * Every document that was ever put under `key` into the book of `owner` (a person from
+ * Every card of `contact` (a DID) that was ever put into the book of `owner` (a person from
  * newPerson), oldest first, opened with the owner's keys: what the book held at any time,
- * not only now. The X25519 key comes from the vault's root, the first passkey's PRF output.
+ * not only now. Under the DID the contact has in that book alone (#273), where it says
+ * inside whose it is, or under their own, as an earlier app wrote it. The X25519 key comes
+ * from the vault's root, the first passkey's PRF output.
  */
-export async function everPutUnder(owner, key) {
-	const values = await owner.page.evaluate(async (key) => {
-		const entries = await window.mydb.raw.log.values();
-		return entries
-			.filter((entry) => entry.payload?.op === 'PUT' && entry.payload?.key === key)
-			.map((entry) => entry.payload.value);
-	}, key);
+export async function everPutOf(owner, contact) {
 	const [root] = await prfOutputs(owner.page);
 	const seed = await deriveSubkey(Uint8Array.from(Buffer.from(root, 'hex')), IDENTITY_INFO);
 	const keys = await encryptionKeysFromSeed(seed, { did: owner.did });
-	return Promise.all(values.map((value) => openCard(value, { bookOwner: owner.did, keys })));
+	const pairwise = createPairwise({ me: owner.did, keys });
+	const under = [contactKey(await pairwise.didInOurBook(contact)), contactKey(contact)];
+	const values = await owner.page.evaluate(async (under) => {
+		const entries = await window.mydb.raw.log.values();
+		return entries
+			.filter((entry) => entry.payload?.op === 'PUT' && under.includes(entry.payload?.key))
+			.map((entry) => entry.payload.value);
+	}, under);
+	return Promise.all(values.map((value) => openCard(value, { bookOwner: owner.did, keys, didOf: pairwise.didInOurBook })));
+}
+
+/** the key of `contact`'s card in the book of `owner`: under the DID `contact` has there alone (#273) */
+export async function cardKeyIn(owner, contact) {
+	return contactKey(await owner.page.evaluate((did) => window.__decontactE2E.didOf(did), contact.did));
+}
+
+/** the key of this person's card in the book of the DID `owner`: under the DID they have there alone (#273) */
+export async function ownCardKeyIn(person, owner) {
+	return contactKey(await person.page.evaluate((did) => window.__decontactE2E.didIn(did), owner));
 }
 
 /**

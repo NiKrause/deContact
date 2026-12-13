@@ -420,7 +420,7 @@ test("the code closes although Bob's app took Alice's card from the relay before
 						bob.page.evaluate(async (did) => {
 							const card = (await window.mydb.all())
 								.map((record) => record.value)
-								.find((card) => card.owner === did);
+								.find((card) => card.owner === did && !card.subscriber);
 							return { there: Boolean(card), copy: card?.snapshot === true };
 						}, alice.did),
 					{ timeout: 60000, message: "Alice's own card in Bob's book" }

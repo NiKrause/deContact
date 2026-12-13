@@ -73,29 +73,37 @@ describe('an instance', () => {
     })
 
     it('makes its passkeys for its own address, or for the passkey domain it shares', () => {
-        expect(instanceOf({ ...deContact, passkeyDomain: undefined, passkeyDomainOperator: undefined }).passkeyDomain).toBe('nikrause.github.io')
-        expect(instanceOf(deContact).passkeyDomain).toBe('kontakt.nicokrause.com')
+        // each of the three is on its own: one operator, one passkey domain
+        expect(instanceOf(deContact).passkeyDomain).toBe('nikrause.github.io')
         expect(instanceOf({ ...p2pKontakt, passkeyDomain: undefined }).passkeyDomain).toBe('kontakt.nicokrause.com')
         expect(instanceOf(p2pKontakt).passkeyDomain).toBe('kontakt.nicokrause.com')
-        expect(instanceOf(leSpaceKontakte).passkeyDomain).toBe('kontakt.nicokrause.com')
+        expect(instanceOf(leSpaceKontakte).passkeyDomain).toBe('kontakte.le-space.de')
+        // Le Space Kontakte shared P2P-Kontakt's before: those passkeys still open the vault, and move
+        expect(instanceOf(leSpaceKontakte).formerPasskeyDomains).toEqual(['kontakt.nicokrause.com'])
+        expect(instanceOf(deContact).formerPasskeyDomains).toEqual([])
+        // an instance may still share another one's
+        expect(instanceOf({ ...leSpaceKontakte, passkeyDomain: 'kontakt.nicokrause.com', formerPasskeyDomains: [] }).passkeyDomain).toBe('kontakt.nicokrause.com')
         expect(instanceOf(p2pKontakt).formerPasskeyDomains).toEqual([])
-        expect(instanceOf({ ...p2pKontakt, formerPasskeyDomains: ['old.example.org'] }).formerPasskeyDomains).toEqual(['old.example.org'])
+        expect(instanceOf({ ...p2pKontakt, formerPasskeyDomains: ['old.example.org'], passkeyDomainOperator: 'Erika Example, Example Town' }).formerPasskeyDomains).toEqual(['old.example.org'])
         expect(() => instanceOf({ ...p2pKontakt, passkeyDomain: 'https://nikrause.github.io/' })).toThrow(/passkey domain https/)
         expect(() => instanceOf({ ...p2pKontakt, formerPasskeyDomains: 'old.example.org' })).toThrow(/passkey domain null/)
     })
 
     it("the passkey domain's own instance serves the others in /.well-known/webauthn", () => {
         expect(JSON.parse(webauthnFile(instanceOf(p2pKontakt)))).toEqual({
-            origins: ['https://nikrause.github.io', 'https://kontakte.le-space.de']
+            origins: ['https://kontakte.le-space.de']
         })
-        // every instance that shares the passkey domain is listed there
-        for (const other of [deContact, leSpaceKontakte])
-            expect(instanceOf(p2pKontakt).relatedOrigins).toContain(new URL(other.url).origin)
+        // every instance whose passkeys belong to the domain, or did and have yet to move, is
+        // listed there, and no other: an origin is a whole host
+        const domain = instanceOf(p2pKontakt).passkeyDomain
+        const using = [deContact, leSpaceKontakte].map((raw) => instanceOf(raw)).filter((it) => [it.passkeyDomain, ...it.formerPasskeyDomains].includes(domain))
+        expect([...instanceOf(p2pKontakt).relatedOrigins].sort()).toEqual(using.map((it) => new URL(it.url).origin).sort())
+        expect(instanceOf(p2pKontakt).relatedOrigins).not.toContain('https://nikrause.github.io')
         expect(webauthnFile(instanceOf(deContact))).toBeUndefined()
         expect(webauthnFile(instanceOf(leSpaceKontakte))).toBeUndefined()
         expect(() => instanceOf({ ...p2pKontakt, relatedOrigins: ['https://example.org/app/'] })).toThrow(/no https origin/)
         expect(() => instanceOf({ ...p2pKontakt, relatedOrigins: ['http://example.org'] })).toThrow(/no https origin/)
-        expect(() => instanceOf({ ...leSpaceKontakte, relatedOrigins: ['https://example.org'] })).toThrow(/passkey domain's own instance/)
+        expect(() => instanceOf({ ...deContact, passkeyDomain: 'kontakt.nicokrause.com', passkeyDomainOperator: 'Nico Krause', relatedOrigins: ['https://example.org'] })).toThrow(/passkey domain's own instance/)
     })
 
     it('Le Space Kontakte is run by the Le Space UG, its imprint complete', () => {
@@ -149,8 +157,9 @@ describe('the legal texts of an instance', () => {
     })
 
     it('say where the passkeys belong when they are shared with other instances, and only then', () => {
+        const shared = { passkeyDomain: 'kontakt.nicokrause.com', passkeyDomainOperator: 'Nico Krause, Lichtenberg 44, 84307 Eggenfelden', formerPasskeyDomains: [] }
         for (const language of ['de', 'en']) {
-            for (const sharing of [leSpaceKontakte, deContact]) {
+            for (const sharing of [{ ...leSpaceKontakte, ...shared }, { ...deContact, ...shared }]) {
                 const privacy = all(instanceOf(sharing), 'privacy', language)
                 expect(privacy).toContain('kontakt.nicokrause.com')
                 expect(privacy).toContain('Nico Krause, Lichtenberg 44')
@@ -160,9 +169,26 @@ describe('the legal texts of an instance', () => {
         }
         // the passkey domain's own instance, and one without a shared domain, say nothing of it
         expect(all(instanceOf(p2pKontakt), 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
-        expect(all(instanceOf({ ...deContact, passkeyDomain: undefined, passkeyDomainOperator: undefined }), 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
-        expect(() => instanceOf({ ...leSpaceKontakte, passkeyDomainOperator: undefined })).toThrow(/passkeyDomainOperator/)
-        expect(() => instanceOf({ ...deContact, passkeyDomainOperator: undefined })).toThrow(/passkeyDomainOperator/)
+        expect(all(instanceOf(deContact), 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
+        expect(all(instanceOf(deContact), 'privacy', 'en')).not.toContain('kontakt.nicokrause.com')
+        expect(() => instanceOf({ ...leSpaceKontakte, ...shared, passkeyDomainOperator: undefined })).toThrow(/passkeyDomainOperator/)
+        expect(() => instanceOf({ ...deContact, ...shared, passkeyDomainOperator: undefined })).toThrow(/passkeyDomainOperator/)
+    })
+
+    it('say where passkeys belonged before, and who serves that domain, while they have yet to move', () => {
+        const it = instanceOf(leSpaceKontakte)
+        for (const [language, before, own] of [['de', 'gehörten früher zu kontakt.nicokrause.com', 'einen Passkey für kontakte.le-space.de'], ['en', 'belonged to kontakt.nicokrause.com before', 'a passkey for kontakte.le-space.de']]) {
+            const privacy = all(it, 'privacy', language)
+            expect(privacy).toContain(before)
+            expect(privacy).toContain(own)
+            expect(privacy).toContain('Nico Krause, Lichtenberg 44')
+        }
+        expect(all(it, 'privacy', 'en')).not.toContain('Passkeys of this app belong to')
+        // who serves a former domain at another address is named like the one of a shared domain
+        expect(() => instanceOf({ ...leSpaceKontakte, passkeyDomainOperator: undefined })).toThrow(/passkeyDomainOperator \(who serves kontakt.nicokrause.com\)/)
+        // the page's own address as a former domain asks nobody else
+        const moved = instanceOf({ ...p2pKontakt, formerPasskeyDomains: ['kontakt.nicokrause.com'] })
+        expect(all(moved, 'privacy', 'en')).not.toContain('belonged to')
     })
 
     it('of a company name its representative, register and VAT id, and say nothing of a private person', () => {

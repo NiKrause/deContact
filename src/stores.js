@@ -114,6 +114,13 @@ export const invitationDelivery = writable({})
  */
 export const invitationTaken = writable({})
 /**
+ * The invitation links we opened of somebody whose card we had already (#263,
+ * p2p-operations.js lookForInviters): the link's page says so instead of "was added".
+ * By inviter DID; shared: our card is with them, or we stopped sharing; without it, not known.
+ * @type {import('svelte/store').Writable<Record<string, { shared?: boolean }>>}
+ */
+export const invitersKnown = writable({})
+/**
  * The other side (link-outcomes.js): whoever opened a code of ours with a two-way exchange
  * has our card, and theirs may still come: `{ token, did, name?: from their request }`,
  * newest first

@@ -1,6 +1,6 @@
 {
 	"name": "@le-space/orbitdb-access-controller-decontact",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "OrbitDB access controller for deContact address books: the owner writes anything, an invited contact only their own card.",
 	"license": "MIT",
 	"type": "module",

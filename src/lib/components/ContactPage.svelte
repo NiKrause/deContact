@@ -136,7 +136,20 @@
     {/if}
 {/snippet}
 
+<!-- one person under two DIDs (duplicates.js): said on both tabs, as a notice of an arrival
+     leads to the card (#263, ExchangeNotices.svelte) -->
+{#snippet twice()}
+    {#if duplicates.length > 0}
+        <div class="duplicate" data-testid="contact-duplicate">
+            <InlineNotification lowContrast hideCloseButton kind="info"
+                subtitle={name ? $_("contacts.duplicate", { name }) : $_("contacts.duplicateNameless")} />
+            <Button kind="tertiary" size="field" on:click={() => (merging = true)}>{$_("contacts.merge")}</Button>
+        </div>
+    {/if}
+{/snippet}
+
 <article class="contact-page" data-testid="contact-page">
+    {#if merging && duplicates.length > 0}<MergeDialog bind:open={merging} cards={[card, ...duplicates]} />{/if}
     {#if hasCard}
         <div class="tabs" role="tablist" aria-label={$_("contacts.tabs.label", { name })} data-testid="contact-tabs">
             {#each TABS as which (which)}
@@ -149,6 +162,7 @@
 
     {#if tab === "card"}
         <div class="panel" role="tabpanel" id="contact-panel-card" aria-labelledby="contact-tab-card">
+            {@render twice()}
             <!-- their business card, as their template shows it (docs/business-card-templates.md); a tap: the whole screen -->
             <button type="button" class="business-card" onclick={() => (viewing = true)} aria-label={$_("viewer.open", { name })} data-testid="contact-business-card">
                 <BusinessCard {card} language={cardLanguage} testid="contact-business-card-image" />
@@ -171,14 +185,7 @@
     </header>
     {@render times()}
 
-    {#if duplicates.length > 0}
-        <div class="duplicate" data-testid="contact-duplicate">
-            <InlineNotification lowContrast hideCloseButton kind="info"
-                subtitle={name ? $_("contacts.duplicate", { name }) : $_("contacts.duplicateNameless")} />
-            <Button kind="tertiary" size="field" on:click={() => (merging = true)}>{$_("contacts.merge")}</Button>
-        </div>
-        {#if merging}<MergeDialog bind:open={merging} cards={[card, ...duplicates]} />{/if}
-    {/if}
+    {@render twice()}
 
     <CardEntries {card} reach testid="contact-details" />
 

@@ -3,7 +3,7 @@
 	"shortName": "Kontakte",
 	"url": "https://kontakte.le-space.de/",
 	"hosting": "aleph",
-	"passkeyDomain": "kontakt.nicokrause.com",
+	"formerPasskeyDomains": ["kontakt.nicokrause.com"],
 	"passkeyDomainOperator": "Nico Krause, Lichtenberg 44, 84307 Eggenfelden",
 	"source": "https://github.com/Le-Space/kontakte",
 	"colors": {

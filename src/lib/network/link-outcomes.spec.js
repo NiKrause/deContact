@@ -117,12 +117,28 @@ describe('a two-way exchange', () => {
 		expect(events.map((event) => event.kind)).toEqual(['taken', 'given', 'complete']);
 	});
 
-	it('waits for a new card when one of theirs was there before', () => {
-		const { outcomes } = track();
-		outcomes.accepted(token, bob, { twoWay: true, card: bobsCard({ invitation: 'old' }) });
+	it('waits for nothing from somebody we had already: the events say that they come again (#263)', () => {
+		const { outcomes, events } = track();
+		// the name is on their card, where their request carries none
+		outcomes.accepted(token, bob, { twoWay: true, card: bobsCard({ invitation: 'old' }), expiresAt: now + 1000 });
+		expect(outcomes.expects(bob, now)).toBe(false);
 		outcomes.given(token);
-		expect(outcomes.bookChanged([bobsCard({ invitation: 'old' })])).toEqual([]);
-		expect(outcomes.bookChanged([bobsCard({ invitation: 'new' })])).toHaveLength(1);
+		expect(outcomes.waiting(now)).toEqual([]);
+		// their card written again, or changed, is no card that arrived
+		expect(outcomes.bookChanged([bobsCard({ invitation: 'old' })], now)).toEqual([]);
+		expect(outcomes.bookChanged([bobsCard({ invitation: 'new' })], now)).toEqual([]);
+		expect(events).toEqual([
+			{ kind: 'taken', token, did: bob, name: 'Bob Stromwerk', twoWay: true, again: true, id: 'contact-bob' },
+			{ kind: 'given', token, did: bob, name: 'Bob Stromwerk', twoWay: true, again: true, id: 'contact-bob' }
+		]);
+		// a resend that asks for an invitation changes nothing of that
+		outcomes.accepted(later, bob, { card: bobsCard() });
+		outcomes.accepted(later, bob, { twoWay: true });
+		outcomes.given(later);
+		expect(outcomes.waiting(now)).toEqual([]);
+		// somebody new says nothing of the kind
+		outcomes.accepted('1.third', dave, { twoWay: true });
+		expect(events.at(-1)).toEqual({ kind: 'taken', token: '1.third', did: dave, name: undefined, twoWay: true });
 	});
 
 	it('comes after "given", even when their card was quicker than ours', () => {

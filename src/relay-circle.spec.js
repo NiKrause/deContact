@@ -101,6 +101,22 @@ describe('who is in the circle', () => {
         expect(circle.keeps(bob)).toBe(true)
     })
 
+    it('skips a revocation that names nobody (#273): the owner deletes the card instead', () => {
+        const circle = createCircle({ owners: [alice] })
+        circle.note(alice, card(bob, 1))
+        // as the app writes them now: a name only Alice and Bob can work out
+        expect(circle.note(alice, entry('PUT', 'revoked:Zm9vYmFyYmF6cXV4MTIzNA', 2))).toBe(false)
+        expect(circle.keeps(bob)).toBe(true)
+        expect(JSON.stringify(circle)).not.toContain('revoked:')
+        // the removal itself: his card goes, and one he writes back goes again
+        circle.note(alice, entry('DEL', `contact:${bob}`, 3))
+        expect(circle.keeps(bob)).toBe(false)
+        circle.note(alice, card(bob, 4, 'bob'))
+        expect(circle.keeps(bob)).toBe(true)
+        circle.note(alice, entry('DEL', `contact:${bob}`, 5))
+        expect(circle.keeps(bob)).toBe(false)
+    })
+
     it('goes by the entry latest in the log, in whatever order the entries arrive', () => {
         const circle = createCircle({ owners: [alice] })
         circle.note(alice, entry('DEL', `contact:${bob}`, 5))
@@ -136,7 +152,8 @@ describe('who is in the circle', () => {
             books: {
                 [alice]: { [`contact:${bob}`]: [1, 'writer', 'PUT'], [`revoked:${dave}`]: [2, 'writer', 'PUT'] },
                 [bob]: { [`contact:${carol}`]: [3, 'bob', 'PUT'] }
-            }
+            },
+            lists: {}
         })
         const again = createCircle({ owners: [alice], books: kept.books })
         expect(again.levelOf(carol)).toBe(2)
@@ -146,6 +163,74 @@ describe('who is in the circle', () => {
         expect(again.keeps(carol)).toBe(false)
         // a file somebody broke is read as far as it holds
         expect(createCircle({ owners: [alice], books: { [alice]: { [`contact:${bob}`]: 'PUT' }, [bob]: null } }).keeps(bob)).toBe(false)
+    })
+})
+
+describe('what the people tell the relay (#273)', () => {
+    /** a list as lib/network/circle-list.js checked it */
+    const list = (did, contacts, at = 1) => ({ did, at, contacts })
+
+    it("grows by the owner's contacts and by theirs, as they say themselves", () => {
+        const circle = createCircle({ owners: [alice] })
+        expect(circle.tell(list(alice, [bob]))).toEqual({ list: 'kept', changed: true })
+        expect(circle.tell(list(bob, [alice, carol]))).toEqual({ list: 'kept', changed: true })
+        expect(circle.levelOf(bob)).toBe(1)
+        expect(circle.levelOf(carol)).toBe(2)
+        expect(circle.sizes()).toEqual([1, 1, 1])
+    })
+
+    it('takes no list from outside, and has no use for one from the edge', () => {
+        const circle = createCircle({ owners: [alice] })
+        // nobody named Bob yet: what he says brings nobody in, himself least of all
+        expect(circle.tell(list(bob, [carol]))).toEqual({ list: 'outside', changed: false })
+        expect(circle.keeps(bob)).toBe(false)
+        expect(circle.keeps(carol)).toBe(false)
+        circle.tell(list(alice, [bob]))
+        circle.tell(list(bob, [carol]))
+        expect(circle.tell(list(carol, [dave]))).toEqual({ list: 'far', changed: false })
+        expect(circle.keeps(dave)).toBe(false)
+        expect(JSON.parse(JSON.stringify(circle)).lists).toEqual({ [alice]: [1, [bob]], [bob]: [1, [carol]] })
+    })
+
+    it('goes by the latest list of a person: a contact left out is out, with whoever came through them', () => {
+        const circle = createCircle({ owners: [alice] })
+        circle.tell(list(alice, [bob, dave], 5))
+        circle.tell(list(bob, [carol], 5))
+        expect(circle.keeps(carol)).toBe(true)
+        // an older one, arriving late, changes nothing
+        expect(circle.tell(list(alice, [bob, dave, erin], 4))).toEqual({ list: 'kept', changed: false })
+        expect(circle.keeps(erin)).toBe(false)
+        expect(circle.tell(list(alice, [dave], 6))).toEqual({ list: 'kept', changed: true })
+        expect(circle.keeps(bob)).toBe(false)
+        expect(circle.keeps(carol)).toBe(false)
+        // what Bob said is of no use any more, and is not kept
+        expect(JSON.parse(JSON.stringify(circle)).lists).toEqual({ [alice]: [6, [dave]] })
+    })
+
+    it('counts a list in place of the keys of its person\'s book: those name nobody any more', () => {
+        const circle = createCircle({ owners: [alice] })
+        // Bob's card under the DID he has in her book alone
+        circle.note(alice, card(erin, 1))
+        expect(circle.keeps(erin)).toBe(true)
+        circle.tell(list(alice, [bob]))
+        expect(circle.keeps(erin)).toBe(false)
+        expect(circle.sizes()).toEqual([1, 1, 0])
+        // Bob's app is an older one: his book still says who his contacts are
+        circle.note(bob, card(carol, 1))
+        expect(circle.levelOf(carol)).toBe(2)
+    })
+
+    it('is kept between starts', () => {
+        const circle = createCircle({ owners: [alice] })
+        circle.tell(list(alice, [bob], 7))
+        circle.tell(list(bob, [alice, carol], 8))
+        const kept = JSON.parse(JSON.stringify(circle))
+        expect(kept.lists).toEqual({ [alice]: [7, [bob]], [bob]: [8, [alice, carol]] })
+        const again = createCircle({ owners: [alice], lists: kept.lists })
+        expect(again.levelOf(carol)).toBe(2)
+        expect(again.tell(list(bob, [alice], 8))).toEqual({ list: 'kept', changed: false })
+        // a file somebody broke is read as far as it holds
+        expect(createCircle({ owners: [alice], lists: { [alice]: 'bob', [bob]: [1, [3]] } }).keeps(bob)).toBe(false)
     })
 })
 
@@ -194,6 +279,15 @@ describe("deContact's access controller on a relay with a circle", () => {
             expect(forged.circle.keeps(bob)).toBe(false)
             expect(forged.seen.changed).toBe(0)
         }
+    })
+
+    it("shows the relay's OrbitDB at the first book that comes, opened or not", async () => {
+        const circle = createCircle({ owners: [alice] })
+        const shown = []
+        const Controller = circleAccessController(Inner, circle, { opening: (orbitdb) => shown.push(orbitdb) })
+        const outside = context(bob)
+        await expect(Controller()(outside)).rejects.toThrow(outsideTheCircle(bob))
+        expect(shown).toEqual([outside.orbitdb])
     })
 
     it('lets a book it holds take nothing more once its owner left the circle', async () => {

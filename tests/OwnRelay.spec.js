@@ -76,7 +76,7 @@ const SAVED = 'Saved. deContact dials this relay first from now on, and your bus
 function relaysOnCardOf(page, owner) {
 	return page.evaluate(async (owner) => {
 		if (!window.mydb) return undefined;
-		const cards = (await window.mydb.all()).map((record) => record.value).filter((card) => card.owner === owner && card.firstName !== 'invited');
+		const cards = (await window.mydb.all()).map((record) => record.value).filter((card) => card.owner === owner && card.firstName !== 'invited' && !card.subscriber);
 		const own = cards.find((card) => card.own) ?? cards[0];
 		return own ? (own.relays ?? []).map((relay) => relay.id) : undefined;
 	}, owner);

@@ -47,6 +47,11 @@ const concat = (...parts) => {
     return out
 }
 const sameBytes = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i])
+/** an order of byte strings of one length */
+const byBytes = (a, b) => {
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]
+    return 0
+}
 
 /** the X25519 public key of an Ed25519 did:key (32 bytes), or null for anything else */
 export function encryptionKeyOfDid(did) {
@@ -155,6 +160,76 @@ export async function openSeal(keys, sealed, { context }) {
             bytes.subarray(NONCE_BYTES)
         )
     )
+}
+
+/** whether `keys` are the ones of `did`: its X25519 counterpart */
+export function areKeysOf(keys, did) {
+    const theirs = encryptionKeyOfDid(did)
+    return keys?.publicKey instanceof Uint8Array && theirs !== null && sameBytes(theirs, keys.publicKey)
+}
+
+/** changed, no name made before is found again */
+const NAME_INFO = 'decontact/name/v1'
+const NAME_BYTES = 16
+/** changed, no secret made before is found again */
+const SECRET_INFO = 'decontact/secret/v1'
+const SECRET_BYTES = 32
+
+/**
+ * Bytes that only two identities can work out: each gets the same ones from their own
+ * private key and the other's DID (X25519 between the two keys, HKDF-SHA256 with both
+ * public keys as salt, `info` and the context as info).
+ */
+async function agreed(keys, did, { info, context, bytes }) {
+    const theirs = encryptionKeyOfDid(did)
+    if (!theirs) throw new Error(`${did} has no key to agree with`)
+    if (!(keys?.publicKey instanceof Uint8Array) || !keys.privateKey) throw new TypeError('No keys to agree with')
+    if (typeof context !== 'string' || context.length === 0) throw new TypeError('What two share needs a context')
+    if (sameBytes(theirs, keys.publicKey)) throw new Error('It takes two to share')
+    const theirKey = await crypto.subtle.importKey('raw', theirs, X25519, false, [])
+    const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'X25519', public: theirKey }, keys.privateKey, 256))
+    try {
+        const material = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits'])
+        // the same for both: the two public keys in one order
+        const [first, second] = [keys.publicKey, theirs].sort(byBytes)
+        const bits = await crypto.subtle.deriveBits(
+            { name: 'HKDF', hash: 'SHA-256', salt: concat(first, second), info: encode(`${info}\n${context}`) },
+            material,
+            bytes * 8
+        )
+        return new Uint8Array(bits)
+    } finally {
+        shared.fill(0)
+    }
+}
+
+/**
+ * A name that only two identities can work out: each gets the same one from their own
+ * private key and the other's DID. Nobody else can compute it, and nobody else can check
+ * a guess at whom it means: a document's key made of it says nothing of the two to a relay
+ * or to whoever else keeps the book (revocations.js).
+ *
+ * @param {{ publicKey: Uint8Array, privateKey: CryptoKey }} keys ours, from `encryptionKeysFromSeed`
+ * @param {string} did the other's DID
+ * @param {{ context: string }} options what the name is for, and where: the same for both
+ * @returns {Promise<string>} 22 characters, base64url
+ */
+export async function sharedName(keys, did, { context }) {
+    return base64url.baseEncode(await agreed(keys, did, { info: NAME_INFO, context, bytes: NAME_BYTES }))
+}
+
+/**
+ * A secret that only two identities can work out, as `sharedName` is: 32 bytes to make a
+ * key of (identity/pairwise.js). Another context gives another secret, and none of them
+ * says anything of a name made with `sharedName`.
+ *
+ * @param {{ publicKey: Uint8Array, privateKey: CryptoKey }} keys ours
+ * @param {string} did the other's DID
+ * @param {{ context: string }} options what the secret is for: the same for both
+ * @returns {Promise<Uint8Array>} 32 bytes; the caller wipes them
+ */
+export async function sharedSecret(keys, did, { context }) {
+    return agreed(keys, did, { info: SECRET_INFO, context, bytes: SECRET_BYTES })
 }
 
 /** seals a JSON value */

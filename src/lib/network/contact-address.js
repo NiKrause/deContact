@@ -11,6 +11,11 @@
  * that their device holds a place on. Whoever reads the code reaches the device through it,
  * also when the two apps use no relay in common. One address, as a browser dials it
  * (own-relays.js relayAddress); what is not such an address is left out when read.
+ *
+ * And both say what the app that made them can do, `&v=2` (#273): it writes its card under
+ * a DID made for the one book, and invites others under theirs (identity/pairwise.js). An
+ * app that reads the code invites its owner that way from the first request on. A code
+ * without it comes from an earlier version, which would not find its invitation.
  */
 import { isPeerId } from './contact-protocol.js'
 import { relayAddress } from './own-relays.js'
@@ -25,7 +30,22 @@ const DID = /did:key:z[1-9A-HJ-NP-Za-km-z]{40,60}/
  * @param {string} [relay] the address of a relay of theirs (relayForCode)
  */
 export function contactAddress(did, peer, relay) {
-    return `${did}?peer=${peer}${relayPart(relay)}`
+    return `${did}?peer=${peer}${relayPart(relay)}${PAIRWISE_PART}`
+}
+
+/** what a code says of the app that made it: a DID per relationship (#273) */
+export const PAIRWISE_PART = '&v=2'
+const PAIRWISE_FROM = 2
+
+/**
+ * Whether a code's or a link's query says that the app that made it uses a DID per
+ * relationship (#273): `v` from 2 on.
+ *
+ * @param {URLSearchParams | string | null | undefined} query
+ */
+export function saysPairwise(query) {
+    const version = (typeof query === 'string' || !query ? new URLSearchParams(query ?? '') : query).get('v')
+    return version !== null && /^\d{1,3}$/.test(version) && Number(version) >= PAIRWISE_FROM
 }
 
 /** what a code says about a relay: `&relay=<address>`, or nothing */
@@ -60,7 +80,7 @@ export function relayOfCode(text, pageProtocol) {
  * view, `hash`), a contact address or a DID becomes a request.
  *
  * @param {string} text what the camera read
- * @returns {{ kind: 'link', hash: string } | { kind: 'contact', did: string, peer?: string, onBoardingToken?: string, relay?: { id: string, addresses: string[] } } | null}
+ * @returns {{ kind: 'link', hash: string } | { kind: 'contact', did: string, peer?: string, onBoardingToken?: string, relay?: { id: string, addresses: string[] }, pairwise?: true } | null}
  */
 export function scanTarget(text) {
     if (typeof text !== 'string') return null
@@ -76,7 +96,8 @@ export function scanTarget(text) {
  *
  * @param {string} text what was scanned or pasted
  * @param {string} [pageProtocol] of the page that would dial the relay (own-relays.js)
- * @returns {{ did: string, peer?: string, onBoardingToken?: string, relay?: { id: string, addresses: string[] } } | null}
+ * @returns {{ did: string, peer?: string, onBoardingToken?: string, relay?: { id: string, addresses: string[] }, pairwise?: true } | null}
+ *   pairwise: the app that made it uses a DID per relationship (#273)
  */
 export function parseContactAddress(text, pageProtocol) {
     if (typeof text !== 'string') return null
@@ -93,5 +114,6 @@ export function parseContactAddress(text, pageProtocol) {
     if (token) result.onBoardingToken = token
     const relay = relayOfCode(params.get('relay'), pageProtocol)
     if (relay) result.relay = relay
+    if (saysPairwise(params)) result.pairwise = true
     return result
 }

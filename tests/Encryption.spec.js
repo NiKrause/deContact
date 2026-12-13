@@ -1,5 +1,6 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
+import { cardKeyIn } from './helpers/onboarding.js';
 import { contactAddressOf, everythingStoredAsText, names, newPerson, askByAddress, openContact, editMyCard } from './helpers/passkeys.js';
 
 // Every card is sealed to the owner of the book it sits in, every request to its
@@ -53,11 +54,12 @@ test('a third peer reads nothing, and a removed contact gets no more updates', a
 		});
 
 		await test.step("Carol's copy of Alice's book holds no plaintext", async () => {
-			const bobsKey = contactKey(bob.did);
+			// under the DID he has in her book alone (#273)
+			const bobsKey = await cardKeyIn(alice, bob);
 			// Carol keeps Alice's book as a backup; once Bob's card has arrived (written by
 			// Bob, so his DID and invitation stand in the clear), read it as stored
 			const bobsCardArrived = async () =>
-				(await storedValues(carol.page, alicesBook)).some((value) => value._id === bobsKey && value.owner === bob.did);
+				(await storedValues(carol.page, alicesBook)).some((value) => value._id === bobsKey && contactKey(value.owner) === bobsKey);
 			await expect.poll(bobsCardArrived, { timeout: 90000, message: "Bob's card in Carol's copy of Alice's book" }).toBe(true);
 			const values = await storedValues(carol.page, alicesBook);
 			for (const value of values) {

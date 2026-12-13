@@ -113,11 +113,22 @@ export function registerIdentityProvider() {
  * the signer, which keeps its key inside `sign`, so nothing lands in IndexedDB.
  */
 export async function createOrbitDBFor(helia, signer, directory = ORBITDB_DIRECTORY) {
+    const { identity, identities } = await identityFor(helia, signer)
+    return createOrbitDB({ ipfs: helia, identity, identities, directory })
+}
+
+/**
+ * An OrbitDB identity for `signer`, with its key in memory only, and what made it. Stored
+ * in `helia`'s blocks, where whoever checks an entry it signed finds it. Besides the one of
+ * the OrbitDB instance there is one for each book we write into as a DID made for it
+ * (#273, pairwise.js).
+ */
+export async function identityFor(helia, signer) {
     registerIdentityProvider()
     const keystore = await createSessionKeystore({ signer })
     const identities = await Identities({ ipfs: helia, keystore })
     const identity = await identities.createIdentity({ provider: OrbitDBWebAuthnIdentityProviderFunction({ signer }) })
-    return createOrbitDB({ ipfs: helia, identity, identities, directory })
+    return { identity, identities }
 }
 
 /**

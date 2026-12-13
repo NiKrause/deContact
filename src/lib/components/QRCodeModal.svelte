@@ -1,5 +1,5 @@
 <script>
-    import { onMount, untrack } from 'svelte';
+    import { onMount } from 'svelte';
     import { Modal, Checkbox, RadioButtonGroup, RadioButton } from 'carbon-components-svelte';
     import ChevronDown from "carbon-icons-svelte/lib/ChevronDown.svelte";
     import QrCodeImage from "./QrCodeImage.svelte"
@@ -13,8 +13,8 @@
     import { fullNameOf } from "#lib/card-template/fields.js";
     import { renderBusinessCard, renderCover } from "#lib/card-template/builtins.js";
     import { canvasMeasure } from "#lib/card-template/render.js";
-    import { activeBusinessCardOf } from "#lib/card/active-business-card.js";
-    import { circleForCode } from "#lib/card/active-circle.js";
+    import { activeBusinessCardChanged, activeBusinessCardOf } from "#lib/card/active-business-card.js";
+    import { activeCircleChanged, circleForCode } from "#lib/card/active-circle.js";
     import { deviceStorage } from "#lib/identity/held-storage.js";
     import ReadinessList from "./ReadinessList.svelte";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
@@ -22,7 +22,7 @@
     import { issueOnboardingToken, onLinkOutcome } from "#lib/network/p2p-operations.js";
     import { _, language } from "#lib/i18n/index.js";
     import { appUrlIn, invitationUrlIn } from "#lib/app-url.js";
-    import { contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
+    import { PAIRWISE_PART, contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
 
 
     /**
@@ -46,19 +46,24 @@
      * with 'now': the circle whoever opens the link joins (#100), and the business card they
      * get (business-cards.js, '' our main one). Both are chosen on the start screen
      * (Exchange.svelte) and kept on this device (active-circle.js, active-business-card.js),
-     * not in the link: the dialog takes them as it opens, and "Change" leads back there.
+     * not in the link, and "Change" leads back there. The dialog reads them as they are now:
+     * opened before our card and circles were read (the installed app's shortcut), it has
+     * the main card and the default circle first, and the chosen ones once they are there;
+     * the code is issued again for them.
      */
-    let circle = $state('')
-    let businessCard = $state('')
+    const businessCard = $derived.by(() => {
+        void $activeBusinessCardChanged
+        return activeBusinessCardOf(deviceStorage, me, businessCards)
+    })
+    const circle = $derived.by(() => {
+        void $activeCircleChanged
+        return circleForCode(deviceStorage, me, $circles, businessCard)
+    })
     /** the options are folded away: the line says what is chosen */
     let optionsOpen = $state(false)
     let wasOpen = false
     $effect(() => {
-        if (qrCodeOpen && !wasOpen) {
-            circle = untrack(() => circleForCode(deviceStorage, me, $circles))
-            businessCard = untrack(() => activeBusinessCardOf(deviceStorage, me, businessCards))
-            optionsOpen = false
-        }
+        if (qrCodeOpen && !wasOpen) optionsOpen = false
         wasOpen = qrCodeOpen
     })
     const shareNow = $derived(mode === 'now')
@@ -188,7 +193,7 @@
     // language on screen: a messenger's preview of it is in that language (app-url.js,
     // seo.js); with 'ask', the contact address for the Scan field (contact-address.js)
     const invitation = $derived((shareNow && onBoardingToken)
-        ? `#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}`
+        ? `#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}${PAIRWISE_PART}`
         : undefined)
     const linkUrl = $derived(invitation ? `${appUrlIn($language)}${invitation}` : contactAddress(qrCodeData, peer, codeRelay))
     // the link as it is sent (copied, or through the share sheet): over the page of an

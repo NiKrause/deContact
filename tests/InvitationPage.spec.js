@@ -1,7 +1,6 @@
-import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { test, expect, keepCardViewer } from './helpers/policy.js';
 import { listedContacts, newPerson } from './helpers/passkeys.js';
-import { everPutUnder, invitationLink, names, openLink } from './helpers/onboarding.js';
+import { everPutOf, invitationLink, names, openLink } from './helpers/onboarding.js';
 
 // The page an invitation link leads over (src/lib/seo.js INVITATION_PAGES), and what stands
 // under the card that arrives (OnBoarding.svelte):
@@ -72,11 +71,12 @@ test('a link that is sent leads over the page of an invitation; under the card: 
 			await expect(what).toContainText('This is the digital business card of Alice Wolkenfabrik.');
 			await expect(what).toContainText('no account, and no server that owns your contacts');
 			await expect(what).toContainText('If you send your contact details back, only Alice gets them');
-			await expect(viewer().getByTestId('card-viewer-next')).toHaveCount(0);
+			// the choices are out of sight and out of reach while the sentences are read
+			await expect(viewer().getByTestId('card-viewer-next')).toBeHidden();
 			await expect(what).toBeInViewport({ ratio: 1 });
-			// the card is still there, above it
+			// the card keeps its size: the sentences lie over its foot, on a small phone too
 			const card = await viewer().getByTestId('card-viewer-image').boundingBox();
-			expect(card.y + card.height).toBeLessThanOrEqual((await what.boundingBox()).y);
+			expect(card.height, 'the card stays large').toBeGreaterThan(PHONE.height * 0.4);
 			await what.getByRole('button', { name: 'Got it' }).click();
 			await expect(what).toHaveCount(0);
 			await expect(viewer().getByTestId('card-viewer-what-ask')).toBeFocused();
@@ -94,7 +94,7 @@ test('a link that is sent leads over the page of an invitation; under the card: 
 			await expect.poll(() => bob.saw(`declined the request of ${alice.did}: we saved our card only`), { timeout: 30000 }).toBe(true);
 			// time enough for anything Bob wrote to reach Alice
 			await bob.page.waitForTimeout(10000);
-			expect(await everPutUnder(alice, contactKey(bob.did))).toEqual([]);
+			expect(await everPutOf(alice, bob.did)).toEqual([]);
 			expect(await listedContacts(alice.page)).toEqual([]);
 			await expect(alice.page.getByTestId('request-dialog')).toHaveCount(0);
 		});

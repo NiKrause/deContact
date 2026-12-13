@@ -53,7 +53,8 @@ test("Bob saves Alice's card as a vCard from her page, with the way back into de
 		expect(lines.find(([name]) => name.startsWith('ADR'))?.[1]).toContain('Musterstadt');
 		// the way back: the app, and Alice's contact address on the device that showed the code
 		const peer = new URL(link.replace('#/onboarding/', 'onboarding/')).searchParams.get('peer');
-		const back = `${process.env.PAGE_URL}#/?ask=${encodeURIComponent(`${alice.did}?peer=${peer}`)}`;
+		// with what her app can do: a DID for one book alone (#273)
+		const back = `${process.env.PAGE_URL}#/?ask=${encodeURIComponent(`${alice.did}?peer=${peer}&v=2`)}`;
 		expect(lines).toContainEqual(['URL', back]);
 		expect(lines.find(([name]) => name === 'NOTE')?.[1]).toContain(back);
 		// nothing of her book: no book address, no DID outside the link

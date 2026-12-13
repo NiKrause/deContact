@@ -1,7 +1,7 @@
 import { test, expect } from './helpers/policy.js';
 import { contactKey } from '@le-space/orbitdb-access-controller-decontact';
 import { allContacts, contactAddressOf, everythingStoredAsText, newPerson, askByAddress, editMyCard, showProfile } from './helpers/passkeys.js';
-import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
+import { cardKeyIn, fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { bytesOfDataUrl, metadataOf, withExif } from './helpers/exif.js';
 import { madeUpPortrait, usePhoto } from './helpers/portrait.js';
 
@@ -82,8 +82,9 @@ test("Bob sees Alice's photo after the onboarding; a third peer sees no image by
 		await test.step("Carol replicates Bob's book: the photo is not in the clear there", async () => {
 			carol = await newPerson(browser, people.carol);
 			const bobsBook = await bob.page.evaluate(() => window.mydb.address);
-			const alicesKey = contactKey(alice.did);
-			const alicesCardArrived = async () => (await storedValues(carol.page, bobsBook)).some((value) => value._id === alicesKey && value.owner === alice.did);
+			// under the DID she has in his book alone (#273): her own is nowhere in it
+			const alicesKey = await cardKeyIn(bob, alice);
+			const alicesCardArrived = async () => (await storedValues(carol.page, bobsBook)).some((value) => value._id === alicesKey && contactKey(value.owner) === alicesKey);
 			await expect.poll(alicesCardArrived, { timeout: 120000, message: "Alice's card in Carol's copy of Bob's book" }).toBe(true);
 			const values = await storedValues(carol.page, bobsBook);
 			for (const value of values) {
@@ -91,6 +92,7 @@ test("Bob sees Alice's photo after the onboarding; a third peer sees no image by
 				expect(Object.keys(value).every((field) => ['_id', 'owner', 'invitation', 'sealed'].includes(field))).toBe(true);
 			}
 			const text = JSON.stringify(values);
+			expect(text.includes(alice.did), "Alice's DID in Bob's book").toBe(false);
 			for (const spelling of spellingsOf(photo)) expect(text.includes(spelling), `Bob's book shows the photo as ${spelling.slice(0, 20)}…`).toBe(false);
 		});
 
@@ -108,7 +110,7 @@ test("Bob sees Alice's photo after the onboarding; a third peer sees no image by
 				const log = window.mydb.raw.log;
 				const entries = (await log.values()).filter((entry) => entry.payload?.key === key);
 				return Promise.all(entries.map(async (entry) => (await log.storage.get(entry.hash))?.length ?? 0));
-			}, contactKey(alice.did));
+			}, await cardKeyIn(bob, alice));
 			console.log(`entries of Alice's card in Bob's book: ${sizes.join(', ')} bytes`);
 			expect(sizes.length).toBeGreaterThan(0);
 			// far below the 4 MiB libp2p streams, gossipsub and bitswap accept for one message

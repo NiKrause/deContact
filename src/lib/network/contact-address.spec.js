@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { multiaddr } from '@multiformats/multiaddr'
-import { contactAddress, parseContactAddress, relayForCode, relayOfCode, relayPart, scanTarget } from './contact-address.js'
+import { PAIRWISE_PART, contactAddress, parseContactAddress, relayForCode, relayOfCode, relayPart, scanTarget } from './contact-address.js'
 import { circuitAddresses, isPeerId } from './contact-protocol.js'
 
 // made-up, in the formats of a did:key and a libp2p peer id
@@ -11,8 +11,8 @@ const token = ['1', 'nonce-of_alice', '1767225600000', '1', 'signature-of_alice'
 
 describe('what a QR code holds and the Scan field takes (contact-address.js)', () => {
     it('a contact address names the DID and the device', () => {
-        expect(contactAddress(did, peer)).toBe(`${did}?peer=${peer}`)
-        expect(parseContactAddress(contactAddress(did, peer))).toEqual({ did, peer })
+        expect(contactAddress(did, peer)).toBe(`${did}?peer=${peer}&v=2`)
+        expect(parseContactAddress(contactAddress(did, peer))).toEqual({ did, peer, pairwise: true })
         expect(parseContactAddress(`  ${did}?peer=${peer}\n`)).toEqual({ did, peer })
     })
 
@@ -27,11 +27,11 @@ describe('what a QR code holds and the Scan field takes (contact-address.js)', (
         const plain = `/ip4/192.0.2.7/tcp/9092/ws/p2p/${relay}`
 
         it('a contact address names the relay their device is reached through', () => {
-            expect(contactAddress(did, peer, secure)).toBe(`${did}?peer=${peer}&relay=${secure}`)
-            expect(parseContactAddress(contactAddress(did, peer, secure), 'https:')).toEqual({ did, peer, relay: { id: relay, addresses: [secure] } })
+            expect(contactAddress(did, peer, secure)).toBe(`${did}?peer=${peer}&relay=${secure}&v=2`)
+            expect(parseContactAddress(contactAddress(did, peer, secure), 'https:')).toEqual({ did, peer, relay: { id: relay, addresses: [secure] }, pairwise: true })
             expect(parseContactAddress(contactAddress(did, peer, certified), 'https:').relay).toEqual({ id: relay, addresses: [certified] })
             // without a relay of their own, the address is what it was
-            expect(contactAddress(did, peer, undefined)).toBe(`${did}?peer=${peer}`)
+            expect(contactAddress(did, peer, undefined)).toBe(`${did}?peer=${peer}&v=2`)
             expect(relayPart(undefined)).toBe('')
         })
 
@@ -44,7 +44,7 @@ describe('what a QR code holds and the Scan field takes (contact-address.js)', (
 
         it('what a browser may not dial is not taken from a code', () => {
             // from the published app (an https page), an address without TLS
-            expect(parseContactAddress(contactAddress(did, peer, plain), 'https:')).toEqual({ did, peer })
+            expect(parseContactAddress(contactAddress(did, peer, plain), 'https:')).toEqual({ did, peer, pairwise: true })
             expect(parseContactAddress(contactAddress(did, peer, plain), 'http:').relay).toEqual({ id: relay, addresses: [plain] })
             // no WebSocket address, no peer id, a circuit, no address at all
             for (const text of [`/ip4/192.0.2.7/tcp/9091/p2p/${relay}`, '/dns4/relay.example.org/tcp/443/tls/ws', `${secure}/p2p-circuit/p2p/${peer}`, 'wss://relay.example.org', '']) {
@@ -60,6 +60,16 @@ describe('what a QR code holds and the Scan field takes (contact-address.js)', (
             expect(relayForCode([])).toBeUndefined()
             expect(relayForCode(undefined)).toBeUndefined()
         })
+    })
+
+    it('says whether the app that made it uses a DID per relationship (#273)', () => {
+        const link = `https://example.com/deContact/#/onboarding/${did}?onBoardingToken=${token}&peer=${peer}`
+        expect(parseContactAddress(`${link}${PAIRWISE_PART}`)).toEqual({ did, peer, onBoardingToken: token, pairwise: true })
+        // a later version does too; an earlier one, and a code that does not say, do not
+        expect(parseContactAddress(`${did}?peer=${peer}&v=3`).pairwise).toBe(true)
+        for (const version of ['', '&v=1', '&v=', '&v=two', '&v=-2', '&v=2.5', '&v=2000']) {
+            expect(parseContactAddress(`${did}?peer=${peer}${version}`)).toEqual({ did, peer })
+        }
     })
 
     it('a DID alone names no device', () => {
@@ -81,7 +91,7 @@ describe('what a scanned code asks for (contact-address.js scanTarget)', () => {
     })
 
     it('a contact address or a DID becomes a request', () => {
-        expect(scanTarget(contactAddress(did, peer))).toEqual({ kind: 'contact', did, peer })
+        expect(scanTarget(contactAddress(did, peer))).toEqual({ kind: 'contact', did, peer, pairwise: true })
         expect(scanTarget(did)).toEqual({ kind: 'contact', did })
     })
 

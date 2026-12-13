@@ -38,7 +38,11 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
  * not heard of us, so their code is still on their screen. Their phone is asked on, as if no
  * card had come, until its own card replaces the copy.
  *
- * @param {{ twoWay: boolean, choice?: string, shared?: boolean }} exchange
+ * An inviter whose card we had when the link was opened (`known`, #263) is asked once all
+ * the same, until their phone took the request (`heard`): that is how they learn that the
+ * link was opened, and by whom.
+ *
+ * @param {{ twoWay: boolean, choice?: string, shared?: boolean, known?: boolean, heard?: boolean }} exchange
  * @param {{ cardArrived: boolean, cardIsCopy?: boolean, invitationHeld?: boolean, declinedByInviter?: boolean }} state
  *   cardArrived: the inviter's card is in our book; cardIsCopy: it is the copy from the
  *   link's mailbox, not written by their phone; invitationHeld: an invitation of theirs
@@ -55,8 +59,11 @@ export function exchangeNeeds(exchange, { cardArrived, cardIsCopy = false, invit
     const theirOwn = cardArrived && !cardIsCopy
     const wantsInvitation =
         exchange.twoWay && !exchange.shared && !invitationHeld && (sharing || (undecided && !theirOwn))
+    // somebody we had already (#263): nothing is needed of them, but their phone is told once
+    // that the link was opened, so that their code closes and says who it was
+    const toTell = exchange.known === true && exchange.heard !== true
     return {
-        send: !theirOwn || wantsInvitation,
+        send: !theirOwn || wantsInvitation || toTell,
         twoWay: wantsInvitation,
         // he waits for what he asked for himself, not for an invitation he may not use
         waiting: !cardArrived || (sharing && wantsInvitation)
@@ -96,7 +103,7 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
          *   peer: the inviter's device the link names, where requests go (contact-protocol.js);
          *   key: the link's key, which leads to its mailbox on the relay (link-mail.js, #163)
          */
-        opened({ inviter, token, expiresAt, twoWay, peer, key, relay }, now = Date.now()) {
+        opened({ inviter, token, expiresAt, twoWay, peer, key, relay, pairwise }, now = Date.now()) {
             const exchanges = load()
             const known = current(exchanges, inviter, now)
             exchanges[inviter] = known?.token === token ? known : { inviter, token, expiresAt, twoWay: Boolean(twoWay) }
@@ -104,6 +111,8 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
             if (typeof key === 'string') exchanges[inviter].key = key
             // the address of the relay the link names (#234, contact-address.js)
             if (typeof relay === 'string') exchanges[inviter].relay = relay
+            // their link says their app uses a DID per relationship (#273, contact-address.js)
+            if (pairwise === true) exchanges[inviter].pairwise = true
             save(exchanges, now)
             return { ...exchanges[inviter] }
         },
@@ -154,6 +163,40 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
             exchange.mail = [...taken, hash].slice(-20)
             save(exchanges, now)
             return true
+        },
+        /**
+         * Whether we had the inviter's card when this link was opened first (#263): they come
+         * again. Kept as it was said first: the link opened again finds the card this exchange
+         * brought. Another identity on this device (`by`) has a book of its own, and looks anew.
+         *
+         * @param {boolean} known their card is in our book now
+         * @param {string} [by] the DID whose book was looked into
+         * @returns {boolean | undefined} what is kept; undefined without an exchange
+         */
+        knew(inviter, known, by, now = Date.now()) {
+            const exchanges = load()
+            const exchange = current(exchanges, inviter, now)
+            if (!exchange) return undefined
+            if (typeof exchange.known !== 'boolean' || exchange.knownBy !== by) {
+                exchange.known = Boolean(known)
+                if (by === undefined) delete exchange.knownBy
+                else exchange.knownBy = by
+                // what their phone heard was of the other identity
+                delete exchange.heard
+                save(exchanges, now)
+            }
+            return exchange.known
+        },
+        /**
+         * The phone of an inviter we had already took our request (#263): their code did its
+         * job and they read that we opened it. Nothing more is asked of them until we choose.
+         */
+        heard(inviter, now = Date.now()) {
+            const exchanges = load()
+            const exchange = current(exchanges, inviter, now)
+            if (!exchange || exchange.heard === true) return
+            exchange.heard = true
+            save(exchanges, now)
         },
         /** our card went into the inviter's book */
         shared(inviter, now = Date.now()) {

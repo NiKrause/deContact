@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { rootPayload } from '@le-space/orbitdb-identity-provider-webauthn-did/vault'
 import { contactKey, createInvitation, mayWrite } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeysOf, signerOf } from '../identity/vault.js'
+import { createPairwise } from '../identity/pairwise.js'
 import { isSealedCard, mediaIdsOf, openCard, sealCard } from './cards.js'
 
 async function person(fill) {
@@ -187,5 +188,69 @@ describe('mediaIds: the design collections a card names, each collection and its
 
     it('only CIDs a collection may name', () => {
         expect(mediaIdsOf({ collections: [{ cid: 'https://example.com/c.json', designs: [design] }, { cid: collection, designs: ['ipfs://x', sound.cid] }] })).toEqual([collection, sound.cid])
+    })
+})
+
+describe('a card Bob writes under his DID for Alice\'s book (#273)', () => {
+    const hers = createPairwise({ me: alice.did, keys: alice.keys })
+    const his = createPairwise({ me: bob.did, keys: bob.keys })
+    const didOf = (person) => hers.didInOurBook(person)
+
+    async function cardAs(writer, fields = {}) {
+        const did = await writer.ourDidIn(alice.did)
+        return {
+            _id: contactKey(did),
+            owner: did,
+            person: bob.did,
+            firstName: 'Bob',
+            lastName: 'Stromwerk',
+            invitation: await createInvitation(alice.signer, alice.did, did),
+            ...fields
+        }
+    }
+
+    it('shows neither Bob\'s DID nor Alice\'s contact in the clear, and passes the access controller', async () => {
+        const card = await cardAs(his)
+        const stored = await sealCard(card, { bookOwner: alice.did, writer: card.owner })
+        expect(Object.keys(stored).sort()).toEqual(['_id', 'invitation', 'owner', 'sealed'])
+        expect(JSON.stringify(stored)).not.toContain(bob.did)
+        expect(await mayWrite({ owner: alice.did, writer: card.owner, payload: putOf(stored) })).toBe(true)
+        expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: putOf(stored) })).toBe(false)
+    })
+
+    it('opens for Alice as Bob\'s card, with the DID it was written with', async () => {
+        const card = await cardAs(his)
+        const stored = await sealCard(card, { bookOwner: alice.did, writer: card.owner })
+        const opened = await openCard(stored, { bookOwner: alice.did, keys: alice.keys, didOf })
+        expect(opened).toMatchObject({ _id: card._id, owner: bob.did, as: card.owner, firstName: 'Bob', lastName: 'Stromwerk' })
+        expect(opened.person).toBeUndefined()
+    })
+
+    it('does not open as somebody else\'s: Carol, invited herself, names Bob as the person', async () => {
+        const hersOfCarol = createPairwise({ me: carol.did, keys: carol.keys })
+        const card = await cardAs(hersOfCarol, { firstName: 'Bob', lastName: 'Not Really' })
+        const stored = await sealCard(card, { bookOwner: alice.did, writer: card.owner })
+        // the access controller takes it: Carol is invited under her DID for this book
+        expect(await mayWrite({ owner: alice.did, writer: card.owner, payload: putOf(stored) })).toBe(true)
+        const opened = await openCard(stored, { bookOwner: alice.did, keys: alice.keys, didOf })
+        expect(opened).toEqual({ _id: card._id, owner: card.owner, invitation: card.invitation, sealed: true, unreadable: true })
+    })
+
+    it('does not open where nobody says which DID a person has here, nor for the owner as the person', async () => {
+        const card = await cardAs(his)
+        const stored = await sealCard(card, { bookOwner: alice.did, writer: card.owner })
+        expect((await openCard(stored, { bookOwner: alice.did, keys: alice.keys })).unreadable).toBe(true)
+        const asAlice = await sealCard({ ...card, person: alice.did, own: true }, { bookOwner: alice.did, writer: card.owner })
+        const opened = await openCard(asAlice, { bookOwner: alice.did, keys: alice.keys, didOf })
+        expect(opened.unreadable).toBe(true)
+        expect(opened.own).toBeUndefined()
+    })
+
+    it('takes neither `as` nor `person` from a card written under one\'s own DID', async () => {
+        const stored = await sealCard({ ...(await bobsCard()), as: carol.did, person: bob.did }, { bookOwner: alice.did, writer: bob.did })
+        const opened = await openCard(stored, { bookOwner: alice.did, keys: alice.keys, didOf })
+        expect(opened.owner).toBe(bob.did)
+        expect(opened.as).toBeUndefined()
+        expect(opened.person).toBeUndefined()
     })
 })

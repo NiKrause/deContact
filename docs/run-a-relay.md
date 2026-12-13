@@ -82,6 +82,7 @@ The app dials the relay and asks it to keep your address book. That takes up to 
 
 Your own, those of your contacts, and those of your contacts' contacts. Nobody else's: the relay does not open a stranger's address book.
 
+- **Your app tells it who your contacts are**, once you entered the relay as your own (step 3), and again whenever they change. Their contacts come in when they entered your relay as their own too: nobody's contacts are told to a relay they did not choose ([Relays](relays.md#who-a-relay-keeps-address-books-for)).
 - **Somebody from your family, club or company** can enter the relay's address in their app as their own, once you have exchanged cards with them. Give them what you copied in step 3.
 - **Run it for several people** by putting all their DIDs in `RELAY_OWNER_DIDS`, separated by commas.
 - **Narrower or wider**: `RELAY_CIRCLE_DEPTH=1` in `.env` keeps it to you and your contacts, `0` to you alone.
