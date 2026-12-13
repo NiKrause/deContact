@@ -68,18 +68,12 @@ together. A fault in one of them, or in whoever serves it, reaches the people of
 them, and all of them depend on the passkey domain being served. Share a passkey domain
 only among instances of one operator, or of operators who trust each other that far.
 
-**The three shared one before.** Until December 2026 all three made their passkeys for
-`kontakt.nicokrause.com`. What became of those:
-
-- *Le Space Kontakte* names it in `formerPasskeyDomains`: the start screen offers "Use a
-  passkey of kontakt.nicokrause.com", and whoever signs in with one is offered a passkey of
-  `kontakte.le-space.de` (below). For that, P2P-Kontakt still lists
-  `https://kontakte.le-space.de` in `relatedOrigins`. Once its people have moved, both
-  entries go, and with them the `passkeyDomainOperator` of Le Space Kontakte.
-- *deContact on GitHub Pages* is listed no longer, so a passkey of `kontakt.nicokrause.com`
-  does not open an address book there any more. It opens the same one at P2P-Kontakt; at
-  GitHub Pages the recovery words or the vault file do, and a new passkey is added from
-  there. Passkeys made for `nikrause.github.io` before the three shared one work again.
+**The three shared one before.** For a short time in December 2026 all three made their
+passkeys for `kontakt.nicokrause.com`. P2P-Kontakt lists neither of the other two any more,
+so a passkey of `kontakt.nicokrause.com` opens an address book at P2P-Kontakt alone. At Le
+Space Kontakte and at deContact on GitHub Pages the recovery words or the vault file open
+it, and a new passkey is added from there. Passkeys made for `nikrause.github.io` before the
+three shared one work again.
 
 Away from the instance's own address (the development server, a preview) passkeys are always
 the page's own.

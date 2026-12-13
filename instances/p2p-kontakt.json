@@ -4,7 +4,6 @@
 	"url": "https://kontakt.nicokrause.com/",
 	"hosting": "aleph",
 	"passkeyDomain": "kontakt.nicokrause.com",
-	"relatedOrigins": ["https://kontakte.le-space.de"],
 	"colors": {
 		"theme": "#262626",
 		"background": "#262626"
