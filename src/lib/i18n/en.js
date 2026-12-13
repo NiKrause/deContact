@@ -663,6 +663,9 @@ export default {
 		shareMine: 'Here is my business card ({name}). Open the link to look at it.',
 		shareMineNameless: 'Here is my business card. Open the link to look at it.',
 		shareBack: 'If you like, send me yours back.',
+		// the share sheet did not open for the link with the card's picture: said under the code
+		shareFailedCopied: 'The share sheet did not open. The link is copied: paste it into your messenger. It goes without the picture of your card.',
+		shareFailed: 'The share sheet did not open, and the link could not be copied. Let the other person scan the code.',
 		copyAddress: 'Tap the code to copy it as text, e.g. for a messenger',
 		mode: 'Your contact details',
 		shareNow: 'Share right away',

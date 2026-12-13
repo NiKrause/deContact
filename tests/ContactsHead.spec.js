@@ -12,6 +12,7 @@ import { openCodeOptions } from './helpers/onboarding.js';
 // 4. Every label of the navigation at the bottom is on one line on a phone.
 // 5. "Show my code": where the share sheet takes a picture, a button shares the link with a
 //    picture of the card. With "Let them ask first" there is no link, and no button.
+//    A share sheet that does not open: the app says so, and that the link is copied.
 
 const PHONE = { width: 360, height: 640 };
 const TABLET = { width: 600, height: 900 };
@@ -40,6 +41,8 @@ const shareSheet = (context) =>
 		Object.defineProperty(navigator, 'share', {
 			configurable: true,
 			value: async (data) => {
+				// a share sheet that does not open (the test sets __refuses)
+				if (window.__refuses) throw new DOMException('Permission denied', 'NotAllowedError');
 				window.__shared.push({
 					text: data.text,
 					title: data.title,
@@ -150,6 +153,23 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			expect(shared.files[0].type).toBe('image/png');
 			expect(shared.files[0].name).toMatch(/\.png$/);
 			expect(shared.files[0].size).toBeGreaterThan(2000);
+			// the share sheet does not open: a tap that did nothing would leave the person guessing,
+			// and the link they paste goes without the picture. The app says both
+			await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+			await page.evaluate(() => (window.__refuses = true));
+			await code.click();
+			// under the code: the dialog covers the app's notices
+			const problem = page.getByTestId('qr-share-problem');
+			await expect(problem).toHaveText('The share sheet did not open. The link is copied: paste it into your messenger. It goes without the picture of your card.');
+			await expect(problem).toBeInViewport();
+			expect(await page.evaluate(() => window.__shared.length)).toBe(1);
+			expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+			await expect(code).toBeEnabled();
+			// the next tap that goes through takes the words away
+			await page.evaluate(() => (window.__refuses = false));
+			await code.click();
+			await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(2);
+			await expect(problem).toHaveCount(0);
 			// a contact address is no link to share with a picture: a tap copies it
 			await openCodeOptions(page);
 			await page.getByText('Let them ask first', { exact: true }).click();
