@@ -34,6 +34,13 @@ function cardKeys(person) {
 /** this person's own book as it is stored now, as one text */
 const stored = (person) => person.page.evaluate(async () => JSON.stringify(await window.__decontactE2E.all(window.mydb.address)));
 
+/** what the deletes of `key` in this person's own book carry, oldest first: the value of each */
+const deletesOf = (person, key) =>
+	person.page.evaluate(async (key) => {
+		const entries = await window.mydb.raw.log.values();
+		return entries.filter((entry) => entry.payload?.op === 'DEL' && entry.payload.key === key).map((entry) => entry.payload.value);
+	}, key);
+
 /** the cities in this person's own book, as it opens */
 const cities = (person) => person.page.evaluate(async () => (await window.mydb.all()).map((record) => record.value.city));
 
@@ -81,6 +88,13 @@ test('contacts from before move under a DID for one book alone, once both apps c
 			expect((await listedContacts(alice.page)).filter((name) => name.includes(people.bob.last))).toHaveLength(1);
 			expect((await listedContacts(bob.page)).filter((name) => name.includes(people.alice.last))).toHaveLength(1);
 			expect(await names(alice.page)).toContain(`${people.bob.first} ${people.bob.last}`);
+			// the card under their own DID was taken out with the invitation it lay there with: a
+			// book may ask that of a delete (the access controller's `deletes`)
+			for (const [owner, contact] of [[alice, bob], [bob, alice]]) {
+				const deletes = await deletesOf(owner, contactKey(contact.did));
+				expect(deletes, `${contact.who}'s card out of ${owner.who}'s book`).toHaveLength(1);
+				expect(deletes[0]?.invitation).toMatchObject({ v: 1, owner: owner.did, invitee: contact.did });
+			}
 			// what each book holds now names the other nowhere in clear
 			expect(await stored(alice), "Bob's DID in Alice's book").not.toContain(bob.did);
 			expect(await stored(bob), "Alice's DID in Bob's book").not.toContain(alice.did);

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { base58btc } from 'multiformats/bases/base58';
 import AddressBookAccessController, {
+	DELETES_INVITED,
 	WRITER_IDENTITY_TYPE,
 	contactKey,
 	createInvitation,
+	deleteOperation,
 	mayWrite,
 	publicKeyFromDid,
 	type,
@@ -95,6 +97,36 @@ describe('mayWrite', () => {
 
 	it('lets a contact delete their own card', async () => {
 		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: { op: 'DEL', key: contactKey(bob.did) } })).toBe(true);
+		// with the invitation or without: a book that does not ask for it takes both
+		const invitation = await createInvitation(alice.seed, alice.did, bob.did);
+		expect(deleteOperation(bob.did, invitation)).toEqual({ op: 'DEL', key: contactKey(bob.did), value: { invitation } });
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: deleteOperation(bob.did, invitation) })).toBe(true);
+		// and whoever was never invited deletes "their card" there too: what such a book cannot refuse
+		expect(await mayWrite({ owner: alice.did, writer: mallory.did, payload: { op: 'DEL', key: contactKey(mallory.did) } })).toBe(true);
+	});
+
+	it('in a book that asks for it, takes a delete only with the invitation of its writer', async () => {
+		const deletes = DELETES_INVITED;
+		const invitation = await createInvitation(alice.seed, alice.did, bob.did);
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: deleteOperation(bob.did, invitation), deletes })).toBe(true);
+		// none, as OrbitDB's own del writes it; somebody else's; one of another owner
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: { op: 'DEL', key: contactKey(bob.did), value: null }, deletes })).toBe(false);
+		expect(await mayWrite({ owner: alice.did, writer: mallory.did, payload: { op: 'DEL', key: contactKey(mallory.did) }, deletes })).toBe(false);
+		expect(await mayWrite({ owner: alice.did, writer: mallory.did, payload: deleteOperation(mallory.did, invitation), deletes })).toBe(false);
+		const ofMallory = await createInvitation(mallory.seed, mallory.did, bob.did);
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: deleteOperation(bob.did, ofMallory), deletes })).toBe(false);
+		// their own card only, as before
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: { op: 'DEL', key: 'alice-card', value: { invitation } }, deletes })).toBe(false);
+		// the owner deletes what they like
+		expect(await mayWrite({ owner: alice.did, writer: alice.did, payload: { op: 'DEL', key: contactKey(bob.did) }, deletes })).toBe(true);
+		// a card is put as before
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: card(bob.did, invitation), deletes })).toBe(true);
+	});
+
+	it('refuses a contact\'s delete under a rule it does not know', async () => {
+		const invitation = await createInvitation(alice.seed, alice.did, bob.did);
+		expect(await mayWrite({ owner: alice.did, writer: bob.did, payload: deleteOperation(bob.did, invitation), deletes: 'signed-twice' })).toBe(false);
+		expect(await mayWrite({ owner: alice.did, writer: alice.did, payload: { op: 'DEL', key: 'x' }, deletes: 'signed-twice' })).toBe(true);
 	});
 });
 
@@ -128,6 +160,36 @@ describe('AddressBookAccessController', () => {
 		expect(await opened.canAppend({ identity: 'b', payload: card(bob.did, invitation) })).toBe(true);
 		expect(await opened.canAppend({ identity: 'm', payload: card(mallory.did, undefined) })).toBe(false);
 		expect(await opened.canAppend({ identity: 'unknown', payload: card(bob.did, invitation) })).toBe(false);
+	});
+
+	it('a book made with the rule for deletes keeps it in its manifest: another address, and every peer goes by it', async () => {
+		const storage = memoryStorage();
+		const identities = identitiesWith({ a: alice.did, b: bob.did, m: mallory.did });
+		const orbitdb = { identity: { id: alice.did } };
+		const plain = await AddressBookAccessController({ storage })({ orbitdb, identities });
+		const strict = await AddressBookAccessController({ storage, deletes: DELETES_INVITED })({ orbitdb, identities });
+		expect(plain.deletes).toBeUndefined();
+		expect(strict.deletes).toBe(DELETES_INVITED);
+		expect(strict.address).not.toBe(plain.address);
+		// a book without the rule has the address it always had
+		expect((await AddressBookAccessController({ storage })({ orbitdb, identities })).address).toBe(plain.address);
+		await expect(AddressBookAccessController({ storage, deletes: 'never' })({ orbitdb, identities })).rejects.toThrow(/deletes is never/);
+
+		// opened by address, whatever the peer that opens it passes
+		const opened = await AddressBookAccessController({ storage })({ orbitdb: { identity: { id: bob.did } }, identities, address: strict.address });
+		expect(opened.deletes).toBe(DELETES_INVITED);
+		const lenient = await AddressBookAccessController({ storage, deletes: DELETES_INVITED })({ orbitdb: { identity: { id: bob.did } }, identities, address: plain.address });
+		expect(lenient.deletes).toBeUndefined();
+
+		const invitation = await createInvitation(alice.seed, alice.did, bob.did);
+		const bare = { op: 'DEL', key: contactKey(bob.did), value: null };
+		expect(await opened.canAppend({ identity: 'b', payload: deleteOperation(bob.did, invitation) })).toBe(true);
+		expect(await opened.canAppend({ identity: 'b', payload: bare })).toBe(false);
+		expect(await opened.canAppend({ identity: 'm', payload: { op: 'DEL', key: contactKey(mallory.did), value: null } })).toBe(false);
+		expect(await opened.canAppend({ identity: 'a', payload: bare })).toBe(true);
+		// the book without the rule takes both, as it always did
+		expect(await lenient.canAppend({ identity: 'b', payload: bare })).toBe(true);
+		expect(await lenient.canAppend({ identity: 'b', payload: deleteOperation(bob.did, invitation) })).toBe(true);
 	});
 
 	it('refuses a writer whose identity does not verify', async () => {

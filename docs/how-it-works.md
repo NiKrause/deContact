@@ -641,9 +641,16 @@ Every address book uses the OrbitDB access controller `decontact-address-book`, 
 |---|---|
 | The owner, on any device with the owner's DID | anything |
 | An invited contact | only their own card: key `contact:<their DID>`, `owner` set to their DID, carrying an **invitation the owner signed** with the Ed25519 key of their `did:key`. These fields stay in the clear; the rest of the card is sealed to the owner. The DID is the one they write with: one they have [in this book alone](#a-did-for-one-book-alone) |
-| Anybody else | nothing |
+| Anybody else | nothing of anybody's: see *Deletes* below |
 
 A request for contact data carries the invitation for the recipient. The owner's DID is stored in the database manifest, so a relay can check entries without asking anybody.
+
+**Deletes.** A contact may take their own card out again. How much a delete has to show is a rule of the book:
+
+- *A book as they are today* takes a delete of the key `contact:<the writer's DID>` from that writer, with or without an invitation. It removes nothing of anybody else's. The entry itself stays in the log, also when no card lay there.
+- *A book that asks for it* (`deletes: 'invited'` in the controller's manifest) takes a delete only when it carries the owner's invitation for its writer, like a card. Then nobody without an invitation appends anything to it.
+- The apps write their deletes with the invitation already ([`deleteOperation`](../packages/orbitdb-access-controller-decontact/index.js)); a book that does not ask takes them all the same.
+- No book asks for it yet. The rule is part of a book's address, and it checks every entry of a log, the ones written long ago too: a book has it from its first day or never, and a contact whose app is from before would write a delete it refuses. New books get it once the apps in use write their deletes this way.
 
 The end-to-end test [`WriteAccess.spec.js`](../tests/WriteAccess.spec.js) proves these rules through the app and the relay ([#81](https://github.com/NiKrause/deContact/issues/81)): somebody who was not invited cannot write their own card, the owner's card or any other document, nor delete one; an invited contact cannot overwrite the owner's card or write a card under another DID, neither as themselves nor as the DID they have in that book; and their own DID appears nowhere in the book. Each write is refused in the writer's browser, and a fresh browser that opens the book through the relay alone finds none of them. It writes through `window.__decontactE2E`, a hook only the build for the tests has ([`e2e-hook.js`](../src/lib/network/e2e-hook.js)); CI checks that the production build, and the one GitHub Pages publishes, contains none ([`check-production-build.mjs`](../scripts/check-production-build.mjs)).
 
