@@ -17,7 +17,7 @@
 
 {#if asked}
     <div class="accept" data-testid={testid}>
-        <label class="bx--checkbox-label">
+        <label>
             <input type="checkbox" class="box" bind:checked disabled={$termsAccepted} onchange={() => checked && termsAccepted.accept()} data-testid="{testid}-box" />
             <span>
                 {$_('legal.accept.before')}<a href="./#/legal/terms">{$_('legal.terms')}</a>{$_('legal.accept.after')}
