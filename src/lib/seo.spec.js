@@ -67,10 +67,12 @@ describe('the tags of each language (seo.js)', () => {
 		expect(content(german, 'property', 'og:image')).toBe(`${site}og-image-invitation-de.png`);
 		expect(content(german, 'name', 'twitter:image')).toBe(`${site}og-image-invitation-de.png`);
 		expect(content(german, 'property', 'og:image:alt')).toBe(de.meta.invitation.imageAlt);
-		// search engines keep to the page of the language
+		// search engines leave the page out; its canonical address is its own, as a messenger
+		// that follows it to another page shows that page's preview
 		for (const html of [english, german]) expect(content(html, 'name', 'robots')).toBe('noindex');
-		expect(english).toContain(`<link rel="canonical" href="${site}" />`);
-		expect(german).toContain(`<link rel="canonical" href="${site}de/" />`);
+		expect(english).toContain(`<link rel="canonical" href="${site}invite/" />`);
+		expect(german).toContain(`<link rel="canonical" href="${site}de/einladung/" />`);
+		for (const html of [english, german]) expect(html.match(/rel="canonical"/g)).toHaveLength(1);
 		expect(metaTags({ locale: 'en', siteUrl: site })).not.toContain('robots');
 		// what the app is called and where its source is stay as they are
 		expect(content(german, 'property', 'og:site_name')).toBe(content(metaTags({ locale: 'de', siteUrl: site }), 'property', 'og:site_name'));
