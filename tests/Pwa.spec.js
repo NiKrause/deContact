@@ -5,7 +5,9 @@ import { newPerson } from './helpers/passkeys.js';
 // deContact as a PWA, and what search engines and link previews read.
 // 1. Chrome's own verdict: the app can be installed. The manifest's icons exist in the
 //    sizes it names, one of them maskable, and it starts at the app's own address.
-// 2. Offline, a reload still starts the app: the service worker keeps its page.
+// 2. Installed, pulling down at the top does not reload the app (overscroll-behavior); in a
+//    browser tab the gesture stays the browser's.
+//    Offline, a reload still starts the app: the service worker keeps its page.
 // 3. The page's head, without running the app: title, description, Open Graph and
 //    Twitter tags with an absolute image of 1200 × 630, and structured data.
 
@@ -76,6 +78,34 @@ test('installable, and it starts offline', async ({ browser }) => {
 			const errors = async () =>
 				(await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter((error) => error.errorId !== 'in-incognito');
 			await expect.poll(errors, { timeout: 30000 }).toEqual([]);
+		});
+
+		await test.step('installed, pulling down does not reload the app; in a browser tab it does', async () => {
+			await expect(page.getByRole('link', { name: /deContact/ })).toBeVisible();
+			// a browser tab: the gesture stays the browser's
+			const overscroll = () => page.evaluate(() => [document.documentElement, document.body].map((element) => getComputedStyle(element).overscrollBehaviorY));
+			expect(await overscroll()).toEqual(['auto', 'auto']);
+			// the installed app: Chromium cannot pretend to be installed (display-mode), so the
+			// page's own rule for it is read: html and body without overscroll there
+			const installed = await page.evaluate(() => {
+				const found = [];
+				const visit = (rules, media) => {
+					for (const rule of rules) {
+						if (rule instanceof CSSMediaRule) visit(rule.cssRules, rule.conditionText);
+						else if (rule instanceof CSSStyleRule && media?.includes('display-mode: standalone') && rule.style.overscrollBehaviorY)
+							found.push(`${rule.selectorText}: ${rule.style.overscrollBehaviorY}`);
+					}
+				};
+				for (const sheet of document.styleSheets) {
+					try {
+						visit(sheet.cssRules);
+					} catch {
+						// a sheet of another origin: not ours
+					}
+				}
+				return found;
+			});
+			expect(installed.join('; ')).toMatch(/html[^;]*body[^:]*: none|body[^;]*html[^:]*: none/);
 		});
 
 		await test.step('offline, a reload starts the app from the service worker', async () => {
