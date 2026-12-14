@@ -40,19 +40,32 @@ deContact is a prototype. Weaknesses in deContact itself are reported privately 
 
 ## What deContact cannot protect against
 
-- **A contact keeping what they got.** Removing them, or moving them to a narrower circle, stops the updates. What they received stays with them, and the log of their book keeps the older versions.
-- **Deleting for good.** A book is a log that is only appended to. A removed or replaced card stays in the log, on your devices and on every relay that had it. Real deletion is open ([#177](https://github.com/NiKrause/deContact/issues/177)).
-- **Metadata.** Whoever holds a copy of your book sees how many cards it has, when each was written and how big it is, and that a card was removed. A relay sees which devices fetch and bring which book. A book's address follows from its owner's DID: whoever knows your DID finds your book. Entries from before the per-book DIDs still name their writers.
-- **One key for everything.** Signing and decrypting depend on one secret. While the app is open, it is in the page's memory; a script running in the page, a browser extension allowed on the site, or malware can use it.
-- **A passkey or recovery words in other hands.** Removing a passkey revokes nothing it already opened, and replacing the recovery words does not close older copies of the vault record, which relays may hold. The root does not change.
-- **A tampered build, if nobody checks.** The browser runs what the host serves. The policy is a `<meta>` tag, so it cannot forbid another site to frame the app, and the service worker has no policy of its own.
-- **Sound, film and design collections.** They travel by public CID beside the seal. Anybody who has the CID fetches the file, and peers that serve it see who asks.
-- **A host a code or a card names.** Opening a link, scanning a code or reading a contact's card can make your app open a connection to a relay somebody else chose, before or after an exchange. That host learns your IP address and peer id. It reads nothing.
-- **A relay that stops, withholds or keeps.** A relay can refuse you, hand out an older state, and keep what it was given after you removed it. It cannot change a book or read one ([what a relay can and cannot do](https://github.com/NiKrause/orbitdb-relay/blob/main/docs/docusaurus/docs/concepts/threat-model.md)).
+These risks are of three kinds. Some are the price of something deContact does on purpose. Some no web app can prevent. The rest are not solved yet, and each of those names its issue or what would solve it.
+
+### By design: the price of a feature
+
+- **One key for everything.** Signing and decrypting depend on one secret, which each of your passkeys and the recovery words open.
+- **The root stays for good.** The identity is derived from one root, and a new root would be a new identity, with a new DID and every book sealed anew ([#83](https://github.com/NiKrause/deContact/issues/83)). So recovery words you replaced still open older copies of the vault record, which relays may hold.
+- **Sound, film and design collections.** They travel by public CID beside the seal, not inside it, so any peer that holds a file can serve it. Anybody who has the CID fetches the file, and peers that serve it see who asks.
+- **A host a code or a card names.** Opening a link, scanning a code or reading a contact's card can make your app open a connection to a relay somebody else chose, before or after an exchange. That is how you reach a contact without a relay in common ([Relays](relays.md)). That host learns your IP address and peer id. It reads nothing.
 - **Your own relay knowing your circle.** A relay you entered as your own is told who your contacts are, so that it keeps their books. Its file with those lists is as sensitive as an address book without the details.
-- **An identity that was never secured.** One that began from an invitation link without a passkey lives in the tab only. Closing the tab loses it; the app warns first.
-- **Losing every passkey and the words.** Nobody can restore the book. With the first passkey alone the identity comes back; the book then comes from a relay or a contact who carries it.
+- **An identity that was never secured.** One that began from an invitation link without a passkey lives in the tab only, so that an exchange at a stand takes seconds and the passkey comes after it ([Starting without a passkey](how-it-works.md#starting-without-a-passkey)). Closing the tab loses it; the app warns first.
+- **Losing every passkey and the words.** No server holds your key, so nobody can restore the book. With the first passkey alone the identity comes back; the book then comes from a relay or a contact who carries it.
+
+### Beyond what any web app can prevent
+
+- **A contact keeping what they got.** Removing them, or moving them to a narrower circle, stops the updates. What they received stays with them, and the log of their book keeps the older versions.
+- **The key in the page's memory.** While the app is open, the secret is in the page's memory; a script running in the page, a browser extension allowed on the site, or malware can use it.
+- **A tampered build, if nobody checks.** The browser runs what the host serves ([Check a build](verify-a-build.md)).
+- **A relay that stops, withholds or keeps.** A relay can refuse you, hand out an older state, and keep what it was given after you removed it. It cannot change a book or read one ([what a relay can and cannot do](https://github.com/NiKrause/orbitdb-relay/blob/main/docs/docusaurus/docs/concepts/threat-model.md)).
 - **WebRTC.** Connections between browsers and the STUN servers they ask are outside the Content-Security-Policy. The other device learns your IP address.
+
+### Not solved yet
+
+- **Deleting for good.** A book is a log that is only appended to. A removed or replaced card stays in the log, on your devices and on every relay that had it. Real deletion is open ([#177](https://github.com/NiKrause/deContact/issues/177)).
+- **Metadata.** Whoever holds a copy of your book sees how many cards it has, when each was written and how big it is, and that a card was removed. A relay sees which devices fetch and bring which book. A book's address follows from its owner's DID: whoever knows your DID finds your book. Entries from before the per-book DIDs still name their writers. Hiding more of it is open ([#85](https://github.com/NiKrause/deContact/issues/85)).
+- **A removed passkey.** Removing a passkey revokes nothing it already opened, as the root stays (above). The vault key stays the same too, so it could still open what is added to the vault later. Renewing the vault key is open ([#83](https://github.com/NiKrause/deContact/issues/83)).
+- **Being framed, and the service worker.** GitHub Pages lets a site send no headers, so the policy is a `<meta>` tag: it cannot forbid another site to frame the app, and the service worker has no policy of its own. An origin of our own that sends headers would ([Content-Security-Policy](how-it-works.md#content-security-policy)).
 
 ## What you can do
 
