@@ -138,7 +138,8 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
  *   ownRelays?: () => Set<string>,
  *   contactRelays?: () => Set<string>
  * }} options relayTags: peer store tags of relays that bootstrap or Aleph discovery dial
- *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why.
+ *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why
+ *   ('no-hop', connected without the relay service, only of a peer we were told is a relay).
  *   relayBook: the relays whose addresses we were told (relay-book.js); before a lost one is
  *   dialled again, its record in the peer store is made new if it has lost them. ownRelays:
  *   the peer ids of the relays the person entered (own-relays.js), read each time: a
@@ -261,16 +262,26 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
         }
     }
 
-    function afterAttempt(relayId, outcome) {
+    /**
+     * Whether we were told that this peer is a relay: one of the person's own (ownRelays), or
+     * one the peer store tags as a relay (relayTags).
+     */
+    const toldOfRelay = async (peerId) => ownRelays().has(peerId.toString()) || isTaggedRelay(libp2p.peerStore, peerId, relayTags)
+
+    function afterAttempt(peerId, outcome) {
+        const relayId = peerId.toString()
         reservations.delete(relayId)
         // a slot that came is seen in our addresses (relay-search.js watchRelaySearch)
-        if (outcome === 'no-hop') note(relayId, 'no-hop')
         if (outcome === 'reserved') {
             failures.delete(relayId)
             retryAt.delete(relayId)
             return
         }
         if (outcome === 'no-hop') {
+            // news only of a peer we were told is a relay. Every direct connection is looked
+            // at for the relay service, another browser reached over WebRTC too: that one
+            // never was a relay, and the search for relays has nothing to say of it
+            void toldOfRelay(peerId).then((told) => told && note(relayId, 'no-hop'))
             retryAt.set(relayId, Date.now() + NOT_A_RELAY_RECHECK_MS)
             return
         }
@@ -352,7 +363,7 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
             const connection = direct.find((c) => c.remotePeer.toString() === relayId)
             const attempt = reserve(connection)
                 .catch(() => 'refused')
-                .then((outcome) => afterAttempt(relayId, outcome))
+                .then((outcome) => afterAttempt(connection.remotePeer, outcome))
             reservations.set(relayId, attempt)
         }
         if (chosen.length === 0 && reservations.size === 0) void redialKnownRelays(reserved)
