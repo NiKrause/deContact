@@ -233,6 +233,16 @@
             margin: 2rem 0 1rem;
         }
     }
+    /* the installed app: pulling down at the top of the page does not reload it, as it does a
+       website in Chrome and Samsung Internet on Android. A reload locks the address book again
+       and drops what was open, and some pull down out of habit. In a browser tab the gesture
+       stays the browser's. */
+    @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+        :global(html),
+        :global(body) {
+            overscroll-behavior-y: none;
+        }
+    }
     /* a touch screen: iOS Safari zooms into a field whose text is smaller than 16 px as it
        gets the focus, and stays zoomed: the page then reaches past the screen's right edge,
        the header's peers with it. Carbon's fields are 14 px. */
