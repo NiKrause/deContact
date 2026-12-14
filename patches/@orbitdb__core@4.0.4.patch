@@ -345,10 +345,10 @@ index f2db3fc..db64b63 100644
  
 diff --git a/src/utils/cbor-item-length.js b/src/utils/cbor-item-length.js
 new file mode 100644
-index 0000000..6fb744c
+index 0000000..cc6d372
 --- /dev/null
 +++ b/src/utils/cbor-item-length.js
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,148 @@
 +/**
 + * Splits bytes that arrive in chunks into the CBOR items they hold, sent one
 + * after another with nothing between them.
@@ -361,7 +361,7 @@ index 0000000..6fb744c
 + * kept until the next chunk, and the contents of byte and text strings are
 + * skipped. So the work grows with the number of bytes received, however they
 + * are split into chunks. At most one item and the chunk that completes it are
-+ * buffered.
++ * buffered, and a large buffer is let go once no item is left unfinished.
 + *
 + * @function
 + * @param {number} maxLength The longest item to accept, in bytes.
@@ -371,6 +371,9 @@ index 0000000..6fb744c
 + * maxLength. pending is the number of bytes of an item not yet complete.
 + * @private
 + */
++/** the largest buffer kept between items, in bytes */
++const KeptBufferLength = 64 * 1024
++
 +export const CborItemSplitter = (maxLength) => {
 +  let buffer = new Uint8Array(0)
 +  let begin = 0 // where the item being read starts in buffer
@@ -463,7 +466,11 @@ index 0000000..6fb744c
 +      remaining = 1
 +    }
 +    if (begin === end) {
++      // nothing of a next item yet: a large buffer is not kept for it
 +      begin = end = 0
++      if (buffer.byteLength > KeptBufferLength) {
++        buffer = new Uint8Array(0)
++      }
 +    }
 +    return items
 +  }
