@@ -573,7 +573,16 @@ export default {
 			remove: 'Remove this business card',
 			// the list of them, and one of them open
 			edit: 'Edit {name}',
-			back: 'All other business cards'
+			back: 'All other business cards',
+			// business cards an earlier version of our card had (card/earlier-business-cards.js)
+			earlier: {
+				title: 'Earlier business cards',
+				help: 'Your card had these before it was saved without them, on this device or another. Bring one back, then save with Update.',
+				untitled: 'Business card without a name',
+				savedAt: 'as saved on {date}',
+				restore: 'Bring back',
+				full: 'You have {max} other business cards, the most there can be. Remove one to bring another back.'
+			}
 		},
 		// the entries of #109: each kind with its entries, "Add …" for more
 		kinds: {

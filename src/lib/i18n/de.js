@@ -529,7 +529,15 @@ export default {
 			add: 'Visitenkarte hinzufügen',
 			remove: 'Diese Visitenkarte entfernen',
 			edit: '{name} bearbeiten',
-			back: 'Alle weiteren Visitenkarten'
+			back: 'Alle weiteren Visitenkarten',
+			earlier: {
+				title: 'Frühere Visitenkarten',
+				help: 'Deine Karte hatte diese, bevor sie ohne sie gespeichert wurde, auf diesem oder einem anderen Gerät. Hol eine zurück und speichere dann mit Aktualisieren.',
+				untitled: 'Visitenkarte ohne Namen',
+				savedAt: 'so gespeichert am {date}',
+				restore: 'Zurückholen',
+				full: 'Du hast {max} weitere Visitenkarten, mehr geht nicht. Entferne eine, um eine andere zurückzuholen.'
+			}
 		},
 		kinds: {
 			phones: 'Telefon',

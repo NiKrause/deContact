@@ -53,6 +53,21 @@ export function sealedBook(db, { me, keys, didOf }) {
         all: async () => Promise.all((await db.all()).map(openRecord)),
         /** the documents still stored in the clear (written before #59) */
         unsealed: async () => (await db.all()).filter((record) => !isSealedCard(record.value)),
+        /**
+         * The documents as they were put, newest first, each opened as `all` opens it: every
+         * version the log keeps, not only the one that counts now. A document that cannot be
+         * opened is left out.
+         *
+         * @param {{ amount?: number }} [options] amount: the most entries of the log to read
+         */
+        history: async function* ({ amount = -1 } = {}) {
+            for await (const entry of db.log.iterator({ amount })) {
+                const { op, key, value } = entry?.payload ?? {}
+                if (op !== 'PUT') continue
+                const opened = await openRecord({ hash: entry.hash, key, value }).catch(() => undefined)
+                if (opened?.value) yield opened
+            }
+        },
         /** the database itself, as relays and backups see it */
         raw: db
     }
