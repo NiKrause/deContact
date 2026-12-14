@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { multiaddr } from '@multiformats/multiaddr';
-import { MAX_RELAY_RESERVATIONS, isBrowserDialable, isTaggedRelay, relaysToReserve, reserveBackoffMs, reservedRelays } from './peer-connectivity.js';
+import { MAX_RELAY_RESERVATIONS, isBrowserDialable, isTaggedRelay, relaysToReserve, reserveBackoffMs, reservedRelays, startPeerConnectivity } from './peer-connectivity.js';
 
 const relay = '12D3KooWQmMRcN42peG5wDCpEp4DyDfygxaArF3fN7CgzCra9sHf';
 const peer = '12D3KooWAekFAw4rmF3vpu6gXvdtF76JVoqba84xJAXGNXqoXi6V';
@@ -124,5 +124,50 @@ describe('reserveBackoffMs', () => {
 	it('waits 10 s after the first failure, doubling, at most 5 minutes', () => {
 		expect([1, 2, 3, 4].map(reserveBackoffMs)).toEqual([10_000, 20_000, 40_000, 80_000]);
 		expect(reserveBackoffMs(20)).toBe(300_000);
+	});
+});
+
+// The live side: a made-up libp2p with one direct connection to a peer that has no relay
+// service. Every direct connection is looked at for it, a browser's too.
+describe('startPeerConnectivity: a connected peer without the relay service', () => {
+	afterEach(() => vi.useRealTimers());
+
+	const id = (text) => ({ toString: () => text });
+
+	function fakeLibp2p(remote, remoteAddr, tags = []) {
+		const connection = { remotePeer: id(remote), remoteAddr: id(remoteAddr) };
+		const entry = { tags: new Map(tags.map((tag) => [tag, { value: 50 }])), protocols: [] };
+		return Object.assign(new EventTarget(), {
+			peerId: id('12D3KooWOurselves'),
+			getConnections: () => [connection],
+			getMultiaddrs: () => [],
+			peerStore: { get: async () => entry, all: async () => [] }
+		});
+	}
+
+	/** what the search for relays is told, after the wait for the relay service has run out */
+	async function notesOf(libp2p, options = {}) {
+		vi.useFakeTimers();
+		const notes = [];
+		const stop = startPeerConnectivity(libp2p, { relayTags: ['bootstrap', 'aleph-bootstrap'], onRelay: (event) => notes.push(event), ...options });
+		await vi.advanceTimersByTimeAsync(8_000);
+		stop();
+		return notes.map(({ peer: of, state }) => ({ peer: of, state }));
+	}
+
+	it('says nothing of another browser reached over WebRTC: it never was a relay', async () => {
+		// as the browser that was dialled sees the other: an address without /p2p-circuit
+		const libp2p = fakeLibp2p(peer, '/ip4/203.0.113.7/udp/50123/webrtc');
+		expect(await notesOf(libp2p)).toEqual([]);
+	});
+
+	it('says so of a relay that bootstrap or Aleph named', async () => {
+		const libp2p = fakeLibp2p(relay, `/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`, ['aleph-bootstrap']);
+		expect(await notesOf(libp2p)).toEqual([{ peer: relay, state: 'no-hop' }]);
+	});
+
+	it('says so of a relay the person entered', async () => {
+		const libp2p = fakeLibp2p(relay, `/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`);
+		expect(await notesOf(libp2p, { ownRelays: () => new Set([relay]) })).toEqual([{ peer: relay, state: 'no-hop' }]);
 	});
 });
