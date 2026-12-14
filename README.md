@@ -111,6 +111,7 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 | Page | Contents |
 |---|---|
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
+| [Threat model](docs/threat-model.md) | what deContact protects against, what it cannot, who is involved and what each of them sees, and what you can do |
 | [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
 | [Run a relay of your own](docs/run-a-relay.md) | from a rented server with Docker to a relay your app uses, step by step |
 | [Run deContact under a name of your own](docs/run-your-own-instance.md) | an instance with its own name, address, colours and operator, and how instances exchange cards |
