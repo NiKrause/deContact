@@ -63,6 +63,7 @@ import { CIRCLES_KEY, businessCardOfContact, circlesOf, fieldsOf, movedMembers }
 import { cardForContact, withMainBusinessCard } from "#lib/card/business-cards.js";
 import { MAX_SET_DESIGNS, designOf, setOf, setPart, withDesignAsBusinessCard, withDesignFor } from "#lib/card/design-set.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
+import { earlierBusinessCards } from "#lib/card/earlier-business-cards.js";
 import {
     ONBOARDING_TOKEN_TTL_MS,
     REQUEST_ADDRESS,
@@ -1825,6 +1826,25 @@ async function requestPhotoOf(card) {
         requestPhoto = { of: photo, thumbnail }
     }
     return requestPhoto.thumbnail
+}
+
+/** the most entries of our book's log read for earlier versions of our card */
+const HISTORY_ENTRIES = 2000
+
+/**
+ * Business cards an earlier version of our card had and `current` has not (card/earlier-business-cards.js):
+ * from the versions of our card our book's log keeps.
+ *
+ * @param {Record<string, any>} [current] the card to compare with: the form's copy, else our card as saved
+ */
+export async function earlierOwnBusinessCards(current) {
+    const me = _orbitdb?.identity?.id
+    if (!me || typeof _dbMyAddressBook?.history !== 'function') return []
+    const versions = []
+    for await (const record of _dbMyAddressBook.history({ amount: HISTORY_ENTRIES })) {
+        if (record.value?.owner === me && record.value.own === true) versions.push(record.value)
+    }
+    return earlierBusinessCards(versions, current ?? ownCard())
 }
 
 /** our own card as our address book shows it (own.js); none before we save one */

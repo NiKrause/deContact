@@ -50,6 +50,7 @@
     import { MAX_BUSINESS_CARD_NAME, MAX_BUSINESS_CARDS, cardToStore, cardWithBusinessCard, newBusinessCard, problemsOfCard } from "#lib/card/business-cards.js";
     import { lengthOf } from "#lib/card/text.js";
     import { _, language } from "#lib/i18n/index.js";
+    import { earlierOwnBusinessCards } from "#lib/network/p2p-operations.js";
 
     /**
      * @type {{ oncancel?: () => void, start?: string }}
@@ -254,6 +255,26 @@
         openId = id;
         settle();
     }
+    /**
+     * Business cards an earlier version of our card had (card/earlier-business-cards.js): read
+     * from our book's log when the tab opens, and offered until the form's card has them again.
+     */
+    let earlier = $state([]);
+    const missing = $derived(earlier.filter(({ businessCard }) => !businessCards.some((it) => it.id === businessCard.id)));
+    $effect(() => {
+        if (tab !== "cards" || !own) return;
+        let current = true;
+        earlierOwnBusinessCards(untrack(() => $selectedAddr))
+            .then((found) => current && (earlier = found))
+            .catch((error) => console.log("could not read the earlier versions of our card:", error?.message));
+        return () => (current = false);
+    });
+    /** one of them back into the form: saved with the rest by Update */
+    function bringBack(businessCard) {
+        if (businessCards.length >= MAX_BUSINESS_CARDS || businessCards.some((it) => it.id === businessCard.id)) return;
+        $selectedAddr = { ...$selectedAddr, businessCards: [...businessCards, structuredClone($state.snapshot(businessCard))] };
+    }
+    const dateOf = (at, lang) => (at ? new Date(at).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" }) : "");
     function removeBusinessCard(index) {
         openId = undefined;
         $selectedAddr = { ...$selectedAddr, businessCards: businessCards.filter((_, i) => i !== index) };
@@ -426,6 +447,29 @@
                 {/if}
                 {#if businessCards.length < MAX_BUSINESS_CARDS}
                     <div><Button kind="tertiary" size="field" icon={Add} on:click={addBusinessCard} data-testid="add-business-card">{$_("form.businessCards.add")}</Button></div>
+                {/if}
+                {#if missing.length}
+                    <section class="earlier" aria-labelledby="earlier-business-cards" data-testid="earlier-business-cards">
+                        <h3 id="earlier-business-cards">{$_("form.businessCards.earlier.title")}</h3>
+                        <p class="help">{$_("form.businessCards.earlier.help")}</p>
+                        <ul class="cards">
+                            {#each missing as { businessCard, at } (businessCard.id)}
+                                <li class="earlier-row" data-testid="earlier-business-card">
+                                    <span class="thumb"><BusinessCard card={cardWithBusinessCard($selectedAddr, businessCard)} size="small" /></span>
+                                    <span class="card-text">
+                                        <span class="card-name">{businessCard.name || businessCard.organization || $_("form.businessCards.earlier.untitled")}</span>
+                                        {#if [businessCard.organization, businessCard.title].some(Boolean)}
+                                            <span class="card-sub">{[businessCard.organization, businessCard.title].filter(Boolean).join(" · ")}</span>
+                                        {/if}
+                                        {#if at}<span class="card-sub">{$_("form.businessCards.earlier.savedAt", { date: dateOf(at, $language) })}</span>{/if}
+                                    </span>
+                                    <Button kind="tertiary" size="small" disabled={businessCards.length >= MAX_BUSINESS_CARDS} on:click={() => bringBack(businessCard)}
+                                            data-testid="earlier-business-card-restore">{$_("form.businessCards.earlier.restore")}</Button>
+                                </li>
+                            {/each}
+                        </ul>
+                        {#if businessCards.length >= MAX_BUSINESS_CARDS}<p class="help">{$_("form.businessCards.earlier.full", { max: MAX_BUSINESS_CARDS })}</p>{/if}
+                    </section>
                 {/if}
             </div>
             {#if openIndex >= 0}
@@ -710,6 +754,39 @@
     }
     .back {
         margin-inline-start: -0.75rem;
+    }
+    /* business cards an earlier version of our card had: under a line, each with Bring back */
+    .earlier {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--cds-border-subtle, #393939);
+    }
+    .earlier h3 {
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    .earlier-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0.5rem 1rem;
+        align-items: center;
+        padding: 0.75rem 0.25rem;
+        border-bottom: 1px solid var(--cds-border-subtle, #393939);
+    }
+    .earlier-row :global(.bx--btn) {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+    @media (min-width: 42rem) {
+        .earlier-row {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+        }
+        .earlier-row :global(.bx--btn) {
+            grid-column: auto;
+        }
     }
     .visually-hidden {
         position: absolute;
