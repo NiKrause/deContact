@@ -13,6 +13,8 @@ import { usePhoto } from './helpers/portrait.js';
 //    once, without the form: blue.
 // 2. With a photo, a tap opens a menu. Change photo: the mouse wheel zooms in, a drag moves
 //    the image to its left edge: red. Cancel keeps the photo as it was.
+//    A long line under the name wraps beside the photo: on every device it keeps its size
+//    and its place.
 // 3. Remove photo: the initials again, the card saved without a photo.
 // 4. Under Edit, Choose photo opens the same dialog; Use photo puts it into the form, and
 //    Update saves it.
@@ -92,6 +94,25 @@ test('a tap on the photo on My card chooses one, its section, and saves it at on
 			await page.screenshot({ path: test.info().outputPath('my-card-photo-menu.png') });
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('menuitem', { name: 'Remove photo' })).toHaveCount(0);
+		});
+
+		await test.step('a long line under the name wraps beside the photo: the photo keeps its size and place at every width', async () => {
+			await page.evaluate(async () => {
+				const me = window.orbitdb.identity.id;
+				const own = (await window.mydb.all()).map((record) => record.value).find((card) => card.owner === me && card.own);
+				await window.mydb.put({ ...own, title: 'Managing director', organization: 'Wolkenfabrik Gesellschaft mit beschränkter Haftung' });
+			});
+			const head = page.getByTestId('my-card').locator('header.who');
+			await expect(head.locator('.sub')).toContainText('Wolkenfabrik Gesellschaft');
+			for (const device of DEVICES) {
+				await page.setViewportSize(size(device));
+				const [who, photo, name] = await Promise.all([head, head.getByTestId('my-card-photo'), head.getByTestId('my-card-name')].map((it) => it.boundingBox()));
+				expect(photo.width, device.name).toBe(96);
+				expect(photo.x, device.name).toBeGreaterThanOrEqual(who.x);
+				expect(name.x, device.name).toBeGreaterThanOrEqual(photo.x + photo.width);
+			}
+			await page.setViewportSize(size(DEVICES[0]));
+			await page.screenshot({ path: test.info().outputPath('my-card-photo-long-line-fold-closed.png') });
 		});
 
 		await test.step('with a photo a tap opens a menu: Change photo, the wheel zooms, a drag takes the left edge', async () => {

@@ -2,7 +2,8 @@ import {notify, sha256} from "./utils/utils.js";
 import { ensureOwnDevice, removeContact, writeMyCardIntoFollowedBooks } from "./lib/network/p2p-operations.js";
 import { t } from "#lib/i18n/index.js";
 import { entriesOf } from "#lib/card/entries.js";
-import { cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
+import { MAX_BUSINESS_CARDS, cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
+import { mergeOwnCard } from "#lib/card/merge-own-card.js";
 import { FontTooLarge, cardWithFonts } from "#lib/fonts/embed.js";
 import { ownCardOf } from "#lib/card/own.js";
 import { stamped } from '#lib/card/updated.js'
@@ -23,7 +24,7 @@ import {
     unsavedCard
 } from "./stores.js";
 import { get } from "svelte/store";
-import { draftKey, formIdOf, isChanged } from "#lib/card/draft.js";
+import { baselineOf, draftKey, formIdOf, isChanged } from "#lib/card/draft.js";
 
 /**
  * Loading a contact from memory into the contactForm
@@ -60,7 +61,7 @@ export function editMyCard() {
     waiting = undefined
     selectedAddr.set({})
     showMyCard()
-    formBaseline.set({ id: formIdOf(_selectedAddr), key: draftKey(_selectedAddr) })
+    formBaseline.set(baselineOf(_selectedAddr))
     editingCard.set(true)
 }
 
@@ -171,15 +172,15 @@ function typedIn(card) {
 }
 
 /**
- * The form's card as it is saved (business-cards.js cardToStore: entries.js withEntries and the
+ * A form's card as it is saved (business-cards.js cardToStore: entries.js withEntries and the
  * business cards), its fonts cut for it (fonts/embed.js), or undefined: a field is too long, a
  * kind has too many entries, or a font is too large even cut. The form marks the field; a
  * notice says why (#109).
  */
-async function cardToSave() {
+async function cardToSave(form = _selectedAddr) {
     let withFonts
     try {
-        withFonts = await cardWithFonts(_selectedAddr)
+        withFonts = await cardWithFonts(form)
     } catch (error) {
         console.log('not saved, a font:', error?.message)
         notify(error instanceof FontTooLarge ? t('notify.fontTooLarge', { name: error.family }) : t('notify.fontProblem'), 'error')
@@ -222,7 +223,15 @@ export async function addContact() {
  * @returns {Promise<void>}
  */
 export async function updateContact() {
-    const typed = await cardToSave()
+    const { form, kept } = withChangesMadeElsewhere(_selectedAddr)
+    if (kept.length > 0 && (form.businessCards?.length ?? 0) > MAX_BUSINESS_CARDS) {
+        // business cards were added elsewhere meanwhile: the person chooses which to keep
+        formBaseline.set(baselineOf(ownCardOf(_myAddressBook, _orbitdb?.identity?.id)))
+        selectedAddr.set(form)
+        notify(t('notify.cardChangedTooMany'), 'warning', 10000)
+        return
+    }
+    const typed = await cardToSave(form)
     if (!typed) return
     typed.owner = _orbitdb?.identity?.id
     // our own card says when it was last changed (card/updated.js); one we keep by hand does not
@@ -233,15 +242,38 @@ export async function updateContact() {
     myAddressBook.set(newAddrBook)
     // saved: the form says so at once, also while the card is still on its way to the contacts
     if (card.own) nothingWaits()
-    formBaseline.set({ id: formIdOf(_selectedAddr), key: draftKey(_selectedAddr) })
+    formBaseline.set(baselineOf(_selectedAddr))
     // our own card goes to everybody who has it; one we keep by hand stays here
-    notify(t(card.own ? 'notify.cardUpdated' : 'notify.contactUpdated'))
+    if (kept.length > 0) notify(t('notify.cardUpdatedWithChangesElsewhere'), 'success', 6000)
+    else notify(t(card.own ? 'notify.cardUpdated' : 'notify.contactUpdated'))
     // only our own card goes out. A contact added by hand has our DID as its owner too: it
     // once went out as our card, into every book we write into
     if (card.own && card.owner === _orbitdb?.identity?.id) {
         await writeMyCardIntoFollowedBooks(card)
     }
     closeForm()
+}
+
+/**
+ * Our own card in the form, with what changed elsewhere since the form started on it: on
+ * another device of ours, or by the app itself (merge-own-card.js). Saved as it is, the
+ * form's older copy would replace the newer card. A contact's card, a card the form did not
+ * start on, or one that did not change meanwhile is the form's as it is.
+ *
+ * @param {any} form the form's card
+ * @returns {{ form: any, kept: string[] }} the card to save, and what of the changes made
+ *   elsewhere it keeps (merge-own-card.js)
+ */
+function withChangesMadeElsewhere(form) {
+    const unchanged = { form, kept: [] }
+    if (!form?.own || !form._id) return unchanged
+    const baseline = get(formBaseline)
+    const now = _myAddressBook?.find((card) => card._id === form._id)
+    if (!baseline?.card || baseline.id !== form._id || !now) return unchanged
+    if (draftKey(now) === draftKey(baseline.card)) return unchanged
+    const { card, kept } = mergeOwnCard(baseline.card, cardToStore(form), cardToStore(now))
+    if (kept.length > 0) console.log('our card changed elsewhere while the form was open; kept:', kept.join(', '))
+    return { form: editableCard(card), kept }
 }
 
 /**
@@ -307,7 +339,31 @@ selectedAddr.subscribe((value) => {
 let _myAddressBook;
 myAddressBook.subscribe((value) => {
     _myAddressBook = value
+    showNewerOwnCard()
 })
+
+/**
+ * Our own card in the form, nothing changed in it yet, and a newer version arrives (from
+ * another device of ours, or written by the app itself): the form shows the newer one. With
+ * changes in the form it stays as it is; saving puts them on top (withChangesMadeElsewhere).
+ */
+function showNewerOwnCard() {
+    const shown = _selectedAddr
+    if (!shown?.own || !shown._id) return
+    const now = _myAddressBook?.find((card) => card._id === shown._id)
+    if (!now || draftKey(now) === draftKey(shown)) return
+    const baseline = get(formBaseline)
+    const started = baseline?.id === shown._id
+    if (started && isChanged(shown, baseline.key)) return
+    const fresh = editableCard(now)
+    // the empty phone and email rows the form offers stay (ContactForm.svelte)
+    for (const kind of ['phones', 'emails']) {
+        const offered = Array.isArray(shown[kind]) ? shown[kind].filter((entry) => !entry?.value) : []
+        if ((fresh[kind]?.length ?? 0) === 0 && offered.length > 0) fresh[kind] = offered
+    }
+    selectedAddr.set(fresh)
+    if (started) formBaseline.set(baselineOf(fresh))
+}
 
 
 let _myDal;

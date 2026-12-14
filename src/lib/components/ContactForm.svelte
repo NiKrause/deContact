@@ -45,7 +45,7 @@
     import DesignPicker from "./DesignPicker.svelte";
     import PhotoCrop from "./PhotoCrop.svelte";
     import { MAX_LENGTH, newEntry } from "#lib/card/entries.js";
-    import { draftKey, formIdOf, isChanged, placeOfProblem } from "#lib/card/draft.js";
+    import { baselineOf, formIdOf, isChanged, placeOfProblem } from "#lib/card/draft.js";
     import { LANGUAGE_CHOICES, MAX_LANGUAGES, languageName, languagesIn } from "#lib/card/languages.js";
     import { MAX_BUSINESS_CARD_NAME, MAX_BUSINESS_CARDS, cardToStore, cardWithBusinessCard, newBusinessCard, problemsOfCard } from "#lib/card/business-cards.js";
     import { lengthOf } from "#lib/card/text.js";
@@ -95,7 +95,7 @@
         if (startedFor === id) return;
         startedFor = id;
         untrack(() => {
-            if ($formBaseline?.id !== id) formBaseline.set({ id, key: draftKey($selectedAddr) });
+            if ($formBaseline?.id !== id) formBaseline.set(baselineOf($selectedAddr));
             if (!$selectedAddr.own) return;
             const empty = {};
             for (const kind of ["phones", "emails"]) {

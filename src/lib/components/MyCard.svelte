@@ -348,6 +348,16 @@
         outline: 2px solid var(--cds-focus, #0f62fe);
         outline-offset: 2px;
     }
+    /* the photo keeps its size, the name and the line under it wrap beside it: else a long
+       line squeezed the button, and the photo slipped out of it to the left */
+    .who > :global(.photo-button),
+    .who > .avatar {
+        flex: none;
+    }
+    .who > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
     .who :global(.photo-button.bx--overflow-menu) {
         width: auto;
         height: auto;

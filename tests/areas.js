@@ -33,6 +33,7 @@ export const SPEC_AREAS = {
 	'BasicAddressExchange.spec.js': ['exchange', 'card'],
 	'BusinessCards.spec.js': ['card', 'exchange'],
 	'EarlierBusinessCards.spec.js': ['card'],
+	'StaleCardForm.spec.js': ['card'],
 	'CardChangeOffline.spec.js': ['exchange', 'network'],
 	'CardEntries.spec.js': ['card'],
 	'CardMedia.spec.js': ['card', 'exchange', 'network'],
