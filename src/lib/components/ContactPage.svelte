@@ -362,6 +362,10 @@
         align-items: center;
         gap: 1rem;
     }
+    .who > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
     .initials {
         display: inline-flex;
         align-items: center;
