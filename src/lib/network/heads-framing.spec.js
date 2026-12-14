@@ -9,7 +9,7 @@ import cborItemLength from '@orbitdb/core/src/utils/cbor-item-length.js';
 // OrbitDB's head exchange sends heads one after another with nothing between them, and a
 // libp2p stream hands its reader whatever it has buffered: several heads in one chunk, or a
 // large head in several (orbitdb/orbitdb#1261). deContact's patch of @orbitdb/core splits
-// what it reads where each CBOR item ends (patches/@orbitdb__core@4.0.2.patch). Both files
+// what it reads where each CBOR item ends (patches/@orbitdb__core@4.0.4.patch). Both files
 // under test here are the patched package's: this spec fails when the patch is lost.
 // Made-up books and people; the entries are OrbitDB's own.
 
@@ -141,6 +141,8 @@ async function received(chunks) {
 		publish: async () => {}
 	};
 	const libp2p = {
+		// @orbitdb/core 4.0.4 starts Sync only on a running libp2p.
+		status: 'started',
 		services: { pubsub },
 		handle: async (protocol, registered) => (handler = registered),
 		unhandle: async () => {},

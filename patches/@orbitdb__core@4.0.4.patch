@@ -1,5 +1,5 @@
 diff --git a/src/sync.js b/src/sync.js
-index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d086bc5fdb0 100644
+index f2db3fc..1ea87be 100644
 --- a/src/sync.js
 +++ b/src/sync.js
 @@ -1,11 +1,17 @@
@@ -20,7 +20,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
  /**
   * @module Sync
   * @description
-@@ -138,11 +144,28 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -140,11 +146,28 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
  
    let started = false
  
@@ -49,7 +49,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
    const sendHeads = async (stream) => {
      const heads = await log.heads()
      for (const { hash } of heads) {
-@@ -153,16 +176,68 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -155,16 +178,68 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
      }
    }
  
@@ -122,7 +122,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
      }
    }
  
-@@ -175,53 +250,144 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -177,55 +252,144 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
          sendHeads(stream).then(() => stream.close())
        ])
      } catch (e) {
@@ -148,7 +148,9 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
 -        const { signal } = timeoutController
 -        try {
 -          peers.add(peerId)
--          const stream = await libp2p.dialProtocol(remotePeer, headsSyncAddress, { signal })
+-          // Heads are small and fit a circuit relay's limits, so they are
+-          // exchanged before a relayed connection is upgraded to a direct one.
+-          const stream = await libp2p.dialProtocol(remotePeer, headsSyncAddress, { signal, runOnLimitedConnection: true })
 -          await Promise.all([
 -            receiveHeads(peerId, stream),
 -            sendHeads(stream).then(() => stream.close())
@@ -307,7 +309,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
    }
  
    const handleUpdateMessage = async message => {
-@@ -244,7 +410,8 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -248,7 +412,8 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
    }
  
    const handlePeerDisconnected = async event => {
@@ -317,7 +319,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
    }
  
    /**
-@@ -276,7 +443,12 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+@@ -280,7 +445,12 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
        await libp2p.unhandle(headsSyncAddress)
        await pubsub.unsubscribe(address)
        libp2p.removeEventListener('peer:disconnect', handlePeerDisconnected)
@@ -330,19 +332,8 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
      }
    }
  
-@@ -290,13 +462,26 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
-     if (!started) {
-       pubsub.addEventListener('subscription-change', handlePeerSubscribed)
-       pubsub.addEventListener('message', handleUpdateMessage)
-+      // Exchange head entries with peers when connected. Registered before
-+      // subscribing: a peer that sees the subscription dials at once, and a
-+      // dial that meets no handler is dropped as "does not have this database"
-+      // and never retried.
-+      await libp2p.handle(headsSyncAddress, handleReceiveHeads, { runOnLimitedConnection: true })
-       // Subscribe to the pubsub channel for this database through which updates are sent
-       await pubsub.subscribe(address)
--      // Exchange head entries with peers when connected
--      await libp2p.handle(headsSyncAddress, handleReceiveHeads)
+@@ -319,7 +489,17 @@ const Sync = async ({ ipfs, log, events, onSynced, start, timeout }) => {
+       }
        // Remove disconnected peers from `peers`, as otherwise they will not resync heads on reconnection
        libp2p.addEventListener('peer:disconnect', handlePeerDisconnected)
 +      // Try a subscriber again once a connection the exchange can use opens.
@@ -361,7 +352,7 @@ index e256cd350ce8f4e2d23911eed80f95013ffea5f9..71d2fd95d4a439ceca1ac90870a76d08
  
 diff --git a/src/utils/cbor-item-length.js b/src/utils/cbor-item-length.js
 new file mode 100644
-index 0000000000000000000000000000000000000000..5574e42f51956d42dd10e4416abfb55314a40d89
+index 0000000..5574e42
 --- /dev/null
 +++ b/src/utils/cbor-item-length.js
 @@ -0,0 +1,72 @@

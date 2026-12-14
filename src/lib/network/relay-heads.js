@@ -24,7 +24,7 @@
  * The exchange sends heads one after another with nothing between them, and a stream hands
  * its reader whatever it has buffered: several heads in one chunk, or one large head in
  * several (orbitdb/orbitdb#1261). `exchangeHeads` splits what it reads where each head ends,
- * as the patched OrbitDB does (patches/@orbitdb__core@4.0.2.patch, whose helper it takes).
+ * as the patched OrbitDB does (patches/@orbitdb__core@4.0.4.patch, whose helper it takes).
  */
 import { CID } from 'multiformats/cid'
 import { base58btc } from 'multiformats/bases/base58'
