@@ -1064,6 +1064,8 @@ export default {
 		contactAdded: 'Im Adressbuch gespeichert.',
 		cardChangesWait: 'Deine Änderungen sind noch nicht gespeichert. Sie warten unter „Meine Visitenkarte“ auf dich.',
 		cardUpdated: 'Deine Visitenkarte ist aktualisiert. Deine Kontakte bekommen die neue Fassung von selbst.',
+		cardUpdatedWithChangesElsewhere: 'Deine Visitenkarte ist aktualisiert. Sie wurde inzwischen woanders geändert, auf einem anderen Gerät oder von der App: Diese Änderungen bleiben auch erhalten.',
+		cardChangedTooMany: 'Auf einem anderen Gerät sind inzwischen Visitenkarten dazugekommen. Jetzt sind es mehr als fünf: Entferne die, die du nicht brauchst, und aktualisiere dann.',
 		contactUpdated: 'Gespeichert.',
 		contactRemoved: '{name} entfernt: Die Person bekommt keine Änderungen mehr von dir.',
 		contactRemovedNameless: 'Entfernt: Die Person bekommt keine Änderungen mehr von dir.',

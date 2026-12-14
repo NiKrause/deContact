@@ -1136,6 +1136,8 @@ export default {
 		// another place was opened while the card form had changes (operations.js leaveMyCard)
 		cardChangesWait: 'Your changes are not saved yet. They wait for you under My business card.',
 		cardUpdated: 'Your business card is updated. Your contacts get the new version by themselves.',
+		cardUpdatedWithChangesElsewhere: 'Your business card is updated. It had changed elsewhere meanwhile, on another device or by the app: those changes are kept too.',
+		cardChangedTooMany: 'Business cards were added on another device meanwhile. Now there are more than five: remove the ones you do not need, then update.',
 		contactUpdated: 'Saved.',
 		contactRemoved: 'Removed {name}: they no longer get your updates.',
 		contactRemovedNameless: 'Removed: they no longer get your updates.',

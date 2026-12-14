@@ -44,6 +44,24 @@ export const formIdOf = (card) => card?._id || (card?.own ? 'new-own' : 'new')
 export const isChanged = (card, baseline) => baseline !== undefined && draftKey(card) !== baseline
 
 /**
+ * What a form starts from (stores.js formBaseline): what names its card, its draftKey, and
+ * for our own card the card itself as it is saved. Saving puts what the form changed on top
+ * of our card as it is then (merge-own-card.js): it may have changed elsewhere meanwhile.
+ *
+ * @param {any} card the form's card as the form starts on it
+ * @returns {{ id: string, key: string, card?: Record<string, any> }}
+ */
+export function baselineOf(card) {
+    const baseline = { id: formIdOf(card), key: draftKey(card) }
+    if (!card?.own || !card._id) return baseline
+    try {
+        return { ...baseline, card: cardToStore(card) }
+    } catch {
+        return baseline
+    }
+}
+
+/**
  * Where in the form of our own card a problem shows (business-cards.js problemsOfCard): the
  * part behind its tab, and for one of the other business cards its place among them. The
  * form brings it on screen when saving finds it: a marked field behind another tab is not

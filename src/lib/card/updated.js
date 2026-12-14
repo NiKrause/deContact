@@ -13,7 +13,7 @@
  */
 
 /** what the app keeps on a card by itself */
-const NOT_BY_THE_PERSON = ['updatedAt', 'devices', 'relays', 'collections']
+export const NOT_BY_THE_PERSON = ['updatedAt', 'devices', 'relays', 'collections']
 /** before deContact had cards: no card was changed then */
 const EARLIEST = Date.UTC(2023, 0, 1)
 /** how far ahead of ours an owner's clock may be */
