@@ -24,16 +24,15 @@
  * The exchange sends heads one after another with nothing between them, and a stream hands
  * its reader whatever it has buffered: several heads in one chunk, or one large head in
  * several (orbitdb/orbitdb#1261). `exchangeHeads` splits what it reads where each head ends,
- * as the patched OrbitDB does (patches/@orbitdb__core@4.0.4.patch, whose helper it takes).
+ * as the patched OrbitDB does (patches/@orbitdb__core@4.0.4.patch, whose splitter it takes).
  */
 import { CID } from 'multiformats/cid'
 import { base58btc } from 'multiformats/bases/base58'
 import { sha256 } from 'multiformats/hashes/sha2'
 import * as dagCbor from '@ipld/dag-cbor'
-import { Uint8ArrayList } from 'uint8arraylist'
 import { Entry } from '@orbitdb/core'
-// added to @orbitdb/core by deContact's patch: where the first CBOR item in a list of bytes ends
-import cborItemLength from '@orbitdb/core/src/utils/cbor-item-length.js'
+// added to @orbitdb/core by deContact's patch: splits bytes into the CBOR items they hold, each byte read once
+import { CborItemSplitter } from '@orbitdb/core/src/utils/cbor-item-length.js'
 
 /** how often a relay is asked, and how long apart: it may still be fetching what our heads name */
 export const RELAY_TRIES = 6
@@ -79,15 +78,9 @@ export async function exchangeHeads(libp2p, peer, address, ours, { timeout = EXC
         await Promise.all([
             (async () => {
                 // every head is one dag-cbor block: taken one at a time, where its CBOR item ends
-                const received = new Uint8ArrayList()
-                for await (const value of stream) {
-                    received.append(value)
-                    for (let length = cborItemLength(received, MAX_HEAD_LENGTH); length !== undefined; length = cborItemLength(received, MAX_HEAD_LENGTH)) {
-                        theirs.push(received.slice(0, length))
-                        received.consume(length)
-                    }
-                }
-                if (received.byteLength > 0) throw new Error(`the heads exchange ended in the middle of a head (${received.byteLength} bytes left)`)
+                const heads = CborItemSplitter(MAX_HEAD_LENGTH)
+                for await (const value of stream) theirs.push(...heads.push(value.subarray()))
+                if (heads.pending() > 0) throw new Error(`the heads exchange ended in the middle of a head (${heads.pending()} bytes left)`)
             })(),
             (async () => {
                 for (const bytes of ours) stream.send(bytes)

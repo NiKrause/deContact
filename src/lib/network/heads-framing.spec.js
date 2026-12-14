@@ -4,7 +4,7 @@ import { CID } from 'multiformats/cid';
 import { Uint8ArrayList } from 'uint8arraylist';
 import { Entry, Identities, KeyStore, MemoryStorage } from '@orbitdb/core';
 import Sync from '@orbitdb/core/src/sync.js';
-import cborItemLength from '@orbitdb/core/src/utils/cbor-item-length.js';
+import cborItemLength, { CborItemSplitter } from '@orbitdb/core/src/utils/cbor-item-length.js';
 
 // OrbitDB's head exchange sends heads one after another with nothing between them, and a
 // libp2p stream hands its reader whatever it has buffered: several heads in one chunk, or a
@@ -106,6 +106,51 @@ describe('where the first CBOR item in a list of bytes ends', () => {
 		const bytes = dagCbor.encode('x'.repeat(1000));
 		expect(cborItemLength(new Uint8ArrayList(bytes), bytes.byteLength)).toBe(bytes.byteLength);
 		expect(() => cborItemLength(new Uint8ArrayList(bytes), bytes.byteLength - 1)).toThrow(/longer than/);
+	});
+});
+
+describe('splitting bytes that arrive in chunks into CBOR items', () => {
+	const items = values.map((value) => dagCbor.encode(value));
+	const all = new Uint8ArrayList(...items).subarray();
+
+	it('hands out every item whole and in order, however the bytes are cut', () => {
+		for (const size of [1, 7, 1000, 65536, all.byteLength]) {
+			const splitter = CborItemSplitter(MAX);
+			const out = [];
+			for (let i = 0; i < all.byteLength; i += size) out.push(...splitter.push(all.subarray(i, i + size)));
+			expect(out).toEqual(items);
+			expect(splitter.pending()).toBe(0);
+		}
+	});
+
+	it('keeps what is left of an item that has not ended', () => {
+		const splitter = CborItemSplitter(MAX);
+		expect(splitter.push(all.subarray(0, all.byteLength - 1))).toEqual(items.slice(0, -1));
+		expect(splitter.pending()).toBe(items.at(-1).byteLength - 1);
+	});
+
+	it('reads each byte once: a head of 4 MiB with millions of parts, in chunks of 1 KiB, takes well under a second', () => {
+		// an array of 4 Mi minus 5 zeros: the most parts a head of 4 MiB can hold. Read again
+		// from its start for every chunk, as before, it took minutes of the event loop.
+		const count = MAX - 5;
+		const head = new Uint8Array(MAX);
+		head.set([0x9a, (count >>> 24) & 255, (count >>> 16) & 255, (count >>> 8) & 255, count & 255]);
+		const splitter = CborItemSplitter(MAX);
+		const started = performance.now();
+		const out = [];
+		for (let i = 0; i < head.byteLength; i += 1024) out.push(...splitter.push(head.subarray(i, i + 1024)));
+		expect(performance.now() - started).toBeLessThan(1000);
+		expect(out).toHaveLength(1);
+		expect(out[0].byteLength).toBe(MAX);
+	});
+
+	it('takes thousands of heads from one chunk without copying the rest for each', () => {
+		const head = dagCbor.encode({ text: 'y'.repeat(50) });
+		const many = new Uint8Array(head.byteLength * 20000);
+		for (let i = 0; i < 20000; i++) many.set(head, i * head.byteLength);
+		const started = performance.now();
+		expect(CborItemSplitter(MAX).push(many)).toHaveLength(20000);
+		expect(performance.now() - started).toBeLessThan(1000);
 	});
 });
 
