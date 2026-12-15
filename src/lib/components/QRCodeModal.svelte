@@ -126,10 +126,19 @@
      * design has one; it stands still. The link is copied too, and first: some apps take the
      * picture and drop the text, and a share sheet that does not open leaves the link to be
      * pasted, which the app then says. Before the link, a sentence that says whose card it is.
+     *
+     * On a computer (no touch screen) a click on the code copies the link, and the share sheet
+     * with the picture is a button of its own under it. The share sheet of a Mac also takes
+     * files, but its "Copy" puts the picture alone on the clipboard, without the sentence and
+     * the link, and in place of the link copied before: pasted into a chat, only the picture
+     * arrives.
      */
     const canPicture = canSharePictures()
-    /** a tap on the code: the link through the share sheet where the phone has one, else copied */
-    const sharesPicture = $derived(shareNow && canPicture)
+    const touchScreen = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
+    /** a tap on the code: the link through the share sheet on a phone that has one, else copied */
+    const sharesPicture = $derived(shareNow && canPicture && touchScreen)
+    /** on a computer, under the code: the link with the picture through the share sheet */
+    const offersPicture = $derived(shareNow && canPicture && !touchScreen)
     async function tapped() {
         if (sharesPicture) return shareWithPicture()
         await navigator.clipboard.writeText(sentLink)
@@ -246,6 +255,9 @@
             </button>
             <p class="scan">{$_(shareNow ? 'qr.scan' : 'qr.scanAsk')}</p>
             <p class="hint">{$_(sharesPicture ? 'qr.shareLinkHint' : shareNow ? 'qr.copyLinkHint' : 'qr.copyAddress')}</p>
+            {#if offersPicture}
+                <button type="button" class="bx--btn bx--btn--tertiary bx--btn--sm share-picture" disabled={sharing} onclick={shareWithPicture} data-testid="qr-share-picture">{$_('qr.sharePicture')}</button>
+            {/if}
             {#if shareProblem}
                 <p class="problem" role="status" data-testid="qr-share-problem">{$_(shareProblem === 'copied' ? 'qr.shareFailedCopied' : 'qr.shareFailed')}</p>
             {/if}
@@ -348,6 +360,10 @@
         font-size: 0.875rem;
     }
     .hint {
+        margin: 0;
+    }
+    .share-picture {
+        align-self: center;
         margin: 0;
     }
     /* the share sheet did not open: what became of the link, as ReadinessList says a problem */
