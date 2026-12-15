@@ -131,7 +131,10 @@ const uptime = () => `${process.uptime().toFixed(1)} s`
 console.log(`relay: modules loaded after ${uptime()}, starting`)
 // A promise nobody waits for must not end the relay: Node exits on one that rejects, and
 // some of what runs here starts work without awaiting it. Said once per reason, so that a
-// peer that provokes one again and again does not fill the log.
+// peer that provokes one again and again does not fill the log. orbitdb-relay (0.11.6 and
+// later) also counts and logs these while it runs (relay_unhandled_rejections_total on
+// /metrics); this listener covers the time before and after it too, so
+// RELAY_UNHANDLED_REJECTIONS=exit does not make deContact's relay exit on one.
 const rejections = new Set()
 process.on('unhandledRejection', (reason) => {
 	const message = String(reason?.message ?? reason).slice(0, 200)
