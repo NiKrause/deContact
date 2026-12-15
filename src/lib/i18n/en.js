@@ -668,6 +668,8 @@ export default {
 		shareLink: 'Tap the code to share the link',
 		shareLinkHint:
 			'Not in the same room? Tap the code to send the link with a picture of your card, by messenger, e-mail or social media. The link is copied too.',
+		// on a computer, under the code: the link and the card as a picture, through the share sheet
+		sharePicture: 'Share with a picture of the card',
 		// the words sent with the link through the share sheet (QRCodeModal.svelte)
 		shareMine: 'Here is my business card ({name}). Open the link to look at it.',
 		shareMineNameless: 'Here is my business card. Open the link to look at it.',

@@ -9,13 +9,21 @@
 import { download } from './save-vcard.js'
 
 /**
- * A rendered card as a PNG, `scale` times its size.
+ * The longer side of a shared card's picture, in pixels: sharp in a chat and in a mail, and
+ * small enough not to fill a mail at its actual size (a template of 850 × 550 at twice its
+ * size made 1700 pixels and about 500 KB). An imported design of any size comes out the same.
+ */
+export const PICTURE_LONG_SIDE = 1080
+
+/**
+ * A rendered card as a PNG whose longer side is `longSide` pixels.
  *
  * @param {{ url: string, width: number, height: number }} rendered
  * @param {string} name the file's name, without its extension
  * @returns {Promise<File>}
  */
-export async function cardPng({ url, width, height }, name, { scale = 2 } = {}) {
+export async function cardPng({ url, width, height }, name, { longSide = PICTURE_LONG_SIDE } = {}) {
+    const scale = longSide / Math.max(width, height)
     const image = new Image()
     image.src = url
     await image.decode()

@@ -617,6 +617,8 @@ export default {
 		shareLink: 'Tippe auf den Code, um den Link zu teilen',
 		shareLinkHint:
 			'Nicht im selben Raum? Tippe auf den Code und schick den Link mit einem Bild deiner Karte per Messenger, E-Mail oder Social Media. Der Link wird auch kopiert.',
+		// on a computer, under the code: the link and the card as a picture, through the share sheet
+		sharePicture: 'Mit Bild der Karte teilen',
 		// the words sent with the link through the share sheet (QRCodeModal.svelte)
 		shareMine: 'Hier ist meine Visitenkarte ({name}). Öffne den Link, um sie anzusehen.',
 		shareMineNameless: 'Hier ist meine Visitenkarte. Öffne den Link, um sie anzusehen.',
