@@ -159,8 +159,8 @@ importers:
         specifier: 14.0.7
         version: 14.0.7
       orbitdb-relay:
-        specifier: 0.11.2
-        version: 0.11.2
+        specifier: 0.12.0
+        version: 0.12.0(typescript@6.0.3)
       qrcode-generator:
         specifier: ^1.4.4
         version: 1.4.4
@@ -559,8 +559,8 @@ packages:
       ggwave:
         optional: true
 
-  '@le-space/orbitdb-access-controller-decontact@0.1.0':
-    resolution: {integrity: sha512-ty0JuE9xuBWVhepV5upCLomLrfoh4E1pOoJqlysourCA+n18y8CWPcGs07KpQdcL3TtLTHScza3G/jG9bVKxTA==}
+  '@le-space/orbitdb-access-controller-decontact@0.1.2':
+    resolution: {integrity: sha512-Vj96ED/IgzEHSWbZkP5bvh5gMdYVLAtsXrNiflCPVq7OdibaBRpXX9+OnI33MA6tWGKAlkGVrR9MRvgcwCrm4g==}
     engines: {node: '>=22'}
     peerDependencies:
       '@orbitdb/core': 4.0.4
@@ -2575,8 +2575,8 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  orbitdb-relay@0.11.2:
-    resolution: {integrity: sha512-/bJxvOcBqYMV2+RobHGU/u0pVQo1CTrOb0KkyEKFiAQUwFB85Jke1rPOec7nHL/rJyvURvDSIHfB/G6aYFMQiw==}
+  orbitdb-relay@0.12.0:
+    resolution: {integrity: sha512-CiKXp8yvww+5XdO2UL3gJqjNjTXxNecjDSaaBIihBQxK03N/WpiUgkzzz6zwj5cxU8FI1qHJhV1MHjB2viwjVg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -4048,7 +4048,7 @@ snapshots:
       uint8arraylist: 3.0.2
       uint8arrays: 6.1.1
 
-  '@le-space/orbitdb-access-controller-decontact@0.1.0(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))':
+  '@le-space/orbitdb-access-controller-decontact@0.1.2(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))':
     dependencies:
       '@ipld/dag-cbor': 9.2.5
       '@libp2p/crypto': 5.2.0
@@ -6784,7 +6784,7 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.11.2:
+  orbitdb-relay@0.12.0(typescript@6.0.3):
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.6
@@ -6796,7 +6796,8 @@ snapshots:
       '@ipld/dag-cbor': 10.0.2
       '@ipld/dag-json': 11.0.1
       '@ipshipyard/libp2p-auto-tls': 2.0.2
-      '@le-space/orbitdb-access-controller-decontact': 0.1.0(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))
+      '@le-space/aleph-bootstrap': 0.13.0(typescript@6.0.3)
+      '@le-space/orbitdb-access-controller-decontact': 0.1.2(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))
       '@le-space/orbitdb-identity-provider-webauthn-did': 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))
       '@libp2p/autonat': 3.0.33
       '@libp2p/bootstrap': 12.0.37
@@ -6837,8 +6838,11 @@ snapshots:
     transitivePeerDependencies:
       - bufferutil
       - encoding
+      - mppx
       - supports-color
+      - typescript
       - utf-8-validate
+      - zod
 
   os-browserify@0.3.0: {}
 

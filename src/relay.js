@@ -129,18 +129,10 @@ process.env.RELAY_ATTEST_BRIDGE ??= 'off'
 // a relay that hangs on its way up says how far it got
 const uptime = () => `${process.uptime().toFixed(1)} s`
 console.log(`relay: modules loaded after ${uptime()}, starting`)
-// A promise nobody waits for must not end the relay: Node exits on one that rejects, and
-// some of what runs here starts work without awaiting it. Said once per reason, so that a
-// peer that provokes one again and again does not fill the log.
-const rejections = new Set()
-process.on('unhandledRejection', (reason) => {
-	const message = String(reason?.message ?? reason).slice(0, 200)
-	if (rejections.has(message)) return
-	if (rejections.size >= 100) rejections.clear()
-	rejections.add(message)
-	console.warn(`relay: a promise nobody waited for was rejected: ${message}`)
-})
-
+// A promise nobody waits for does not end the relay: orbitdb-relay counts it
+// (relay_unhandled_rejections_total on /metrics) and logs it while it runs, so that a
+// peer's bad entry does not stop the relay for everybody. RELAY_UNHANDLED_REJECTIONS=exit
+// keeps Node's default.
 const relay = await startRelay({ testMode: process.argv.includes('--test') })
 // orbitdb-relay registers an identity provider for the type "did" too. deContact's apps
 // have identities of the type "webauthn" only, so none of another type is taken here: the
