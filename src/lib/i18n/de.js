@@ -952,7 +952,14 @@ export default {
 		linkHint:
 			'Öffne diesen Link auf dem anderen Gerät und entsperre dort mit einem der Passkeys oder den Wiederherstellungswörtern. Die Tresordaten im Link enthalten kein Secret.',
 		deviceLink: 'Geräte-Link',
-		deviceLinkQr: 'QR-Code des Geräte-Links'
+		deviceLinkQr: 'QR-Code des Geräte-Links',
+		onRelay: {
+			asking: 'Wir fragen die Relays, ob sie dein Adressbuch und deinen Tresor halten …',
+			held: 'Ein Relay hält dein Adressbuch und deinen Tresor, für jeden Passkey und die Wiederherstellungswörter: Ein leeres Gerät findet sie.',
+			notHeld:
+				'Gerade hält kein Relay dein Adressbuch und deinen Tresor, ein leeres Gerät fände sie also weder mit einem Passkey noch mit den Wiederherstellungswörtern. Lass die App einen Moment offen und verbunden, oder lade die Tresordatei herunter.',
+			again: 'Die Relays noch einmal fragen'
+		}
 	},
 	// der Passkey nach dem Austausch (#97): bis dahin eine vorläufige Identität
 	secure: {
@@ -1039,7 +1046,9 @@ export default {
 		slotInUse:
 			'Womit du den Tresor in dieser Sitzung geöffnet hast, lässt sich jetzt nicht entfernen oder ersetzen. Öffne ihn zuerst mit einem anderen Passkey.',
 		storeUnreadable:
-			'Der in diesem Browser gespeicherte Tresor lässt sich nicht lesen; er bleibt unverändert.'
+			'Der in diesem Browser gespeicherte Tresor lässt sich nicht lesen; er bleibt unverändert.',
+		wordsNoVault:
+			'Zu diesen Wiederherstellungswörtern haben wir kein Adressbuch gefunden: nicht in diesem Browser, und gerade hat es auch kein Relay. Lade auf einem Gerät, auf dem dein Adressbuch offen ist, die Tresordatei herunter oder öffne einen Geräte-Link (Einstellungen → Passkeys und Wiederherstellung), öffne sie hier und dann noch einmal die Wörter. Oder es sind ältere Wörter, die du inzwischen ersetzt hast.'
 	},
 	passkeyStep: {
 		create: {

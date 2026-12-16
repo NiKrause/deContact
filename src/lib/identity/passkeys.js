@@ -208,6 +208,8 @@ export function passkeyProblem(error, { platform = platformNow() } = {}) {
             return t('passkeyProblem.slotInUse')
         case 'VAULT_STORE_UNREADABLE':
             return t('passkeyProblem.storeUnreadable')
+        case 'WORDS_NO_VAULT':
+            return t('passkeyProblem.wordsNoVault')
     }
     // anything else is the browser's or a library's own message
     return error?.message ?? String(error)

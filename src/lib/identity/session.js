@@ -40,6 +40,9 @@ import {
     openWithWords,
     removeLegacySeed,
     removeSlot,
+    keepLookups,
+    kidOf,
+    lookupsOf,
     serializeVaultRecord,
     setRecoveryWords,
     signerOf,
@@ -83,7 +86,10 @@ let opened
 let signer
 /** the identity's X25519 pair, which cards and requests are sealed to (#59) */
 let encryptionKeys
-/** lookup ids of the slots this session knows: where the record is published */
+/**
+ * Lookup ids of the slots this session knows: where the record is published. Every slot's,
+ * from the vault's payload (vault.js `lookupsOf`), and the one that opened it.
+ */
 const lookupIds = new Set()
 /** records handed over from another device */
 const handed = []
@@ -162,10 +168,19 @@ async function finderFor(slotSecret, { kept, rawCredentialId }) {
     return { lookupId, find: findIn(async () => handed, network) }
 }
 
+/**
+ * The vault with the lookup id of this slot in its payload, and every slot's id where the
+ * record is published from now on.
+ */
+async function knowLookup(next, kid, lookupId) {
+    opened = await keepLookups(keeper, next, { kid, lookupId })
+    lookupIds.add(lookupId)
+    for (const id of Object.values(lookupsOf(opened.payload))) lookupIds.add(id)
+}
+
 async function begin(next, lookupId) {
     if (temporary) throw new Error('A temporary identity is open: secure it instead')
-    opened = next
-    lookupIds.add(lookupId)
+    await knowLookup(next, next.kid, lookupId)
     signer = await signerOf(opened)
     encryptionKeys = await encryptionKeysOf(opened, signer.did)
     storage.setItem(LAST_SLOT_KEY, opened.kid)
@@ -353,8 +368,8 @@ async function seal(label) {
         const credential = await createPasskey({ label })
         return { rawCredentialId: credential.rawCredentialId, prfOutput: await readPasskeyPrf(credential) }
     })
-    opened = await sealRoot(keeper, { ...answer, label, root: temporaryRoot })
-    lookupIds.add(await lookupIdOf(answer.prfOutput))
+    const sealed = await sealRoot(keeper, { ...answer, label, root: temporaryRoot })
+    await knowLookup(sealed, sealed.kid, await lookupIdOf(answer.prfOutput))
     storage.setItem(LAST_SLOT_KEY, opened.kid)
     temporaryRoot.fill(0)
     temporaryRoot = undefined
@@ -379,6 +394,13 @@ export async function unlockWithWords(text) {
         const kept = (await keeper.status(WORDS_SLOT_ID)).here
         const { lookupId, find } = await finderFor(secret, { kept, rawCredentialId: WORDS_SLOT_ID })
         return await begin(await openWithWords(keeper, { seed, find }), lookupId)
+    } catch (error) {
+        // the words are right, but no record they open is here, in a file or with a relay:
+        // not the passkey's question (make an address book?), which the words never ask
+        if (error?.code === 'VAULT_NO_SLOT') {
+            throw Object.assign(new Error('Nothing these recovery words open was found', { cause: error }), { code: 'WORDS_NO_VAULT' })
+        }
+        throw error
     } finally {
         seed.fill(0)
         secret.fill(0)
@@ -399,8 +421,11 @@ export async function addNewPasskey({ label = passkeyLabel(), strict = false } =
         const credential = await createPasskey({ label, strict })
         return { rawCredentialId: credential.rawCredentialId, prfOutput: await readPasskeyPrf(credential) }
     })
-    opened = await addPasskey(keeper, opened, { ...answer, label })
-    lookupIds.add(await lookupIdOf(answer.prfOutput))
+    await knowLookup(
+        await addPasskey(keeper, opened, { ...answer, label }),
+        await kidOf(answer.rawCredentialId),
+        await lookupIdOf(answer.prfOutput)
+    )
     await refresh()
     await publish()
 }
@@ -429,7 +454,10 @@ export async function movePasskey({ label = passkeyLabel() } = {}) {
 /** a passkey's or the words' slot out of the vault (not the one that opened it) */
 export async function removeVaultSlot(kid) {
     vaultOpen()
-    opened = await removeSlot(keeper, opened, kid)
+    // its lookup id goes from the payload too: the record is no longer published for it
+    opened = await keepLookups(keeper, await removeSlot(keeper, opened, kid))
+    lookupIds.clear()
+    for (const id of Object.values(lookupsOf(opened.payload))) lookupIds.add(id)
     await refresh()
     await publish()
 }
@@ -445,8 +473,7 @@ export async function keepRecoveryWords(words) {
     const seed = await seedFromWords(words)
     const secret = await wordsSecret(seed)
     try {
-        opened = await setRecoveryWords(keeper, opened, seed)
-        lookupIds.add(await lookupIdOf(secret))
+        await knowLookup(await setRecoveryWords(keeper, opened, seed), await kidOf(WORDS_SLOT_ID), await lookupIdOf(secret))
     } finally {
         seed.fill(0)
         secret.fill(0)

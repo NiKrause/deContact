@@ -1011,7 +1011,15 @@ export default {
 		linkHint:
 			'Open this link on the other device, then unlock there with one of the passkeys or the recovery words. The vault record holds no secret.',
 		deviceLink: 'Device link',
-		deviceLinkQr: 'QR code of the device link'
+		deviceLinkQr: 'QR code of the device link',
+		// whether a relay holds the address book and the vault record (PasskeySettings.svelte)
+		onRelay: {
+			asking: 'Asking the relays whether they hold your address book and vault …',
+			held: 'A relay holds your address book and your vault, for every passkey and the recovery words: an empty device finds them.',
+			notHeld:
+				'No relay holds your address book and your vault at the moment, so an empty device would not find them with a passkey or the recovery words. Keep the app open and connected for a moment, or download the vault file.',
+			again: 'Ask the relays again'
+		}
 	},
 	// the passkey after the exchange (#97): a temporary identity until it is secured
 	secure: {
@@ -1102,7 +1110,10 @@ export default {
 		slotExists: 'This passkey already opens an address book here.',
 		slotInUse:
 			'What opened the vault in this session cannot be removed or replaced now. Open the vault with another passkey first.',
-		storeUnreadable: 'The vault kept in this browser cannot be read; it was left as it is.'
+		storeUnreadable: 'The vault kept in this browser cannot be read; it was left as it is.',
+		// the words are right, but nothing they open is here, in a file or with a relay (session.js unlockWithWords)
+		wordsNoVault:
+			'No address book was found for these recovery words: not in this browser, and no relay has it at the moment. On a device where your address book is open, download the vault file or open a device link (Settings → Passkeys and recovery), open it here, then the words again. Or these are older words, replaced since.'
 	},
 	// what <passkey-step-dialog> says before the passkey prompts deContact asks for
 	passkeyStep: {

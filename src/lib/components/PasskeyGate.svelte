@@ -16,6 +16,7 @@
         createAddressBook,
         createForPasskey,
         forgetPendingPasskey,
+        passkeyPending,
         lookAgainForPasskey,
         handRecord,
         legacySeedRemoved,
@@ -66,7 +67,8 @@
             await action()
         } catch (error) {
             console.log('unlock failed:', error?.code ?? error?.name, error?.message)
-            if (error?.code === 'VAULT_NO_SLOT') askNew = true
+            // only a passkey that opened nothing asks whether to make an address book
+            if (error?.code === 'VAULT_NO_SLOT' && passkeyPending()) askNew = true
             else problem = () => passkeyProblem(error)
         } finally {
             busy = false

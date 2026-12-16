@@ -23,6 +23,11 @@
  * - Every slot has a lookup id derived from its secret, under which the record is
  *   published over OrbitDB (vault-directory.js), so an empty device finds it with only
  *   the passkey or the words.
+ * - The lookup ids of all slots are in the sealed payload, beside the root (`lookupsOf`,
+ *   `withLookups`): whichever slot opened the vault, every session publishes the record
+ *   under every slot's id. Otherwise only the session that added the words would know
+ *   theirs, and the words would find nothing once the relay that took that one record is
+ *   gone.
  *
  * Nothing here touches the browser's WebAuthn API (passkeys.js does), so it runs in
  * Node for the unit tests.
@@ -90,6 +95,64 @@ export const wordsSecret = (seed) => deriveSubkey(seed, WORDS_SECRET_INFO)
 export async function lookupIdOf(slotSecret) {
     return toHex(await deriveSubkey(slotSecret, LOOKUP_INFO, { length: 16 }))
 }
+
+const LOOKUP_ID = /^[0-9a-f]{32}$/
+const SLOT_ID = /^[\w-]{1,128}$/
+
+/**
+ * The lookup ids the payload names, by slot id; anything that is not one is left out.
+ *
+ * @param {Uint8Array} payload an open vault's payload (`rootPayload`, and `withLookups`)
+ * @returns {Record<string, string>}
+ */
+export function lookupsOf(payload) {
+    let parsed
+    try {
+        parsed = JSON.parse(new TextDecoder().decode(payload))
+    } catch {
+        return {}
+    }
+    const lookups = parsed?.lookups
+    if (!lookups || typeof lookups !== 'object' || Array.isArray(lookups)) return {}
+    return Object.fromEntries(
+        Object.entries(lookups).filter(([kid, id]) => SLOT_ID.test(kid) && typeof id === 'string' && LOOKUP_ID.test(id))
+    )
+}
+
+/**
+ * The payload with these lookup ids, its root and everything else as they are.
+ *
+ * @param {Uint8Array} payload
+ * @param {Record<string, string>} lookups by slot id
+ */
+export function withLookups(payload, lookups) {
+    const parsed = JSON.parse(new TextDecoder().decode(payload))
+    return new TextEncoder().encode(JSON.stringify({ ...parsed, lookups }))
+}
+
+/**
+ * The open vault with the lookup ids of its slots in its payload: `add` for one slot
+ * more (the one that opened it, or one given a slot just now), and none for a slot the
+ * vault no longer has. Unchanged, the vault comes back as it is; changed, the keeper
+ * keeps the new payload under the same vault key and slots.
+ *
+ * @param {ReturnType<typeof createKeeper>} keeper
+ * @param {object} opened from the keeper
+ * @param {{ kid: string, lookupId: string }} [add]
+ */
+export async function keepLookups(keeper, opened, add) {
+    const slots = new Set(opened.record.vault.slots.map((slot) => slot?.kid))
+    const before = lookupsOf(opened.payload)
+    const lookups = Object.fromEntries(Object.entries(before).filter(([kid]) => slots.has(kid)))
+    if (add && slots.has(add.kid)) lookups[add.kid] = add.lookupId
+    const same =
+        Object.keys(lookups).length === Object.keys(before).length &&
+        Object.entries(lookups).every(([kid, id]) => before[kid] === id)
+    return same ? opened : keeper.replacePayload(opened, withLookups(opened.payload, lookups))
+}
+
+/** the slot id of a passkey (its credential id) or of the words (`WORDS_SLOT_ID`) */
+export const kidOf = (rawCredentialId) => slotIdFor(rawCredentialId)
 
 /**
  * Whether a record opens with this slot: the slot's secret (a passkey's PRF output, or
