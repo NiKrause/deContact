@@ -8,6 +8,7 @@ import { deployVersion } from './scripts/app-version.js';
 import { cspDirectives } from './src/lib/csp.js';
 import { POLL_INTERVAL_MS } from './src/lib/pwa/update.js';
 import { carbonWithoutFonts } from './scripts/carbon-fonts.js';
+import { fileURLToPath } from 'node:url';
 import { loadInstance } from './instances/load.js';
 import { webauthnFile } from './src/lib/instance-config.js';
 
@@ -107,7 +108,10 @@ export default defineConfig(({ command }) => ({
 			csp: {
 				mode: 'hash',
 				directives: /** @type {any} */ (
-					cspDirectives({ localRelay: process.env.VITE_E2E === 'true' || command === 'serve' })
+					cspDirectives({
+						localRelay: process.env.VITE_E2E === 'true' || command === 'serve',
+						startsRelays: Boolean(instance.relayStart)
+					})
 				)
 			}
 		}),
@@ -115,6 +119,11 @@ export default defineConfig(({ command }) => ({
 			// Vite 8 builds SvelteKit's server bundle with rolldown, whose runtime imports
 			// createRequire from node:module; an empty polyfill for it breaks that build
 			exclude: ['module'],
+			// @le-space/ui is bundled for Node and imports isIP/isIPv4/isIPv6 from net, which
+			// the empty polyfill lacks (src/lib/polyfills/net.js)
+			overrides: {
+				net: fileURLToPath(new URL('./src/lib/polyfills/net.js', import.meta.url))
+			},
 			globals: {
 				Buffer: true,
 				global: true,

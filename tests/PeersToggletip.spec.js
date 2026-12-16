@@ -149,10 +149,12 @@ for (const webRTC of [true, false]) {
 			// where its address is entered, which closes the toggletip
 			await button.click();
 			const own = tip.getByTestId('peers-own-relay');
+			// deContact's own instance starts no relays (instances/decontact.json has no relayStart)
+			await expect(own.getByRole('button', { name: 'Start a relay' })).toHaveCount(0);
 			const guide = own.getByRole('link', { name: 'How to run a relay of your own' });
 			await expect(guide).toHaveAttribute('href', RELAY_GUIDE);
 			await expect(guide).toHaveAttribute('target', '_blank');
-			await own.getByRole('link', { name: 'Add your own relay' }).click();
+			await own.getByRole('link', { name: 'Add a relay' }).click();
 			await expect(tip).toBeHidden();
 			await expect(page).toHaveURL(/#\/settings\/network$/);
 			await expect(page.getByTestId('settings-network')).toBeVisible();

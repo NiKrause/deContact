@@ -45,12 +45,14 @@ export const INLINE_STYLE_ATTRIBUTES = {
 };
 
 /**
- * @param {{ localRelay?: boolean }} [options] `localRelay`: a relay on this machine, without
- *   TLS: the end-to-end tests' (tests/start-e2e-server.mjs, VITE_E2E) and `vite dev`'s
- *   (VITE_SEED_NODES_DEV). Never in a production build (scripts/check-production-build.mjs).
+ * @param {{ localRelay?: boolean, startsRelays?: boolean }} [options] `localRelay`: a relay on
+ *   this machine, without TLS: the end-to-end tests' (tests/start-e2e-server.mjs, VITE_E2E) and
+ *   `vite dev`'s (VITE_SEED_NODES_DEV). Never in a production build
+ *   (scripts/check-production-build.mjs). `startsRelays`: an instance whose people start a relay
+ *   of their own from the app (its `relayStart`, lib/network/relay-start.js).
  * @returns {Record<string, string[]>}
  */
-export function cspDirectives({ localRelay = false } = {}) {
+export function cspDirectives({ localRelay = false, startsRelays = false } = {}) {
 	return {
 		// Anything not named below: the app's own files only.
 		'default-src': ['self'],
@@ -90,6 +92,11 @@ export function cspDirectives({ localRelay = false } = {}) {
 			// production build: an https page dials no WebSocket in the clear anyway
 			// (lib/network/dial-policy.js). WebRTC between browsers is outside any policy.
 			'wss:',
+			// Starting a relay of one's own (relay-button, @le-space/ui) asks Aleph's API hosts,
+			// its scheduler and its list of compute nodes, then tells the node it chose, which may
+			// be any of them, and reads the new relay's addresses from its proxy: any host over TLS.
+			// Only in an instance that starts relays.
+			...(startsRelays ? ['https:'] : []),
 			...(localRelay ? ['ws://127.0.0.1:*', 'ws://localhost:*'] : [])
 		],
 		// the service worker, the app's own file

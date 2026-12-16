@@ -10,6 +10,10 @@
      * Above the field, "Copy my DID": a relay of one's own is told whom it is run for
      * (RELAY_OWNER_DIDS, src/relay-circle.js), and the guide's first step is this button. One's
      * own code would not do: by default it copies an invitation link, with a one-time token.
+     *
+     * In an instance that starts relays (`relayStart`, lib/network/relay-start.js), "Start a
+     * relay" comes first (RelayStart.svelte), and a relay started from this device says so, with
+     * how long the credits of the account that pays for it last.
      */
     import { Button, InlineLoading, TextArea } from "carbon-components-svelte";
     import { _ } from "#lib/i18n/index.js";
@@ -20,6 +24,22 @@
     import { myRelays, orbitdb, peerList } from "../../stores.js";
     import { RELAY_GUIDE } from "#lib/guides.js";
     import { notify } from "../../utils/utils.js";
+    import ArrowRight from "carbon-icons-svelte/lib/ArrowRight.svelte";
+    import { openRelayStart, runwayOf, started, startsRelays } from "#lib/network/relay-start.js";
+
+    const offer = startsRelays();
+    /** how many days the credits of each relay started here last, by its id */
+    let runway = $state(/** @type {Record<string, number | null>} */ ({}));
+    /** the relays already asked about: not state, so the effect does not run again for them */
+    const asked = new Set();
+    $effect(() => {
+        for (const relay of $started) {
+            if (asked.has(relay.id)) continue;
+            asked.add(relay.id);
+            runwayOf(relay).then((days) => (runway[relay.id] = days));
+        }
+    });
+    const startedHere = (/** @type {string} */ id) => $started.some((relay) => relay.id === id);
 
     let text = $state("");
     /** @type {'dialling' | 'asking' | undefined} what is being asked of the relay now */
@@ -82,6 +102,13 @@
         {$_("settings.ownRelay.help")}
         <a href={RELAY_GUIDE} target="_blank" rel="noopener noreferrer" data-testid="own-relay-guide">{$_("settings.ownRelay.guide")}</a>
     </p>
+    {#if offer && $myRelays.length === 0}
+        <!-- the relay deContact sets up, first; entering one's own address stays below -->
+        <div class="start" data-testid="own-relay-start">
+            <Button kind="primary" size="field" icon={ArrowRight} on:click={openRelayStart} data-testid="own-relay-start-button">{$_("relayStart.start")}</Button>
+            <p class="hint">{$_("relayStart.settingsEnter")}</p>
+        </div>
+    {/if}
     <!-- the guide's first step: the relay is told whom it is run for -->
     <div class="did">
         <p class="hint">{$_("settings.ownRelay.did")}</p>
@@ -98,11 +125,15 @@
                         <span class="kind">{$_("peers.kind.relay")}</span>
                         <code class="id">{shortId(relay.id)}</code>
                         {#if host}<span class="host" title={host}>{shortHost(host)}</span>{/if}
+                        {#if startedHere(relay.id)}<span class="origin" data-testid="own-relay-started">{$_("relayStart.started")}</span>{/if}
                     </div>
                     <div class="state" class:problem={isProblem(state)}>
                         {state === "waiting" ? $_("settings.ownRelay.waiting") : $_(`relaySearch.state.${state}`)}
                         {#if $relaySearch.relays[relay.id]?.error}<span class="reason">{$relaySearch.relays[relay.id].error}</span>{/if}
                     </div>
+                    {#if typeof runway[relay.id] === "number"}
+                        <div class="state" data-testid="own-relay-runway">{$_("relayStart.days", { count: runway[relay.id] })}</div>
+                    {/if}
                     <Button
                         kind="ghost"
                         size="small"
@@ -165,6 +196,7 @@
         min-width: 0;
     }
     /* the sentence and its button, close together */
+    .start,
     .did {
         display: flex;
         flex-direction: column;
@@ -215,6 +247,9 @@
     }
     .host {
         overflow-wrap: anywhere;
+    }
+    .origin {
+        color: var(--cds-text-secondary, #525252);
     }
     .problem {
         color: var(--cds-text-error, #da1e28);
