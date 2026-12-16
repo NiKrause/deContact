@@ -43,6 +43,7 @@ import {
     invitationWithdrawn,
     invitersKnown,
     exchangesGiven,
+    postAnswers,
     postLinks
 } from "../../stores.js";
 
@@ -125,6 +126,25 @@ const MAX_PENDING = 64;
 const MAX_PENDING_PER_PEER = 3;
 /** requests answered at once, each with at most one dialog */
 const MAX_ANSWERING = 3;
+/**
+ * The answers to our links for a post (#298) that wait for the person's choice in one list on
+ * Exchange, instead of a dialog each: sender -> { request, nonce, circle, businessCard,
+ * askedBack, receivedAt }. In memory only: their apps resend until answered, and an answer
+ * left in a link's mailbox stays there, untaken, until it is decided on (readMailNow), so the
+ * list is whole again after a reload.
+ */
+const postAnswersWaiting = new Map();
+/** at most this many wait: anybody with the link can answer, under DIDs of their own making */
+const MAX_POST_ANSWERS = 64;
+/** the answers in the mailboxes of our links for a post read on this page, by the hash of their entry */
+const postMailRead = new Set();
+/** the mail of each sender in those mailboxes, taken once their answer is decided on: sender -> [{ nonce, hash }] */
+const postMailOf = new Map();
+/** the senders whose answer to a link for a post is being carried out */
+const decidingPost = new Set();
+/** "answers wait on Exchange" is said at most once in this long */
+const POST_ANSWERS_NOTICE_MS = 30_000;
+let postAnswersToldAt = 0;
 /** how long the two blocks that say whose a book is may take to arrive */
 const BOOK_CHECK_TIMEOUT_MS = 30_000;
 /** senders whose request we are answering (at most one dialog per sender) */
@@ -380,6 +400,11 @@ export async function startAddressBook(signer, keys) {
     designMailboxes.clear()
     mailedCards.clear()
     leftReplies.clear()
+    postAnswersWaiting.clear()
+    postMailRead.clear()
+    postMailOf.clear()
+    decidingPost.clear()
+    showPostAnswers()
     await sealWhatWasPlain(_dbMyAddressBook)
     dbMyAddressBook.set(_dbMyAddressBook)
     window.mydb = _dbMyAddressBook
@@ -1029,16 +1054,14 @@ async function answerRequest(request) {
                 return
             }
         }
-        // a link for a post (#298): nothing is wrong with it, everybody who answers it is asked for
-        const forPost = redeemed.reason === 'is for a post'
-        console.log(forPost ? `asking for the answer of ${sender} to our link for a post` : `rejected the invitation link of ${sender}: it ${redeemed.reason}`)
+        // a link for a post (#298): nothing is wrong with it, and every answer waits in one list
+        if (redeemed.reason === 'is for a post') return answerToPost(request, redeemed, requesterBook)
+        console.log(`rejected the invitation link of ${sender}: it ${redeemed.reason}`)
         // our link again, from another DID: the dialog says who came first and offers to merge (duplicates.js)
-        if (redeemed.usedBy === undefined && !forPost) notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
+        if (redeemed.usedBy === undefined) notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
         await askToConfirm(request, requesterBook, {
             ourLink: OUR_LINK.has(redeemed.reason),
-            ...(redeemed.usedBy !== undefined ? { earlier: earlierOf(redeemed.usedBy), circle: redeemed.circle } : {}),
-            // the circle and the business card chosen for the link
-            ...(forPost ? { circle: redeemed.circle, businessCard: redeemed.businessCard } : {})
+            ...(redeemed.usedBy !== undefined ? { earlier: earlierOf(redeemed.usedBy), circle: redeemed.circle } : {})
         })
         answeredLinks.add(`${sender} ${request.onBoardingToken}`)
         return
@@ -1095,7 +1118,7 @@ function tookLink(request, redeemed) {
  * Why a link we are asked with did not do, when it was ours all the same: its sender opened
  * a link of ours, so the app answers them as a link does (#86), without a placeholder.
  */
-const OUR_LINK = new Set(['was already used', 'was not issued on this device', 'has expired', 'is for a post'])
+const OUR_LINK = new Set(['was already used', 'was not issued on this device', 'has expired'])
 
 /**
  * Our links answered in the dialog, by "<sender> <token>": 'share' or 'only'. Their app
@@ -1245,9 +1268,9 @@ async function openRequesterBook(address, sender) {
  *
  * @param requesterBook resolves with the sender's book, opened on the first call
  */
-async function askToConfirm(request, requesterBook, { ourLink = false, earlier, circle: linkCircle, businessCard: linkBusinessCard } = {}) {
+async function askToConfirm(request, requesterBook, { ourLink = false, earlier, circle: linkCircle } = {}) {
     const me = _orbitdb.identity.id
-    const { sender, data } = request
+    const { sender } = request
     // their app resends until our card has arrived in their book: a resend of a request we answered asks nobody (answered.js)
     if (answeredBefore({ resentOf: request.resentOf, answered: answeredRequests.get(sender) })) {
         console.log(`dropped contact message from ${sender}: we answered their request already`)
@@ -1267,6 +1290,19 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
         ...(typeof askedBack === 'boolean' ? { askedBack } : {}),
         ...(earlier && earlier.did !== sender ? { earlier } : {})
     });
+    await carryOutChoice(request, requesterBook, { choice, circle, merge, earlier, ourLink })
+}
+
+/**
+ * What was chosen for a request, in the dialog (askToConfirm) or in the list of the answers to
+ * a link for a post (answerPostAnswer): our card, and theirs asked for or not, or "no".
+ *
+ * @param {{ choice: boolean | 'ONLY_HANDOUT', circle?: string, merge?: boolean, earlier?: { did: string }, ourLink?: boolean, businessCard?: string, linkCircle?: string }} chosen
+ *   businessCard and linkCircle: those chosen for our link for a post (#298)
+ */
+async function carryOutChoice(request, requesterBook, { choice, circle, merge, earlier, ourLink = false, businessCard: linkBusinessCard, linkCircle }) {
+    const me = _orbitdb.identity.id
+    const { sender, data } = request
     answeredRequests.set(sender, Math.max(request.timestamp, answeredRequests.get(sender) ?? 0))
     const requesterDB = await requesterBook()
 
@@ -1311,6 +1347,130 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
         await requestAddress(sender, true)
     }
     initReplicationBackup(me) //init replication of all subscriber ids
+}
+
+/**
+ * An answer to our link for a post (#298): it waits in Exchange's list for the person's choice
+ * (answerPostAnswer), the newest request of each sender. Decided on before, on this page or an
+ * earlier one: a resend of their app, answered as decided, without asking again.
+ */
+async function answerToPost(request, redeemed, requesterBook) {
+    const { sender, data } = request
+    const link = onboardingTokens().linkOf(request.onBoardingToken)
+    if (!link) {
+        console.log(`dropped contact message from ${sender}: our link for a post is not on this device any more`)
+        return
+    }
+    const decided = onboardingTokens().answerOf(link.nonce, sender)
+    if (decided === 'decline') {
+        console.log(`dropped contact message from ${sender}: we declined their answer to our link for a post`)
+        return
+    }
+    if (decided) {
+        console.log(`the answer of ${sender} to our link for a post: decided already`)
+        if (decided === 'share' && request.twoWay === true) await sendInvitation(sender, request.onBoardingToken)
+        await writeMyAddressIntoRequesterDB(await requesterBook(), data.invitation, { to: request.from, notice: false })
+        return
+    }
+    const waiting = postAnswersWaiting.get(sender)
+    if (waiting && waiting.request.timestamp >= request.timestamp) return
+    if (!waiting && postAnswersWaiting.size >= MAX_POST_ANSWERS) {
+        console.log(`dropped contact message from ${sender}: too many answers to our links for a post waiting`)
+        return
+    }
+    const askedBack = await codeChoiceOf(request.onBoardingToken, { inviter: _orbitdb.identity.id })
+    postAnswersWaiting.set(sender, {
+        request,
+        nonce: link.nonce,
+        circle: redeemed.circle,
+        businessCard: redeemed.businessCard,
+        askedBack: askedBack === true,
+        receivedAt: waiting?.receivedAt ?? Date.now()
+    })
+    console.log(`the answer of ${sender} to our link for a post waits for our choice`)
+    showPostAnswers()
+    if (!waiting) tellPostAnswers()
+}
+
+/** "answers wait on Exchange": at most once in POST_ANSWERS_NOTICE_MS, however many come */
+function tellPostAnswers() {
+    if (Date.now() - postAnswersToldAt < POST_ANSWERS_NOTICE_MS) return
+    postAnswersToldAt = Date.now()
+    notify(t('notify.postAnswers'), 'warning', 6000)
+}
+
+/** Exchange's list of the answers to our links for a post (#298), the oldest first */
+function showPostAnswers() {
+    postAnswers.set([...postAnswersWaiting]
+        .sort(([, a], [, b]) => a.receivedAt - b.receivedAt)
+        .map(([did, { request, nonce, askedBack }]) => {
+            const from = request.from ?? {}
+            const name = [from.firstName, from.lastName].filter((part) => typeof part === 'string' && part.trim()).join(' ')
+            return {
+                did,
+                nonce,
+                ...(name ? { name } : {}),
+                ...(typeof from.city === 'string' && from.city ? { city: from.city } : {}),
+                ...(request.photo ? { photo: request.photo } : {}),
+                // they send theirs back, if we share: the code asked for it, and they chose so
+                twoWay: askedBack && request.twoWay === true,
+                deciding: decidingPost.has(did)
+            }
+        }))
+}
+
+/**
+ * The person's choice on an answer to our link for a post (#298), from Exchange's list: 'share'
+ * gives our card with the circle and the business card chosen for the link, and takes theirs if
+ * the link asked for it and they sent it; 'decline' says no, as the dialog's Decline does. Noted
+ * for the link (contact-messages.js answered), and their mail in its mailbox is taken.
+ *
+ * @param {string} did the sender, as postAnswers lists them
+ * @param {'share' | 'decline'} decision
+ * @returns {Promise<boolean>} whether it was carried out; false: it stays in the list
+ */
+export async function answerPostAnswer(did, decision) {
+    const waiting = postAnswersWaiting.get(did)
+    if (!waiting || decidingPost.has(did)) return false
+    decidingPost.add(did)
+    showPostAnswers()
+    try {
+        const { request, nonce, circle: linkCircle, businessCard, askedBack } = waiting
+        const choice = decision === 'decline' ? false : askedBack && request.twoWay === true ? true : 'ONLY_HANDOUT'
+        const requesterBook = once(() => openRequesterBook(request.data.sharedAddress, did))
+        await carryOutChoice(request, requesterBook, { choice, circle: circleToOffer(did, linkCircle), ourLink: true, businessCard, linkCircle })
+        answeredLinks.add(`${did} ${request.onBoardingToken}`)
+        onboardingTokens().answered(nonce, did, choice === false ? 'decline' : choice === true ? 'share' : 'only')
+        for (const mail of postMailOf.get(did) ?? []) onboardingTokens().takeMail(mail.nonce, mail.hash)
+        postMailOf.delete(did)
+        postAnswersWaiting.delete(did)
+        console.log(`answered ${did} from the list of our link for a post: ${choice === false ? 'declined' : 'shared'}`)
+        return true
+    } catch (error) {
+        console.log(`could not answer ${did} from the list of our link for a post:`, error?.message)
+        notify(t('home.postAnswerFailed'), 'warning')
+        return false
+    } finally {
+        decidingPost.delete(did)
+        showPostAnswers()
+        showPostLinks()
+        // answers left in a link's mailbox for want of room are read now (readMailNow)
+        if (mailLeft) {
+            mailLeft = false
+            void readLinkMail()
+        }
+    }
+}
+
+/**
+ * The same choice for every answer to our link for a post that waits (#298), one after the
+ * other: "Share with all".
+ *
+ * @param {string} nonce the link's, as postLinks lists it
+ */
+export async function answerPostAnswers(nonce, decision = 'share') {
+    const theirs = [...postAnswersWaiting].filter(([, waiting]) => waiting.nonce === nonce).map(([did]) => did)
+    for (const did of theirs) await answerPostAnswer(did, decision)
 }
 
 /**
@@ -1906,15 +2066,28 @@ export async function issueOnboardingToken({ twoWay = true, circle, businessCard
     return { token: token.text, key, expiresAt: token.expiresAt }
 }
 
-/** the start screen's list of our links for a post (#298) */
+/**
+ * The start screen's list of our links for a post (#298), with how many got our card through
+ * each. The answers to a link that is not listed any more (withdrawn, run out) wait no more.
+ */
 function showPostLinks() {
-    postLinks.set(onboardingTokens().posts().map(({ nonce, expiresAt }) => ({ nonce, expiresAt })))
+    const links = onboardingTokens().posts()
+    postLinks.set(links.map(({ nonce, expiresAt, shared }) => ({ nonce, expiresAt, shared })))
+    const listed = new Set(links.map((link) => link.nonce))
+    let dropped = false
+    for (const [did, waiting] of postAnswersWaiting) {
+        if (listed.has(waiting.nonce)) continue
+        postAnswersWaiting.delete(did)
+        postMailOf.delete(did)
+        dropped = true
+    }
+    if (dropped) showPostAnswers()
 }
 
 /**
- * Withdraws a link for a post of ours (#298): nobody's answer to it is taken from here on, and
- * a note in its mailbox asks the apps that open it not to show our card (link-mail.js
- * `withdrawn`). What somebody took from it before stays with them.
+ * Withdraws a link for a post of ours (#298): nobody's answer to it is taken from here on, also
+ * none that waits in the list, and a note in its mailbox asks the apps that open it not to show
+ * our card (link-mail.js `withdrawn`). What somebody took from it before stays with them.
  *
  * @param {string} nonce the link's, as postLinks lists it
  */
@@ -2505,15 +2678,32 @@ async function readMailNow() {
     links: for (const link of onboardingTokens().mailboxes()) {
         const mailbox = await mailboxOf(link.key)
         for (const { hash, value } of await mailOf(mailbox)) {
-            if (value?.kind !== 'answer' || onboardingTokens().tookMail(link.nonce, hash)) continue
+            if (value?.kind !== 'answer' || onboardingTokens().tookMail(link.nonce, hash) || postMailRead.has(hash)) continue
             const answer = await openAnswer(value, { me, keys: _keys, token: link.text })
             if (!answer.ok) continue
+            if (link.post) {
+                // a link for a post (#298): an answer decided on, here or before a reload, is done with
+                if (onboardingTokens().answerOf(link.nonce, answer.sender)) {
+                    onboardingTokens().takeMail(link.nonce, hash)
+                    continue
+                }
+                // as many answers wait in the list as may: it stays in the mailbox for the next read
+                if (!postAnswersWaiting.has(answer.sender) && postAnswersWaiting.size >= MAX_POST_ANSWERS) {
+                    mailLeft = true
+                    break links
+                }
+            }
             // no room for another sender's request: it stays in the mailbox for the next read
             if (!pendingRequests.has(answer.sender) && !roomFor(undefined)) {
                 mailLeft = true
                 break links
             }
-            if (!onboardingTokens().takeMail(link.nonce, hash)) continue
+            if (link.post) {
+                // it stays in the mailbox, untaken, until the person decided on it (answerPostAnswer):
+                // after a reload it is read again, and waits in the list again
+                postMailRead.add(hash)
+                postMailOf.set(answer.sender, [...(postMailOf.get(answer.sender) ?? []), { nonce: link.nonce, hash }])
+            } else if (!onboardingTokens().takeMail(link.nonce, hash)) continue
             console.log(`an answer of ${answer.sender} waited in the mailbox of our link`)
             if (answer.card) mailedCards.set(answer.sender, answer.card)
             // a link for a post (#298) has no first person, and its answers may be as old as it is

@@ -76,6 +76,10 @@ export function answerAgeOf(link, now = Date.now()) {
 export const replyAgeOf = (exchange) => exchange?.post === true ? Math.max(...POST_LINK_DAYS) * ONBOARDING_TOKEN_TTL_MS : ONBOARDING_TOKEN_TTL_MS
 /** how many mails of one link's mailbox a device remembers having taken (link-mail.js) */
 const MAX_MAIL_PER_LINK = 50
+/** how many answers to one link for a post a device remembers deciding on (#298): the oldest go first */
+export const MAX_ANSWERS_PER_POST = 200
+/** what was decided on an answer to a link for a post: our card and theirs back, ours only, or none */
+const POST_CHOICES = new Set(['share', 'only', 'decline'])
 /** how many mailboxes a device reads: those of the links shown last (each is a database kept open) */
 export const MAX_MAILBOXES = 12
 
@@ -524,7 +528,8 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
         },
         /**
          * The links for a post (#298) of this device that still work, the one that runs out
-         * first first: `[{ nonce, expiresAt, key?, text?, circle?, businessCard? }]`.
+         * first first: `[{ nonce, expiresAt, shared, key?, text?, circle?, businessCard? }]`;
+         * shared, how many got our card through it (answered).
          */
         posts(now = Date.now()) {
             return Object.entries(load())
@@ -532,6 +537,8 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
                 .map(([nonce, entry]) => ({
                     nonce,
                     expiresAt: entry.expiresAt,
+                    // how many got our card through it (answered)
+                    shared: Object.values(answersOf(entry)).filter((choice) => choice !== 'decline').length,
                     ...(typeof entry.key === 'string' ? { key: entry.key } : {}),
                     ...(typeof entry.text === 'string' ? { text: entry.text } : {}),
                     ...(typeof entry.circle === 'string' ? { circle: entry.circle } : {}),
@@ -569,8 +576,42 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             entry.withdrawn = true
             save(tokens, now)
             return typeof entry.key === 'string' && typeof entry.text === 'string' ? { key: entry.key, text: entry.text } : undefined
+        },
+        /**
+         * What was decided on the answer of `did` to a link for a post (#298): 'share' (our card,
+         * and theirs back), 'only' (our card only) or 'decline'. Kept until the link expires, so
+         * that their app's resends and the answer they left in the mailbox ask nobody again,
+         * also after a reload. MAX_ANSWERS_PER_POST at most: the oldest go first.
+         *
+         * @returns {boolean} whether it was noted
+         */
+        answered(nonce, did, choice, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || entry.post !== true || !(entry.expiresAt > now) || typeof did !== 'string' || !POST_CHOICES.has(choice)) return false
+            const answers = answersOf(entry)
+            // the newest last: a decision made again moves to the end
+            delete answers[did]
+            answers[did] = choice
+            entry.answers = Object.fromEntries(Object.entries(answers).slice(-MAX_ANSWERS_PER_POST))
+            save(tokens, now)
+            return true
+        },
+        /** what was decided on the answer of `did` to a link for a post (answered), if anything */
+        answerOf(nonce, did, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || entry.post !== true || !(entry.expiresAt > now) || typeof did !== 'string') return undefined
+            const answers = answersOf(entry)
+            return Object.hasOwn(answers, did) ? answers[did] : undefined
         }
     }
+}
+
+/** the decisions on a link for a post's answers (answered), as stored: only well-formed ones */
+function answersOf(entry) {
+    if (!isObject(entry.answers)) return {}
+    return Object.fromEntries(Object.entries(entry.answers).filter(([did, choice]) => typeof did === 'string' && POST_CHOICES.has(choice)))
 }
 
 /**

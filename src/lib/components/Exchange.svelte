@@ -30,9 +30,10 @@
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
     import { tick, untrack } from "svelte";
     import QrScanner from "./QrScanner.svelte";
-    import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, postLinks, qrCodeData, qrCodeOpen } from "../../stores.js";
+    import ContactPhoto from "./ContactPhoto.svelte";
+    import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, postAnswers, postLinks, qrCodeData, qrCodeOpen } from "../../stores.js";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
-    import { requestAddress, withdrawPostLink } from "#lib/network/p2p-operations.js";
+    import { answerPostAnswer, answerPostAnswers, requestAddress, withdrawPostLink } from "#lib/network/p2p-operations.js";
     import { parseContactAddress } from "#lib/network/contact-address.js";
     import { notify } from "../../utils/utils.js";
     import { SHORTCUTS } from "#lib/web-manifest.js";
@@ -49,6 +50,13 @@
     import { templateOf } from "#lib/card/template.js";
     import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
     import { _, formatDate } from "#lib/i18n/index.js";
+
+    /** who answered our link for a post (#298): the name and city their request carries, as the request dialog says it */
+    const answerer = (answer) => {
+        if (!answer.name) return $_("request.nameless")
+        return answer.city ? $_("request.nameAndCity", { name: answer.name, city: answer.city }) : answer.name
+    }
+    const logFailure = (what) => (error) => console.log(`could not ${what}:`, error?.message)
 
     /** @type {any} */
     let scanner = $state();
@@ -427,10 +435,40 @@
     {/each}
     <!-- our links for a post that still work (#298): until when, and Withdraw -->
     {#each $postLinks as link (link.nonce)}
-        <p class="waiting post-link" data-testid="post-link">
-            <span>{$_("home.postLink", { date: formatDate(link.expiresAt) })}</span>
-            <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => void withdrawPostLink(link.nonce).catch((error) => console.log("could not withdraw the link for a post:", error?.message))} data-testid="post-link-withdraw">{$_("home.withdrawPostLink")}</button>
-        </p>
+        {@const answers = $postAnswers.filter((answer) => answer.nonce === link.nonce)}
+        <div class="waiting post" data-testid="post-link-block">
+            <p class="post-link" data-testid="post-link">
+                <span>{$_("home.postLink", { date: formatDate(link.expiresAt) })}</span>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => void withdrawPostLink(link.nonce).catch(logFailure("withdraw the link for a post"))} data-testid="post-link-withdraw">{$_("home.withdrawPostLink")}</button>
+            </p>
+            {#if link.shared > 0}<p class="post-count" data-testid="post-link-shared">{$_("home.postShared", { count: link.shared })}</p>{/if}
+            <!-- the answers that wait for our choice, one list instead of a dialog each -->
+            {#if answers.length > 0}
+                <div class="post-answers" role="group" aria-label={$_("home.postAnswersWaiting", { count: answers.length })} data-testid="post-answers">
+                    <div class="post-answers-head">
+                        <p class="post-count" data-testid="post-answers-count">{$_("home.postAnswersWaiting", { count: answers.length })}</p>
+                        {#if answers.length > 1}
+                            <button type="button" class="bx--btn bx--btn--primary bx--btn--sm" disabled={answers.some((answer) => answer.deciding)}
+                                    onclick={() => void answerPostAnswers(link.nonce, "share").catch(logFailure("share with all who answered the link for a post"))} data-testid="post-answers-share-all">{$_("home.shareWithAll")}</button>
+                        {/if}
+                    </div>
+                    <ul>
+                        {#each answers as answer (answer.did)}
+                            <li class="post-answer" data-testid="post-answer" data-did={answer.did}>
+                                <ContactPhoto photo={answer.photo} size={32} testid="post-answer-photo" />
+                                <span class="post-answer-who" data-testid="post-answer-who">{$_(answer.twoWay ? "home.postAnswerSwap" : "home.postAnswerOnlyYours", { who: answerer(answer) })}</span>
+                                <span class="post-answer-choices">
+                                    <button type="button" class="bx--btn bx--btn--secondary bx--btn--sm" disabled={answer.deciding} aria-label={$_("home.postAnswerShare", { who: answerer(answer) })}
+                                            onclick={() => void answerPostAnswer(answer.did, "share").catch(logFailure("share with one who answered the link for a post"))} data-testid="post-answer-share">{$_("request.share")}</button>
+                                    <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" disabled={answer.deciding} aria-label={$_("home.postAnswerDecline", { who: answerer(answer) })}
+                                            onclick={() => void answerPostAnswer(answer.did, "decline").catch(logFailure("decline one who answered the link for a post"))} data-testid="post-answer-decline">{$_("request.decline")}</button>
+                                </span>
+                            </li>
+                        {/each}
+                    </ul>
+                </div>
+            {/if}
+        </div>
     {/each}
 
     <div class="controls" class:shown={controlsShown} data-shown={controlsShown} data-testid="exchange-controls" bind:clientHeight={controlsHeight}>
@@ -556,6 +594,52 @@
         flex-wrap: wrap;
         align-items: center;
         gap: 0 0.5rem;
+    }
+    /* the link's line, its count and its answers: one block, a pill of its own over a card */
+    .post {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    .post p {
+        margin: 0;
+    }
+    .post-count {
+        color: var(--cds-text-secondary, #525252);
+        font-size: 0.875rem;
+    }
+    .post-answers {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    .post-answers-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+    }
+    .post-answers ul {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+    }
+    .post-answer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+    }
+    .post-answer-who {
+        flex: 1 1 12rem;
+        overflow-wrap: anywhere;
+    }
+    .post-answer-choices {
+        display: flex;
+        gap: 0.25rem;
     }
     .fill-card {
         align-self: flex-start;

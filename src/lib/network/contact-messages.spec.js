@@ -7,6 +7,7 @@ import { encryptionKeysFromSeed, openSeal, seal } from '../encryption/sealing.js
 import { createPairwise } from '../identity/pairwise.js';
 import {
 	MAX_CLOCK_SKEW_MS,
+	MAX_ANSWERS_PER_POST,
 	MAX_MAILBOXES,
 	ONBOARDING_TOKEN_TTL_MS,
 	POST_LINK_DAYS,
@@ -758,5 +759,42 @@ describe('a link for a post (#298)', () => {
 		expect(store.takeMail(token.nonce, 'zdpuHash1', now)).toBe(true);
 		expect(store.tookMail(token.nonce, 'zdpuHash1', now)).toBe(true);
 		expect(store.tookMail('no-such-nonce', 'zdpuHash1', now)).toBe(false);
+	});
+
+	it('remembers what was decided on each answer, also after a reload, and counts who got the card', async () => {
+		const storage = memoryStorage();
+		const store = createOnboardingTokenStore(storage);
+		const token = await issuePost(store);
+		expect(store.answerOf(token.nonce, bob.did, now)).toBeUndefined();
+		expect(store.answered(token.nonce, bob.did, 'share', now)).toBe(true);
+		expect(store.answered(token.nonce, carol.did, 'decline', now)).toBe(true);
+		expect(store.answered(token.nonce, alice.did, 'only', now)).toBe(true);
+		const reloaded = createOnboardingTokenStore(storage);
+		expect(reloaded.answerOf(token.nonce, bob.did, now + DAY)).toBe('share');
+		expect(reloaded.answerOf(token.nonce, carol.did, now + DAY)).toBe('decline');
+		expect(reloaded.answerOf(token.nonce, alice.did, now + DAY)).toBe('only');
+		// our card went to Bob and to the one who took ours only
+		expect(reloaded.posts(now + DAY)).toMatchObject([{ nonce: token.nonce, shared: 2 }]);
+		// decided again: the newest counts
+		reloaded.answered(token.nonce, carol.did, 'share', now + DAY);
+		expect(reloaded.posts(now + DAY)[0].shared).toBe(3);
+		// nothing else is a decision, and nothing is noted for a one-time link or after the link expired
+		expect(store.answered(token.nonce, bob.did, 'maybe', now)).toBe(false);
+		expect(store.answered(token.nonce, bob.did, 'share', token.expiresAt)).toBe(false);
+		expect(store.answerOf(token.nonce, bob.did, token.expiresAt)).toBeUndefined();
+		const once = await createOnboardingToken(alice.signer, { now });
+		store.issued({ ...once, key }, now);
+		expect(store.answered(once.nonce, bob.did, 'share', now)).toBe(false);
+		expect(store.answerOf(once.nonce, bob.did, now)).toBeUndefined();
+	});
+
+	it('remembers at most so many decisions, the newest', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store);
+		for (let i = 0; i <= MAX_ANSWERS_PER_POST; i++) store.answered(token.nonce, `did:key:z${i}`, 'share', now);
+		expect(store.answerOf(token.nonce, 'did:key:z0', now)).toBeUndefined();
+		expect(store.answerOf(token.nonce, 'did:key:z1', now)).toBe('share');
+		expect(store.answerOf(token.nonce, `did:key:z${MAX_ANSWERS_PER_POST}`, now)).toBe('share');
+		expect(store.posts(now)[0].shared).toBe(MAX_ANSWERS_PER_POST);
 	});
 });

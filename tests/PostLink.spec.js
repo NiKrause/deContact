@@ -3,13 +3,14 @@ import { newPerson } from './helpers/passkeys.js';
 import { fillOnboardingCard, names, openCodeOptions, openLink } from './helpers/onboarding.js';
 
 // A link for a post (#298): Alice shares one link with many people, e.g. on social media. It
-// works for a week, and nobody is taken without her: everybody who answers it is asked for.
+// works for a week, and nobody is taken without her: the answers wait in one list on Exchange.
 // 1. Alice makes the link "For a post" and is offline. Opened again, the dialog shows the same
 //    link; the start screen lists it, with the day it runs out.
 // 2. Bob and Carol open it while she is offline: each gets her card from the link's mailbox at
 //    once, and leaves an answer with their card there.
-// 3. Alice is back: she is asked about Bob and about Carol, neither as one who "used the link
-//    already", shares with both, and has both.
+// 3. Alice is back: Bob's and Carol's answers wait in one list on Exchange, not in a dialog
+//    each, and again after a reload, as they stay in the mailbox until she decides. She shares
+//    with all, has both, and the link says it was shared through twice.
 // 4. She withdraws the link: it leaves the start screen, Dave, who opens it then, reads that
 //    it was withdrawn and gets no card, and his request goes nowhere.
 
@@ -22,7 +23,7 @@ const people = {
 };
 const fullName = (person) => `${person.first} ${person.last}`;
 
-test('a link for a post: many open it, she is asked about each, and she can withdraw it', async ({ browser }) => {
+test('a link for a post: many open it, she shares with all from one list, and she can withdraw it', async ({ browser }) => {
 	test.setTimeout(600000);
 	const alice = await newPerson(browser, people.alice);
 	const others = [];
@@ -42,29 +43,33 @@ test('a link for a post: many open it, she is asked about each, and she can with
 		const bob = await answerOffline(browser, link, alice, people.bob, others);
 		const carol = await answerOffline(browser, link, alice, people.carol, others);
 
-		await test.step('Alice is back: she is asked about Bob and about Carol, and shares with both', async () => {
-			await alice.page.goto(process.env.PAGE_URL);
-			await alice.page.getByRole('button', { name: 'Unlock with passkey' }).click();
-			await expect.poll(() => names(alice.page), { timeout: 60000, message: "Alice's book open again" }).toContain(fullName(people.alice));
-			// a dialog for each, one above the other: the one on top is answered first
-			const dialogs = alice.page.getByTestId('request-dialog');
-			await expect(dialogs, 'a request dialog for Bob and one for Carol').toHaveCount(2, { timeout: 120000 });
-			const asked = [];
-			for (let left = 2; left > 0; left--) {
-				const dialog = dialogs.last();
-				const from = (await dialog.getByTestId('request-from').textContent()) ?? '';
-				asked.push([people.bob, people.carol].find((person) => from.includes(fullName(person)))?.first);
-				// nobody used the link "already": it has no first person
-				await expect(dialog.getByTestId('request-earlier')).toHaveCount(0);
-				await expect(dialog.getByTestId('request-code-choice')).toHaveText('Your code asked for theirs as well: if you share, they can send you their business card.');
-				await dialog.getByRole('button', { name: 'Share', exact: true }).click();
-				await expect(dialogs).toHaveCount(left - 1);
-			}
-			expect(asked.sort()).toEqual(['Bob', 'Carol']);
+		await test.step('Alice is back: both answers wait in one list, also after a reload, and she shares with all', async () => {
+			const answers = alice.page.getByTestId('post-answer');
+			const waitingFor = async () => {
+				await expect(answers, "Bob's and Carol's answers in the list").toHaveCount(2, { timeout: 120000 });
+				await expect(alice.page.getByTestId('post-answers-count')).toHaveText('Answers waiting for you: 2');
+				for (const person of [people.bob, people.carol]) {
+					await expect(answers.filter({ hasText: fullName(person) })).toContainText('would like to swap business cards.');
+				}
+			};
+			await backOnExchange(alice);
+			await waitingFor();
+			// no dialog for anybody: the list asks
+			await expect(alice.page.getByTestId('request-dialog')).toHaveCount(0);
+			expect(alice.saw(`the answer of ${bob.did} to our link for a post waits for our choice`)).toBe(true);
+			expect(alice.saw(`the answer of ${carol.did} to our link for a post waits for our choice`)).toBe(true);
+			// their answers stay in the link's mailbox until she decides: read again after a reload
+			await backOnExchange(alice);
+			await waitingFor();
+			await alice.page.getByTestId('post-answers-share-all').click();
+			await expect(answers, 'nobody waits any more').toHaveCount(0, { timeout: 180000 });
+			await expect(alice.page.getByTestId('post-link-shared')).toHaveText('Shared through it: 2');
 			await expect.poll(() => names(alice.page), { timeout: 120000, message: "Bob's and Carol's cards in Alice's book" }).toEqual(expect.arrayContaining([fullName(people.bob), fullName(people.carol)]));
+			expect(alice.saw(`answered ${bob.did} from the list of our link for a post: shared`)).toBe(true);
+			expect(alice.saw(`answered ${carol.did} from the list of our link for a post: shared`)).toBe(true);
 			expect(alice.saw('accepted the invitation link of')).toBe(false);
-			expect(alice.saw(`asking for the answer of ${bob.did} to our link for a post`)).toBe(true);
-			expect(alice.saw(`asking for the answer of ${carol.did} to our link for a post`)).toBe(true);
+			expect(alice.saw('asking to confirm the request of')).toBe(false);
+			await expect(alice.page.getByTestId('request-dialog')).toHaveCount(0);
 		});
 
 		await test.step('Alice withdraws the link: Dave gets nothing from it', async () => {
@@ -85,6 +90,15 @@ test('a link for a post: many open it, she is asked about each, and she can with
 		await Promise.all([alice, ...others].map((person) => person.close()));
 	}
 });
+
+/** Alice opens her app again, unlocks it, and goes to Exchange, where her links for a post are listed */
+async function backOnExchange(alice) {
+	await alice.page.goto(process.env.PAGE_URL);
+	await alice.page.getByRole('button', { name: 'Unlock with passkey' }).click();
+	await expect.poll(() => names(alice.page), { timeout: 60000, message: "Alice's book open again" }).toContain(fullName(people.alice));
+	await alice.page.getByRole('link', { name: 'Exchange' }).click();
+	await expect(alice.page.getByTestId('post-link')).toHaveCount(1);
+}
 
 /**
  * The link for a post of `page`, for a week: the third choice in the code's options. Returns
