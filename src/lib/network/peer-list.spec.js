@@ -5,6 +5,7 @@ import {
 	connectionText,
 	partsOf,
 	peerListOf,
+	relayVersionOf,
 	shortHost,
 	shortId,
 	summaryOf,
@@ -171,10 +172,55 @@ describe('the peers of a set of connections', () => {
 		expect(relay.host).toBe('relay.example.org');
 	});
 
+	it("names a relay's orbitdb-relay version, never what a browser calls itself", () => {
+		const agents = new Map([
+			[RELAY, 'orbitdb-relay/0.12.1 node/22.12.0'],
+			[OTHER_RELAY, 'js-libp2p/3.3.6 node/22.12.0'],
+			[ALICE, 'orbitdb-relay/9.9.9 node/22.12.0']
+		]);
+		const peers = peerListOf(
+			[
+				{ remotePeer: RELAY, remoteAddr: relayWss },
+				{ remotePeer: OTHER_RELAY, remoteAddr: `/dns4/relay2.example.org/tcp/443/wss/p2p/${OTHER_RELAY}` },
+				{ remotePeer: ALICE, remoteAddr: webRTCIn(ALICE) }
+			],
+			{ relays: [RELAY, OTHER_RELAY], agents }
+		);
+		expect(peers.map((peer) => [peer.id, peer.version])).toEqual([
+			[RELAY, '0.12.1'],
+			[OTHER_RELAY, undefined],
+			[ALICE, undefined]
+		]);
+		expect(Object.keys(peers[1])).not.toContain('version');
+	});
+
 	it('takes peer ids and addresses as libp2p objects too (their toString)', () => {
 		const object = (text) => ({ toString: () => text });
 		const [peer] = peerListOf([{ remotePeer: object(RELAY), remoteAddr: object(relayWs) }], { relays: new Set([RELAY]) });
 		expect(peer).toMatchObject({ id: RELAY, kind: 'relay', best: { transport: 'ws' } });
+	});
+});
+
+describe("a relay's version from its agent version", () => {
+	it('takes the version orbitdb-relay names', () => {
+		expect(relayVersionOf('orbitdb-relay/0.12.1 node/22.12.0')).toBe('0.12.1');
+		expect(relayVersionOf('orbitdb-relay/0.13.0-rc.1 node/22.12.0')).toBe('0.13.0-rc.1');
+		expect(relayVersionOf('orbitdb-relay/0.12.1')).toBe('0.12.1');
+	});
+
+	it("names none for libp2p's own, another program, or anything that is not a plain version", () => {
+		for (const agent of [
+			undefined,
+			'',
+			'js-libp2p/3.3.6 node/22.12.0',
+			'go-ipfs/0.30.0',
+			'my-orbitdb-relay/0.12.1',
+			'orbitdb-relay/latest',
+			'orbitdb-relay/0.12.1<script>',
+			'orbitdb-relay/0.12.1-' + 'x'.repeat(40)
+		]) {
+			expect(relayVersionOf(agent), String(agent)).toBeUndefined();
+		}
 	});
 });
 
