@@ -2,7 +2,7 @@
  * What an invitation link leaves on the relay, so that it works while the inviter's phone is
  * offline (#163, variant A). The link carries a random key (`k`, in the fragment, which no
  * server sees). From it both sides make the name of the link's mailbox (link-mailbox.js) and a
- * key pair to seal with. Four kinds of mail go into the mailbox, each signed by its sender's
+ * key pair to seal with. Five kinds of mail go into the mailbox, each signed by its sender's
  * did:key and sealed, so the relay and anybody without the link or the key read nothing:
  *
  * - `offer`, from the inviter, sealed to the link: her card as the code's circle and business
@@ -18,8 +18,15 @@
  *   another identity, in another browser or after its tab was closed, reads it and says that
  *   the invitation was accepted already (OnBoarding.svelte), while her app holds its request
  *   (contact-messages.js `quietIfTaken`).
+ * - `withdrawn`, from the inviter, sealed to the link: she withdrew a link for a post (#298).
+ *   An app that reads it no longer takes her card from the `offer`, and says so. It is a
+ *   request, not a lock: the `offer` stays in the mailbox, which a relay does not delete, and
+ *   whoever has the key can still open it.
  *
- * A fifth kind has a link of its own, with nothing of an invitation in it (#215):
+ * An `offer` for a link for a post (#298) says so (`post`): whoever opens such a link takes her
+ * card from it at once, as her phone will ask her before anybody gets more.
+ *
+ * Another kind has a link of its own, with nothing of an invitation in it (#215):
  *
  * - `design`, from whoever made a set of business card designs for somebody, sealed to the
  *   link: one design of the set (card/design-set.js), a mail for each. Whoever has the link
@@ -31,7 +38,7 @@ import { base64url } from 'multiformats/bases/base64'
 import { publicKeyFromDid } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeyOfDid, encryptionKeysFromSeed, isSeal, openJson, sealJson } from '../encryption/sealing.js'
 
-export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design', 'taken'])
+export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design', 'taken', 'withdrawn'])
 /** the largest mail, sealed: a card with a photo and a request */
 export const MAX_MAIL_LENGTH = 400 * 1024
 const KEY_BYTES = 16
@@ -128,16 +135,20 @@ export async function openMail(mail, { kind, to, keys }) {
     return { ok: true, sender: inner.sender, at: inner.at, body: inner.body }
 }
 
-/** the inviter's offer for a link: her card and the link's token, sealed to the link */
-export async function sealOffer(signer, linkKey, { token, card }, options) {
+/**
+ * The inviter's offer for a link: her card and the link's token, sealed to the link; post: it
+ * is a link for a post (#298)
+ */
+export async function sealOffer(signer, linkKey, { token, card, post = false }, options) {
     const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
-    return sealMail(signer, { kind: 'offer', to, key: keys.publicKey, body: { token, card } }, options)
+    return sealMail(signer, { kind: 'offer', to, key: keys.publicKey, body: { token, card, ...(post === true ? { post: true } : {}) } }, options)
 }
 
 /**
  * The offer of a link, if `mail` is it: signed by the link's inviter, for this very token.
  *
- * @returns {Promise<{ ok: true, card: object, at: number } | { ok: false, reason: string }>}
+ * @returns {Promise<{ ok: true, card: object, at: number, post: boolean } | { ok: false, reason: string }>}
+ *   post: a link for a post (#298)
  */
 export async function openOffer(mail, linkKey, { inviter, token }) {
     const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
@@ -146,7 +157,35 @@ export async function openOffer(mail, linkKey, { inviter, token }) {
     if (opened.sender !== inviter) return { ok: false, reason: 'not from the inviter' }
     if (opened.body.token !== token) return { ok: false, reason: 'for another link' }
     if (!isRecord(opened.body.card)) return { ok: false, reason: 'no card' }
-    return { ok: true, card: opened.body.card, at: opened.at }
+    return { ok: true, card: opened.body.card, at: opened.at, post: opened.body.post === true }
+}
+
+/**
+ * The inviter's note that she withdrew a link for a post (#298): sealed to the link.
+ *
+ * @param {{ did: string, sign: (bytes: Uint8Array) => Promise<Uint8Array> }} signer
+ * @param {string} linkKey
+ * @param {{ token: string }} note
+ * @param {{ now?: number }} [options]
+ */
+export async function sealWithdrawn(signer, linkKey, { token }, options) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    return sealMail(signer, { kind: 'withdrawn', to, key: keys.publicKey, body: { token } }, options)
+}
+
+/**
+ * The note that a link was withdrawn, if `mail` is it: signed by the link's inviter, for this
+ * very token.
+ *
+ * @returns {Promise<{ ok: true, at: number } | { ok: false, reason: string }>}
+ */
+export async function openWithdrawn(mail, linkKey, { inviter, token }) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    const opened = await openMail(mail, { kind: 'withdrawn', to, keys })
+    if (!opened.ok) return opened
+    if (opened.sender !== inviter) return { ok: false, reason: 'not from the inviter' }
+    if (opened.body.token !== token) return { ok: false, reason: 'for another link' }
+    return { ok: true, at: opened.at }
 }
 
 /**

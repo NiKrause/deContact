@@ -202,3 +202,21 @@ describe("the link's mailbox, for the invitee (#163)", () => {
 		expect(store.chose(alice, 'share', now)).not.toHaveProperty('mailed');
 	});
 });
+
+describe('a link for a post we opened (#298)', () => {
+	it('is noted as one once, while it works', () => {
+		const storage = memoryStorage();
+		const store = createExchangeStore(storage);
+		store.opened(link(), now);
+		expect(store.get(alice, now).post).toBeUndefined();
+		store.forPost(alice, now);
+		store.forPost(alice, now);
+		expect(createExchangeStore(storage).get(alice, now)).toMatchObject({ post: true });
+		// opening the same link again keeps it
+		store.opened(link(), now);
+		expect(store.get(alice, now).post).toBe(true);
+		// nothing for a link we did not open
+		store.forPost(carol, now);
+		expect(store.get(carol, now)).toBeUndefined();
+	});
+});

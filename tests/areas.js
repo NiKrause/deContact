@@ -77,6 +77,7 @@ export const SPEC_AREAS = {
 	'Passkeys.spec.js': ['identity'],
 	'PeersToggletip.spec.js': ['network'],
 	'PhotoCrop.spec.js': ['card'],
+	'PostLink.spec.js': ['exchange', 'network'],
 	'Pwa.spec.js': ['shell'],
 	'QrScan.spec.js': ['exchange'],
 	'RelayStart.spec.js': ['network'],

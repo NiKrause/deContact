@@ -50,7 +50,7 @@
      */
     import { onDestroy, tick } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, invitersKnown, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, invitationWithdrawn, invitersKnown, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
     import {
         askEvenIfTaken,
         chooseExchange,
@@ -243,6 +243,8 @@
      * person is at it already. The inviter is asked once they go on here.
      */
     const taken = $derived(Boolean($invitationTaken[inviter]) && !earlier && !touched)
+    /** a link for a post that its inviter withdrew (#298): said before the form, which leads nowhere */
+    const withdrawn = $derived(Boolean($invitationWithdrawn[inviter]) && !earlier)
     /** out of an app's own browser, with this link: where the address book of whoever took it may be */
     const takenElsewhere = inApp ? browserLink(window.location.href, inApp) : undefined
     function goOnHere() {
@@ -493,7 +495,13 @@
         <CardArriving steps={steps.steps} {stuck} problem={steps.problem} {stalled} {stuckSince} {reach} />
     {/if}
 
-    {#if taken}
+    {#if withdrawn}
+        <!-- a link for a post its inviter withdrew (#298): nothing goes to them from here -->
+        <div class="done" data-testid="onboarding-withdrawn">
+            <h4>{$_('onboarding.withdrawn.title')}</h4>
+            <p>{inviterName ? $_('onboarding.withdrawn.text', { name: inviterName }) : $_('onboarding.withdrawn.textNameless')}</p>
+        </div>
+    {:else if taken}
         <!-- the link taken under another identity, or by somebody else: where that address book is, or go on here -->
         <div class="done" data-testid="onboarding-taken">
             <h4>{$_('onboarding.taken.title')}</h4>

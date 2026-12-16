@@ -114,6 +114,18 @@ export const invitationDelivery = writable({})
  */
 export const invitationTaken = writable({})
 /**
+ * The invitation links we opened that their inviter withdrew, as their link's mailbox says
+ * (link-mail.js `withdrawn`, #298): the link's page says so. By inviter DID.
+ * @type {import('svelte/store').Writable<Record<string, true>>}
+ */
+export const invitationWithdrawn = writable({})
+/**
+ * Our links for a post that still work (#298, contact-messages.js posts()): the start screen
+ * lists them, with the day each runs out and Withdraw. `[{ nonce, expiresAt }]`
+ * @type {import('svelte/store').Writable<{ nonce: string, expiresAt: number }[]>}
+ */
+export const postLinks = writable([])
+/**
  * The invitation links we opened of somebody whose card we had already (#263,
  * p2p-operations.js lookForInviters): the link's page says so instead of "was added".
  * By inviter DID; shared: our card is with them, or we stopped sharing; without it, not known.

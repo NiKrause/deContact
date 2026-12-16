@@ -40,8 +40,10 @@ import {
     exchangesWaiting,
     invitationDelivery,
     invitationTaken,
+    invitationWithdrawn,
     invitersKnown,
-    exchangesGiven
+    exchangesGiven,
+    postLinks
 } from "../../stores.js";
 
 import { confirm } from "../components/addressModal.js"
@@ -66,6 +68,9 @@ import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import { earlierBusinessCards } from "#lib/card/earlier-business-cards.js";
 import {
     ONBOARDING_TOKEN_TTL_MS,
+    POST_LINK_DAYS,
+    answerAgeOf,
+    replyAgeOf,
     REQUEST_ADDRESS,
     codeChoiceOf,
     createOnboardingToken,
@@ -77,7 +82,7 @@ import {
     verifyOnboardingToken
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
-import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, sealAnswer, sealDesign, sealOffer, sealReply, sealTaken, takenMark } from "./link-mail.js";
+import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from "./link-mail.js";
 import { mailOf, openMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, isCardOf, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
@@ -408,6 +413,8 @@ export async function startAddressBook(signer, keys) {
     await getAddressRecords()
     // what waits for us in the mailboxes of our links, and of the links we opened (#163)
     void readLinkMail()
+    // our links for a post that still work, for the start screen (#298)
+    showPostLinks()
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
@@ -916,6 +923,11 @@ function processMessageQueue() {
             .finally(() => {
                 answering.delete(sender)
                 processMessageQueue()
+                // answers left in a link's mailbox for want of room are read now (readMailNow)
+                if (mailLeft) {
+                    mailLeft = false
+                    void readLinkMail()
+                }
             })
     }
 }
@@ -1016,12 +1028,16 @@ async function answerRequest(request) {
                 return
             }
         }
-        console.log(`rejected the invitation link of ${sender}: it ${redeemed.reason}`)
+        // a link for a post (#298): nothing is wrong with it, everybody who answers it is asked for
+        const forPost = redeemed.reason === 'is for a post'
+        console.log(forPost ? `asking for the answer of ${sender} to our link for a post` : `rejected the invitation link of ${sender}: it ${redeemed.reason}`)
         // our link again, from another DID: the dialog says who came first and offers to merge (duplicates.js)
-        if (redeemed.usedBy === undefined) notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
+        if (redeemed.usedBy === undefined && !forPost) notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
         await askToConfirm(request, requesterBook, {
             ourLink: OUR_LINK.has(redeemed.reason),
-            ...(redeemed.usedBy !== undefined ? { earlier: earlierOf(redeemed.usedBy), circle: redeemed.circle } : {})
+            ...(redeemed.usedBy !== undefined ? { earlier: earlierOf(redeemed.usedBy), circle: redeemed.circle } : {}),
+            // the circle and the business card chosen for the link
+            ...(forPost ? { circle: redeemed.circle, businessCard: redeemed.businessCard } : {})
         })
         answeredLinks.add(`${sender} ${request.onBoardingToken}`)
         return
@@ -1078,7 +1094,7 @@ function tookLink(request, redeemed) {
  * Why a link we are asked with did not do, when it was ours all the same: its sender opened
  * a link of ours, so the app answers them as a link does (#86), without a placeholder.
  */
-const OUR_LINK = new Set(['was already used', 'was not issued on this device', 'has expired'])
+const OUR_LINK = new Set(['was already used', 'was not issued on this device', 'has expired', 'is for a post'])
 
 /**
  * Our links answered in the dialog, by "<sender> <token>": 'share' or 'only'. Their app
@@ -1228,7 +1244,7 @@ async function openRequesterBook(address, sender) {
  *
  * @param requesterBook resolves with the sender's book, opened on the first call
  */
-async function askToConfirm(request, requesterBook, { ourLink = false, earlier, circle: linkCircle } = {}) {
+async function askToConfirm(request, requesterBook, { ourLink = false, earlier, circle: linkCircle, businessCard: linkBusinessCard } = {}) {
     const me = _orbitdb.identity.id
     const { sender, data } = request
     // their app resends until our card has arrived in their book: a resend of a request we answered asks nobody (answered.js)
@@ -1268,6 +1284,8 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
     }
     // the circle chosen in the dialog, before our card goes to them (#100)
     if (typeof circle === 'string') await chooseCircle(sender, circle)
+    // the business card chosen for our link for a post (#298)
+    if (typeof linkBusinessCard === 'string') await businessCardForNewContact(sender, linkBusinessCard, typeof circle === 'string' ? circle : linkCircle)
     if (choice === 'ONLY_HANDOUT') {
         // their card that came with their answer in a link's mailbox (#163) is not kept
         mailedCards.delete(sender)
@@ -1861,23 +1879,51 @@ function onboardingTokens() {
 
 /**
  * A token for our invitation link (QR code): the first person who answers the link is
- * taken without us confirming; for anybody after them, or after 24 hours, we are asked.
+ * taken without us confirming; for anybody after them, or after 24 hours, we are asked. A
+ * link for a post (#298) works for `days` instead, has no first person, and everybody who
+ * answers it is asked for.
  *
- * @param {{ twoWay?: boolean, circle?: string, businessCard?: string }} options twoWay: whether they may share
+ * @param {{ twoWay?: boolean, circle?: string, businessCard?: string, days?: number }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
  *   whole card; businessCard: the business card they get (business-cards.js), '' the default one; both
- *   kept on this device, not in the link
- * @returns {Promise<{ token: string, key: string }>} the token and the key of the link's mailbox (#163)
+ *   kept on this device, not in the link; days: a link for a post, one of POST_LINK_DAYS
+ * @returns {Promise<{ token: string, key: string, expiresAt: number }>} the token, the key of the link's
+ *   mailbox (#163) and when it expires
  */
-export async function issueOnboardingToken({ twoWay = true, circle, businessCard } = {}) {
-    const token = await createOnboardingToken(await signer(), { twoWay })
+export async function issueOnboardingToken({ twoWay = true, circle, businessCard, days } = {}) {
+    const post = POST_LINK_DAYS.includes(days)
+    // one link for one post: the one with these choices that still works is shown again
+    const earlier = post ? onboardingTokens().postLink({ twoWay, circle, businessCard, days }) : undefined
+    if (earlier) return { token: earlier.text, key: earlier.key, expiresAt: earlier.expiresAt }
+    const token = await createOnboardingToken(await signer(), { twoWay, ...(post ? { ttlMs: days * ONBOARDING_TOKEN_TTL_MS } : {}) })
     // the link's key: with it our card waits on the relay for whoever opens the link while
     // this phone is offline, and their answer waits there for us (#163, link-mail.js)
     const key = newLinkKey()
-    onboardingTokens().issued({ ...token, circle, businessCard, key })
-    scheduleOffer({ token: token.text, nonce: token.nonce, key, circle, businessCard })
-    return { token: token.text, key }
+    onboardingTokens().issued({ ...token, circle, businessCard, key, ...(post ? { post: true, days } : {}) })
+    scheduleOffer({ token: token.text, nonce: token.nonce, key, circle, businessCard, post })
+    return { token: token.text, key, expiresAt: token.expiresAt }
+}
+
+/** the start screen's list of our links for a post (#298) */
+function showPostLinks() {
+    postLinks.set(onboardingTokens().posts().map(({ nonce, expiresAt }) => ({ nonce, expiresAt })))
+}
+
+/**
+ * Withdraws a link for a post of ours (#298): nobody's answer to it is taken from here on, and
+ * a note in its mailbox asks the apps that open it not to show our card (link-mail.js
+ * `withdrawn`). What somebody took from it before stays with them.
+ *
+ * @param {string} nonce the link's, as postLinks lists it
+ */
+export async function withdrawPostLink(nonce) {
+    const link = onboardingTokens().withdraw(nonce)
+    showPostLinks()
+    if (!link) return
+    console.log('withdrew a link for a post')
+    const mailbox = await mailboxOf(link.key)
+    await leaveMail(mailbox, await sealWithdrawn(await signer(), link.key, { token: link.text }), 'the note that the link for a post is withdrawn')
 }
 
 /** how long a link is on screen before our card is left for it: the dialog's choices make a new link each */
@@ -1975,16 +2021,17 @@ function cardFromMail(card, did, key) {
  * make it, signed by us and sealed to the link. Whoever opens the link while this phone is
  * offline reads it there.
  */
-async function leaveOffer({ token, nonce, key, circle, businessCard }) {
+async function leaveOffer({ token, nonce, key, circle, businessCard, post = false }) {
     const me = _orbitdb?.identity?.id
     const own = ownCard()
     if (!me || !own) return
     // eslint-disable-next-line no-unused-vars
     const { own: _own, id, ...card } = cardForContact(own, { fields: fieldsOf(_circles, circle || undefined), businessCard: businessCard ?? '' })
     const mailbox = await mailboxOf(key)
-    await leaveMail(mailbox, await sealOffer(await signer(), key, { token, card: { ...card, _id: contactKey(me), owner: me } }), 'our card for the invitation link')
+    await leaveMail(mailbox, await sealOffer(await signer(), key, { token, card: { ...card, _id: contactKey(me), owner: me }, post }), 'our card for the invitation link')
     // from now on its mailbox is read for answers
     onboardingTokens().offered(nonce)
+    if (post) showPostLinks()
     console.log(`left our card for the invitation link in its mailbox ${mailbox.address}`)
     handBookToRelay()
 }
@@ -2337,6 +2384,22 @@ async function takenByOther(exchange) {
 const goneOnAnyway = new Set()
 
 /** @param {string} inviter */
+/** whether the inviter withdrew this link for a post (#298): their note in its mailbox says so */
+async function withdrawnLink(exchange, mail) {
+    for (const { value } of mail) {
+        if (value?.kind !== 'withdrawn') continue
+        if ((await openWithdrawn(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })).ok) return true
+    }
+    return false
+}
+
+/** the link of `inviter` we opened was withdrawn (#298): the onboarding view says so */
+function markWithdrawn(inviter) {
+    if (get(invitationWithdrawn)[inviter]) return
+    console.log(`the link for a post of ${inviter} was withdrawn`)
+    invitationWithdrawn.update((all) => ({ ...all, [inviter]: true }))
+}
+
 function markTaken(inviter) {
     if (get(invitationTaken)[inviter]) return
     console.log(`the invitation link of ${inviter} was taken already: their app holds our request until the person goes on`)
@@ -2390,19 +2453,33 @@ function readLinkMail() {
     return readingMail
 }
 
+/**
+ * Answers in our links' mailboxes that waited while as many requests as can wait were waiting
+ * (roomFor): they stay in the mailbox, untaken, and are read once a request is answered. A link
+ * for a post (#298) can have many.
+ */
+let mailLeft = false
+
 async function readMailNow() {
     const me = _orbitdb?.identity?.id
     if (!me || !_keys || !_dbMyAddressBook?.address) return
     // the links of this device: an answer is a request, taken as one that arrives from their phone
-    for (const link of onboardingTokens().mailboxes()) {
+    links: for (const link of onboardingTokens().mailboxes()) {
         const mailbox = await mailboxOf(link.key)
         for (const { hash, value } of await mailOf(mailbox)) {
-            if (value?.kind !== 'answer') continue
+            if (value?.kind !== 'answer' || onboardingTokens().tookMail(link.nonce, hash)) continue
             const answer = await openAnswer(value, { me, keys: _keys, token: link.text })
-            if (!answer.ok || !onboardingTokens().takeMail(link.nonce, hash)) continue
+            if (!answer.ok) continue
+            // no room for another sender's request: it stays in the mailbox for the next read
+            if (!pendingRequests.has(answer.sender) && !roomFor(undefined)) {
+                mailLeft = true
+                break links
+            }
+            if (!onboardingTokens().takeMail(link.nonce, hash)) continue
             console.log(`an answer of ${answer.sender} waited in the mailbox of our link`)
             if (answer.card) mailedCards.set(answer.sender, answer.card)
-            await handleMessage(answer.request, undefined, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS, claim: link.text })
+            // a link for a post (#298) has no first person, and its answers may be as old as it is
+            await handleMessage(answer.request, undefined, { maxAgeMs: answerAgeOf(link), ...(link.post ? {} : { claim: link.text }) })
                 .catch((error) => console.log(`could not take the answer of ${answer.sender}:`, error?.message))
         }
     }
@@ -2414,16 +2491,24 @@ async function readMailNow() {
         // somebody took the link before us: said, and their app holds our request (quietIfTaken)
         const taken = !exchange.choice && !goneOnAnyway.has(exchange.inviter) && (await takenByOther(exchange))
         if (taken) markTaken(exchange.inviter)
-        // their card: once their phone did not answer, or the link was taken, and as long as our book has none of theirs
+        // a link for a post they withdrew (#298): their card is not taken from it, and the page says so
+        const withdrawn = await withdrawnLink(exchange, mail)
+        if (withdrawn) markWithdrawn(exchange.inviter)
+        // their card: once their phone did not answer, or the link was taken, or at once for a
+        // link for a post (#298), and as long as our book has none of theirs
         const notAnswering = get(invitationDelivery)[exchange.inviter]?.delivered === false
-        if ((notAnswering || taken) && !cardOf(exchange.inviter)) {
+        // whether it is one is read once (exchanges.js forPost), also when their card is here already
+        const takeCard = !withdrawn && !cardOf(exchange.inviter)
+        if (takeCard || exchange.post !== true) {
             for (const { value } of mail) {
                 if (value?.kind !== 'offer') continue
                 const offer = await openOffer(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })
                 if (!offer.ok) continue
+                if (offer.post) exchanges().forPost(exchange.inviter)
+                if (!takeCard || !(notAnswering || taken || offer.post)) break
                 await _dbMyAddressBook.put({ ...cardFromMail(offer.card, exchange.inviter, await keyInOurBook(exchange.inviter)), snapshot: true })
                 await getAddressRecords()
-                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: ${taken ? 'the link was taken' : 'their phone is not answering'}`)
+                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: ${offer.post ? 'a link for a post' : taken ? 'the link was taken' : 'their phone is not answering'}`)
                 break
             }
         }
@@ -2433,7 +2518,7 @@ async function readMailNow() {
             const reply = await openReply(value, { me, keys: _keys, inviter: exchange.inviter, token: exchange.token })
             if (!reply.ok || !exchanges().takeMail(exchange.inviter, hash)) continue
             console.log(`an invitation of ${exchange.inviter} waited in the mailbox of the link`)
-            await handleMessage(reply.request, undefined, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS })
+            await handleMessage(reply.request, undefined, { maxAgeMs: replyAgeOf(exchanges().get(exchange.inviter) ?? exchange) })
                 .catch((error) => console.log(`could not take the invitation of ${exchange.inviter}:`, error?.message))
         }
     }

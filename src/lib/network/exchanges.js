@@ -198,6 +198,17 @@ export function createExchangeStore(storage, key = 'decontact.exchanges.v1') {
             exchange.heard = true
             save(exchanges, now)
         },
+        /**
+         * The link is a link for a post (#298), as the inviter's offer in its mailbox says: its
+         * inviter may answer us days after we opened it.
+         */
+        forPost(inviter, now = Date.now()) {
+            const exchanges = load()
+            const exchange = current(exchanges, inviter, now)
+            if (!exchange || exchange.post === true) return
+            exchange.post = true
+            save(exchanges, now)
+        },
         /** our card went into the inviter's book */
         shared(inviter, now = Date.now()) {
             const exchanges = load()

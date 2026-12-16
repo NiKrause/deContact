@@ -372,7 +372,9 @@ export default {
 		waitingNameless: 'Warte auf das Handy der Person, die dich eingeladen hat …',
 		// die andere Seite: jemand hat unseren Code mit Austausch in beide Richtungen geöffnet (link-outcomes.js)
 		given: '{name} hat deine Visitenkarte und kann dir die eigene schicken.',
-		givenNameless: 'Deine Visitenkarte ist angekommen. Die Person kann dir ihre schicken.'
+		givenNameless: 'Deine Visitenkarte ist angekommen. Die Person kann dir ihre schicken.',
+		postLink: 'Dein Link für einen Post gilt bis {date}.',
+		withdrawPostLink: 'Zurückziehen'
 	},
 	// was aus dem gezeigten Code geworden ist (ExchangeNotices.svelte, link-outcomes.js)
 	exchangeDone: {
@@ -669,9 +671,12 @@ export default {
 		change: 'Ändern',
 		scan: 'Lass die andere Person diesen Code mit der Kamera scannen.',
 		scanAsk: 'Lass die andere Person diesen Code in ihrer App mit „Code scannen“ scannen.',
+		scanPost: 'Teile diesen Link in einem Post, oder lass den Code scannen.',
 		summaryBoth:
 			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.',
 		summaryNow: 'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist.',
+		summaryPost:
+			'Wer diesen Link hat, kann diese Visitenkarte bis {date} lesen, auch wenn dein Telefon offline ist. Niemand wird ohne dich zum Kontakt: Du entscheidest über jede Person, die dir ihre schickt. Öffnest du dieses Fenster wieder, zeigt es denselben Link.',
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
@@ -692,11 +697,16 @@ export default {
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
 		letThemAsk: 'Erst anfragen lassen',
+		forPost: 'Für einen Post, an viele',
+		postFor: 'Der Link gilt',
+		postWeek: 'eine Woche',
+		postMonth: 'einen Monat',
 		twoWay: 'Auch um ihre Kontaktdaten bitten',
 		twoWayHelp: 'Die Person entscheidet, ob sie ihre schickt.',
 		options: 'Optionen',
 		optionsNow: 'sofort teilen',
 		optionsAsk: 'erst anfragen lassen',
+		optionsPost: 'für einen Post, {duration}',
 		optionsTwoWay: 'gegenseitig'
 	},
 	request: {
@@ -869,6 +879,11 @@ export default {
 			again: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: {name} wird gefragt, ob geteilt wird.',
 			againNameless: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: Die Person, die dich eingeladen hat, wird gefragt, ob geteilt wird.',
 			continue: 'Hier weitermachen'
+		},
+		withdrawn: {
+			title: 'Dieser Link wurde zurückgezogen',
+			text: '{name} hat diesen Link zurückgezogen. Frag {name} nach einem neuen.',
+			textNameless: 'Die Person, die diesen Link geteilt hat, hat ihn zurückgezogen. Frag sie nach einem neuen.'
 		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
