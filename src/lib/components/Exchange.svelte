@@ -278,14 +278,19 @@
         goingOut = undefined;
         if (slides()) cardImage.animate({ translate: [`${from * farSide()}px 0`, "0px 0"], opacity: [0, 1] }, { duration: SLIDE_IN_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     }
-    /** the arrow keys show the business card before or after, unless something else takes them */
+    /** what uses the arrow keys itself: a field, a list to choose from, tabs, a slider, a menu */
+    const OWN_ARROWS = "input, textarea, select, [role=tablist], [role=tab], [role=radiogroup], [role=radio], [role=slider], [role=listbox], [role=option], [role=menu], [role=menubar], [role=menuitem], [role=combobox], [role=grid], [role=tree], [role=treeitem]";
+    /**
+     * The arrow keys show the business card before or after, wherever the focus is (the
+     * navigation link just clicked, the header, a button), unless it is in something that
+     * uses them itself or a dialog is open.
+     */
     function keyDown(event) {
         if (cardIds.length < 2 || !rendered || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
         const target = event.target;
-        const elsewhere = target instanceof Element && target !== document.body && !section?.contains(target);
-        const typing = target instanceof HTMLElement && (target.isContentEditable || Boolean(target.closest("input, textarea, select")));
-        if (elsewhere || typing || dialogOpen(event)) return;
+        const ownArrows = target instanceof HTMLElement && (target.isContentEditable || Boolean(target.closest(OWN_ARROWS)));
+        if (ownArrows || dialogOpen(event)) return;
         event.preventDefault();
         const from = event.key === "ArrowRight" ? 1 : -1;
         showCard(cardIndex + from, from);

@@ -250,6 +250,15 @@ test('show my code: the business card behind it, and a business card chosen for 
 			await page.keyboard.press('ArrowLeft');
 			await expect(which).toHaveText('Le Space · 2 of 2');
 			await expect(which).toHaveAttribute('aria-live', 'polite');
+			// right after Exchange is clicked in the navigation, its link keeping the focus, the
+			// keys work too: no click on the card first
+			await page.getByRole('link', { name: 'Contacts' }).click();
+			await page.getByRole('link', { name: 'Exchange' }).click();
+			await expect(page.getByRole('link', { name: 'Exchange' })).toBeFocused();
+			await page.keyboard.press('ArrowRight');
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+			await page.keyboard.press('ArrowLeft');
+			await expect(which).toHaveText('Le Space · 2 of 2');
 			// a chip with the focus keeps its keys: they choose the circle, not the card
 			await page.getByTestId('code-circle-all').locator('input').focus();
 			await page.keyboard.press('ArrowRight');
