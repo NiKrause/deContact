@@ -2,7 +2,8 @@
     /**
      * @component The connected peers and how each is reached, in the header's toggletip
      * (PeersStatus.svelte) and in Settings → Network: a sum line, then each peer as relay or
-     * browser, its short id with a button that copies the whole one, and its transport,
+     * browser (a relay with the orbitdb-relay version it runs in brackets, when it names one), its
+     * short id with a button that copies the whole one, and its transport,
      * direct or relayed (lib/network/peer-list.js). Never another browser's address; a
      * relay's DNS name may show, on a line of its own, shortened in the middle like the peer id
      * (the whole name in its title).
@@ -34,6 +35,7 @@
                     data-relayed={peer.best.relayed}>
                     <div class="who">
                         <span class="kind">{$_(`peers.kind.${peer.kind}`)}</span>
+                        {#if peer.version}<span class="version" data-testid="peer-version" title={$_('peers.version', { version: peer.version })}>({peer.version})</span>{/if}
                         <code class="id">{peer.short}</code>
                         <CopyButton
                             kind="ghost"
@@ -89,6 +91,11 @@
     .kind {
         font-size: 0.875rem;
         font-weight: 600;
+    }
+    .version {
+        font-size: 0.75rem;
+        color: var(--cds-text-secondary, #525252);
+        white-space: nowrap;
     }
     .id {
         font-family: var(--cds-code-01-font-family, 'IBM Plex Mono', monospace);

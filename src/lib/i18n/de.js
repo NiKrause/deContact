@@ -161,6 +161,7 @@ export default {
 		relayedOver: 'über ein Relay ({transport})',
 		also: 'außerdem offen: {ways}',
 		kind: { relay: 'Relay', browser: 'Browser' },
+		version: 'Läuft mit orbitdb-relay {version}',
 		transport: {
 			webrtc: 'WebRTC',
 			webtransport: 'WebTransport',
