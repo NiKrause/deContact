@@ -10,8 +10,9 @@
      * Right above the list, below the search, once a contact is in a circle, a row of chips: All, each circle with
      * contacts, No circle, with their counts (lib/contacts/circle-filter.js). A chip shows its
      * contacts only; the search and the swipe on a contact's page keep to it. Too many for the
-     * width, the row scrolls sideways. The chip chosen stays on this device. Search and chips
-     * stay in view while the list scrolls; a search that finds nobody says so.
+     * width, the row scrolls sideways on a touch screen and wraps with a mouse. The chip chosen
+     * stays on this device. Search and chips stay in view while the list scrolls; a search that
+     * finds nobody says so.
      */
     import { Search } from "carbon-components-svelte";
     import ContactPhoto from "./ContactPhoto.svelte";
@@ -291,7 +292,7 @@
         margin-bottom: 0;
     }
     /* the chips: one row, scrolling sideways when it is wider than the list, its end faded;
-       room after the last chip, so that it can leave the fade */
+       room after the last chip, so that it can leave the fade. With a mouse they wrap (below) */
     .circles {
         margin: 0 -0.25rem;
         padding-bottom: 0.5rem;
@@ -306,7 +307,17 @@
         scrollbar-width: thin;
         mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
     }
-    /* a finger scrolls the row itself: no bar under it. A mouse keeps the bar to drag */
+    /* a mouse or a trackpad: the chips wrap onto a second line, none cut off at the list's
+       edge (a bar to drag is hidden on many systems until the row is scrolled) */
+    @media (hover: hover) and (pointer: fine) {
+        .chips {
+            flex-wrap: wrap;
+            padding-right: 0.25rem;
+            overflow-x: visible;
+            mask-image: none;
+        }
+    }
+    /* a finger scrolls the row itself: no bar under it */
     @media (hover: none) {
         .chips {
             scrollbar-width: none;

@@ -278,18 +278,32 @@
         goingOut = undefined;
         if (slides()) cardImage.animate({ translate: [`${from * farSide()}px 0`, "0px 0"], opacity: [0, 1] }, { duration: SLIDE_IN_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     }
-    /** the arrow keys show the business card before or after, unless something else takes them */
+    /** what uses the arrow keys itself: a field, a list to choose from, tabs, a slider, a menu */
+    const OWN_ARROWS = "input, textarea, select, [role=tablist], [role=tab], [role=radiogroup], [role=radio], [role=slider], [role=listbox], [role=option], [role=menu], [role=menubar], [role=menuitem], [role=combobox], [role=grid], [role=tree], [role=treeitem]";
+    /**
+     * The arrow keys show the business card before or after, wherever the focus is (the
+     * navigation link just clicked, the header, a button), unless it is in something that
+     * uses them itself or a dialog is open.
+     */
     function keyDown(event) {
         if (cardIds.length < 2 || !rendered || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
         const target = event.target;
-        const elsewhere = target instanceof Element && target !== document.body && !section?.contains(target);
-        const typing = target instanceof Element && target.closest("input, textarea, select, [contenteditable]");
-        if (elsewhere || typing || document.querySelector(".bx--modal.is-visible")) return;
+        const ownArrows = target instanceof HTMLElement && (target.isContentEditable || Boolean(target.closest(OWN_ARROWS)));
+        if (ownArrows || dialogOpen(event)) return;
         event.preventDefault();
         const from = event.key === "ArrowRight" ? 1 : -1;
         showCard(cardIndex + from, from);
         reveal();
+    }
+    /**
+     * A dialog is open: Show my code (Carbon's modal), the camera of <qr-scanner> (a <dialog>
+     * in its shadow root, where the key comes from) or any other. Its keys are its own.
+     */
+    function dialogOpen(event) {
+        const inDialog = event.composedPath().some((node) => node instanceof HTMLDialogElement || (node instanceof Element && node.getAttribute("role") === "dialog"));
+        const scannerOpen = Boolean(section?.querySelector("qr-scanner")?.shadowRoot?.querySelector("dialog[open]"));
+        return inDialog || scannerOpen || Boolean(document.querySelector(".bx--modal.is-visible, dialog[open]"));
     }
     function pointerLeave(event) {
         if (event.pointerType === "mouse") {
@@ -320,6 +334,14 @@
     });
     /** how tall the controls are: while they are in, the card stands above them */
     let controlsHeight = $state(0);
+    /**
+     * A desktop: the card is as wide as the column lets it be, so on a tall screen it needs
+     * less than the screen's height. The block is then only as tall as the card and the
+     * controls under it (--natural), and stands in the middle of the screen's height: no gap
+     * between the card and its controls.
+     */
+    let sectionWidth = $state(0);
+    const natural = $derived(rendered && sectionWidth && controlsHeight ? Math.ceil(sectionWidth * rendered.height / rendered.width + controlsHeight) : 0);
 
     function showCode() {
         $qrCodeData = $orbitdb?.identity?.id;
@@ -379,7 +401,7 @@
 
 <!-- the pointer and focus only bring the controls in; every control is a button of its own -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px" style:--top={top ? `${top}px` : undefined}
+<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px" style:--top={top ? `${top}px` : undefined} style:--natural={natural ? `${natural}px` : undefined} bind:clientWidth={sectionWidth}
          onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerCancel} onpointermove={pointerMove} onpointerleave={pointerLeave}
          onfocusin={() => reveal(0)} onfocusout={() => reveal()}>
     <h2 class="bx--visually-hidden">{$_("nav.exchange")}</h2>
@@ -494,6 +516,7 @@
         .exchange {
             min-height: calc(100dvh - 11rem);
             justify-content: center;
+            margin-inline: auto;
         }
         .spacer {
             display: none;
@@ -583,9 +606,23 @@
         height: calc(100dvh - var(--top, 4rem) - 4.5rem - env(safe-area-inset-bottom));
         min-height: 16rem;
     }
+    /* a desktop: the room between the header and the bottom of the screen, or less where the
+       card, as wide as the column, needs less (--natural, measured); then in the middle of
+       the screen below the header (6rem: the header, and the column's margins above and below). The card is wider than the controls (+page.svelte): on a large screen it is
+       shown large, and the controls stay a column of 40rem, both in the middle */
     @media (min-width: 66rem) {
         .exchange.with-card {
-            height: calc(100dvh - 11rem);
+            max-width: none;
+            height: min(calc(100dvh - 11rem), var(--natural, 100dvh));
+            margin-top: max(0px, calc((100dvh - 6rem - var(--natural, 100dvh)) / 2));
+        }
+        .with-card .controls {
+            max-width: 40rem;
+            margin-inline: auto;
+        }
+        /* the card at the top of its room: where the controls fade out, it stays where it is */
+        .exchange .frame {
+            place-items: start center;
         }
     }
     /* the room under the waiting lines, if any: they do not cover the card */
