@@ -156,8 +156,8 @@ importers:
         specifier: 14.0.7
         version: 14.0.7
       orbitdb-relay:
-        specifier: 0.11.6
-        version: 0.11.6(typescript@6.0.3)
+        specifier: 0.12.0
+        version: 0.12.0(typescript@6.0.3)
       qrcode-generator:
         specifier: ^1.4.4
         version: 1.4.4
@@ -2556,8 +2556,8 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  orbitdb-relay@0.11.6:
-    resolution: {integrity: sha512-ZEDSQ9kiQInCHDRju+7iYOzPWl3V24iNofOLiSG3B4DKSdiWw/Sey5upuUQy+8y6JzcjzsiFyTQZWw/j0KVTAA==}
+  orbitdb-relay@0.12.0:
+    resolution: {integrity: sha512-CiKXp8yvww+5XdO2UL3gJqjNjTXxNecjDSaaBIihBQxK03N/WpiUgkzzz6zwj5cxU8FI1qHJhV1MHjB2viwjVg==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2903,9 +2903,6 @@ packages:
   safe-regex-test@1.1.0:
     resolution: {integrity: sha512-x/+Cz4YrimQxQccJf5mKEbIa1NzeCRNI5Ecl/ekmlYaampdNLPalVyIcCZNNH3MvmqBugV5TMYZXv0ljslUlaw==}
     engines: {node: '>= 0.4'}
-
-  sanitize-filename@1.6.3:
-    resolution: {integrity: sha512-y/52Mcy7aw3gRm7IrcGDFx/bCk4AhRh2eI9luHOQM86nZsqwiRkkq2GekHXBBD+SmPidc8i2PqtYZl+pWJ8Oeg==}
 
   sanitize-filename@1.6.5:
     resolution: {integrity: sha512-+dVApt46/oAFWRP0KBSnYNLRw1peY7o/b12tmpllPNFpjfwkPuZut1+DiKaD9zYx5r2SHwc+XMLSBaDiyUJw3g==}
@@ -4293,7 +4290,7 @@ snapshots:
       asn1js: 3.1.0
       interface-datastore: 10.0.1
       multiformats: 14.0.7
-      sanitize-filename: 1.6.3
+      sanitize-filename: 1.6.5
       uint8arrays: 6.1.1
 
   '@libp2p/logger@5.2.0':
@@ -6723,7 +6720,7 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.11.6(typescript@6.0.3):
+  orbitdb-relay@0.12.0(typescript@6.0.3):
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.6
@@ -7136,10 +7133,6 @@ snapshots:
       call-bound: 1.0.3
       es-errors: 1.3.0
       is-regex: 1.2.1
-
-  sanitize-filename@1.6.3:
-    dependencies:
-      truncate-utf8-bytes: 1.0.2
 
   sanitize-filename@1.6.5:
     dependencies:

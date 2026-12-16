@@ -28,6 +28,7 @@ Set at build time through Vite (see [`.env.example`](../.env.example)):
 | `VITE_APPEND_ANNOUNCE` | Addresses the relay announces beside the ones it listens on, separated by commas: on a server, its public address and ports. AutoTLS needs them to get the certificate |
 | `METRICS_PORT`, `METRICS_HOST` | Port (default `9090`) and interface (default `127.0.0.1`) of the relay's page with `/multiaddrs` and `/health`. In a container with a published port: `0.0.0.0` |
 | `PUBSUB_TOPICS` | Discovery topics to forward (default `todo._peer-discovery._p2p._pubsub`) |
+| `RELAY_PEER_DISCOVERY` | Where the relay looks for other relays to connect to: `pubsub` (the default: the relays it sees on its discovery topics), `aleph` (Le Space's list on Aleph), both separated by a comma, or `off` (none). `RELAY_PEERS` names relays to stay connected to |
 | `RELAY_UNHANDLED_REJECTIONS` | `exit`: a promise nobody handled ends the relay, as Node does by default. Not set, the relay logs it and counts it on `/metrics` (`relay_unhandled_rejections_total`) and keeps running |
 
 ## In the app
