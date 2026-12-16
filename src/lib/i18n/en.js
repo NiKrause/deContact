@@ -87,10 +87,71 @@ export default {
 	},
 	// which peers, and how they are connected: the header's toggletip and Settings → Network
 	// (lib/network/peer-list.js, PeerList.svelte)
+	// starting a relay of one's own from the app (RelayStart.svelte, lib/network/relay-start.js)
+	relayStart: {
+		offer: 'You are using a built-in relay right now. One of your own belongs to you: it connects your devices and keeps your address book while they are off.',
+		offerEnter: 'You are using a built-in relay right now. If you run one yourself, enter its address.',
+		start: 'Start a relay',
+		enter: 'Enter an address',
+		running: 'Your relay is running',
+		notConnected: 'Your relay',
+		manage: 'Manage',
+		started: 'started from deContact',
+		days: { one: 'Credits last about {count} day', other: 'Credits last about {count} days' },
+		settingsEnter: 'Already running one? Enter its address below.',
+		dialog: {
+			eyebrow: 'Network',
+			title: 'Start a relay of your own',
+			intro: 'A small server you rent. deContact sets it up and enters it for you.',
+			close: 'Close',
+			cancel: 'Cancel'
+		},
+		connect: {
+			title: 'Connect wallet',
+			text: 'The server runs on Aleph Cloud and is paid with Aleph credits from your wallet. MetaMask is supported.',
+			none: 'No wallet was found in this browser. On a computer it works with the MetaMask extension, on a phone in the browser of the MetaMask app.',
+			again: 'Search again',
+			connected: '{account} connected',
+			button: 'Connect wallet',
+			connecting: 'Connecting …'
+		},
+		costs: {
+			title: 'Check the costs',
+			server: 'Server',
+			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
+			perDay: 'Costs',
+			perDayValue: '{credits} credits per day',
+			balance: 'Your credits',
+			balanceValue: '{credits} credits',
+			lasts: 'Lasts about',
+			lastsValue: { one: '{count} day', other: '{count} days' },
+			end: 'When the credits are used up, the relay ends. Your address book stays on your devices.',
+			short: 'Your credits do not last a whole day. Top them up on Aleph before you start the relay.',
+			loading: 'Reading the costs …',
+			summary: '{credits} credits per day · lasts about {days}',
+			back: 'Back'
+		},
+		run: {
+			title: 'Start',
+			parts: {
+				server: 'Creating the server',
+				relay: 'Starting the relay',
+				dial: 'deContact dials it',
+				books: 'The relay keeps your address book'
+			},
+			wait: 'This can take a few minutes. You can close the window: deContact enters the relay as soon as it answers.',
+			closeRunning: 'Close, it keeps going',
+			done: 'deContact dials it first from now on, and your business card names it: your other devices use it too.',
+			view: 'View relay',
+			failed: 'The relay could not be started.',
+			noAnswer: 'The server was created, but the relay did not answer in time. Check later in Settings → Network whether it runs.',
+			again: 'Try again'
+		}
+	},
 	peers: {
 		title: 'Connected peers',
 		// to Settings → Network, where the address of a relay of one's own is entered
-		addRelay: 'Add your own relay',
+		addRelay: 'Add a relay',
 		none: 'No peer yet: deContact keeps looking for a relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} peer', other: '{count} peers' },

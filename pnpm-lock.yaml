@@ -74,6 +74,9 @@ importers:
       '@le-space/orbitdb-identity-provider-webauthn-did':
         specifier: 0.14.0
         version: 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))
+      '@le-space/ui':
+        specifier: 0.13.0
+        version: 0.13.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2)(typescript@6.0.3)
       '@libp2p/autonat':
         specifier: 3.0.33
         version: 3.0.33
@@ -525,6 +528,15 @@ packages:
   '@le-space/aleph-bootstrap@0.12.15':
     resolution: {integrity: sha512-0wYJMB5g4VSyfk1ie7cuIn3sW0TCPinXM8tWQp9bMaWha5EMVJIultnNcFCRz5L+ixij65YeG54KLe0ux96kcg==}
 
+  '@le-space/aleph-bootstrap@0.13.0':
+    resolution: {integrity: sha512-wWSTX84I+LKAn4G3QNdI0HxFYfL2p8H1zTBm2KCX+UX155Hm56ZA17UEBd54yR96XolRJysV9z2q/t0S3Dsq7g==}
+
+  '@le-space/browser@0.13.0':
+    resolution: {integrity: sha512-TSDdpGsHpqx+ln4eTZEh1gmoQZA4TJTbnQz9bDJ6zzk2SPXSU4qBi+CeimRI9VHP7jyK2RNbqrHOjvDuNvN3Eg==}
+
+  '@le-space/core@0.13.0':
+    resolution: {integrity: sha512-UT2wZzU3zBzs07E0m3HTBxKrFZ/SsWXQ5sjuTQJb4vREgwQdGsv/bluk1JtOhqYHzvLcTwvGXu5RQUlXg1JZwA==}
+
   '@le-space/iso-base@4.3.0':
     resolution: {integrity: sha512-aZerTomLgkGAAh6zAa8PWQu2rfMzrA5tiBIe4PWI8LDBJHwlgFwRsiDpdM/3eRjE7ocHi4rrPXdVfy+FH7knFA==}
 
@@ -559,11 +571,21 @@ packages:
     peerDependencies:
       '@orbitdb/core': 4.0.4
 
+  '@le-space/shared-types@0.13.0':
+    resolution: {integrity: sha512-k3feRPp2yUkAgWT48vTJ3Ux3aduklc1Fo1/oRIdHoNM4dzwk/Xc6N8A1eoVWWN64XoD/MqD8iXeR+DDMTJlgVg==}
+
   '@le-space/ucanto-interface@11.1.1':
     resolution: {integrity: sha512-K7f/itvJMeeYyylR9D1TD83IBBW9OWrhdjEGT6vFcsjaResVL1zFVte3kt+8opyGhqgSNJ8cLotEfIbDcKyrkw==}
 
   '@le-space/ucanto-principal@9.1.2':
     resolution: {integrity: sha512-vWRXFPLKQwfC7CXhgrl3p11cOgEWHcgQyosR4EztgKfHmKAbYOn2y7VQpr4pEtJHw/iB92EJSyJBGYecTmF/2g==}
+
+  '@le-space/ui@0.13.0':
+    resolution: {integrity: sha512-qj13TmxZ7AtApGOyLspUhfeCzfWKvTr1uqI/B7+jb2bQjGBZNnbWYj6/piQr6Rnza0TCrc6NHEwg1e0y0jnaKg==}
+    peerDependencies:
+      react: '>=18'
+      react-dom: '>=18'
+      svelte: '>=4'
 
   '@leichtgewicht/ip-codec@2.0.5':
     resolution: {integrity: sha512-Vo+PSpZG2/fmgmiNzYK9qWRh8h/CHrwD0mo1h1DzL4yzHNSfWYujGTYsWGreD000gcgmZ7K4Ys6Tx9TxtsKdDw==}
@@ -2822,6 +2844,15 @@ packages:
   randomfill@1.0.4:
     resolution: {integrity: sha512-87lcbR8+MhcWcUiQ+9e+Rwx8MyR2P7qnt15ynUlbm3TU/fjbgz4GsvfSUDTemtCCtVCqb4ZcEFlyPNTh9bBTLw==}
 
+  react-dom@19.3.1:
+    resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
+    peerDependencies:
+      react: ^19.3.1
+
+  react@19.3.1:
+    resolution: {integrity: sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==}
+    engines: {node: '>=0.10.0'}
+
   readable-stream@2.3.8:
     resolution: {integrity: sha512-8p0AUk4XODgIewSi0l8Epjs+EVnWiK7NoDIEGU0HhE7+ZyY8D1IMY7odu5lRrFXGg71L15KG8QrPmum45RTtdA==}
 
@@ -2909,6 +2940,9 @@ packages:
 
   sax@1.4.1:
     resolution: {integrity: sha512-+aWOz7yVScEGoKNd4PA10LZ8sk0A/z5+nXQG5giUO5rprX9jgYsTdov9qCchZiPIZezbZH+jRut8nPodFAX4Jg==}
+
+  scheduler@0.28.0:
+    resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
@@ -3944,6 +3978,32 @@ snapshots:
       - utf-8-validate
       - zod
 
+  '@le-space/aleph-bootstrap@0.13.0(typescript@6.0.3)':
+    dependencies:
+      '@libp2p/bootstrap': 11.0.47
+      '@libp2p/peer-id': 6.0.18
+      '@multiformats/multiaddr': 13.0.3
+      viem: 2.58.6(typescript@6.0.3)
+    transitivePeerDependencies:
+      - bufferutil
+      - mppx
+      - typescript
+      - utf-8-validate
+      - zod
+
+  '@le-space/browser@0.13.0': {}
+
+  '@le-space/core@0.13.0(typescript@6.0.3)':
+    dependencies:
+      '@le-space/aleph-bootstrap': 0.13.0(typescript@6.0.3)
+      '@le-space/shared-types': 0.13.0
+    transitivePeerDependencies:
+      - bufferutil
+      - mppx
+      - typescript
+      - utf-8-validate
+      - zod
+
   '@le-space/iso-base@4.3.0':
     dependencies:
       bigint-mod-arith: 3.3.1
@@ -4012,6 +4072,8 @@ snapshots:
       iso-webauthn-varsig: '@le-space/iso-webauthn-varsig@0.3.0'
       multiformats: 14.0.7
 
+  '@le-space/shared-types@0.13.0': {}
+
   '@le-space/ucanto-interface@11.1.1':
     dependencies:
       '@ipld/dag-ucan': 3.4.5
@@ -4026,6 +4088,21 @@ snapshots:
       '@noble/hashes': 1.8.0
       multiformats: 13.4.2
       one-webcrypto: 1.0.3
+
+  '@le-space/ui@0.13.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2)(typescript@6.0.3)':
+    dependencies:
+      '@le-space/browser': 0.13.0
+      '@le-space/core': 0.13.0(typescript@6.0.3)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      svelte: 5.59.2
+      viem: 2.58.6(typescript@6.0.3)
+    transitivePeerDependencies:
+      - bufferutil
+      - mppx
+      - typescript
+      - utf-8-validate
+      - zod
 
   '@leichtgewicht/ip-codec@2.0.5': {}
 
@@ -6802,7 +6879,7 @@ snapshots:
 
   p-queue@8.1.0:
     dependencies:
-      eventemitter3: 5.0.1
+      eventemitter3: 5.0.4
       p-timeout: 6.1.4
 
   p-queue@9.3.5:
@@ -7014,6 +7091,13 @@ snapshots:
       randombytes: 2.1.0
       safe-buffer: 5.2.1
 
+  react-dom@19.3.1(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+      scheduler: 0.28.0
+
+  react@19.3.1: {}
+
   readable-stream@2.3.8:
     dependencies:
       core-util-is: 1.0.3
@@ -7126,6 +7210,8 @@ snapshots:
       truncate-utf8-bytes: 1.0.2
 
   sax@1.4.1: {}
+
+  scheduler@0.28.0: {}
 
   semver@7.8.6: {}
 

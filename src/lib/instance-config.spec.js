@@ -27,6 +27,16 @@ const company = {
 }
 
 describe('an instance', () => {
+    it('starts relays only where its settings name a deployer: Le Space Kontakte, not deContact or P2P-Kontakt', () => {
+        expect(instanceOf(deContact).relayStart).toBeNull()
+        expect(instanceOf(p2pKontakt).relayStart).toBeNull()
+        expect(instanceOf(leSpaceKontakte).relayStart).toEqual({ deployer: '0x2bd014B41FEa490320187b5FAdf413dab88f7628', vmName: 'orbitdb-relay' })
+        // the VM's name may be left out
+        expect(instanceOf({ ...deContact, relayStart: { deployer: '0x' + 'ab'.repeat(20) } }).relayStart).toEqual({ deployer: '0x' + 'ab'.repeat(20), vmName: 'orbitdb-relay' })
+        expect(() => instanceOf({ ...deContact, relayStart: { deployer: 'me' } })).toThrow('relayStart.deployer me is no 0x address')
+        expect(() => instanceOf({ ...deContact, relayStart: { deployer: '0x' + 'ab'.repeat(20), vmName: 'Not A Name' } })).toThrow('relayStart.vmName Not A Name is no VM name')
+        expect(() => instanceOf({ ...deContact, relayStart: 'yes' })).toThrow('relayStart is no object')
+    })
     it('is deContact at GitHub Pages unless told otherwise', () => {
         const it = instanceOf(deContact, known)
         expect(it.name).toBe('deContact')

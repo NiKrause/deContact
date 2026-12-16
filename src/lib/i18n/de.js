@@ -82,9 +82,70 @@ export default {
 			count: { one: '({count} Peer)', other: '({count} Peers)' }
 		}
 	},
+	// ein eigenes Relay aus der App starten (RelayStart.svelte, lib/network/relay-start.js)
+	relayStart: {
+		offer: 'Du nutzt gerade ein eingebautes Relay. Ein eigenes gehört dir: Es verbindet deine Geräte und bewahrt dein Adressbuch auf, während sie aus sind.',
+		offerEnter: 'Du nutzt gerade ein eingebautes Relay. Betreibst du selbst eines, trag seine Adresse ein.',
+		start: 'Relay starten',
+		enter: 'Adresse eintragen',
+		running: 'Dein Relay läuft',
+		notConnected: 'Dein Relay',
+		manage: 'Verwalten',
+		started: 'gestartet aus deContact',
+		days: { one: 'Guthaben reicht etwa {count} Tag', other: 'Guthaben reicht etwa {count} Tage' },
+		settingsEnter: 'Du betreibst schon eines? Trag seine Adresse unten ein.',
+		dialog: {
+			eyebrow: 'Netzwerk',
+			title: 'Eigenes Relay starten',
+			intro: 'Ein kleiner Server, den du mietest. deContact richtet ihn ein und trägt ihn bei dir ein.',
+			close: 'Schließen',
+			cancel: 'Abbrechen'
+		},
+		connect: {
+			title: 'Wallet verbinden',
+			text: 'Der Server läuft bei Aleph Cloud und wird mit Aleph-Guthaben aus deinem Wallet bezahlt. Unterstützt wird MetaMask.',
+			none: 'In diesem Browser wurde kein Wallet gefunden. Am Computer geht es mit der MetaMask-Erweiterung, am Handy im Browser der MetaMask-App.',
+			again: 'Erneut suchen',
+			connected: '{account} verbunden',
+			button: 'Wallet verbinden',
+			connecting: 'Wird verbunden …'
+		},
+		costs: {
+			title: 'Kosten prüfen',
+			server: 'Server',
+			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
+			perDay: 'Kosten',
+			perDayValue: '{credits} Credits pro Tag',
+			balance: 'Dein Guthaben',
+			balanceValue: '{credits} Credits',
+			lasts: 'Reicht etwa',
+			lastsValue: { one: '{count} Tag', other: '{count} Tage' },
+			end: 'Ist das Guthaben aufgebraucht, endet das Relay. Dein Adressbuch bleibt auf deinen Geräten.',
+			short: 'Dein Guthaben reicht für keinen ganzen Tag. Lade es bei Aleph auf, bevor du das Relay startest.',
+			loading: 'Kosten werden gelesen …',
+			summary: '{credits} Credits pro Tag · reicht etwa {days}',
+			back: 'Zurück'
+		},
+		run: {
+			title: 'Starten',
+			parts: {
+				server: 'Server wird angelegt',
+				relay: 'Relay startet',
+				dial: 'deContact wählt es an',
+				books: 'Relay bewahrt dein Adressbuch auf'
+			},
+			wait: 'Das kann einige Minuten dauern. Du kannst das Fenster schließen: deContact trägt das Relay ein, sobald es antwortet.',
+			closeRunning: 'Schließen, es läuft weiter',
+			done: 'deContact wählt es ab jetzt zuerst an, und deine Visitenkarte nennt es: Deine anderen Geräte nutzen es auch.',
+			view: 'Relay ansehen',
+			failed: 'Das Relay konnte nicht gestartet werden.',
+			noAnswer: 'Der Server wurde angelegt, aber das Relay hat nicht rechtzeitig geantwortet. Prüfe später unter Einstellungen → Netzwerk, ob es läuft.',
+			again: 'Erneut versuchen'
+		}
+	},
 	peers: {
 		title: 'Verbundene Peers',
-		addRelay: 'Eigenes Relay hinzufügen',
+		addRelay: 'Relay hinzufügen',
 		none: 'Noch kein Peer: deContact sucht weiter nach einem Relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} Peer', other: '{count} Peers' },

@@ -17,6 +17,8 @@
     import { keepInstallPrompt } from "#lib/pwa/install.js";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
+    import RelayStart from "#lib/components/RelayStart.svelte";
+    import { startsRelays } from "#lib/network/relay-start.js";
     import HeaderLanguage from "#lib/components/HeaderLanguage.svelte";
     import { qrCodeOpen, qrCodeData, helia, orbitdb, myAddressBook, unsavedCard } from "../stores.js";
 
@@ -182,6 +184,10 @@
         onclose={ () => $qrCodeOpen = false }
         bind:qrCodeOpen={ $qrCodeOpen }
         qrCodeData={ $qrCodeData } />
+{#if startsRelays()}
+    <!-- starting a relay of one's own, in an instance that offers it (lib/network/relay-start.js) -->
+    <RelayStart />
+{/if}
 <!--<slot></slot>-->
 {#if legalDocument}
     <!-- the terms, the privacy policy, the imprint: readable before any identity (lib/legal/) -->

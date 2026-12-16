@@ -16,6 +16,7 @@ other as if they used the same app.
 - the operator: the imprint, the privacy policy and the terms of use name them, as a private
   person or as a company with its representative, register and VAT id
 - where it is served from: GitHub Pages or Aleph, which the privacy policy names
+- whether people start a relay of their own from the app (`relayStart`, below)
 
 ## What stays the same in every instance
 
@@ -133,6 +134,22 @@ it was built with.
    and, where it has one, `vatId`. `hosting` is `github-pages` or `aleph`. `shortName` and
    `colors` may be left out. A missing or wrong setting stops the build with a list of all
    of them (`src/lib/instance-config.js`).
+
+   `relayStart` lets people start a relay of their own from the app, on Aleph, paid from their
+   own Aleph account through MetaMask (`src/lib/network/relay-start.js`, with relay-button's
+   `@le-space/ui`):
+
+   ```json
+   "relayStart": { "deployer": "0x2bd014B41FEa490320187b5FAdf413dab88f7628", "vmName": "orbitdb-relay" }
+   ```
+
+   `deployer` is the address whose record of successful deployments on Aleph says which relay
+   image is the newest (relay-button's `latestDeploymentFrom`); `vmName` is the VM's name in that
+   record, `orbitdb-relay` unless told. Without `relayStart`, the app shows how to enter the
+   address of a relay one runs, and the guide to running one, as before. An instance that starts
+   relays lets the page connect to any host over TLS (`connect-src https:`, `src/lib/csp.js`):
+   starting one talks to Aleph's API hosts and the compute node it chose. Le Space Kontakte
+   starts relays; deContact and P2P-Kontakt do not.
 
 2. Build it:
 
