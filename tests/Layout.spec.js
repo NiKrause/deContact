@@ -334,6 +334,37 @@ test('the start screen: our business card fills the room, the controls come in o
 			.toBeLessThanOrEqual(1);
 		await page.mouse.move(1, 1);
 		await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 5000 });
+		// a wide monitor: the card large and in the middle over its controls, no gap between
+		// them, and on a tall one the block in the middle of the screen below the header
+		for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
+			await page.setViewportSize(viewport);
+			await page.waitForTimeout(300);
+			const what = `${viewport.width} × ${viewport.height}`;
+			const hidden = await card.boundingBox();
+			await card.hover({ position: { x: 24, y: 24 } });
+			await expect(controls).toHaveAttribute('data-shown', 'true');
+			await page.waitForTimeout(400);
+			const shown = await card.boundingBox();
+			const under = await controls.boundingBox();
+			const header = await page.locator('header').first().boundingBox();
+			expect(shown.width, `${what}: the card wider than the column of 40rem`).toBeGreaterThan(640);
+			expect(under.width, `${what}: the controls a column of 40rem`).toBeLessThanOrEqual(641);
+			expect(Math.abs(shown.x + shown.width / 2 - (under.x + under.width / 2)), `${what}: the card over the middle of its controls`).toBeLessThanOrEqual(2);
+			expect(under.y - (shown.y + shown.height), `${what}: no gap between the card and its controls`).toBeLessThanOrEqual(24);
+			expect(under.y - (shown.y + shown.height), `${what}: the card whole above its controls`).toBeGreaterThanOrEqual(-1);
+			// where the card has more height than its width needs (2560 × 1440): as much room
+			// above the block as below it; else it takes the room down to the bottom margin
+			if (viewport.height >= 1440) {
+				const above = shown.y - (header.y + header.height);
+				const below = viewport.height - (under.y + under.height);
+				expect(Math.abs(above - below), `${what}: as much room above as below`).toBeLessThanOrEqual(4);
+			}
+			// the card stays where it is while the controls come in and go
+			expect(Math.abs(hidden.y - shown.y), `${what}: the card does not move`).toBeLessThanOrEqual(1);
+			await page.mouse.move(1, 1);
+			await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 5000 });
+		}
+		await page.setViewportSize({ width: 1280, height: 800 });
 		// a button is one click away, hidden or not
 		await page.getByRole('button', { name: 'Show my code' }).click();
 		await expect(page.locator('img.qrcode')).toBeVisible({ timeout: 60000 });

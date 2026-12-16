@@ -242,6 +242,44 @@ test('show my code: the business card behind it, and a business card chosen for 
 			await page.getByRole('button', { name: 'Next business card' }).blur();
 			await page.keyboard.press('ArrowLeft');
 			await expect(which).toHaveText('Le Space · 2 of 2');
+			// the arrow keys as a swipe: Right the next card, Left the one before, said as the
+			// buttons' change is (the line is a polite live region)
+			await page.keyboard.press('ArrowRight');
+			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
+			await expect.poll(shown).toContain('Wolkenfabrik GmbH');
+			await page.keyboard.press('ArrowLeft');
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await expect(which).toHaveAttribute('aria-live', 'polite');
+			// a chip with the focus keeps its keys: they choose the circle, not the card
+			await page.getByTestId('code-circle-all').locator('input').focus();
+			await page.keyboard.press('ArrowRight');
+			await expect(page.getByTestId('code-circle-family').locator('input')).toBeChecked();
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await page.getByTestId('code-circle-all').click();
+			await expect(page.getByTestId('code-circle-all').locator('input')).toBeChecked();
+			// nor while a code is typed into the paste field
+			await page.getByRole('button', { name: 'Paste a copied code instead' }).click();
+			const field = page.getByRole('textbox', { name: 'Copied code' });
+			await field.fill('abc');
+			await field.press('ArrowLeft');
+			await field.press('ArrowRight');
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await field.fill('');
+			await field.blur();
+			// nor while a dialog is open: Show my code, and the camera's own dialog
+			await page.getByRole('button', { name: 'Show my code' }).click();
+			await expect(page.getByTestId('qr-stage').locator('img.qrcode')).toBeVisible();
+			await page.keyboard.press('ArrowRight');
+			await page.getByTestId('qr-change').click();
+			await expect(page.locator('img.qrcode')).toHaveCount(0);
+			await expect(which).toHaveText('Le Space · 2 of 2');
+			await page.getByRole('button', { name: 'Scan a code' }).click();
+			const camera = page.getByTestId('qr-scanner').locator('dialog[open]');
+			await expect(camera).toBeVisible();
+			await page.keyboard.press('ArrowRight');
+			await page.keyboard.press('Escape');
+			await expect(camera).toHaveCount(0);
+			await expect(which).toHaveText('Le Space · 2 of 2');
 			await chooseCodeCard(page, 'Wolkenfabrik GmbH');
 			await expect.poll(shown).toContain('Wolkenfabrik GmbH');
 			// a swipe over the card, as a finger does it

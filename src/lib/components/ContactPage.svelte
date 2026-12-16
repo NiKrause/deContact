@@ -323,6 +323,13 @@
         font-size: 0.875rem;
         text-align: center;
     }
+    /* a desktop: the page is wider than the card, which stands on the left; the hint starts
+       where the card does, as the times under it, not in the middle of the empty room */
+    @media (min-width: 66rem) {
+        .hint {
+            text-align: start;
+        }
+    }
     /* designs between us and them: a notice, like the one on My business card */
     .designs {
         display: flex;
