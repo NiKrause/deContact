@@ -121,10 +121,19 @@ export const invitationTaken = writable({})
 export const invitationWithdrawn = writable({})
 /**
  * Our links for a post that still work (#298, contact-messages.js posts()): the start screen
- * lists them, with the day each runs out and Withdraw. `[{ nonce, expiresAt }]`
- * @type {import('svelte/store').Writable<{ nonce: string, expiresAt: number }[]>}
+ * lists them, with the day each runs out, how many got our card through it, and Withdraw.
+ * `[{ nonce, expiresAt, shared }]`
+ * @type {import('svelte/store').Writable<{ nonce: string, expiresAt: number, shared: number }[]>}
  */
 export const postLinks = writable([])
+/**
+ * The answers to our links for a post that wait for our choice (#298, p2p-operations.js
+ * answerToPost), the oldest first: the start screen lists them under their link, with Share and
+ * Decline. name and city as their request carries them; twoWay: they send their card back if
+ * we share; deciding: the choice is being carried out.
+ * @type {import('svelte/store').Writable<{ did: string, nonce: string, name?: string, city?: string, photo?: string, twoWay: boolean, deciding: boolean }[]>}
+ */
+export const postAnswers = writable([])
 /**
  * The invitation links we opened of somebody whose card we had already (#263,
  * p2p-operations.js lookForInviters): the link's page says so instead of "was added".

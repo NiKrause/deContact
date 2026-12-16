@@ -403,7 +403,16 @@ export default {
 		givenNameless: 'Your business card was received. The person can send you theirs.',
 		// a link for a post of ours that still works (#298)
 		postLink: 'Your link for a post works until {date}.',
-		withdrawPostLink: 'Withdraw'
+		withdrawPostLink: 'Withdraw',
+		// how many got our card through it, and the answers that wait for our choice (#298)
+		postShared: 'Shared through it: {count}',
+		postAnswersWaiting: 'Answers waiting for you: {count}',
+		postAnswerSwap: '{who} would like to swap business cards.',
+		postAnswerOnlyYours: '{who} would like your business card.',
+		postAnswerShare: 'Share with {who}',
+		postAnswerDecline: 'Decline the answer of {who}',
+		shareWithAll: 'Share with all',
+		postAnswerFailed: 'That did not work just now. The answer stays in the list: try again in a moment.'
 	},
 	// what became of the code we showed (ExchangeNotices.svelte, link-outcomes.js)
 	exchangeDone: {
@@ -1279,6 +1288,7 @@ export default {
 		designsOffered: '{name} made business card designs for you. They wait on My business card.',
 		designsOfferedNameless: 'A contact made business card designs for you. They wait on My business card.',
 		requestDeclined: 'Declined. They do not get your business card.',
+		postAnswers: 'Somebody answered your link for a post. The answers wait on Exchange.',
 		openedWithWords: 'Opened with your recovery words. Add a passkey for this device in Settings.',
 		passkeyAdded: 'Passkey added. It opens the same address book.',
 		slotRemoved: 'Removed: it no longer opens your address book.',

@@ -374,7 +374,15 @@ export default {
 		given: '{name} hat deine Visitenkarte und kann dir die eigene schicken.',
 		givenNameless: 'Deine Visitenkarte ist angekommen. Die Person kann dir ihre schicken.',
 		postLink: 'Dein Link für einen Post gilt bis {date}.',
-		withdrawPostLink: 'Zurückziehen'
+		withdrawPostLink: 'Zurückziehen',
+		postShared: 'Darüber geteilt: {count}',
+		postAnswersWaiting: 'Antworten, die auf dich warten: {count}',
+		postAnswerSwap: '{who} möchte Visitenkarten tauschen.',
+		postAnswerOnlyYours: '{who} möchte deine Visitenkarte.',
+		postAnswerShare: 'Mit {who} teilen',
+		postAnswerDecline: 'Die Antwort von {who} ablehnen',
+		shareWithAll: 'Mit allen teilen',
+		postAnswerFailed: 'Das ging gerade nicht. Die Antwort bleibt in der Liste: Versuch es gleich noch einmal.'
 	},
 	// was aus dem gezeigten Code geworden ist (ExchangeNotices.svelte, link-outcomes.js)
 	exchangeDone: {
@@ -1201,6 +1209,7 @@ export default {
 		designsOffered: '{name} hat Visitenkarten-Designs für dich gemacht. Sie warten unter „Meine Visitenkarte“.',
 		designsOfferedNameless: 'Ein Kontakt hat Visitenkarten-Designs für dich gemacht. Sie warten unter „Meine Visitenkarte“.',
 		requestDeclined: 'Abgelehnt. Die Person bekommt deine Visitenkarte nicht.',
+		postAnswers: 'Jemand hat auf deinen Link für einen Post geantwortet. Die Antworten warten unter „Austausch“.',
 		openedWithWords: 'Mit deinen Wiederherstellungswörtern geöffnet. Leg in den Einstellungen einen Passkey für dieses Gerät an.',
 		passkeyAdded: 'Passkey hinzugefügt. Er öffnet dasselbe Adressbuch.',
 		slotRemoved: 'Entfernt: Das öffnet dein Adressbuch nicht mehr.',
