@@ -40,6 +40,7 @@ export const SPEC_AREAS = {
 	'CardViewer.spec.js': ['card', 'exchange'],
 	'ChristmasCard.spec.js': ['card', 'exchange'],
 	'CardCircles.spec.js': ['card'],
+	'CircleAddedLater.spec.js': ['card'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
 	'ContactsHead.spec.js': ['card', 'shell', 'exchange'],
@@ -77,6 +78,7 @@ export const SPEC_AREAS = {
 	'PhotoCrop.spec.js': ['card'],
 	'Pwa.spec.js': ['shell'],
 	'QrScan.spec.js': ['exchange'],
+	'RelayStart.spec.js': ['network'],
 	'RelayAfterAnHour.spec.js': ['network'],
 	'RelayCircle.spec.js': ['network'],
 	'RelaySearch.spec.js': ['network'],
@@ -336,9 +338,11 @@ export const SOURCE_AREAS = [
 	// everything else there dials, reserves or replicates: an exchange depends on it
 	['src/lib/network/**', ['network', 'exchange']],
 	['src/config.js', ['network', 'exchange']],
+	// the browser's net for @le-space/ui, which starts a relay of one's own (vite.config.js)
+	['src/lib/polyfills/**', ['network']],
 	...components(
 		['network'],
-		['OwnRelays.svelte', 'PeerList.svelte', 'PeersStatus.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
+		['OwnRelayOffer.svelte', 'OwnRelays.svelte', 'PeerList.svelte', 'PeersStatus.svelte', 'RelayStart.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
 	),
 	...components(['network', 'shell'], ['NetworkSettings.svelte']),
 

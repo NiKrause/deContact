@@ -13,6 +13,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { TEXT, findTestHooks } from './test-hooks.js';
 import { PAGES, policyProblems } from './csp-check.js';
+import { loadInstance } from '../instances/load.js';
 
 const dir = process.argv[2];
 if (!dir) {
@@ -48,7 +49,8 @@ if (findings.length > 0) {
 let refused = 0;
 for (const page of PAGES) {
 	const file = files.find(({ path }) => path.split('\\').join('/') === page);
-	const problems = file ? policyProblems(file.text) : ['missing'];
+	// the instance INSTANCE names, as the build was made: one that starts relays may ask any host over TLS
+	const problems = file ? policyProblems(file.text, { startsRelays: Boolean(loadInstance().relayStart) }) : ['missing'];
 	for (const problem of problems) console.error(`${page}: ${problem}`);
 	refused += problems.length;
 }

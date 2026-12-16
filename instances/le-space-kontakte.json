@@ -22,5 +22,9 @@
 		"register": "HRB 25885",
 		"registerCourt": "Amtsgericht Leipzig",
 		"vatId": "DE270240660"
+	},
+	"relayStart": {
+		"deployer": "0x2bd014B41FEa490320187b5FAdf413dab88f7628",
+		"vmName": "orbitdb-relay"
 	}
 }
