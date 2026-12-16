@@ -53,7 +53,8 @@ the style guide, the mark and the wordmark of `logo/svg`. Its texts are bound by
 
 Each contact line sits in a group `dc-if-…`: a card without a website shows no `web` line.
 English and German come from the card, not from the design: the card's job title in German,
-and in English under _Your card in other languages_; a reader switches between them on the
+and in English under _Name and job title in another language or script too?_ in the
+details; a reader switches between them on the
 whole screen.
 
 Fonts: Inter for the name and title, JetBrains Mono for the contacts, where the reader's

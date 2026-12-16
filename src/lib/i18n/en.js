@@ -524,7 +524,6 @@ export default {
 			label: 'Parts of your business card',
 			details: 'Details',
 			design: 'Design',
-			languages: 'Languages',
 			cards: 'Other cards'
 		},
 		// the bar at the lower edge of the form
@@ -615,14 +614,18 @@ export default {
 		addressIn: 'Address in {language}',
 		// a bilingual card (docs/business-card-templates.md, decision 4)
 		languages: {
-			legend: 'Your card in other languages',
-			help: 'For a bilingual business card. Contacts get it in their own language automatically if you add it here; everybody else sees what you entered above. On the card, anyone can switch by hand. A field left empty shows what you entered above.',
-			default: 'Language of what you entered above',
+			// the one line the part is folded behind (ContactForm.svelte)
+			ask: 'Name and job title in another language or script too?',
+			legend: 'Your card in another language or script',
+			help: 'For contacts who read another script. You type each field yourself: deContact translates nothing. Example: Wang Wei, Product manager, adds Chinese and types 王伟 and 产品经理. A contact whose phone or browser is set to Chinese then gets that version; everybody else gets the fields above. On the card, anyone can switch. A field left empty shows the one above.',
+			default: 'Language of the fields above',
 			// under that select: why it is worth choosing
-			defaultHelp: 'Choose it, so that the app knows who reads what you entered above.',
+			defaultHelp: 'So that a contact who reads it gets the fields above, not the other version.',
 			notSet: 'Not set',
 			another: 'Another language',
 			add: 'Add language',
+			// folds the part again while no language was added
+			fold: 'Not now',
 			remove: 'Remove {language}'
 		},
 		// other business cards: one per company or project (business-cards.js)
