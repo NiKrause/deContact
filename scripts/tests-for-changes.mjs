@@ -168,6 +168,7 @@ const plain = (/** @type {string} */ text) =>
  * @param {string} source
  */
 function regexParts(source) {
+	/** @type {string[]} */
 	const parts = [];
 	let part = '';
 	const end = () => {
