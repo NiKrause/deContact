@@ -169,6 +169,8 @@ export const SOURCE_AREAS = [
 	['src/app.html', EVERYTHING, 'the page every spec loads'],
 	['src/service-worker.js', EVERYTHING, 'it answers every request of every page'],
 	['src/lib/csp.js', EVERYTHING, 'every spec fails on what the policy refuses'],
+	// … unless its diff can be read: then the specs that look for a text it changed
+	// (scripts/tests-for-changes.mjs, englishChanges)
 	['src/lib/i18n/en.js', EVERYTHING, 'the specs find buttons and texts by their English wording'],
 	['src/lib/i18n/index.js', EVERYTHING, 'every text on every screen'],
 	['src/lib/i18n/locale.svelte.js', EVERYTHING, 'every text on every screen'],
