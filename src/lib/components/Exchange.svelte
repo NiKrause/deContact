@@ -30,9 +30,9 @@
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
     import { tick, untrack } from "svelte";
     import QrScanner from "./QrScanner.svelte";
-    import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, qrCodeData, qrCodeOpen } from "../../stores.js";
+    import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, postLinks, qrCodeData, qrCodeOpen } from "../../stores.js";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
-    import { requestAddress } from "#lib/network/p2p-operations.js";
+    import { requestAddress, withdrawPostLink } from "#lib/network/p2p-operations.js";
     import { parseContactAddress } from "#lib/network/contact-address.js";
     import { notify } from "../../utils/utils.js";
     import { SHORTCUTS } from "#lib/web-manifest.js";
@@ -48,7 +48,7 @@
     import { entriesOf } from "#lib/card/entries.js";
     import { templateOf } from "#lib/card/template.js";
     import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
-    import { _ } from "#lib/i18n/index.js";
+    import { _, formatDate } from "#lib/i18n/index.js";
 
     /** @type {any} */
     let scanner = $state();
@@ -425,6 +425,13 @@
     {#each $exchangesGiven as given (given.token)}
         <p class="waiting" role="status" data-testid="card-given">{given.name ? $_("home.given", { name: given.name }) : $_("home.givenNameless")}</p>
     {/each}
+    <!-- our links for a post that still work (#298): until when, and Withdraw -->
+    {#each $postLinks as link (link.nonce)}
+        <p class="waiting post-link" data-testid="post-link">
+            <span>{$_("home.postLink", { date: formatDate(link.expiresAt) })}</span>
+            <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => void withdrawPostLink(link.nonce).catch((error) => console.log("could not withdraw the link for a post:", error?.message))} data-testid="post-link-withdraw">{$_("home.withdrawPostLink")}</button>
+        </p>
+    {/each}
 
     <div class="controls" class:shown={controlsShown} data-shown={controlsShown} data-testid="exchange-controls" bind:clientHeight={controlsHeight}>
     {#if rendered}
@@ -543,6 +550,12 @@
     }
     .waiting {
         overflow-wrap: anywhere;
+    }
+    .post-link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.5rem;
     }
     .fill-card {
         align-self: flex-start;

@@ -400,7 +400,10 @@ export default {
 		waitingNameless: 'Waiting for the phone of the person who invited you…',
 		// the other side: somebody opened our code with a two-way exchange (link-outcomes.js)
 		given: '{name} has your business card and can send you theirs.',
-		givenNameless: 'Your business card was received. The person can send you theirs.'
+		givenNameless: 'Your business card was received. The person can send you theirs.',
+		// a link for a post of ours that still works (#298)
+		postLink: 'Your link for a post works until {date}.',
+		withdrawPostLink: 'Withdraw'
 	},
 	// what became of the code we showed (ExchangeNotices.svelte, link-outcomes.js)
 	exchangeDone: {
@@ -721,10 +724,14 @@ export default {
 		change: 'Change',
 		scan: 'Let the other person scan this code with their camera.',
 		scanAsk: 'Let the other person scan this code with “Scan a code” in their app.',
+		// a link for a post (#298): shared with many, e.g. on social media
+		scanPost: 'Share this link in a post, or let people scan the code.',
 		// the card waits on the relay, sealed to the code, for whoever opens it (#163)
 		summaryBoth:
 			'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.',
 		summaryNow: 'Anyone with this code can read this business card for 24 hours, also while your phone is offline.',
+		summaryPost:
+			'Anyone with this link can read this business card until {date}, also while your phone is offline. Nobody becomes your contact without you: you decide on each person who sends you theirs. Opened again, this dialog shows the same link.',
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
@@ -746,12 +753,17 @@ export default {
 		mode: 'Your contact details',
 		shareNow: 'Share right away',
 		letThemAsk: 'Let them ask first',
+		forPost: 'For a post, to many people',
+		postFor: 'The link works for',
+		postWeek: 'a week',
+		postMonth: 'a month',
 		twoWay: 'Also ask for their contact details',
 		twoWayHelp: 'They decide whether to send theirs.',
 		// the options, folded into one line that says what is chosen
 		options: 'Options',
 		optionsNow: 'share right away',
 		optionsAsk: 'let them ask first',
+		optionsPost: 'for a post, {duration}',
 		optionsTwoWay: 'two-way'
 	},
 	// the request dialog (AddressModal.svelte): somebody asks for our card
@@ -928,6 +940,12 @@ export default {
 			again: 'Is it not there any more, or was it somebody else? Then continue here: {name} is asked whether to share.',
 			againNameless: 'Is it not there any more, or was it somebody else? Then continue here: the person who invited you is asked whether to share.',
 			continue: 'Continue here'
+		},
+		// a link for a post that its inviter withdrew (#298)
+		withdrawn: {
+			title: 'This link was withdrawn',
+			text: '{name} withdrew this link. Ask {name} for a new one.',
+			textNameless: 'The person who shared this link withdrew it. Ask them for a new one.'
 		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)

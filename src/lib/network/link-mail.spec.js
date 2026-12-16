@@ -3,7 +3,7 @@ import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { base58btc } from 'multiformats/bases/base58';
 import { encryptionKeysFromSeed } from '../encryption/sealing.js';
 import { createSigner } from './contact-messages.js';
-import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, sealAnswer, sealDesign, sealMail, sealOffer, sealReply, sealTaken, takenMark } from './link-mail.js';
+import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealMail, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from './link-mail.js';
 
 async function person(n) {
 	const seed = new Uint8Array(32).fill(n);
@@ -38,7 +38,16 @@ describe("the inviter's offer", () => {
 	it('opens for whoever has the link, as her card for this token', async () => {
 		const offer = await sealOffer(alice.signer, key, { token, card }, { now: 1000 });
 		expect(JSON.stringify(offer)).not.toContain('Wolkenfabrik');
-		expect(await openOffer(offer, key, { inviter: alice.did, token })).toEqual({ ok: true, card, at: 1000 });
+		expect(await openOffer(offer, key, { inviter: alice.did, token })).toEqual({ ok: true, card, at: 1000, post: false });
+	});
+
+	it('says, signed and sealed, when it is a link for a post (#298)', async () => {
+		const offer = await sealOffer(alice.signer, key, { token, card, post: true }, { now: 1000 });
+		expect(await openOffer(offer, key, { inviter: alice.did, token })).toEqual({ ok: true, card, at: 1000, post: true });
+		// only true is a link for a post
+		const to = await mailboxIdOf(key);
+		const odd = await sealMail(alice.signer, { kind: 'offer', to, key: (await linkKeysOf(key)).publicKey, body: { token, card, post: 'yes' } });
+		expect(await openOffer(odd, key, { inviter: alice.did, token })).toMatchObject({ ok: true, post: false });
 	});
 
 	it('does not open with another link, for another token, or from somebody who is not the inviter', async () => {
@@ -64,6 +73,20 @@ describe("the inviter's offer", () => {
 		const to = await mailboxIdOf(key);
 		const lying = await sealMail({ did: alice.did, sign: carol.signer.sign }, { kind: 'offer', to, key: (await linkKeysOf(key)).publicKey, body: { token, card } });
 		expect(await openOffer(lying, key, { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'signature does not match the sender' });
+	});
+});
+
+describe("the inviter's note that she withdrew a link for a post (#298)", () => {
+	it('opens for whoever has the link, for this token, from the inviter only', async () => {
+		const note = await sealWithdrawn(alice.signer, key, { token }, { now: 3000 });
+		expect(await openWithdrawn(note, key, { inviter: alice.did, token })).toEqual({ ok: true, at: 3000 });
+		expect(await openWithdrawn(note, key, { inviter: alice.did, token: 'another' })).toMatchObject({ ok: false, reason: 'for another link' });
+		expect(await openWithdrawn(note, newLinkKey(), { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not sealed for us' });
+		// Carol has the link, and would have it withdrawn
+		const forged = await sealWithdrawn(carol.signer, key, { token });
+		expect(await openWithdrawn(forged, key, { inviter: alice.did, token })).toMatchObject({ ok: false, reason: 'not from the inviter' });
+		// an offer is no note
+		expect((await openWithdrawn(await sealOffer(alice.signer, key, { token, card }), key, { inviter: alice.did, token })).ok).toBe(false);
 	});
 });
 
