@@ -1399,6 +1399,13 @@ export default {
 		noGateway: 'The collection comes from the relays and devices your app is connected to, checked against its CID. No web server is asked for it.',
 		appCollections: 'The app’s own collections',
 		christmas: 'Christmas: seven designs from seven regions',
+		// a collection of one's own: how it comes about, and how it is passed on (DesignCollection.svelte)
+		publishTitle: 'Publish a collection of your own',
+		publishStep1: 'Put each design on a business card of yours: My business card → Edit → Design, “{where}”. One design per business card; under Other cards you add more.',
+		publishStep2: 'Then “{share}”, and under For “{to}”. Tick the designs, name the collection, publish.',
+		publishStep3: 'You get a link and the CID. Send the link, by messenger or email: whoever opens it sees each design with their own card. The CID is for the field above.',
+		publishFinal: 'A published collection cannot be taken back or changed: a changed one is a new collection, with a new CID.',
+		toImport: 'Import a design',
 		looking: 'Looking for the collection…',
 		incomplete: '{count} designs of this collection were not found. The device that holds them may be offline: try again later.',
 		empty: 'This collection has no designs.',

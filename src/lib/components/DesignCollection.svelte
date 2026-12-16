@@ -16,6 +16,8 @@
     import { Button, InlineLoading, TextInput } from "carbon-components-svelte";
     import Copy from "carbon-icons-svelte/lib/Copy.svelte";
     import DesignChoices from "./DesignChoices.svelte";
+    import ShareDesigns from "./ShareDesigns.svelte";
+    import { editMyDesign } from "../../operations.js";
     import { watchDesignCollection } from "#lib/network/p2p-operations.js";
     import { ownCardOf } from "#lib/card/own.js";
     import { cidIn, templateOfDesign } from "#lib/card/design-collection.js";
@@ -61,6 +63,8 @@
 
     const link = $derived(cid ? collectionLink(appUrlIn($language), cid) : "");
     let copied = $state(false);
+    /** Share designs, opened from here on Everybody: a public collection */
+    let sharing = $state(false);
     async function copy() {
         await navigator.clipboard?.writeText(link).catch(() => {});
         copied = true;
@@ -79,6 +83,23 @@
         <p class="hint">{$_("collection.noGateway")}</p>
         <h3>{$_("collection.appCollections")}</h3>
         <p><a href="#{COLLECTION_PLACE}?cid={CHRISTMAS_COLLECTION}" data-testid="design-collection-christmas">{$_("collection.christmas")}</a></p>
+
+        <!-- how a collection of one's own comes about, and how it is passed on -->
+        <section class="publish" aria-labelledby="collection-publish" data-testid="design-collection-publish">
+            <h3 id="collection-publish">{$_("collection.publishTitle")}</h3>
+            <ol>
+                <li>{$_("collection.publishStep1", { where: $_("form.design.import") })}</li>
+                <li>{$_("collection.publishStep2", { share: $_("designs.share"), to: $_("designs.toPublic") })}</li>
+                <li>{$_("collection.publishStep3")}</li>
+            </ol>
+            <p class="hint">{$_("collection.publishFinal")}</p>
+            {#if card}
+                <div class="actions">
+                    <Button on:click={() => (sharing = true)} data-testid="design-collection-share">{$_("designs.share")}</Button>
+                    <Button kind="ghost" on:click={editMyDesign} data-testid="design-collection-import">{$_("collection.toImport")}</Button>
+                </div>
+            {/if}
+        </section>
     {:else if !card && me && $myAddressBook}
         <p class="note" data-testid="design-collection-no-card">{$_("designs.noCard")}</p>
         <Button href="#/card">{$_("designs.fillIn")}</Button>
@@ -118,6 +139,8 @@
     {/if}
 </section>
 
+{#if card}<ShareDesigns bind:open={sharing} {card} audience="public" />{/if}
+
 <style>
     .design-collection {
         max-width: 44rem;
@@ -145,6 +168,26 @@
     .hint {
         color: var(--cds-text-secondary, #525252);
         font-size: 0.875rem;
+    }
+    .publish {
+        margin-top: 2rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--cds-ui-03, #e0e0e0);
+    }
+    .publish ol {
+        max-width: 40rem;
+        margin: 0 0 0.75rem 1.25rem;
+        list-style: decimal;
+    }
+    .publish li {
+        margin-bottom: 0.5rem;
+        line-height: 1.5;
+    }
+    .publish .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 1rem;
     }
     .cid {
         overflow-wrap: anywhere;
