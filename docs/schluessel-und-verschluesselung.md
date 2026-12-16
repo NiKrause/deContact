@@ -83,6 +83,7 @@ sequenceDiagram
 - **Weitere Passkeys** kommen unter **Einstellungen → Passkeys und Wiederherstellung** dazu: je zwei Abfragen, je ein weiterer Slot.
 - **Die Wörter** sind 24 BIP39-Wörter (256 Bit Zufall und eine Prüfsumme). Die App erzeugt sie, eine Person wählt sie nicht. Es gibt einen Satz je Tresor.
 - **Eintippen ohne Strenge.** Auf dem Startbildschirm dürfen die Wörter so kommen, wie sie auf dem Papier stehen: eins pro Zeile oder hintereinander, nummeriert oder nicht, groß oder klein, mit Leerzeilen und beliebig vielen Leerzeichen. Jedes Wort darf auf seine ersten vier Buchstaben gekürzt sein, die bei BIP39 jedes Wort eindeutig machen. Das Feld zählt beim Tippen mit (*12 von 24 Wörtern*). Öffnen die Wörter nichts, sagt die App warum: wie viele es sind, welches Wort an welcher Stelle keins ist und welches wohl gemeint war, oder dass 24 Wörter nicht zusammenpassen (die Prüfsumme: eins falsch abgeschrieben oder zwei vertauscht).
+- **Unter jeder Nachschlage-ID veröffentlicht.** Die Nachschlage-IDs aller Slots stehen versiegelt im Tresor, neben der Wurzel. Mit welchem Slot der Tresor auch geöffnet wurde: Jede Sitzung veröffentlicht den Eintrag unter der ID jedes Slots, auch unter der der Wörter. Die kann sonst nur die Sitzung ausrechnen, in der die Wörter angelegt wurden, und ein später hinzugekommenes Relay bekäme sie nie. Finden die Wörter keinen Eintrag, sagt die App das und nennt Tresordatei und Geräte-Link. Ob ein Relay Adressbuch und Tresor hält, steht unter **Einstellungen → Passkeys und Wiederherstellung**.
 
 ## Was wo liegt
 

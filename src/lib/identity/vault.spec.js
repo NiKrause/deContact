@@ -11,8 +11,12 @@ import {
     addPasskey,
     createKeeper,
     findIn,
+    keepLookups,
+    kidOf,
     knownPasskeys,
     lookupIdOf,
+    lookupsOf,
+    withLookups,
     openWithPasskey,
     openWithWords,
     parseVaultRecord,
@@ -324,6 +328,60 @@ describe('records and lookups', () => {
 
     it('files the words under a fixed id, never a credential\'s', () => {
         expect(new TextDecoder().decode(WORDS_SLOT_ID)).toBe('decontact/recovery-words/v1')
+    })
+})
+
+describe('the lookup ids of every slot, in the payload', () => {
+    const passkey = () => ({ rawCredentialId: crypto.getRandomValues(new Uint8Array(16)), prfOutput: crypto.getRandomValues(new Uint8Array(32)) })
+
+    it('the payload names them beside the root, which stays as it was; anything else is left out', async () => {
+        const root = crypto.getRandomValues(new Uint8Array(32))
+        const { rootPayload } = await import('@le-space/orbitdb-identity-provider-webauthn-did/vault')
+        const payload = rootPayload(root)
+        expect(lookupsOf(payload)).toEqual({})
+        const kid = 'ab'.repeat(32)
+        const named = withLookups(payload, { [kid]: 'cd'.repeat(16) })
+        expect(lookupsOf(named)).toEqual({ [kid]: 'cd'.repeat(16) })
+        expect(rootOf(named)).toEqual(root)
+        // a lookup id that is none, a slot id with a slash, a list: not taken
+        const odd = withLookups(payload, { [kid]: 'not hex', 'a/b': 'cd'.repeat(16), x: 'ef'.repeat(16) })
+        expect(lookupsOf(odd)).toEqual({ x: 'ef'.repeat(16) })
+        expect(lookupsOf(withLookups(payload, ['cd'.repeat(16)]))).toEqual({})
+        expect(lookupsOf(new TextEncoder().encode('not json'))).toEqual({})
+    })
+
+    it('kept with each slot added, gone with a slot removed; unchanged, nothing is written', async () => {
+        const storage = memoryStorage()
+        const keeper = createKeeper(storage)
+        const first = passkey()
+        let opened = await openWithPasskey(keeper, { ...first, mayCreate: true })
+        const firstLookup = await lookupIdOf(first.prfOutput)
+        opened = await keepLookups(keeper, opened, { kid: opened.kid, lookupId: firstLookup })
+        expect(lookupsOf(opened.payload)).toEqual({ [opened.kid]: firstLookup })
+        const written = storage.getItem(VAULTS_KEY)
+        expect(await keepLookups(keeper, opened, { kid: opened.kid, lookupId: firstLookup })).toBe(opened)
+        expect(storage.getItem(VAULTS_KEY)).toBe(written)
+
+        const words = newRecoveryWords()
+        const secret = await wordsSecret(await seedFromWords(words))
+        opened = await setRecoveryWords(keeper, opened, await seedFromWords(words))
+        const wordsKid = await kidOf(WORDS_SLOT_ID)
+        opened = await keepLookups(keeper, opened, { kid: wordsKid, lookupId: await lookupIdOf(secret) })
+        expect(lookupsOf(opened.payload)).toEqual({ [opened.kid]: firstLookup, [wordsKid]: await lookupIdOf(secret) })
+
+        // a slot the vault does not have is not named
+        opened = await keepLookups(keeper, opened, { kid: 'ef'.repeat(32), lookupId: 'ef'.repeat(16) })
+        expect(Object.keys(lookupsOf(opened.payload))).toHaveLength(2)
+
+        // what an empty device finds with the words names every slot: it publishes under all of them
+        const empty = createKeeper(memoryStorage())
+        const [record] = JSON.parse(storage.getItem(VAULTS_KEY))
+        const restored = await openWithWords(empty, { seed: await seedFromWords(words), find: findIn(async () => record) })
+        expect(lookupsOf(restored.payload)).toEqual(lookupsOf(opened.payload))
+
+        opened = await keepLookups(keeper, await removeSlot(keeper, opened, wordsKid))
+        expect(lookupsOf(opened.payload)).toEqual({ [opened.kid]: firstLookup })
+        expect(rootOf(opened.payload)).toEqual(rootOf(restored.payload))
     })
 })
 

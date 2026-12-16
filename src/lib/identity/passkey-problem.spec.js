@@ -95,4 +95,12 @@ describe('what wrong recovery words say', () => {
         swapped[3] = 'ability'
         expect(said(swapped)).toMatch(/^All 24 are recovery words, but they do not fit together/)
     })
+
+    it('words that are right but find no vault say so, and name the vault file and the device link', () => {
+        const said = passkeyProblem(Object.assign(new Error('Nothing these recovery words open was found'), { code: 'WORDS_NO_VAULT' }))
+        expect(said).toMatch(/^No address book was found for these recovery words/)
+        expect(said).toContain('vault file')
+        expect(said).toContain('device link')
+        expect(said).not.toContain('passkey')
+    })
 })

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { get } from 'svelte/store'
 import { deriveAesKey, deriveSubkey, openVault, rootOf } from '@le-space/orbitdb-identity-provider-webauthn-did/vault'
-import { IDENTITY_INFO, LAST_SLOT_KEY, SLOT_INFO, VAULTS_KEY } from './vault.js'
+import { IDENTITY_INFO, LAST_SLOT_KEY, SLOT_INFO, VAULTS_KEY, WORDS_SLOT_ID, kidOf, lookupIdOf, wordsSecret } from './vault.js'
+import { seedFromWords } from './recovery-words.js'
 import { createHeldStorage } from './held-storage.js'
 import { createTabHandover } from './tab-handover.js'
 
@@ -304,5 +305,60 @@ describe('a temporary identity (#97)', () => {
         expect(await session.startTemporary()).toBe(signer)
         expect(session.isTemporary()).toBe(false)
         await expect(session.secureWithPasskey()).rejects.toThrow(/no temporary identity/)
+    })
+})
+
+describe('where the vault record is published', () => {
+    const wordsLookup = async (words) => lookupIdOf(await wordsSecret(await seedFromWords(words)))
+    const lastPublished = () => directory.published.at(-1)
+
+    it('under the words too in every later session, so that they find it after a relay change', async () => {
+        const storage = memoryStorage()
+        const first = await loadPage(storage)
+        await first.session.attachOrbitDB({ stand: 'in' })
+        const { did } = await first.session.createAddressBook({ label: 'Laptop' })
+        const words = first.session.draftRecoveryWords()
+        await first.session.keepRecoveryWords(words)
+        const both = lastPublished().lookupIds
+        expect(both).toHaveLength(2)
+        expect(both).toContain(await wordsLookup(words))
+
+        // a reload: opened with the passkey, which alone does not know the words' lookup id
+        directory.published.length = 0
+        const reloaded = await loadPage(storage)
+        await reloaded.session.unlockWithPasskey()
+        await reloaded.session.attachOrbitDB({ stand: 'in' })
+        expect([...lastPublished().lookupIds].sort()).toEqual([...both].sort())
+        const { record } = lastPublished()
+
+        // the relay that took the first record is gone; the one now holds what the reload published
+        const empty = await loadPage(memoryStorage(), { helia: { stand: 'in' } })
+        const { lookUpRecords } = await import('./vault-directory.js')
+        const wordsId = await wordsLookup(words)
+        lookUpRecords.mockImplementation(async (helia, lookupId) => (lookupId === wordsId ? [record] : []))
+        const signer = await empty.session.unlockWithWords(words.join('\n'))
+        expect(signer.did).toBe(did)
+        lookUpRecords.mockReset()
+        lookUpRecords.mockResolvedValue([])
+    })
+
+    it('words that find nothing say so, and ask nothing about a passkey', async () => {
+        const empty = await loadPage(memoryStorage(), { helia: { stand: 'in' } })
+        const words = empty.session.draftRecoveryWords()
+        await expect(empty.session.unlockWithWords(words.join(' '))).rejects.toMatchObject({ code: 'WORDS_NO_VAULT' })
+        expect(empty.session.passkeyPending()).toBe(false)
+        await expect(empty.session.lookAgainForPasskey()).rejects.toThrow('No passkey is waiting')
+    })
+
+    it('a slot removed is published under no more', async () => {
+        const storage = memoryStorage()
+        const page = await loadPage(storage)
+        await page.session.attachOrbitDB({ stand: 'in' })
+        await page.session.createAddressBook({ label: 'Laptop' })
+        const words = page.session.draftRecoveryWords()
+        await page.session.keepRecoveryWords(words)
+        await page.session.removeVaultSlot(await kidOf(WORDS_SLOT_ID))
+        expect(lastPublished().lookupIds).toHaveLength(1)
+        expect(lastPublished().lookupIds).not.toContain(await wordsLookup(words))
     })
 })
