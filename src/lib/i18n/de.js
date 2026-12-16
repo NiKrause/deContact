@@ -1009,6 +1009,17 @@ export default {
 		menu: 'Oder nimm das Menü dieser App (⋯ oder der Kompass): „Im Browser öffnen“.',
 		continue: 'Hier fortfahren'
 	},
+	wordsProblem: {
+		count: { one: 'Das ist 1 Wort, es braucht genau 24.', other: 'Das sind {count} Wörter, es braucht genau 24.' },
+		unknown: 'Wort {position} („{word}“) ist kein Wiederherstellungswort.',
+		quoted: '„{word}“',
+		or: ' oder ',
+		meant: 'Meintest du {words}?',
+		more: { one: '1 weiteres Wort ist kein Wiederherstellungswort.', other: '{count} weitere Wörter sind keine Wiederherstellungswörter.' },
+		checksum:
+			'Alle 24 sind Wiederherstellungswörter, aber sie passen nicht zusammen: Wahrscheinlich ist eins falsch abgeschrieben, oder zwei sind vertauscht.'
+	},
+	wordsCount: { one: '1 von 24 Wörtern', other: '{count} von 24 Wörtern' },
 	passkeyProblem: {
 		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen.',
 		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)

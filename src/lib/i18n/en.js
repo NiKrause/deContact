@@ -1074,6 +1074,16 @@ export default {
 		menu: 'Or use this app\'s menu (⋯ or the compass): "Open in browser".',
 		continue: 'Continue here'
 	},
+	wordsProblem: {
+		count: { one: 'That is 1 word; it takes exactly 24.', other: 'These are {count} words; it takes exactly 24.' },
+		unknown: 'Word {position} (“{word}”) is not a recovery word.',
+		quoted: '“{word}”',
+		or: ' or ',
+		meant: 'Did you mean {words}?',
+		more: { one: '1 more word is not a recovery word.', other: '{count} more words are not recovery words.' },
+		checksum: 'All 24 are recovery words, but they do not fit together: one was probably copied wrong, or two are swapped.'
+	},
+	wordsCount: { one: '1 of 24 words', other: '{count} of 24 words' },
 	passkeyProblem: {
 		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',
 		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)
