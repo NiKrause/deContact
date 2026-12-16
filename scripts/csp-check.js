@@ -80,11 +80,12 @@ const runs = (/** @type {string} */ tag) => {
  * What is wrong with a built page and its policy; nothing, if it holds.
  *
  * @param {string} html the page, as built
- * @param {{ localRelay?: boolean }} [options] localRelay: the end-to-end tests' build, which
- *   may dial its relay on this machine; a production build may not
+ * @param {{ localRelay?: boolean, startsRelays?: boolean }} [options] localRelay: the end-to-end
+ *   tests' build, which may dial its relay on this machine; a production build may not.
+ *   startsRelays: the build of an instance whose people start a relay of their own (csp.js)
  * @returns {string[]}
  */
-export function policyProblems(html, { localRelay = false } = {}) {
+export function policyProblems(html, { localRelay = false, startsRelays = false } = {}) {
 	const problems = [];
 	const policy = policyOf(html);
 	if (!policy) return ['no Content-Security-Policy meta tag'];
@@ -100,7 +101,7 @@ export function policyProblems(html, { localRelay = false } = {}) {
 	if (before) problems.push(`before the policy in <head>: ${before.join(' ')}`);
 
 	// as src/lib/csp.js writes it, and SvelteKit's start script by its hash
-	const expected = cspDirectives({ localRelay });
+	const expected = cspDirectives({ localRelay, startsRelays });
 	for (const [directive, sources] of Object.entries(expected)) {
 		const actual = policy[directive];
 		if (!actual) {
@@ -145,7 +146,8 @@ export function policyProblems(html, { localRelay = false } = {}) {
 		problems.push('a production build allows a relay on this machine');
 	}
 	// `blob:` for sound and film alone (#236): never where something would run or be framed
-	const schemes = { 'img-src': ['data:'], 'connect-src': ['wss:'], 'media-src': ['blob:'] };
+	// `https:` in connect-src for an instance that starts relays alone (csp.js startsRelays)
+	const schemes = { 'img-src': ['data:'], 'connect-src': ['wss:', ...(startsRelays ? ['https:'] : [])], 'media-src': ['blob:'] };
 	if (policy['media-src']?.some((source) => source !== 'blob:'))
 		problems.push(`media-src allows more than blob:: ${policy['media-src'].join(' ')}`);
 	for (const directive of [

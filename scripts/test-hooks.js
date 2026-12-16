@@ -22,7 +22,13 @@ export const FORBIDDEN = [
 		pattern: /e2e-hook|installE2EHook/g
 	},
 	{
-		// the tests' choice of relays per browser (p2p-operations.js testRelays)
+		// the tests' stand-in for relay-button's controller (lib/network/relay-start-fake.js)
+		name: 'the test controller for starting a relay (relay-start-fake)',
+		pattern: /relay-start-fake|createFakeController/g
+	},
+	{
+		// the tests' choice of relays per browser (p2p-operations.js testRelays), and of the
+		// controller for starting a relay (relay-start.js testStart)
 		name: 'the test relay choice (decontact.e2e.relays)',
 		pattern: /decontact\.e2e\./g
 	}
