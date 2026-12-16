@@ -15,10 +15,13 @@
      */
     import { Button, InlineLoading, TextInput } from "carbon-components-svelte";
     import Copy from "carbon-icons-svelte/lib/Copy.svelte";
+    import Close from "carbon-icons-svelte/lib/Close.svelte";
     import DesignChoices from "./DesignChoices.svelte";
     import ShareDesigns from "./ShareDesigns.svelte";
     import { editMyDesign } from "../../operations.js";
-    import { watchDesignCollection } from "#lib/network/p2p-operations.js";
+    import { forgetOpenedCollection, rememberOpenedCollection, watchDesignCollection } from "#lib/network/p2p-operations.js";
+    import { publishedOf } from "#lib/card/published-collections.js";
+    import { openedOf } from "#lib/card/opened-collections.js";
     import { ownCardOf } from "#lib/card/own.js";
     import { cidIn, templateOfDesign } from "#lib/card/design-collection.js";
     import { COLLECTION_PLACE, collectionCidOf, collectionLink } from "#lib/card/design-link.js";
@@ -26,7 +29,7 @@
     import { appUrlIn } from "#lib/app-url.js";
     import { helia, myAddressBook, orbitdb } from "../../stores.js";
     import { query } from "../../routes/router.js";
-    import { _, language } from "#lib/i18n/index.js";
+    import { _, formatDate, language } from "#lib/i18n/index.js";
 
     const cid = $derived(collectionCidOf($query));
     const me = $derived($orbitdb?.identity?.id);
@@ -48,6 +51,18 @@
                 return { key: entry.cid, name: design.name || entry.name, description: design.description || entry.description, template: templateOfDesign(design) };
             })
     );
+    /** the collections we published, and those we opened lately: both on our own card */
+    const published = $derived(publishedOf(card?.collections));
+    const opened = $derived(openedOf(card?.openedCollections).filter((entry) => !published.some((it) => it.cid === entry.cid)));
+    // a collection found is kept as opened (rememberOpenedCollection): not one of ours, not the app's own
+    $effect(() => {
+        const found = state?.collection;
+        if (!cid || !found || !card || published.some((it) => it.cid === cid)) return;
+        void rememberOpenedCollection({ cid, name: found.name }).catch((error) => console.log("could not keep the collection as opened:", error?.message));
+    });
+    /** a CID to show where a collection has no name */
+    const shortCid = (value) => `${value.slice(0, 12)}…${value.slice(-6)}`;
+
     const refused = $derived((state?.collection?.designs ?? []).filter((entry) => state.refused[entry.cid]));
     const missing = $derived((state?.collection?.designs.length ?? 0) - designs.length - refused.length);
 
@@ -81,6 +96,32 @@
             <Button type="submit" size="field" disabled={!typed.trim()} data-testid="design-collection-open">{$_("collection.open")}</Button>
         </form>
         <p class="hint">{$_("collection.noGateway")}</p>
+        {#if published.length}
+            <h3>{$_("collection.mine")}</h3>
+            <ul class="collections" data-testid="design-collection-mine">
+                {#each published as entry (entry.cid)}
+                    <li>
+                        <a href="#{COLLECTION_PLACE}?cid={entry.cid}">{entry.name || shortCid(entry.cid)}</a>
+                        {#if entry.at}<span class="when">{$_("collection.publishedAt", { date: formatDate(entry.at) })}</span>{/if}
+                    </li>
+                {/each}
+            </ul>
+        {/if}
+        {#if opened.length}
+            <h3>{$_("collection.opened")}</h3>
+            <ul class="collections" data-testid="design-collection-opened">
+                {#each opened as entry (entry.cid)}
+                    <li>
+                        <a href="#{COLLECTION_PLACE}?cid={entry.cid}">{entry.name || shortCid(entry.cid)}</a>
+                        {#if entry.at}<span class="when">{$_("collection.openedAt", { date: formatDate(entry.at) })}</span>{/if}
+                        <Button kind="ghost" size="small" icon={Close} hasIconOnly tooltipPosition="left"
+                                iconDescription={$_("collection.forget", { name: entry.name || shortCid(entry.cid) })}
+                                on:click={() => void forgetOpenedCollection(entry.cid)} data-testid="design-collection-forget" />
+                    </li>
+                {/each}
+            </ul>
+            <p class="hint">{$_("collection.openedPrivate")}</p>
+        {/if}
         <h3>{$_("collection.appCollections")}</h3>
         <p><a href="#{COLLECTION_PLACE}?cid={CHRISTMAS_COLLECTION}" data-testid="design-collection-christmas">{$_("collection.christmas")}</a></p>
 
@@ -221,5 +262,25 @@
     }
     .pass-on :global(.bx--btn) {
         align-self: flex-start;
+    }
+    .collections {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        margin-bottom: 0.75rem;
+    }
+    .collections li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.75rem;
+        min-height: 2rem;
+    }
+    .collections a {
+        overflow-wrap: anywhere;
+    }
+    .when {
+        color: var(--cds-text-secondary, #525252);
+        font-size: 0.875rem;
     }
 </style>

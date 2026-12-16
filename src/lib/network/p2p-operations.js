@@ -106,6 +106,7 @@ import { thumbnailOf } from "#lib/photo/photo.js";
 import { collectionBlocks } from "#lib/card/design-collection.js";
 import { withoutValues } from "#lib/card-template/neutral.js";
 import { withPublished } from "#lib/card/published-collections.js";
+import { withOpened, withoutOpened } from "#lib/card/opened-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
 import { putBlocks, readCollection } from "./design-blocks.js";
@@ -2169,6 +2170,43 @@ export function watchDesignCollection(cid, onUpdate) {
 }
 
 /**
+ * A collection we opened, on our own card (card/opened-collections.js), so that it is listed
+ * again on each of our devices. Into our own book only: no contact gets it (cardForContact),
+ * and opening a collection writes nothing into their books. Without a card of ours, or for one
+ * of the app's own collections, nothing is kept.
+ *
+ * @param {{ cid: string, name?: string }} collection
+ * @returns {Promise<boolean>} whether the card was written
+ */
+export async function rememberOpenedCollection({ cid, name }) {
+    if (OWN_COLLECTIONS[cid]) return false
+    return writeOwnCardOnly((card) => withOpened(card, { cid, name }))
+}
+
+/**
+ * A collection we opened, off the list on our own card again (rememberOpenedCollection).
+ *
+ * @param {string} cid
+ * @returns {Promise<boolean>} whether the card was written
+ */
+export function forgetOpenedCollection(cid) {
+    return writeOwnCardOnly((card) => withoutOpened(card, cid))
+}
+
+/** our card as `change` makes it, into our own book alone; nothing when it gives undefined */
+async function writeOwnCardOnly(change) {
+    const me = _orbitdb?.identity?.id
+    if (!me || typeof _dbMyAddressBook?.put !== 'function') return false
+    // the card as our book holds it (nameRelaysOnCard)
+    const own = ownCardOf((await countingRecords()).map((record) => record.value), me)
+    const next = own && change(own)
+    if (!next) return false
+    await _dbMyAddressBook.put(next)
+    await getAddressRecords()
+    return true
+}
+
+/**
  * Designs of ours as a public collection on IPFS (#240): a file for each design and one for
  * the collection, put into our blockstore, from where bitswap serves them to whoever has the
  * CID. Nothing is sealed: a collection is public in effect, and it cannot be taken back.
@@ -2201,7 +2239,7 @@ export async function publishDesignCollection({ name, description, designs }) {
     if (card) {
         // in the background: the link is there once our blockstore has the collection. Then our
         // book to the relays, which saving our card alone does not do (handBookToRelay)
-        void saveOwnCard(withPublished(card, { cid, designs: blocks.designs.map((block) => block.cid.toString()) }))
+        void saveOwnCard(withPublished(card, { cid, name, designs: blocks.designs.map((block) => block.cid.toString()) }))
             .then(handBookToRelay)
             .catch((error) => console.log('could not name the design collection on our card:', error?.message))
     }

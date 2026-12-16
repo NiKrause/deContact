@@ -34,6 +34,13 @@ describe('the design collections we published, on our card (#240)', () => {
 		expect(next.collections.map((it) => it.cid)).toEqual([other, collection]);
 	});
 
+	it('with its name, cut, for our list; none on one published before', () => {
+		const card = withPublished({}, { cid: collection, designs, name: '  Harps and pianos  ' }, 1);
+		expect(card.collections[0]).toEqual({ cid: collection, designs, at: 1, name: 'Harps and pianos' });
+		expect(publishedOf([{ cid: other, designs: [], at: 2, name: 'x'.repeat(100) }])[0].name).toHaveLength(60);
+		expect(publishedOf([{ cid: other, designs: [], at: 2, name: 7 }])[0]).not.toHaveProperty('name');
+	});
+
 	it('one published again moves to the front, once', () => {
 		const card = withPublished(
 			withPublished(withPublished({}, { cid: collection, designs }, 1), { cid: other, designs }, 2),
