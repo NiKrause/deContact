@@ -159,8 +159,8 @@ importers:
         specifier: 14.0.7
         version: 14.0.7
       orbitdb-relay:
-        specifier: 0.12.0
-        version: 0.12.0(typescript@6.0.3)
+        specifier: 0.12.1
+        version: 0.12.1(typescript@6.0.3)
       qrcode-generator:
         specifier: ^1.4.4
         version: 1.4.4
@@ -2575,8 +2575,8 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  orbitdb-relay@0.12.0:
-    resolution: {integrity: sha512-CiKXp8yvww+5XdO2UL3gJqjNjTXxNecjDSaaBIihBQxK03N/WpiUgkzzz6zwj5cxU8FI1qHJhV1MHjB2viwjVg==}
+  orbitdb-relay@0.12.1:
+    resolution: {integrity: sha512-l4wy9ppq3Ad4Ax4lBoTrT2hKIZsnAJg39rl79pY/rlElGzX9I5pBectbP8UjvVzpBByKZeZrTMhpfKvmSz3W+w==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -6784,7 +6784,7 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.12.0(typescript@6.0.3):
+  orbitdb-relay@0.12.1(typescript@6.0.3):
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.6

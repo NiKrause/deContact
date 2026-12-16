@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PrfUnavailableError } from '@le-space/orbitdb-identity-provider-webauthn-did'
 import { passkeyProblem, platformNow } from './passkeys.js'
+import { RecoveryWordsError, readWords } from './recovery-words.js'
 
 const refused = Object.assign(new Error('The operation either timed out or was not allowed.'), { name: 'NotAllowedError' })
 const wrapped = Object.assign(new Error('Biometric authentication was cancelled or failed'), { name: 'WebAuthnAuthenticationError', cause: refused })
@@ -65,5 +66,33 @@ describe('where the passkey prompt runs', () => {
         expect(platformNow({ userAgent: android })).toBe('android')
         expect(platformNow({ userAgent: windows })).toBe('other')
         expect(platformNow({})).toBe('other')
+    })
+})
+
+describe('what wrong recovery words say', () => {
+    const vector = [...Array(23).fill('abandon'), 'art']
+    const said = (words) => passkeyProblem(new RecoveryWordsError(readWords(words.join('\n'))), { platform: 'other' })
+
+    it('names how many words there are', () => {
+        expect(said(vector.slice(0, 23))).toBe('These are 23 words; it takes exactly 24.')
+        expect(said(['abandon'])).toBe('That is 1 word; it takes exactly 24.')
+    })
+
+    it('names each word that is not a recovery word by its place, and what it was probably meant to be', () => {
+        const typed = [...vector]
+        typed[6] = 'abadnon'
+        typed[9] = 'qqqqq'
+        expect(said(typed)).toBe('Word 7 (“abadnon”) is not a recovery word. Did you mean “abandon”? Word 10 (“qqqqq”) is not a recovery word.')
+    })
+
+    it('names three at most, and how many more there are', () => {
+        const typed = vector.map((word, i) => (i < 5 ? `qqq${'q'.repeat(i)}` : word))
+        expect(said(typed)).toMatch(/Word 3 .* 2 more words are not recovery words\.$/)
+    })
+
+    it('says that 24 recovery words do not fit together', () => {
+        const swapped = [...vector]
+        swapped[3] = 'ability'
+        expect(said(swapped)).toMatch(/^All 24 are recovery words, but they do not fit together/)
     })
 })

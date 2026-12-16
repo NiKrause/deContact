@@ -9,6 +9,7 @@ import {
 	takeCeremonies
 } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
+import { readWords } from '../src/lib/identity/recovery-words.js';
 
 // Two devices of one person (#60). Device A makes the address book with its passkey and
 // sets up the recovery words. Device B, whose passkey does not sync, opens A's device
@@ -60,7 +61,18 @@ test('a second device with a passkey of its own writes as the same DID', async (
 			// the record left the address bar
 			expect(page.url()).not.toContain('vault=');
 			await page.getByRole('button', { name: 'Restore with recovery words' }).click();
-			await page.getByLabel('Your 24 recovery words').fill(words.map((word, i) => `${i + 1}. ${word}`).join('\n'));
+			const field = page.getByLabel('Your 24 recovery words');
+			// one word short and one misspelt: the count as typed, then what is wrong, by place
+			const wrong = words.slice(0, 23).map((word, i) => (i === 4 ? `${word.slice(0, 2)}${word[3]}${word[2]}${word.slice(4)}` : word));
+			await field.fill(wrong.join(' '));
+			await expect(page.getByTestId('recovery-words-count')).toHaveText('23 of 24 words');
+			await page.getByRole('button', { name: 'Open with recovery words' }).click();
+			const problem = page.getByTestId('passkey-problem');
+			await expect(problem).toContainText('These are 23 words; it takes exactly 24.');
+			if (readWords(wrong[4]).unknown.length > 0) await expect(problem).toContainText(`Word 5 (“${wrong[4]}”) is not a recovery word.`);
+			// numbered, one a line, blank lines and spaces between, in capitals, some cut to four letters
+			await field.fill(`\n  ${words.map((word, i) => `${i + 1}. ${(i % 3 === 0 ? word.slice(0, 4) : word).toUpperCase()}  `).join('\n\n')}\n`);
+			await expect(page.getByTestId('recovery-words-count')).toHaveText('24 of 24 words');
 			await page.getByRole('button', { name: 'Open with recovery words' }).click();
 			expect(await didOf(page)).toBe(a.did);
 			expect(await takeCeremonies(page)).toEqual([]);

@@ -25,7 +25,7 @@ import { lookUpRecords, publishRecord } from './vault-directory.js'
 import { deviceStorage } from './held-storage.js'
 import { createTabHandover } from './tab-handover.js'
 import { passkeyLabel } from './passkey-label.js'
-import { normalizeWords, seedFromWords, newRecoveryWords } from './recovery-words.js'
+import { readWords, seedFromWords, newRecoveryWords, RecoveryWordsError } from './recovery-words.js'
 import { createPasskey, discoverPasskeyPrf, domainOfPasskey, newPasskeyDomain, readPasskeyPrf } from './passkeys.js'
 import { refusedDomain } from './passkey-domains.js'
 import {
@@ -371,7 +371,9 @@ async function seal(label) {
 
 /** unlock with the recovery words (no prompt) */
 export async function unlockWithWords(text) {
-    const seed = await seedFromWords(normalizeWords(text))
+    const report = readWords(text)
+    if (!report.ok) throw new RecoveryWordsError(report)
+    const seed = await seedFromWords(report.words)
     const secret = await wordsSecret(seed)
     try {
         const kept = (await keeper.status(WORDS_SLOT_ID)).here

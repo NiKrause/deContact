@@ -26,6 +26,7 @@
     import { passkeyDomains, passkeyProblem, passkeysSupported } from '#lib/identity/passkeys.js'
     import { APP_NAME } from '#lib/instance.js'
     import { parseVaultRecord } from '#lib/identity/vault.js'
+    import { readWords } from '#lib/identity/recovery-words.js'
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
     import AcceptTerms from './AcceptTerms.svelte'
@@ -51,6 +52,8 @@
     let askNew = $state(false)
     let showWords = $state(false)
     let wordsText = $state('')
+    /** the words as typed so far, abbreviations written out (recovery-words.js): how many there are */
+    const wordsRead = $derived(readWords(wordsText))
     let label = $state('')
     let imported = $state(false)
     /** the tagline's words, each kept whole: a narrow screen breaks it at a dot, never inside "peer-to-peer" */
@@ -192,7 +195,20 @@
             {#if showWords}
                 <div class="words">
                     <label class="bx--label" for="recovery-words">{$_('gate.wordsLabel')}</label>
-                    <textarea id="recovery-words" class="bx--text-area" rows="4" autocomplete="off" spellcheck="false" bind:value={wordsText}></textarea>
+                    <!-- no autocorrect or capitals on a phone: a corrected word is no recovery word -->
+                    <textarea
+                        id="recovery-words"
+                        class="bx--text-area"
+                        rows="4"
+                        autocomplete="off"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                        aria-describedby="recovery-words-count"
+                        bind:value={wordsText}></textarea>
+                    <p id="recovery-words-count" class="bx--form__helper-text" data-testid="recovery-words-count">
+                        {wordsText.trim() ? $_('wordsCount', { count: wordsRead.count }) : ''}
+                    </p>
                     <button class="bx--btn bx--btn--primary" disabled={locked || !wordsText.trim()} onclick={restoreWords}>{$_('gate.openWithWords')}</button>
                 </div>
             {/if}

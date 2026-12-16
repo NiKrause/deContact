@@ -30,7 +30,7 @@ import {
     wordsSecret
 } from './vault.js'
 import { rootOf } from '@le-space/orbitdb-identity-provider-webauthn-did/vault'
-import { WORD_COUNT, checkWords, newRecoveryWords, normalizeWords, seedFromWords } from './recovery-words.js'
+import { WORD_COUNT, checkWords, listWord, newRecoveryWords, normalizeWords, readWords, seedFromWords, suggestionsFor } from './recovery-words.js'
 import { REQUEST_ADDRESS, openMessage, sealMessage } from '../network/contact-messages.js'
 
 /** localStorage, in memory */
@@ -158,7 +158,53 @@ describe('the recovery words', () => {
         const misread = [...vector]
         misread[3] = 'ability'
         expect(checkWords(misread)).toBe(false)
-        await expect(seedFromWords(misread)).rejects.toThrow(/not 24 valid/)
+        await expect(seedFromWords(misread)).rejects.toMatchObject({ code: 'RECOVERY_WORDS_INVALID', report: { count: 24, checksum: false } })
+    })
+
+    it('read words one per line, with spaces, tabs and blank lines between them, and accents gone', () => {
+        const words = newRecoveryWords()
+        expect(readWords(`  ${words.join('\n\n   ')}\t\n`)).toMatchObject({ words, count: 24, unknown: [], ok: true })
+        expect(readWords(words.join('\r\n')).ok).toBe(true)
+        expect(normalizeWords('ÁBANDON  ábility')).toEqual(['abandon', 'ability'])
+    })
+
+    it('write out a word given by its first four letters or more, and nothing that is not unique', () => {
+        expect(listWord('aban')).toBe('abandon')
+        expect(listWord('abando')).toBe('abandon')
+        expect(listWord('abandon')).toBe('abandon')
+        // a list word that begins others stays itself; three letters say too little
+        expect(listWord('act')).toBe('act')
+        expect(listWord('acto')).toBe('actor')
+        expect(listWord('aba')).toBe('aba')
+        expect(listWord('abandonx')).toBe('abandonx')
+        const vector = [...Array(23).fill('abandon'), 'art']
+        expect(readWords(vector.map((word) => word.slice(0, 4)).join(' '))).toMatchObject({ words: vector, ok: true })
+    })
+
+    it('say how many words there are, which are not recovery words and what they were meant to be, or that 24 do not fit', () => {
+        const vector = [...Array(23).fill('abandon'), 'art']
+        expect(readWords(vector.slice(0, 23).join(' '))).toMatchObject({ count: 23, unknown: [], ok: false })
+
+        const typo = [...vector]
+        typo[6] = 'abadnon'
+        typo[9] = 'qqqqq'
+        const report = readWords(typo.join(' '))
+        expect(report.ok).toBe(false)
+        expect(report.unknown).toEqual([
+            { position: 7, word: 'abadnon', suggestions: ['abandon'] },
+            { position: 10, word: 'qqqqq', suggestions: [] }
+        ])
+
+        const swapped = [...vector]
+        swapped[3] = 'ability'
+        expect(readWords(swapped.join(' '))).toMatchObject({ count: 24, unknown: [], checksum: false, ok: false })
+    })
+
+    it('suggest close list words for a misspelt one, none for a short scrap', () => {
+        expect(suggestionsFor('abandn')).toContain('abandon')
+        expect(suggestionsFor('wolrd')).toContain('world')
+        expect(suggestionsFor('ab')).toEqual([])
+        expect(suggestionsFor('zzzzzzzz')).toEqual([])
     })
 
     it('open the vault on an empty device as the same DID, and never make one', async () => {
