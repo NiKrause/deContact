@@ -492,7 +492,6 @@ export default {
 			label: 'Teile deiner Visitenkarte',
 			details: 'Angaben',
 			design: 'Design',
-			languages: 'Sprachen',
 			cards: 'Weitere Karten'
 		},
 		preview: 'Vorschau',
@@ -574,13 +573,15 @@ export default {
 		inLanguage: 'Auf {language}',
 		addressIn: 'Adresse auf {language}',
 		languages: {
-			legend: 'Deine Karte in weiteren Sprachen',
-			help: 'Für eine zweisprachige Visitenkarte. Kontakte bekommen sie automatisch in ihrer Sprache, wenn du sie hier hinzufügst; alle anderen sehen, was du oben eingetragen hast. Auf der Karte kann jeder von Hand umschalten. Ein leeres Feld zeigt, was du oben eingetragen hast.',
-			default: 'Sprache deiner Angaben oben',
-			defaultHelp: 'Wähle sie aus, damit die App weiß, wer deine Angaben oben lesen kann.',
+			ask: 'Name und Position auch in einer anderen Sprache oder Schrift?',
+			legend: 'Deine Karte in einer anderen Sprache oder Schrift',
+			help: 'Für Kontakte, die eine andere Schrift lesen. Du trägst jedes Feld selbst ein: deContact übersetzt nichts. Beispiel: Wang Wei, Produktmanager, fügt Chinesisch hinzu und trägt 王伟 und 产品经理 ein. Wer Telefon oder Browser auf Chinesisch eingestellt hat, bekommt dann diese Fassung; alle anderen bekommen die Felder oben. Auf der Karte kann jeder umschalten. Ein leeres Feld zeigt das obere.',
+			default: 'Sprache der Felder oben',
+			defaultHelp: 'Damit ein Kontakt, der sie liest, die Felder oben bekommt und nicht die andere Fassung.',
 			notSet: 'Nicht angegeben',
 			another: 'Weitere Sprache',
 			add: 'Sprache hinzufügen',
+			fold: 'Jetzt nicht',
 			remove: '{language} entfernen'
 		},
 		businessCards: {

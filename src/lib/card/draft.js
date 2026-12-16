@@ -64,15 +64,14 @@ export function baselineOf(card) {
 /**
  * Where in the form of our own card a problem shows (business-cards.js problemsOfCard): the
  * part behind its tab, and for one of the other business cards its place among them. The
- * form brings it on screen when saving finds it: a marked field behind another tab is not
- * seen.
+ * card's other languages are among its details. The form brings it on screen when saving
+ * finds it: a marked field behind another tab is not seen.
  *
  * @param {string} path as problemsOfCard names it: `title`, `phones.1.value`, `alt.ar.firstName`, `businessCards.0.name`
- * @returns {{ tab: 'details' | 'languages' | 'cards', index?: number }}
+ * @returns {{ tab: 'details' | 'cards', index?: number }}
  */
 export function placeOfProblem(path) {
     const [first, second] = String(path).split('.')
     if (first === 'businessCards') return /^\d+$/.test(second ?? '') ? { tab: 'cards', index: Number(second) } : { tab: 'cards' }
-    if (first === 'alt') return { tab: 'languages' }
     return { tab: 'details' }
 }

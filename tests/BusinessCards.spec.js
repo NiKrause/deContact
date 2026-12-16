@@ -44,11 +44,20 @@ test('a job title, a second language and another business card', async ({ browse
 			await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
 			await page.getByLabel('Job title (optional)').fill('Managing director');
 
-			await formTab(page, 'languages');
+			// the other languages are folded behind one line in the details; the language of the
+			// fields above is asked once there is another
 			const languages = page.getByTestId('card-languages');
-			await languages.getByLabel('Language of what you entered above').selectOption('en');
+			await expect(languages).toHaveCount(0);
+			await page.getByTestId('languages-ask').click();
+			await expect(languages.getByLabel('Another language')).toBeFocused();
+			await expect(languages.getByLabel('Language of the fields above')).toHaveCount(0);
+			// "Not now" folds it again while no language was added
+			await page.getByTestId('languages-fold').click();
+			await expect(languages).toHaveCount(0);
+			await page.getByTestId('languages-ask').click();
 			await languages.getByLabel('Another language').selectOption('ar');
 			await page.getByTestId('add-language').click();
+			await languages.getByLabel('Language of the fields above').selectOption('en');
 			const arabic = page.getByTestId('card-in-ar');
 			await expect(arabic.getByText('In Arabic')).toBeVisible();
 			await arabic.getByLabel('First name').fill('أليس');
@@ -292,11 +301,11 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 			const { page } = alice;
 			await editMyCard(page);
 			await page.getByLabel('Job title (optional)').fill('Geschäftsführerin');
-			await formTab(page, 'languages');
+			await page.getByTestId('languages-ask').click();
 			const languages = page.getByTestId('card-languages');
-			await languages.getByLabel('Language of what you entered above').selectOption('de');
 			await languages.getByLabel('Another language').selectOption('en');
 			await page.getByTestId('add-language').click();
+			await languages.getByLabel('Language of the fields above').selectOption('de');
 			await page
 				.getByTestId('card-in-en')
 				.getByLabel('Job title (optional)')
