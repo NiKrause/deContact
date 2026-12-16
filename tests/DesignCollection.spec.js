@@ -88,14 +88,24 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 
-			await page.getByTestId('share-designs-open').click();
+			// the page of collections says how one of one's own comes about, and opens Share
+			// designs on Everybody
+			await page.getByTestId('design-collections-open').click();
+			const publish = page.getByTestId('design-collection-publish');
+			await expect(
+				publish.getByRole('heading', { name: 'Publish a collection of your own' })
+			).toBeVisible();
+			await expect(publish.locator('li')).toHaveCount(3);
+			await expect(publish).toContainText('“Import your own design (SVG)”');
+			await expect(publish).toContainText('Send the link, by messenger or email');
+			await publish.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			const to = dialog.getByTestId('share-designs-to');
 			await expect(to.locator('option')).toHaveText([
 				'Anybody with the link',
 				'Everybody: a public collection'
 			]);
-			await to.selectOption({ label: 'Everybody: a public collection' });
+			await expect(to).toHaveValue('public');
 			await expect(dialog).toContainText(
 				'A collection on IPFS: anybody who has its link or CID sees the designs, and it cannot be taken back.'
 			);
@@ -164,7 +174,8 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 							async (did) =>
 								(await window.mydb.all())
 									.map((it) => it.value)
-									.find((it) => it.owner === did && !it.own && !it.subscriber)?.template?.variants?.[0] ?? '',
+									.find((it) => it.owner === did && !it.own && !it.subscriber)?.template
+									?.variants?.[0] ?? '',
 							bob.did
 						),
 					{ timeout: WAIT, message: "Bob's card in Carol's book" }

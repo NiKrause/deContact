@@ -684,6 +684,11 @@ a design set (`DesignChoices.svelte`, shared): each design with one's own card, 
 new business card or for one one has. Taken, a design is **a design of one's own, inside the
 card**, as an imported one: its card's variants and fonts, **without cover and melody** for
 now. Below the designs the link and the CID, to pass on.
+Without a CID the page also says how a collection of one's own comes about, in three steps
+(each design on a business card of one's own, *Share designs* on *Everybody: a public
+collection*, the link to pass on by messenger or email), that a published one cannot be
+taken back or changed, and offers *Share designs*, opened on *Everybody*, and *Import a
+design* (the form of one's card on *Design*).
 
 **Publishing.** *Share designs* has a third choice under *For*: *Everybody: a public
 collection*. The chosen designs (one's own, their fonts cut as for a set, and the app's own
