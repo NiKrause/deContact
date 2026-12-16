@@ -690,6 +690,22 @@ collection*, the link to pass on by messenger or email), that a published one ca
 taken back or changed, and offers *Share designs*, opened on *Everybody*, and *Import a
 design* (the form of one's card on *Design*).
 
+**Two lists, so that no CID has to be kept elsewhere.** Without a CID the page lists, above
+the app's own collections:
+
+- **Your published collections**: the ones our card names (`card/published-collections.js`,
+  below), by the name they were published with (none for one published before the name was
+  kept: then a short CID), and the day.
+- **Opened lately** (`card/opened-collections.js`): a collection found is kept on our own card
+  as `openedCollections: [{ cid, name, at }]`, sealed like the rest of it, the latest first,
+  each once, at most 10; the same collection opened again within an hour is not written again.
+  Not the app's own collections (listed anyway), not one of our published ones. Each entry can
+  be taken off the list. On our card, so it shows on each of our devices, as the card syncs.
+  **For us alone**: `cardForContact` leaves it out of the card every contact gets (their book,
+  a QR code, a sent card), saving it writes our own book only (`rememberOpenedCollection`,
+  not `saveOwnCard`, so nothing goes into our contacts' books), it does not change the card's
+  `updatedAt` (`updated.js`), and the relays pin nothing for it.
+
 **Publishing.** *Share designs* has a third choice under *For*: *Everybody: a public
 collection*. The chosen designs (one's own, their fonts cut as for a set, and the app's own
 with their cover and melody) become a collection in one's blockstore; the dialog gives the
@@ -701,7 +717,7 @@ The way of a card's sound and film (above, *The relays*): a relay pins the CIDs 
 the `mediaIds` of the records of the books it keeps, and serves them over bitswap.
 
 - **Our card names what we published** (`card/published-collections.js`): publishing adds
-  `collections: [{ cid, designs: [cid…], at }]` to our card, sealed like the rest of it, the
+  `collections: [{ cid, designs: [cid…], at, name }]` to our card, sealed like the rest of it, the
   latest first, each collection once, at most 10. `mediaIdsOf` (`encryption/cards.js`) puts
   each collection's CID and each of its designs' into the clear `mediaIds` beside the seal.
 - **The designs one by one**: a relay pins recursively (Helia `pins.add`), but a collection

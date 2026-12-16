@@ -1415,6 +1415,12 @@ export default {
 		notACid: 'This is not the CID of a collection, nor a link with one.',
 		open: 'Show',
 		noGateway: 'The collection comes from the relays and devices your app is connected to, checked against its CID. No web server is asked for it.',
+		mine: 'Your published collections',
+		publishedAt: 'published on {date}',
+		opened: 'Opened lately',
+		openedAt: 'last on {date}',
+		forget: 'Take “{name}” off the list',
+		openedPrivate: 'This list is for you alone: it lies sealed on your card and shows on each of your devices, but no contact gets it.',
 		appCollections: 'The app’s own collections',
 		christmas: 'Christmas: seven designs from seven regions',
 		// a collection of one's own: how it comes about, and how it is passed on (DesignCollection.svelte)

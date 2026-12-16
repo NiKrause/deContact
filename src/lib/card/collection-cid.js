@@ -11,6 +11,9 @@ import * as raw from 'multiformats/codecs/raw'
 /** the most designs a collection names */
 export const MAX_COLLECTION_DESIGNS = 50
 
+/** the longest name of a collection, in characters: design-collection.js MAX_COLLECTION_NAME */
+export const MAX_COLLECTION_NAME_LENGTH = 60
+
 /**
  * A CID a collection may name: CIDv1, the `json` or `raw` codec, SHA-256. Never throws.
  *

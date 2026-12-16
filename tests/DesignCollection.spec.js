@@ -12,11 +12,14 @@ import {
 // 1. Alice imports a design of her own and publishes it as a public collection: "Share designs",
 //    For "Everybody: a public collection". She gets a link with the collection's CID; the files
 //    lie in her browser's blockstore, from where bitswap hands them out.
+//    The page of collections lists it then, by its name, under her published ones.
 // 2. Bob enters the CID under My business card → Design collections. His app fetches the
 //    collection and the design with its own Helia, from Alice's browser over bitswap: no HTTP
 //    gateway, no request with /ipfs/ in it. He sees the design with his own card, nothing of
-//    Alice's, and takes it for his main card.
-// 3. Carol, Bob's contact, sees his card in that design.
+//    Alice's, and takes it for his main card. The collection is kept as opened on his own card
+//    (card/opened-collections.js) and listed when he comes back to the page.
+// 3. Carol, Bob's contact, sees his card in that design, and nothing of what he opened. Bob
+//    takes the collection off his list.
 // 4. A collection of the test's making (tests put it into Alice's blockstore): a design the
 //    cleaner changes is shown, cleaned; one over the size limit and one that is no design are
 //    refused, each with its reason.
@@ -125,6 +128,14 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 				true
 			);
 			await dialog.getByTestId('share-designs-done').click();
+			// listed on the page of collections, by its name, from her card
+			const mine = page.getByTestId('design-collection-mine');
+			await expect(mine.getByRole('link', { name: 'Harp cards' })).toHaveAttribute(
+				'href',
+				`#/collection?cid=${cid}`,
+				{ timeout: 30000 }
+			);
+			await expect(mine).toContainText('published on');
 		});
 
 		await test.step('Bob enters the CID: the design with his own card, from Alice over bitswap', async () => {
@@ -162,6 +173,19 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			);
 			expect((await ownCard(bob)).template.variants[0]).toContain(STRINGS);
 			expect(gateways).toEqual([]);
+
+			// kept as opened on his own card, and listed when he comes back to the page
+			expect((await ownCard(bob)).openedCollections).toEqual([
+				{ cid, name: 'Harp cards', at: expect.any(Number) }
+			]);
+			await view.getByRole('link', { name: 'Open another collection' }).click();
+			const opened = view.getByTestId('design-collection-opened');
+			await expect(opened.getByRole('link', { name: 'Harp cards' })).toHaveAttribute(
+				'href',
+				`#/collection?cid=${cid}`
+			);
+			await expect(view).toContainText('This list is for you alone');
+			await expect(view.getByTestId('design-collection-mine')).toHaveCount(0);
 		});
 
 		await test.step('Carol sees Bob’s card in the design he took', async () => {
@@ -190,6 +214,22 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 				})
 				.toContain(STRINGS);
 			expect(await svgOf(page.getByTestId('contact-business-card-image'))).toContain('Bob Nimmt');
+			// what Bob opened is his alone: his card in her book does not say
+			const hisCard = await page.evaluate(
+				async (did) =>
+					(await window.mydb.all())
+						.map((it) => it.value)
+						.find((it) => it.owner === did && !it.own && !it.subscriber),
+				bob.did
+			);
+			expect(hisCard).not.toHaveProperty('openedCollections');
+		});
+
+		await test.step('Bob takes the collection off his list', async () => {
+			const view = bob.page.getByTestId('design-collection');
+			await view.getByRole('button', { name: 'Take “Harp cards” off the list' }).click();
+			await expect(view.getByTestId('design-collection-opened')).toHaveCount(0);
+			expect(await ownCard(bob)).not.toHaveProperty('openedCollections');
 		});
 
 		await test.step('a collection with a design the cleaner changes, one too large and one that is no design: shown, refused, refused', async () => {
@@ -287,6 +327,11 @@ test('the app’s Christmas collection: every app holds it, seven designs with o
 		expect(card.businessCards[0].name).toBe('Christmas');
 		// taken as a design of his own: its card, without cover and melody for now
 		expect(card.businessCards[0].template.variants[0]).toContain('@keyframes');
+		// the app's own collection is listed anyway: not kept as opened
+		expect(card).not.toHaveProperty('openedCollections');
+		await view.getByRole('link', { name: 'Open another collection' }).click();
+		await expect(view.getByTestId('design-collection-christmas')).toBeVisible();
+		await expect(view.getByTestId('design-collection-opened')).toHaveCount(0);
 	} finally {
 		await bob.close();
 	}

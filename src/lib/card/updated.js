@@ -5,7 +5,8 @@
  *
  * - Only what the person changed counts: the lists of our devices and of our relays, which
  *   the app keeps by itself (devices.js, card-relays.js), do not, nor the design collections
- *   we published (published-collections.js), which are not what the card says.
+ *   we published (published-collections.js) or opened (opened-collections.js), which are not
+ *   what the card says.
  * - A card saved as it was keeps its time.
  * - The time is the owner's clock. A card from another app says what it likes: updatedAtOf
  *   takes a number in a plausible range, and nothing else.
@@ -13,7 +14,7 @@
  */
 
 /** what the app keeps on a card by itself */
-export const NOT_BY_THE_PERSON = ['updatedAt', 'devices', 'relays', 'collections']
+export const NOT_BY_THE_PERSON = ['updatedAt', 'devices', 'relays', 'collections', 'openedCollections']
 /** before deContact had cards: no card was changed then */
 const EARLIEST = Date.UTC(2023, 0, 1)
 /** how far ahead of ours an owner's clock may be */
