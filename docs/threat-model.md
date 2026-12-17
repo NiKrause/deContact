@@ -25,6 +25,7 @@ deContact is a prototype. Weaknesses in deContact itself are reported privately 
 | Aleph (`api.aleph.im`)                      | that your app asked for the relays                                                    |
 | STUN servers (Google, Twilio)               | your IP address, when WebRTC is on                                                    |
 | Somebody who saw your code or link          | your DID, your device's peer id, and for a link its token and mailbox key             |
+| An app you connected                        | every contact's card in your book, while deContact is open; it never sees your own    |
 | Your device, browser and its extensions     | everything the page holds while the book is open                                      |
 
 ## What deContact protects against
@@ -48,6 +49,7 @@ These risks are of three kinds. Some are the price of something deContact does o
 - **The root stays for good.** The identity is derived from one root, and a new root would be a new identity, with a new DID and every book sealed anew ([#83](https://github.com/NiKrause/deContact/issues/83)). So recovery words you replaced still open older copies of the vault record, which relays may hold.
 - **Sound, film and design collections.** They travel by public CID beside the seal, not inside it, so any peer that holds a file can serve it. Anybody who has the CID fetches the file, and peers that serve it see who asks.
 - **A host a code or a card names.** Opening a link, scanning a code or reading a contact's card can make your app open a connection to a relay somebody else chose, before or after an exchange. That is how you reach a contact without a relay in common ([Relays](relays.md)). That host learns your IP address and peer id. It reads nothing.
+- **A connected app reads every contact.** An app you connected may search all your contacts and read their cards, family and friends included, until you disconnect it. It gets nothing before you typed the code it shows, nothing without a DID of its user, and only while deContact is open ([Connected apps](connected-apps.md)).
 - **Your own relay knowing your circle.** A relay you entered as your own is told who your contacts are, so that it keeps their books. Its file with those lists is as sensitive as an address book without the details.
 - **An identity that was never secured.** One that began from an invitation link without a passkey lives in the tab only, so that an exchange at a stand takes seconds and the passkey comes after it ([Starting without a passkey](how-it-works.md#starting-without-a-passkey)). Closing the tab loses it; the app warns first.
 - **Losing every passkey and the words.** No server holds your key, so nobody can restore the book. With the first passkey alone the identity comes back; the book then comes from a relay or a contact who carries it.

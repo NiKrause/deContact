@@ -9,6 +9,7 @@
 - [Encryption: sealed to the reader](#encryption-sealed-to-the-reader)
 - [Exchanging contact data](#exchanging-contact-data)
 - [Who may write into an address book](#who-may-write-into-an-address-book)
+- [Connected apps](#connected-apps)
 
 ## Architecture
 
@@ -705,3 +706,7 @@ Alice's browser keeps a copy of every contact's book: she writes her card into i
 - **No relay in time.** The copy stays, closed. At every start, Alice's app looks for copies of books whose owner she removed (a revocation in her book) and deletes them the same way, once a relay is connected. That also clears the copies earlier versions left behind.
 - **Inviting Bob again.** Her app opens his book anew, with nothing in it. Before it writes her card there, it takes the relay's heads of the book, with their history (`catchUp`). OrbitDB gives a new entry the clock of the copy's heads plus one: written into the empty copy, her card had clock 1, and her own earlier deletion of it, with a later clock, kept it out of Bob's book. Any card written into another book after a request goes this way, so a device that never held the book is covered too. The history of those heads is fetched first, in tries of three seconds, up to five for a block (`fetchHistory`): a peer's bitswap remembers the blocks it sent and does not answer a second want for one of them, so a block that was deleted here and is wanted again came only once the first want was given up, after OrbitDB's 30 seconds. A try given up cancels the want, and the next one is answered.
 - **What stays.** Her own book keeps its history: OrbitDB only appends, so Bob's card from before, sealed to Alice, stays in its log, on her devices and on the relays, beside the revocation. Bob's DID is in the clear there as the key of his card. Inviting Bob again follows his book anew.
+
+## Connected apps
+
+While the address book is open, the app is also a UCEP provider of the extension `contacts` 0.1.0 (`src/lib/apps/`, started and stopped with the book in `p2p-operations.js`). Another app pairs with it as a consumer, over libp2p and the same relays, by an invitation link or in-band with a six-digit code, and must bind a DID of its user. The person types the code the app shows; only then is the app granted `contacts:card:search` and `contacts:card:read`, bound to its peer id and kept on this device for this identity. It then searches the contacts of the book (never the own card) and reads the one its user picks, named by an opaque `ref`. What it sees, the rules and the limits: [Connected apps](connected-apps.md).

@@ -7,7 +7,7 @@ import { circleName } from '#lib/card/circles.js'
 import { summaryOf, summaryText } from '#lib/network/peer-list.js'
 
 /** in the order of the list */
-export const SECTIONS = /** @type {const} */ (['appearance', 'security', 'circles', 'network', 'developer'])
+export const SECTIONS = /** @type {const} */ (['appearance', 'security', 'circles', 'apps', 'network', 'developer'])
 
 /** what a wide screen shows beside the list before a section is chosen */
 export const FIRST_SECTION = SECTIONS[0]
@@ -29,7 +29,8 @@ export function sectionOf(subpage) {
  *   session?: { temporary?: boolean, slots?: { words?: boolean }[] } | null,
  *   circles: { circles: { id: string, name?: string }[], defaultCircle: string },
  *   peers: ReturnType<typeof import('#lib/network/peer-list.js').peerListOf>,
- *   webRTC: boolean
+ *   webRTC: boolean,
+ *   apps?: number
  * }} state
  * @param {(key: string, values?: Record<string, any>) => string} t
  * @returns {Record<typeof SECTIONS[number], { text: string, attention?: boolean }>}
@@ -61,6 +62,8 @@ export function sectionStates(state, t) {
                 newCodes: forNewCodes ? circleName(t, forNewCodes) : t('settings.state.wholeCard')
             })
         },
+        // the apps paired with this address book on this device (lib/apps)
+        apps: { text: state.apps ? t('settings.state.apps', { count: state.apps }) : t('settings.state.noApps') },
         network: {
             text: t('settings.state.network', {
                 peers: summaryText(summaryOf(state.peers), t),

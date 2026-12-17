@@ -111,6 +111,8 @@ import { withOpened, withoutOpened } from "#lib/card/opened-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
 import { putBlocks, readCollection } from "./design-blocks.js";
+import { startConnectedApps, stopConnectedApps } from "#lib/apps/apps.js";
+import { APP_NAME } from "#lib/instance.js";
 
 let blockstore = new LevelBlockstore("./helia-blocks")
 let datastore = new LevelDatastore("./helia-data")
@@ -441,6 +443,9 @@ export async function startAddressBook(signer, keys) {
     void readLinkMail()
     // our links for a post that still work, for the start screen (#298)
     showPostLinks()
+    // the apps paired with this address book reach its cards while it is open (lib/apps)
+    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage })
+        .catch((error) => console.log('connected apps did not start:', error?.message))
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
@@ -477,6 +482,7 @@ function logSyncErrors(db) {
 
 export async function close() {
     clearTimeout(_tellAgain)
+    await stopConnectedApps().catch(() => {})
     await _orbitdb?.stop()
     await _helia?.stop();
 }

@@ -1167,6 +1167,53 @@ export default {
 			why: 'Your passkey gives the app a secret, and the key for your data comes from it.'
 		}
 	},
+	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
+	apps: {
+		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, and read a contact's card in full. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
+		notSecured: 'Secure your address book with a passkey first. Then you can connect apps.',
+		connectWithLink: 'Connect with a link',
+		connectWithCode: 'Connect with a code',
+		link: {
+			title: 'A link for one app',
+			help: 'Open the link in the app, or scan the code with it. Then type here the six digits the app shows.',
+			label: 'Link for the app',
+			qr: 'QR code of the link for the app',
+			until: 'Works once, until {time}.',
+			copy: 'Copy link',
+			copied: 'Copied',
+			close: 'Close'
+		},
+		window: {
+			title: 'Apps may ask for two minutes',
+			help: 'In the app, add this address book by the address below and connect. Then type here the six digits the app shows.',
+			address: 'Address of this address book',
+			until: 'Open until {time}.',
+			close: 'Close now'
+		},
+		list: 'Connected apps',
+		none: 'No app is connected yet.',
+		usedBy: 'Used by {who}',
+		you: 'you',
+		connected: 'Connected {date}',
+		lastUsed: 'Last used {date}',
+		neverUsed: 'Not used yet',
+		disconnect: 'Disconnect',
+		scopes: {
+			'contacts:card:search': 'Search all your contacts by name, organization or city',
+			'contacts:card:read': "Read a contact's card in full"
+		},
+		request: {
+			title: '{app} wants to connect',
+			who: 'Used by {who}',
+			device: 'Device {peer}',
+			asks: 'It asks to:',
+			code: 'Code the app shows',
+			codeHelp: 'Six digits. Connect only if they are the ones the app shows.',
+			wrongCode: 'That is not the code the app shows. Look again, or decline.',
+			connect: 'Connect',
+			decline: 'Decline'
+		}
+	},
 	settings: {
 		did: 'DID',
 		didHelp: 'Derived from your passkey vault: the same for each of your passkeys',
@@ -1222,6 +1269,7 @@ export default {
 			appearance: 'Appearance',
 			security: 'Passkeys and recovery',
 			circles: 'Circles',
+			apps: 'Connected apps',
 			network: 'Network',
 			// what only a developer needs
 			developer: 'Developer'
@@ -1245,6 +1293,8 @@ export default {
 			circles: '{circles} · new codes: {newCodes}',
 			circleCount: { one: '{count} circle', other: '{count} circles' },
 			wholeCard: 'your whole card',
+			apps: { one: '{count} app connected', other: '{count} apps connected' },
+			noApps: 'No app connected',
 			network: '{peers} · {webrtc}',
 			webrtcOn: 'WebRTC on',
 			webrtcOff: 'WebRTC off',

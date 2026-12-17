@@ -1093,6 +1093,53 @@ export default {
 			why: 'Dein Passkey gibt der App ein Secret, und daraus entsteht der Schlüssel für deine Daten.'
 		}
 	},
+	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
+	apps: {
+		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, und die Karte eines Kontakts vollständig lesen. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
+		notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Apps verbinden.',
+		connectWithLink: 'Mit einem Link verbinden',
+		connectWithCode: 'Mit einem Code verbinden',
+		link: {
+			title: 'Ein Link für eine App',
+			help: 'Öffne den Link in der App oder scanne den Code mit ihr. Gib dann hier die sechs Ziffern ein, die die App zeigt.',
+			label: 'Link für die App',
+			qr: 'QR-Code des Links für die App',
+			until: 'Gilt einmal, bis {time}.',
+			copy: 'Link kopieren',
+			copied: 'Kopiert',
+			close: 'Schließen'
+		},
+		window: {
+			title: 'Apps dürfen zwei Minuten lang fragen',
+			help: 'Füge in der App dieses Adressbuch mit der Adresse unten hinzu und verbinde es. Gib dann hier die sechs Ziffern ein, die die App zeigt.',
+			address: 'Adresse dieses Adressbuchs',
+			until: 'Offen bis {time}.',
+			close: 'Jetzt schließen'
+		},
+		list: 'Verbundene Apps',
+		none: 'Noch ist keine App verbunden.',
+		usedBy: 'Benutzt von {who}',
+		you: 'dir',
+		connected: 'Verbunden am {date}',
+		lastUsed: 'Zuletzt benutzt am {date}',
+		neverUsed: 'Noch nicht benutzt',
+		disconnect: 'Trennen',
+		scopes: {
+			'contacts:card:search': 'Alle deine Kontakte nach Name, Organisation oder Ort durchsuchen',
+			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen'
+		},
+		request: {
+			title: '{app} möchte sich verbinden',
+			who: 'Benutzt von {who}',
+			device: 'Gerät {peer}',
+			asks: 'Sie möchte:',
+			code: 'Code, den die App zeigt',
+			codeHelp: 'Sechs Ziffern. Verbinde nur, wenn es die sind, die die App zeigt.',
+			wrongCode: 'Das ist nicht der Code, den die App zeigt. Schau noch einmal nach oder lehne ab.',
+			connect: 'Verbinden',
+			decline: 'Ablehnen'
+		}
+	},
 	settings: {
 		did: 'DID',
 		didHelp: 'Aus deinem Passkey-Tresor abgeleitet: für jeden deiner Passkeys dieselbe',
@@ -1146,6 +1193,7 @@ export default {
 			appearance: 'Darstellung',
 			security: 'Passkeys und Wiederherstellung',
 			circles: 'Kreise',
+			apps: 'Verbundene Apps',
 			network: 'Netzwerk',
 			developer: 'Entwicklung'
 		},
@@ -1166,6 +1214,8 @@ export default {
 			circles: '{circles} · neue Codes: {newCodes}',
 			circleCount: { one: '{count} Kreis', other: '{count} Kreise' },
 			wholeCard: 'deine ganze Visitenkarte',
+			apps: { one: '{count} App verbunden', other: '{count} Apps verbunden' },
+			noApps: 'Keine App verbunden',
 			network: '{peers} · {webrtc}',
 			webrtcOn: 'WebRTC an',
 			webrtcOff: 'WebRTC aus',

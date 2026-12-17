@@ -11,6 +11,7 @@
     import { connectPasskeyStepDialog } from "@le-space/orbitdb-identity-provider-webauthn-did/elements";
     import { hash, query } from './router.js'
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
+    import PairingRequest from "#lib/components/PairingRequest.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
     import LegalPage from "#lib/components/LegalPage.svelte";
     import { documentOf } from "#lib/legal/legal.js";
@@ -204,6 +205,8 @@
     <PasskeyMove />
     <!-- one branch for both: the form stays as it is while its temporary identity starts (OnBoarding.svelte, #97) -->
     <View />
+    <!-- an app asks to connect to this address book, on whatever screen is open (lib/apps) -->
+    <PairingRequest />
     <!-- the four places show it in Settings only, in their own column (+page.svelte) -->
     {#if View !== Home}<AppInfo />{/if}
 {:else}
