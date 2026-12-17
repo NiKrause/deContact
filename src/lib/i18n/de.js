@@ -475,6 +475,8 @@ export default {
 		merge: 'Zusammenführen …',
 		invited: 'eingeladen',
 		// wann sie ihre Karte geändert haben (ihre Uhr) und wann sie auf diesem Gerät ankam (ContactPage.svelte)
+		fromForm: 'Eingetragen im Formular „{template}“',
+		fromFormLink: 'Eingetragen über den Formular-Link „{label}“ ({template})',
 		changedAt: 'Geändert am {time}',
 		arrivedAt: 'Hier angekommen am {time}',
 		canceled: 'Anfrage abgelehnt',
@@ -681,6 +683,95 @@ export default {
 		deleteTitle: '{name} löschen?',
 		deleteTitleNameless: 'Diese Visitenkarte löschen?',
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
+	},
+	// ein Formular-Link (lib/forms, docs/form-links.md)
+	formLink: {
+		invalid: {
+			title: 'Dieser Link ist unvollständig',
+			text: 'Ein Teil des Links fehlt. Bitte den Absender um den ganzen Link.'
+		},
+		waiting: 'Das Formular wird gesucht …',
+		waitingWhy: 'Das Formular kommt über das Netzwerk von dem, der dir den Link geschickt hat. Das kann einen Moment dauern.',
+		kept: 'Was du eingibst, wird im Adressbuch von {name} gespeichert und sonst nirgends. In diesem Browser bleibt nichts davon.',
+		sending: 'Wird gesendet …',
+		failed: 'Deine Angaben konnten nicht gesendet werden. Prüf die Verbindung und versuch es noch einmal.',
+		optional: '(optional)',
+		sent: { title: 'Danke', text: '{name} bekommt deine Angaben.' },
+		used: { title: 'Dieser Link wurde schon benutzt', text: 'Jeder Link gilt einmal. Bitte {name} um einen neuen.' },
+		cancelled: { title: 'Dieser Link wurde zurückgezogen', text: '{name} hat ihn zurückgezogen. Bitte um einen neuen.' },
+		expired: { title: 'Dieser Link ist abgelaufen', text: 'Bitte {name} um einen neuen.' },
+		broken: {
+			title: 'Dieses Formular lässt sich nicht zeigen',
+			text: 'Seine Vorlage ist fehlerhaft. Bitte {name} um einen neuen Link.'
+		},
+		template: {
+			name: 'Adresse',
+			title: 'Deine Kontaktdaten',
+			intro: '{inviter} bittet um deine Kontaktdaten.',
+			button: 'Speichern'
+		},
+		field: {
+			name: 'Name',
+			givenName: 'Vorname',
+			familyName: 'Nachname',
+			organization: 'Organisation',
+			title: 'Titel',
+			street: 'Straße und Hausnummer',
+			postalCode: 'Postleitzahl',
+			city: 'Ort',
+			region: 'Bundesland oder Region',
+			country: 'Land',
+			email: 'E-Mail',
+			phone: 'Telefon'
+		},
+		problem: {
+			'value-required': 'Bitte ausfüllen.',
+			'value-too-long': 'Das ist zu lang.',
+			'value-not-an-email': 'Das ist keine E-Mail-Adresse.',
+			'value-not-a-country': 'Wähl ein Land aus der Liste.',
+			'value-pattern-mismatch': 'Das hat nicht die verlangte Form.',
+			'value-control-character': 'Das enthält Zeichen, die sich nicht speichern lassen.',
+			'value-not-asked': 'Danach wurde nicht gefragt.',
+			'wrong-type': 'Das lässt sich nicht speichern.'
+		},
+		question: {
+			title: '{app} möchte eine Formularvorlage verwenden',
+			anApp: 'Eine App',
+			text: 'Sie bittet um Formular-Links aus der Vorlage „{name}“. Das Formular fragt nach:',
+			hint: 'Fügst du sie hinzu, kann die App Links daraus erstellen. Unter Einstellungen → Formular-Links kannst du sie jederzeit entfernen.',
+			add: 'Vorlage hinzufügen',
+			decline: 'Ablehnen'
+		},
+		settings: {
+			intro: 'Ein Formular-Link fragt jemanden, der deContact nicht nutzt, nach seinen Kontaktdaten. Was er eingibt, wird ein Kontakt in deinem Adressbuch. Eine Vorlage legt fest, welche Felder das Formular abfragt und wie es aussieht. Jeder Link gilt einmal, 14 Tage lang.',
+			notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Formular-Links erstellen.',
+			templates: 'Vorlagen',
+			builtin: 'deContact',
+			noTemplates: 'Noch keine Vorlage.',
+			makeLink: 'Link erstellen',
+			preview: 'Formular zeigen',
+			hidePreview: 'Formular ausblenden',
+			remove: 'Entfernen',
+			link: 'Link für eine Person',
+			copy: 'Link kopieren',
+			copied: 'Kopiert',
+			cid: 'Vorlage über ihre CID hinzufügen',
+			cidHelp: 'Eine Vorlage ist eine kleine öffentliche Datei. Wer sie erstellt hat, gibt dir ihre CID.',
+			add: 'Hinzufügen',
+			addFile: 'Aus einer Datei hinzufügen',
+			unreachable: 'Gerade hat kein Peer diese Vorlage. Versuch es später noch einmal, oder füg sie aus einer Datei hinzu.',
+			notACid: 'Das ist nicht die CID einer Formularvorlage.',
+			refused: 'Das ist keine Formularvorlage, die deContact verwenden kann ({rule}).',
+			addFailed: 'Die Vorlage konnte nicht hinzugefügt werden.',
+			links: 'Links',
+			noLinks: 'Noch kein Link.',
+			byApp: 'erstellt von {app}',
+			openUntil: 'Offen bis {date}',
+			used: 'Benutzt am {date}',
+			cancelled: 'Zurückgezogen',
+			expired: 'Abgelaufen',
+			cancel: 'Link zurückziehen'
+		}
 	},
 	qr: {
 		heading: 'Kontakt teilen',
@@ -1095,7 +1186,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, und die Karte eines Kontakts vollständig lesen. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
+		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, die Karte eines Kontakts vollständig lesen und Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
 		notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Apps verbinden.',
 		connectWithLink: 'Mit einem Link verbinden',
 		connectWithCode: 'Mit einem Code verbinden',
@@ -1126,7 +1217,8 @@ export default {
 		disconnect: 'Trennen',
 		scopes: {
 			'contacts:card:search': 'Alle deine Kontakte nach Name, Organisation oder Ort durchsuchen',
-			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen'
+			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen',
+			'contacts:form-link:create': 'Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, über die jemand seine Karte in dein Adressbuch einträgt'
 		},
 		request: {
 			title: '{app} möchte sich verbinden',
@@ -1194,6 +1286,7 @@ export default {
 			security: 'Passkeys und Wiederherstellung',
 			circles: 'Kreise',
 			apps: 'Verbundene Apps',
+			forms: 'Formular-Links',
 			network: 'Netzwerk',
 			developer: 'Entwicklung'
 		},
@@ -1216,6 +1309,10 @@ export default {
 			wholeCard: 'deine ganze Visitenkarte',
 			apps: { one: '{count} App verbunden', other: '{count} Apps verbunden' },
 			noApps: 'Keine App verbunden',
+			forms: '{templates} · {open}',
+			formTemplates: { one: '{count} Formularvorlage', other: '{count} Formularvorlagen' },
+			openLinks: { one: '{count} Link offen', other: '{count} Links offen' },
+			noOpenLinks: 'kein Link offen',
 			network: '{peers} · {webrtc}',
 			webrtcOn: 'WebRTC an',
 			webrtcOff: 'WebRTC aus',

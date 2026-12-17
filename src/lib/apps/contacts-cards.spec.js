@@ -4,6 +4,7 @@ import {
 	codePoints,
 	contactsCardOf,
 	fit,
+	formLinkArgsOf,
 	getArgsOf,
 	isAnswered,
 	refKeyOf,
@@ -122,6 +123,29 @@ describe('a card in the form of contacts 0.1.0', () => {
 		expect(out.givenName).toBe('a'.repeat(99));
 		expect(out.truncated).toBe(true);
 	});
+	it('a card a form made: the region of its address, and its extra fields', () => {
+		const out = contactsCardOf(
+			card('form', {
+				firstName: 'Erika',
+				lastName: 'Mustermann',
+				addresses: [
+					{ label: 'work', city: 'Musterstadt', region: 'Musterland', countryRegion: 'DE' }
+				],
+				extras: [
+					{ key: 'branch-code', label: 'Branch code', value: '0042' },
+					{ key: 'vat-id', value: 'DE123456789' }
+				]
+			}),
+			'r5'
+		);
+		expect(out.addresses).toEqual([
+			{ label: 'work', city: 'Musterstadt', region: 'Musterland', country: 'DE' }
+		]);
+		expect(out.extras).toEqual([
+			{ key: 'branch-code', label: 'Branch code', value: '0042' },
+			{ key: 'vat-id', value: 'DE123456789' }
+		]);
+	});
 	it('takes no control characters', () => {
 		expect(fit('Erika\u0007 Muster\u2028mann', 100)).toEqual({
 			text: 'Erika  Muster mann',
@@ -151,6 +175,34 @@ describe('the arguments', () => {
 		expect(getArgsOf({ ref: 'a/b' })).toEqual({ ok: false, field: 'ref' });
 		expect(getArgsOf({ ref: 'a'.repeat(LIMITS.ref + 1) })).toEqual({ ok: false, field: 'ref' });
 		expect(getArgsOf({ ref: 'r1', more: 1 })).toEqual({ ok: false, field: 'more' });
+	});
+	it('form-link: a template CID in base32, a label of at most 60 characters', () => {
+		const cid = 'bagaaierasords4njcts6vs7qvdjfcvgnume4hqohf65zsfguprqphs3icwea';
+		expect(formLinkArgsOf({ template: cid })).toEqual({ ok: true, template: cid, label: '' });
+		expect(formLinkArgsOf({ template: cid, label: ' Beispiel GmbH ' })).toEqual({
+			ok: true,
+			template: cid,
+			label: 'Beispiel GmbH'
+		});
+		expect(formLinkArgsOf({ template: cid, label: 'x'.repeat(61) })).toEqual({
+			ok: false,
+			field: 'label'
+		});
+		expect(formLinkArgsOf({ template: cid, label: 'a\u0007b' })).toEqual({
+			ok: false,
+			field: 'label'
+		});
+		// base58, upper case, none: not a CID as form-link takes it
+		expect(formLinkArgsOf({ template: 'QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG' })).toEqual({
+			ok: false,
+			field: 'template'
+		});
+		expect(formLinkArgsOf({ template: cid.toUpperCase() })).toEqual({
+			ok: false,
+			field: 'template'
+		});
+		expect(formLinkArgsOf({})).toEqual({ ok: false, field: 'template' });
+		expect(formLinkArgsOf({ template: cid, more: 1 })).toEqual({ ok: false, field: 'more' });
 	});
 });
 

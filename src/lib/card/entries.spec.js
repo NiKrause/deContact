@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	HANDLE_HINTS,
 	MAX_ENTRIES,
+	MAX_EXTRAS,
 	MAX_LENGTH,
 	NETWORKS,
 	addressLines,
@@ -415,3 +416,45 @@ describe('the title and other languages (docs/business-card-templates.md)', () =
 		expect(problemsOf(card)).toEqual(['alt', 'alt.ar.title', 'addresses.0.alt.ar.city']);
 	});
 });
+
+describe('what only a form fills in: a region and extra fields', () => {
+    const fromForm = {
+        firstName: 'Erika',
+        addresses: [{ label: 'work', street: 'Musterstraße 1', postalCode: '12345', city: 'Musterstadt', region: ' Musterland ', countryRegion: 'DE' }],
+        extras: [
+            { key: 'branch-code', label: 'Branch code', value: ' 0042 ' },
+            { key: 'branch-code', label: 'Twice', value: '9999' },
+            { key: 'Not A Key', label: 'Bad', value: 'x' },
+            { key: 'empty', label: 'Empty', value: '  ' },
+            { key: 'no-label', value: 'kept' }
+        ]
+    }
+
+    it('reads the region of an address and shows it before the country', () => {
+        const [address] = entriesOf(fromForm).addresses
+        expect(address.region).toBe('Musterland')
+        expect(addressLines(address, 'en')).toEqual(['Musterstraße 1', '12345 Musterstadt', 'Musterland', 'Germany'])
+        expect(entriesOf({ addresses: [{ label: 'home', region: 'Musterland' }] }).addresses).toHaveLength(1)
+        expect(entriesOf({ addresses: [{ label: 'home', city: 'Musterstadt' }] }).addresses[0]).not.toHaveProperty('region')
+    })
+
+    it('reads extra fields: each key once, of the right form, with a value', () => {
+        expect(entriesOf(fromForm).extras).toEqual([
+            { key: 'branch-code', label: 'Branch code', value: '0042' },
+            { key: 'no-label', value: 'kept' }
+        ])
+        expect(entriesOf({}).extras).toEqual([])
+        const many = Array.from({ length: 12 }, (_, i) => ({ key: `k${i}`, value: 'v' }))
+        expect(entriesOf({ extras: many }).extras).toHaveLength(MAX_EXTRAS)
+    })
+
+    it('keeps both when a card is saved, though the form does not edit them', () => {
+        const saved = withEntries(editable(fromForm))
+        expect(saved.addresses[0].region).toBe('Musterland')
+        expect(saved.extras).toEqual([
+            { key: 'branch-code', label: 'Branch code', value: '0042' },
+            { key: 'no-label', value: 'kept' }
+        ])
+        expect(withEntries(editable({ firstName: 'Erika' }))).not.toHaveProperty('extras')
+    })
+})

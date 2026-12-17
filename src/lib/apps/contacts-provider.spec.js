@@ -118,6 +118,45 @@ describe('search and get', () => {
 	});
 });
 
+describe('form-link', () => {
+	const cid = 'bagaaierasords4njcts6vs7qvdjfcvgnume4hqohf65zsfguprqphs3icwea';
+	it('is offered only with form links, and hands the request on with its grant and requestId', async () => {
+		expect(commands().all).not.toHaveProperty('form-link');
+		const asked = [];
+		const all = contactsCommands({
+			cards: () => CARDS,
+			me: () => ME,
+			refKey: () => refKeyOf(signer),
+			formLinks: {
+				request: async (request) => {
+					asked.push(request);
+					return {
+						link: 'https://contacts.example.org/#/form/x?k=y',
+						expiresAt: '2026-12-31T00:00:00.000Z'
+					};
+				}
+			}
+		});
+		const help = await all.help.handler();
+		expect(help.commands.map((it) => it.name)).toContain('form-link');
+		expect(all['form-link']).toMatchObject({
+			scope: 'contacts:form-link:create',
+			idempotent: true
+		});
+		const answer = await all['form-link'].handler({
+			argsJson: { template: cid, label: 'Beispiel GmbH' },
+			grant,
+			requestId: 'r1'
+		});
+		expect(answer.link).toMatch(/^https:/);
+		expect(asked).toEqual([{ template: cid, label: 'Beispiel GmbH', grant, requestId: 'r1' }]);
+		const error = await errorOf(
+			all['form-link'].handler({ argsJson: { template: 'Qm123' }, grant, requestId: 'r2' })
+		);
+		expect(error).toMatchObject({ code: 'INVALID_ARGUMENTS', data: { field: 'template' } });
+	});
+});
+
 describe('limits per grant', () => {
 	it(`at most ${PER_HOUR.get} cards an hour, then RATE_LIMITED with when to try again`, async () => {
 		const { all, clock } = commands();

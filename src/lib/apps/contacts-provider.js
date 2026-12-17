@@ -7,7 +7,8 @@
  *   window of two minutes, a six-digit code). Either way the person sees the app's name, the
  *   person behind it (a DID the app must bind, DID_REQUIRED otherwise) and what it asks for,
  *   and types the code the app shows: an invitation is confirmed too, never granted at once.
- * - Commands: `help` for anyone; `search` and `get` for a paired app with their scope.
+ * - Commands: `help` for anyone; `search`, `get` and `form-link` for a paired app with their
+ *   scope. `form-link` makes a one-time link to a form (lib/forms; form-link-requests.js).
  * - Limits per grant (the spec's SHOULD): 600 searches and 100 cards an hour.
  *
  * The provider runs while the address book is open; another app reaches it only then.
@@ -18,6 +19,7 @@ import {
 	EXTENSION_VERSION,
 	SCOPES,
 	contactsCardOf,
+	formLinkArgsOf,
 	getArgsOf,
 	isAnswered,
 	refKeyOf,
@@ -36,7 +38,9 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
 	[SCOPES.search]:
 		'Search all cards in your address book, also those of family and friends, by name, organization or city, and see the name, organization and city of up to ten matches at a time.',
 	[SCOPES.read]:
-		'Read any card in your address book in full: name, organization, title, addresses, e-mail addresses, phone numbers and extra fields.'
+		'Read any card in your address book in full: name, organization, title, addresses, e-mail addresses, phone numbers and extra fields.',
+	[SCOPES.formLink]:
+		'Create one-time links to a form, made from a form template you added, through which someone can add their card to your address book.'
 });
 
 /** @param {string} field @param {string} [reason] */
@@ -81,10 +85,11 @@ function hourlyLimits(now) {
  *   cards: () => any[],
  *   me: () => string | undefined,
  *   refKey: () => Promise<CryptoKey>,
+ *   formLinks?: { request: ReturnType<typeof import('./form-link-requests.js').createFormLinkRequests>['request'] },
  *   now?: () => number
- * }} init cards: the rows of the address book now; me: our DID
+ * }} init cards: the rows of the address book now; me: our DID; formLinks: `form-link`
  */
-export function contactsCommands({ cards, me, refKey, now = Date.now }) {
+export function contactsCommands({ cards, me, refKey, formLinks, now = Date.now }) {
 	const limits = hourlyLimits(now);
 	/** card id -> ref: the HMAC once per card @type {Map<string, string>} */
 	const refs = new Map();
@@ -125,7 +130,17 @@ export function contactsCommands({ cards, me, refKey, now = Date.now }) {
 						syntax: 'get { ref }',
 						description: 'One card in full',
 						scope: SCOPES.read
-					}
+					},
+					...(formLinks
+						? [
+								{
+									name: 'form-link',
+									syntax: 'form-link { template, label? }',
+									description: 'A one-time link to a form made from a template',
+									scope: SCOPES.formLink
+								}
+							]
+						: [])
 				]
 			})
 		},
@@ -155,7 +170,28 @@ export function contactsCommands({ cards, me, refKey, now = Date.now }) {
 				if (!found) throw invalid('ref', 'unknown-card');
 				return contactsCardOf(found.card, found.ref);
 			}
-		}
+		},
+		...(formLinks
+			? {
+					'form-link': {
+						scope: SCOPES.formLink,
+						idempotent: true,
+						description: 'A one-time link to a form made from a template',
+						syntax: 'form-link { template, label? }',
+						/** @param {{ argsJson: any, grant: any, requestId: string }} ctx */
+						handler: async ({ argsJson, grant, requestId }) => {
+							const args = formLinkArgsOf(argsJson);
+							if (!args.ok) throw invalid(args.field);
+							return formLinks.request({
+								template: args.template,
+								label: args.label,
+								grant,
+								requestId
+							});
+						}
+					}
+				}
+			: {})
 	};
 }
 
@@ -168,10 +204,20 @@ export function contactsCommands({ cards, me, refKey, now = Date.now }) {
  *   signer: { did: string, sign: (data: Uint8Array) => Promise<Uint8Array> },
  *   cards: () => any[],
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
+ *   formLinks?: { request: Function },
  *   now?: () => number
- * }} init name: the app's name, as other apps list it
+ * }} init name: the app's name, as other apps list it; formLinks: `form-link`, without it the
+ *   command is not offered
  */
-export function createContactsProvider({ libp2p, name, signer, cards, storage, now = Date.now }) {
+export function createContactsProvider({
+	libp2p,
+	name,
+	signer,
+	cards,
+	storage,
+	formLinks,
+	now = Date.now
+}) {
 	const invitations = keyValueIn(storage, invitationsKey(signer.did));
 	/** @type {Promise<CryptoKey> | undefined} */
 	let key;
@@ -182,15 +228,18 @@ export function createContactsProvider({ libp2p, name, signer, cards, storage, n
 			name,
 			version: EXTENSION_VERSION,
 			description: 'The cards of an address book, for the apps its owner pairs with it',
-			scopes: Object.values(SCOPES).map((scope) => ({
-				name: scope,
-				description: SCOPE_DESCRIPTIONS[scope]
-			}))
+			scopes: Object.values(SCOPES)
+				.filter((scope) => formLinks || scope !== SCOPES.formLink)
+				.map((scope) => ({
+					name: scope,
+					description: SCOPE_DESCRIPTIONS[scope]
+				}))
 		},
 		commands: contactsCommands({
 			cards,
 			me: () => signer.did,
 			refKey: () => (key ??= refKeyOf(signer)),
+			formLinks: /** @type {any} */ (formLinks),
 			now
 		}),
 		pairingModes: ['INVITATION', 'IN_BAND'],

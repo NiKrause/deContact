@@ -7,10 +7,13 @@
  *   the code the app shows. An in-band request waits two minutes, one by invitation until the
  *   invitation runs out.
  * - `pairingWindow`: until when apps may ask without an invitation (ms since 1970, 0: closed).
+ * - `templateQuestions`: form templates an app asked for that the person has not added: the
+ *   dialog asks whether to add each (form-link-requests.js, TemplateQuestion.svelte).
  */
 import { get, writable } from 'svelte/store';
 import { encodeProviderLink } from '@le-space/ucep';
 import { createContactsProvider } from './contacts-provider.js';
+import { createFormLinkRequests } from './form-link-requests.js';
 import { EXTENSION_ID, SCOPES } from './contacts-cards.js';
 
 /** how long an invitation link works, and how long the window for a code stays open */
@@ -24,8 +27,10 @@ export const connectedApps = writable([]);
 /** @type {import('svelte/store').Writable<{ mode: 'invitation' | 'in-band', id: string, peerId: string, label: string, did: string, scopes: string[], until: number }[]>} */
 export const pairingRequests = writable([]);
 export const pairingWindow = writable(0);
+/** @type {import('svelte/store').Writable<import('./form-link-requests.js').TemplateQuestion[]>} */
+export const templateQuestions = writable([]);
 
-/** @type {{ provider: any, tidy: () => Promise<void>, libp2p: any, timer: any, expiries: Map<string, number> } | undefined} */
+/** @type {{ provider: any, tidy: () => Promise<void>, libp2p: any, timer: any, expiries: Map<string, number>, formLinks?: ReturnType<typeof createFormLinkRequests> } | undefined} */
 let running;
 
 const label = (text) => (typeof text === 'string' ? text.slice(0, 64) : '');
@@ -48,11 +53,25 @@ function tick() {
 /**
  * Start the provider for the identity just opened; the one of an earlier identity stops.
  *
- * @param {{ libp2p: any, name: string, signer: any, cards: () => any[], storage: Pick<Storage, 'getItem' | 'setItem'> }} init
+ * @param {{ libp2p: any, name: string, signer: any, cards: () => any[], storage: Pick<Storage, 'getItem' | 'setItem'>,
+ *   forms?: Omit<Parameters<typeof createFormLinkRequests>[0], 'ask' | 'lapse'> }} init
+ *   forms: the form templates and links of this identity, for `form-link` (p2p-operations.js)
  */
-export async function startConnectedApps({ libp2p, name, signer, cards, storage }) {
+export async function startConnectedApps({ libp2p, name, signer, cards, storage, forms }) {
 	await stopConnectedApps();
-	const made = createContactsProvider({ libp2p, name, signer, cards, storage });
+	const formLinks = forms
+		? createFormLinkRequests({
+				...forms,
+				ask: (question) =>
+					templateQuestions.update((questions) => [
+						...questions.filter((it) => it.id !== question.id),
+						{ ...question, app: label(question.app) }
+					]),
+				lapse: (id) =>
+					templateQuestions.update((questions) => questions.filter((it) => it.id !== id))
+			})
+		: undefined;
+	const made = createContactsProvider({ libp2p, name, signer, cards, storage, formLinks });
 	const expiries = new Map();
 	made.provider.events.addEventListener('pairing:pending', (/** @type {any} */ event) => {
 		// the code the app shows stays with the provider, which compares what the person types
@@ -68,10 +87,13 @@ export async function startConnectedApps({ libp2p, name, signer, cards, storage 
 		]);
 	});
 	made.provider.events.addEventListener('pairing:granted', () => void showApps());
-	made.provider.events.addEventListener('grant:revoked', () => void showApps());
+	made.provider.events.addEventListener('grant:revoked', (/** @type {any} */ event) => {
+		if (event.detail?.grantId) formLinks?.forget(event.detail.grantId);
+		void showApps();
+	});
 	await made.tidy();
 	await made.provider.start();
-	running = { ...made, libp2p, timer: setInterval(tick, 5_000), expiries };
+	running = { ...made, libp2p, timer: setInterval(tick, 5_000), expiries, formLinks };
 	await showApps();
 }
 
@@ -80,6 +102,8 @@ export async function stopConnectedApps() {
 	running = undefined;
 	if (!was) return;
 	clearInterval(was.timer);
+	was.formLinks?.stop();
+	templateQuestions.set([]);
 	await was.provider.stop();
 	connectedApps.set([]);
 	pairingRequests.set([]);
@@ -163,6 +187,18 @@ export async function approvePairing(id, code) {
 export function declinePairing(id) {
 	running?.provider.deny(id);
 	pairingRequests.update((requests) => requests.filter((it) => it.id !== id));
+}
+
+/**
+ * The person's answer to an app's template: added to the templates of this address book, or
+ * declined for that app.
+ *
+ * @param {string} id the question's id
+ * @param {boolean} add
+ */
+export async function answerTemplateQuestion(id, add) {
+	templateQuestions.update((questions) => questions.filter((it) => it.id !== id));
+	await running?.formLinks?.answer(id, add);
 }
 
 /** @param {string} grantId */

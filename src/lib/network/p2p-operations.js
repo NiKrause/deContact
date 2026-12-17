@@ -5,6 +5,8 @@ import * as dagCbor from "@ipld/dag-cbor";
 import { IPFSBlockStorage, useAccessController } from '@orbitdb/core';
 import { LevelBlockstore } from "blockstore-level"
 import { LevelDatastore } from "datastore-level";
+import { MemoryBlockstore } from "blockstore-core/memory";
+import { MemoryDatastore } from "datastore-core/memory";
 import { get } from 'svelte/store';
 import { createLibp2pConfig, PUBLIC_RELAY_TAGS, RELAY_TAGS, seedNodes } from "../../config.js";
 import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from "./relay-book.js";
@@ -55,7 +57,7 @@ import AddressBookAccessController, { contactKey, createInvitation, deleteOperat
 import { contactsFor, signList, tellList } from './circle-list.js';
 import { sealedBook } from "../encryption/sealed-book.js";
 import { createPairwise } from "../identity/pairwise.js";
-import { identityFor } from "../identity/vault-directory.js";
+import { createOrbitDBFor, identityFor } from "../identity/vault-directory.js";
 import { DocumentsWithWriter, writeAs } from "./book-writer.js";
 import { contactsBefore, createMovesOffered, moveStep, offersIn, withoutMoved } from "./moves.js";
 import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withOffer, withOfferSeen, withWithheld } from "#lib/card/about.js";
@@ -83,7 +85,7 @@ import {
     verifyOnboardingToken
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
-import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from "./link-mail.js";
+import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openFormClosed, openFormOffer, openFormValues, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealFormClosed, sealFormOffer, sealFormValues, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from "./link-mail.js";
 import { mailOf, openMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, isCardOf, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
@@ -100,6 +102,17 @@ import { devicesOf, withDevice } from "./devices.js";
 import { addressBookOwner } from "./book-owner.js";
 // localStorage, held in memory while the identity is temporary (#97)
 import { deviceStorage } from "#lib/identity/held-storage.js";
+import { base64url } from "multiformats/bases/base64";
+import { MemoryStorage } from "@orbitdb/core";
+import { appUrl } from "#lib/app-url.js";
+import { newRoot, signerOfRoot } from "#lib/identity/vault.js";
+import { TemplateRefused, checkFormValues, parseTemplateCid, readTemplate, templateCidOf } from "#lib/forms/form-template.js";
+import { patternAnswers } from "#lib/forms/pattern-match.js";
+import { cardOfForm } from "#lib/forms/form-card.js";
+import { FORM_LINK_DAYS, formLinkOf } from "#lib/forms/form-link.js";
+import { formLinksOf, templatesOf } from "#lib/forms/form-store.js";
+import { neutralTemplateCid, neutralTemplateFile } from "#lib/forms/neutral-template.js";
+import { formLinks as formLinkList, formTemplates as formTemplateList } from "#lib/forms/forms-state.js";
 import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
 import { adoptActiveCircle, cardBecameMain, followCard } from "#lib/card/active-circle.js";
 import { createPendingMerges } from "./pending-merges.js";
@@ -110,12 +123,14 @@ import { withPublished } from "#lib/card/published-collections.js";
 import { withOpened, withoutOpened } from "#lib/card/opened-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
-import { putBlocks, readCollection } from "./design-blocks.js";
+import { fetchBlock, putBlocks, readCollection } from "./design-blocks.js";
 import { startConnectedApps, stopConnectedApps } from "#lib/apps/apps.js";
 import { APP_NAME } from "#lib/instance.js";
 
-let blockstore = new LevelBlockstore("./helia-blocks")
-let datastore = new LevelDatastore("./helia-data")
+// made as the network starts: a Level store opens its IndexedDB as soon as it is made, and the
+// form page (lib/forms) keeps nothing in the browser
+let blockstore
+let datastore
 
 /** the newest verified request of each sender that we have not answered yet: sender -> { request, receivedAt } */
 const pendingRequests = new Map();
@@ -241,7 +256,13 @@ let answeringRequests = true;
  * identity known (startAddressBook).
  * @returns {Promise<void>}
  */
-export async function startNetwork() {
+/**
+ * @param {{ memory?: boolean }} [options] memory: blocks and peer records in memory only, for
+ *   the form page (lib/forms), which keeps nothing in the browser of whoever fills it in
+ */
+export async function startNetwork({ memory = false } = {}) {
+    blockstore = memory ? new MemoryBlockstore() : new LevelBlockstore("./helia-blocks")
+    datastore = memory ? new MemoryDatastore() : new LevelDatastore("./helia-data")
 
     // Helia 7 is composed: blocks come only from peers via bitswap, never from
     // public HTTP gateways (createHelia's default would ask them for every CID).
@@ -278,6 +299,7 @@ export async function startNetwork() {
     libp2p.set(_libp2p)
     helia.set(_helia)
     window.helia = _helia
+    networkUp(_helia)
 
     // the header shows peers, not connections: "Swarm connected" means a peer besides the relay
     const countPeers = () => connectedPeers.set(_libp2p.getPeers().length)
@@ -444,8 +466,12 @@ export async function startAddressBook(signer, keys) {
     // our links for a post that still work, for the start screen (#298)
     showPostLinks()
     // the apps paired with this address book reach its cards while it is open (lib/apps)
-    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage })
+    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage, forms: formsForApps(_orbitdb.identity.id) })
         .catch((error) => console.log('connected apps did not start:', error?.message))
+    // the form templates of this identity, deContact's own among them, and its form links (lib/forms)
+    addOwnTemplate(_orbitdb.identity.id)
+        .then(showForms)
+        .catch((error) => console.log('could not read the form templates:', error?.message))
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
@@ -483,6 +509,7 @@ function logSyncErrors(db) {
 export async function close() {
     clearTimeout(_tellAgain)
     await stopConnectedApps().catch(() => {})
+    await forgetForm()
     await _orbitdb?.stop()
     await _helia?.stop();
 }
@@ -2216,6 +2243,370 @@ async function leaveOffer({ token, nonce, key, circle, businessCard, post = fals
     handBookToRelay()
 }
 
+/* ---------------------------------------------------------------------------------------
+ * Form links (lib/forms; extensions/contacts.md of UCEP, `form-link`): a one-time link to a
+ * form, made from a template the person added, through which somebody without an app adds
+ * their card to our book. The link's mailbox carries it all (link-mail.js): our offer, their
+ * values, our note that the link closed. Nothing from outside writes into our book: our app
+ * checks the values against the template and makes the card itself.
+ * ------------------------------------------------------------------------------------- */
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** the templates and links of the identity that is open @param {string} [me] */
+const formTemplatesOf = (me = _orbitdb?.identity?.id) => templatesOf(deviceStorage, me)
+const formLinksOfMe = (me = _orbitdb?.identity?.id) => formLinksOf(deviceStorage, me)
+
+/** what Settings shows: the templates added, deContact's own first, and the links */
+async function showForms() {
+    const me = _orbitdb?.identity?.id
+    if (!me) {
+        formTemplateList.set([])
+        formLinkList.set([])
+        return
+    }
+    const shown = []
+    for (const kept of formTemplatesOf(me).all()) {
+        if (kept.removed) continue
+        try {
+            const { template, font } = await readTemplate(kept.cid, base64url.baseDecode(kept.file))
+            shown.push({ cid: kept.cid, template, font: font ?? 'sans-serif', builtin: kept.builtin === true, addedAt: kept.addedAt })
+        } catch (error) {
+            console.log(`a template kept here no longer reads: ${kept.cid}`, error?.message)
+        }
+    }
+    formTemplateList.set(shown)
+    formLinkList.set(formLinksOfMe(me).all())
+}
+
+/**
+ * deContact's own template, added once for each identity (extensions/contacts.md: a provider
+ * SHOULD ship a neutral one). The person can remove it as any other; it is not added again.
+ */
+async function addOwnTemplate(me) {
+    const templates = formTemplatesOf(me)
+    const cid = await neutralTemplateCid()
+    if (deviceStorage.getItem(`decontact.forms.builtin.${me}`) || templates.get(cid)) return
+    templates.add({ cid, file: base64url.baseEncode(neutralTemplateFile()), addedAt: Date.now(), builtin: true })
+    deviceStorage.setItem(`decontact.forms.builtin.${me}`, '1')
+}
+
+/**
+ * Adds a template the person chose, by its CID and file, once both check out.
+ *
+ * @param {string} cid
+ * @param {Uint8Array} file
+ */
+export async function addFormTemplate(cid, file) {
+    const me = _orbitdb?.identity?.id
+    if (!me) throw new Error('no address book is open')
+    await readTemplate(cid, file)
+    formTemplatesOf(me).add({ cid, file: base64url.baseEncode(file), addedAt: Date.now() })
+    await showForms()
+}
+
+/**
+ * Adds a template by its CID: from this device's blocks, else from peers over bitswap.
+ *
+ * @param {string} text the CID as the person entered it
+ * @returns {Promise<string>} the CID, base32
+ */
+export async function addFormTemplateByCid(text) {
+    const cid = parseTemplateCid(text.trim())
+    const bytes = await fetchBlock(_helia, cid, { tries: 3 }).catch(() => {
+        throw new TemplateRefused('template-unreachable', '')
+    })
+    await addFormTemplate(cid.toString(), bytes)
+    return cid.toString()
+}
+
+/**
+ * Adds a template from a file: its CID is made here, and its block kept where bitswap serves
+ * it to whoever asks.
+ *
+ * @param {Uint8Array} bytes
+ * @returns {Promise<string>} the CID
+ */
+export async function addFormTemplateFile(bytes) {
+    const cid = await templateCidOf(bytes)
+    await addFormTemplate(cid, bytes)
+    await _helia?.blockstore.put(parseTemplateCid(cid), bytes)
+    return cid
+}
+
+/**
+ * Removes a template. A link made from it keeps it: the template stays here, hidden, until
+ * no open link needs it.
+ *
+ * @param {string} cid
+ */
+export async function removeFormTemplate(cid) {
+    const me = _orbitdb?.identity?.id
+    if (!me) return
+    const templates = formTemplatesOf(me)
+    const kept = templates.get(cid)
+    if (!kept) return
+    if (formLinksOfMe(me).open().some((link) => link.cid === cid)) templates.add({ ...kept, removed: true })
+    else templates.remove(cid)
+    await showForms()
+}
+
+/** templates removed while a link needed them, once no open link does */
+function forgetUnusedTemplates(me) {
+    const templates = formTemplatesOf(me)
+    const used = new Set(formLinksOfMe(me).open().map((link) => link.cid))
+    for (const kept of templates.all()) if (kept.removed && !used.has(kept.cid)) templates.remove(kept.cid)
+}
+
+/**
+ * A form link from a template we added (extensions/contacts.md `form-link`): our offer in its
+ * mailbox, the link in our list. The same request of an app within a day is the same link.
+ *
+ * @param {{ cid: string, label?: string, app?: string, grantId?: string, requestId?: string }} request
+ * @returns {Promise<{ link: string, expiresAt: number }>} expiresAt: ms since 1970
+ */
+export async function makeFormLink({ cid, label = '', app = '', grantId = '', requestId }) {
+    const me = _orbitdb?.identity?.id
+    const own = ownCard()
+    if (!me || !own) throw new Error('no address book is open')
+    const links = formLinksOfMe(me)
+    const earlier = requestId ? links.byRequest(grantId, requestId) : undefined
+    if (earlier) return { link: formLinkOf(appUrl(), me, earlier.key), expiresAt: earlier.expiresAt }
+    const kept = formTemplatesOf(me).get(cid)
+    if (!kept || kept.removed) throw new Error(`the template ${cid} was not added`)
+    const file = base64url.baseDecode(kept.file)
+    const { template } = await readTemplate(cid, file)
+    const key = newLinkKey()
+    const id = await mailboxIdOf(key)
+    const createdAt = Date.now()
+    const expiresAt = createdAt + FORM_LINK_DAYS * DAY_MS
+    // our card as a new contact gets it: the circle of new codes, the main business card
+    // eslint-disable-next-line no-unused-vars
+    const { own: _own, id: _id, ...card } = cardForContact(own, { fields: fieldsOf(_circles, _circles?.defaultCircle || undefined), businessCard: '' })
+    const mailbox = await mailboxOf(key)
+    await leaveMail(mailbox, await sealFormOffer(await signer(), key, { template: cid, file, card: { ...card, owner: me }, expiresAt }), 'a form link')
+    links.add({ id, key, cid, name: template.name, label, app, grantId, ...(requestId ? { requestId } : {}), createdAt, expiresAt, state: 'open' })
+    console.log(`made a form link from the template ${cid}, its mailbox ${mailbox.address}`)
+    await showForms()
+    return { link: formLinkOf(appUrl(), me, key), expiresAt }
+}
+
+/**
+ * What `form-link` needs (lib/apps/form-link-requests.js): the templates and links of the
+ * identity `me`, a template fetched by its CID, a template the person added, a link made.
+ */
+function formsForApps(me) {
+    return {
+        templates: () => formTemplatesOf(me),
+        links: () => formLinksOfMe(me),
+        fetchTemplate: async (cid) => {
+            const kept = formTemplatesOf(me).get(cid)
+            if (kept) return base64url.baseDecode(kept.file)
+            return fetchBlock(_helia, parseTemplateCid(cid), { tries: 3 })
+        },
+        addTemplate: (cid, file) => addFormTemplate(cid, file),
+        makeLink: (request) => makeFormLink(request)
+    }
+}
+
+/** the address of one of our form links, to copy again @param {{ key: string }} link */
+export const addressOfFormLink = (link) => formLinkOf(appUrl(), _orbitdb?.identity?.id ?? '', link.key)
+
+/**
+ * Cancels an open form link: values that come later make no card, and the form says the
+ * link was cancelled.
+ *
+ * @param {string} id the link's id
+ */
+export async function cancelFormLink(id) {
+    const me = _orbitdb?.identity?.id
+    const link = me ? formLinksOfMe(me).get(id) : undefined
+    if (!link || link.state !== 'open') return
+    formLinksOfMe(me).close(id, 'cancelled')
+    forgetUnusedTemplates(me)
+    await showForms()
+    const mailbox = await mailboxOf(link.key)
+    await leaveMail(mailbox, await sealFormClosed(await signer(), link.key, { reason: 'cancelled' }), 'the note that a form link was cancelled')
+}
+
+/**
+ * The values somebody entered in the form of a link of ours: checked against the link's
+ * template (the patterns in a worker, pattern-match.js), then a card made of them in our
+ * book, which says it came from this link. Values that do not check out make nothing.
+ *
+ * @param {import('#lib/forms/form-store.js').FormLink} link
+ * @param {{ sender: string, values: any, lang: string, parts?: any, at: number }} filled
+ * @returns {Promise<boolean>} whether they made a card
+ */
+async function takeFormValues(link, filled) {
+    const me = _orbitdb.identity.id
+    const kept = formTemplatesOf(me).get(link.cid)
+    if (!kept) {
+        console.log(`the template of a form link is gone: ${link.cid}`)
+        return false
+    }
+    const { template } = await readTemplate(link.cid, base64url.baseDecode(kept.file))
+    try {
+        checkFormValues(template, filled.values, { matches: await patternAnswers(template, filled.values) })
+    } catch (error) {
+        console.log(`values in the mailbox of a form link do not fit its template: ${error?.message}`)
+        return false
+    }
+    const key = contactKey(filled.sender)
+    if (await _dbMyAddressBook.get(key)) return false
+    const card = cardOfForm(template, filled.values, { lang: filled.lang, parts: filled.parts })
+    await _dbMyAddressBook.put({
+        ...card,
+        _id: key,
+        owner: filled.sender,
+        snapshot: true,
+        // where it came from: the link's label and the template's name (extensions/contacts.md)
+        form: { label: link.label, app: link.app, template: link.name, cid: link.cid, at: filled.at }
+    })
+    formLinksOfMe(me).close(link.id, 'used', { contact: key })
+    forgetUnusedTemplates(me)
+    console.log(`a form link made the card ${key}`)
+    await getAddressRecords()
+    await showForms()
+    const mailbox = await mailboxOf(link.key)
+    await leaveMail(mailbox, await sealFormClosed(await signer(), link.key, { reason: 'used' }), 'the note that a form link was used')
+    return true
+}
+
+/** the mailboxes of our open form links: the first values that check out make the card */
+async function readFormMail(me) {
+    for (const link of formLinksOfMe(me).open()) {
+        const mailbox = await mailboxOf(link.key)
+        for (const { value } of await mailOf(mailbox)) {
+            if (value?.kind !== 'form-values') continue
+            const filled = await openFormValues(value, { me, keys: _keys, linkKey: link.key })
+            if (!filled.ok) continue
+            if (await takeFormValues(link, filled)) break
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------------------
+ * The form page (lib/forms): whoever opens a form link, with no address book here. The
+ * network runs on blocks in memory (startNetwork memory), and so does the link's mailbox:
+ * once the values are with a relay, nothing of the form stays in this browser.
+ * ------------------------------------------------------------------------------------- */
+
+/** Helia, once startNetwork started it: the form page opens its mailbox as soon as it can */
+let networkUp
+const networkStarted = new Promise((resolve) => (networkUp = resolve))
+
+/** @type {Promise<{ orbitdb: any, signer: any }> | undefined} the form page's OrbitDB, under a key made for this one form */
+let _formOrbitdb
+/** @type {Map<string, Promise<any>>} the mailbox of each form link opened here, by its id */
+const formMailboxes = new Map()
+
+function formOrbitdb() {
+    _formOrbitdb ??= (async () => {
+        await networkStarted
+        // a key for this one form, in memory only: it signs the values, and nothing else
+        const signer = await signerOfRoot(newRoot())
+        return { orbitdb: await createOrbitDBFor(_helia, signer, './decontact-form'), signer }
+    })()
+    _formOrbitdb.catch(() => (_formOrbitdb = undefined))
+    return _formOrbitdb
+}
+
+/** the mailbox of a form link, its heads and index in memory */
+async function formMailboxOf(key) {
+    const id = await mailboxIdOf(key)
+    let opening = formMailboxes.get(id)
+    if (!opening) {
+        opening = formOrbitdb().then(async ({ orbitdb }) =>
+            openMailbox(orbitdb, id, { headsStorage: await MemoryStorage(), indexStorage: await MemoryStorage() })
+        )
+        formMailboxes.set(id, opening)
+        opening.catch(() => formMailboxes.delete(id))
+    }
+    return opening
+}
+
+/**
+ * What the mailbox of a form link says: the inviter's offer (her card, the template, when the
+ * link expires), and whether she closed the link.
+ *
+ * @param {string} inviter the DID the link names
+ * @param {string} key the link's key
+ * @returns {Promise<{ offer?: { template: string, file: Uint8Array, card: object, expiresAt: number }, closed?: 'used' | 'cancelled' }>}
+ */
+async function readFormLink(inviter, key) {
+    const mailbox = await formMailboxOf(key)
+    const state = /** @type {any} */ ({})
+    for (const { value } of await mailOf(mailbox)) {
+        if (value?.kind === 'form' && !state.offer) {
+            const offer = await openFormOffer(value, key, { inviter })
+            if (offer.ok) state.offer = { template: offer.template, file: offer.file, card: offer.card, expiresAt: offer.expiresAt }
+        }
+        if (value?.kind === 'form-closed' && !state.closed) {
+            const closed = await openFormClosed(value, key, { inviter })
+            if (closed.ok) state.closed = closed.reason
+        }
+    }
+    return state
+}
+
+/**
+ * Follows the mailbox of a form link: `onState` hears what it says now, and again whenever
+ * something arrives (the offer comes with the relay a moment after the page opened).
+ *
+ * @param {string} inviter
+ * @param {string} key
+ * @param {(state: Awaited<ReturnType<typeof readFormLink>>) => void} onState
+ * @returns {() => void} stops following
+ */
+export function watchFormLink(inviter, key, onState) {
+    let stopped = false
+    let reading = Promise.resolve()
+    const read = () => {
+        reading = reading
+            .then(() => (stopped ? undefined : readFormLink(inviter, key)))
+            .then((state) => state && !stopped && onState(state))
+            .catch((error) => console.log('could not read the form link:', error?.message))
+    }
+    /** @type {any} */
+    let mailbox
+    formMailboxOf(key).then((opened) => {
+        if (stopped) return
+        mailbox = opened
+        mailbox.events.on('update', read)
+        read()
+    }, (error) => console.log('could not open the form link:', error?.message))
+    return () => {
+        stopped = true
+        mailbox?.events.off('update', read)
+    }
+}
+
+/**
+ * The values of a form, sealed to the inviter, into the link's mailbox, handed to a relay.
+ *
+ * @param {string} inviter
+ * @param {string} key
+ * @param {{ values: object, lang: string, parts?: { given: string, family: string } }} filled
+ * @returns {Promise<boolean>} whether a relay holds them
+ */
+export async function sendFormValues(inviter, key, filled) {
+    const mailbox = await formMailboxOf(key)
+    const { signer } = await formOrbitdb()
+    await mailbox.add(await sealFormValues(signer, inviter, key, filled))
+    return handToRelays(mailbox, 'the values of a form')
+}
+
+/** the form is sent: what this page held of it goes (its OrbitDB and its key) */
+export async function forgetForm() {
+    const opened = _formOrbitdb
+    _formOrbitdb = undefined
+    formMailboxes.clear()
+    await opened
+        ?.then(({ orbitdb }) => orbitdb.stop())
+        .catch((error) => console.log('could not stop the form\'s OrbitDB:', error?.message))
+}
+
 /** the open mailboxes of design sets (#215), by their id: `Promise<mailbox>` */
 const designMailboxes = new Map()
 
@@ -2680,6 +3071,8 @@ let mailLeft = false
 async function readMailNow() {
     const me = _orbitdb?.identity?.id
     if (!me || !_keys || !_dbMyAddressBook?.address) return
+    // the form links of this identity (lib/forms): values that check out make a card
+    await readFormMail(me).catch((error) => console.log('could not read the mailboxes of the form links:', error?.message))
     // the links of this device: an answer is a request, taken as one that arrives from their phone
     links: for (const link of onboardingTokens().mailboxes()) {
         const mailbox = await mailboxOf(link.key)

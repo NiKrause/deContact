@@ -15,12 +15,15 @@ An identity that is not secured with a passkey yet connects no app: it lives in 
 
 ## What a connected app may do
 
-| Scope                  | What the app may do                                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `contacts:card:search` | search all your contacts by the beginning of a name, organization or city, ten at a time                                |
-| `contacts:card:read`   | read the card of a contact it found: name, organization, title, addresses (the country as its ISO code), emails, phones |
+| Scope                       | What the app may do                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contacts:card:search`      | search all your contacts by the beginning of a name, organization or city, ten at a time                                                          |
+| `contacts:card:read`        | read the card of a contact it found: name, organization, title, addresses (the country as its ISO code), emails, phones, extra fields from a form |
+| `contacts:form-link:create` | make [form links](form-links.md) from templates you added, through which somebody without deContact adds their card to your address book          |
 
-It sees all your contacts, family and friends as well as business contacts, never your own card. It reaches them only while deContact is open on this device, at most 600 searches and 100 cards an hour. **Settings → Connected apps** lists every app with the person who uses it, when it was connected and last used, and **Disconnect**: from then on the app gets nothing.
+It sees all your contacts, family and friends as well as business contacts, never your own card. It reaches them only while deContact is open on this device, at most 600 searches and 100 cards an hour.
+
+**Form links** come only from templates you added. An app that asks for a link from a template you have not added gets none: deContact fetches the template, checks it, and asks you in a dialog, with the app's name, the template's name, every field it asks for, where its footer link leads, and the form. **Add template** puts it under **Settings → Form links**, and the app's next request gets a link; **Decline** (or closing the dialog) declines it for this app, which is not asked about it again. Meanwhile the app hears `template-pending` and asks again. An app has at most 50 open links at a time; the same request again within a day gets the same link. **Settings → Connected apps** lists every app with the person who uses it, when it was connected and last used, and **Disconnect**: from then on the app gets nothing.
 
 ## The rules behind it
 
@@ -34,11 +37,12 @@ It sees all your contacts, family and friends as well as business contacts, neve
 
 The provider is `src/lib/apps/`:
 
-| File                   | What it does                                                                                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------ |
-| `contacts-cards.js`    | the cards as `contacts` 0.1.0 has them, the arguments, the search and the `ref`s; no network           |
-| `contacts-provider.js` | the commands `help`, `search` and `get`, the limits per grant, and `@le-space/ucep`'s `createProvider` |
-| `app-storage.js`       | where grants and invitations are kept: one JSON object per identity in the device's storage            |
-| `apps.js`              | starts and stops the provider with the address book; what Settings and the dialog show                 |
+| File                    | What it does                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `contacts-cards.js`     | the cards as `contacts` 0.1.0 has them, the arguments, the search and the `ref`s; no network                        |
+| `contacts-provider.js`  | the commands `help`, `search`, `get` and `form-link`, the limits per grant, and `@le-space/ucep`'s `createProvider` |
+| `form-link-requests.js` | `form-link`: a link from a template the person added, the question about one they have not, the 50 open links       |
+| `app-storage.js`        | where grants and invitations are kept: one JSON object per identity in the device's storage                         |
+| `apps.js`               | starts and stops the provider with the address book; what Settings and the dialog show                              |
 
-The UI is `ConnectedAppsSettings.svelte` and `PairingRequest.svelte`. `tests/ConnectedApps.spec.js` pairs an app in Node.js through the suite's relay ([`tests/helpers/ucep-app.js`](../tests/helpers/ucep-app.js)), both ways, and checks the search, a card, a wrong code, a declined request, an app without a user and a disconnected one.
+The UI is `ConnectedAppsSettings.svelte`, `PairingRequest.svelte` and `TemplateQuestion.svelte`. `tests/ConnectedApps.spec.js` pairs an app in Node.js through the suite's relay ([`tests/helpers/ucep-app.js`](../tests/helpers/ucep-app.js)), both ways, and checks the search, a card, a wrong code, a declined request, an app without a user, a disconnected one, and form links from a template added and from one the person adds when the app asks.
