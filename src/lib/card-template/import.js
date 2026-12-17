@@ -15,6 +15,7 @@ import { cleanSvg, viewBoxOf } from './clean.js'
 import { placeholderOf, valueOf } from './fields.js'
 import { orientationOf } from './render.js'
 import { ADDRESS_LABELS, EMAIL_LABELS, NETWORKS, PHONE_LABELS, entriesOf } from '../card/entries.js'
+import { countryCodeOf } from '../card/countries.js'
 import { MAX_VARIANT_LENGTH } from '../card/template.js'
 
 /** the fields a text of an imported design may be bound to, in the order the form offers them */
@@ -110,9 +111,12 @@ export function fieldOfValue(text, card) {
         'adr-street', 'adr-city', 'adr-country', 'adr-postalcode',
         ...entries.social.filter((it) => it.network !== 'other').map((it) => `social-${it.network}`)
     ].filter(Boolean)
+    // a country however it is written: "Germany", "Deutschland", "DE" (card/countries.js)
+    const country = countryCodeOf(entries.addresses[0]?.countryRegion)
     for (const field of candidates) {
         const value = valueOf(field, card)
         if (!value) continue
+        if (field === 'adr-country' && country && countryCodeOf(text) === country) return field
         if (field.startsWith('social-website') ? site(value) === site(text) : plain(value) === said) return field
     }
     // a name the other way round: "Krause, Nico", "Krause Nico"

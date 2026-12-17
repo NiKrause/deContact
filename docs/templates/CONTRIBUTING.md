@@ -43,7 +43,7 @@ layer's name: name the layer `dc-fn`, and the exported `<text>` has `id="dc-fn"`
 | `dc-tel`, `dc-tel-<label>`, `dc-tel-<n>`       | the first phone; the first with that label (`mobile`, `home`, `work`, `other`); the nth (`dc-tel-2`)                                                      |
 | `dc-email`, `dc-email-<label>`, `dc-email-<n>` | the same for emails (labels `private`, `work`, `other`)                                                                                                   |
 | `dc-adr`, `dc-adr-<label>`, `dc-adr-<n>`       | an address in one line (labels `home`, `work`, `other`)                                                                                                   |
-| `dc-adr-<part>`, `dc-adr-<label>-<part>`       | one part of it: `street`, `postalcode` (or `zip`), `city`, `country`                                                                                      |
+| `dc-adr-<part>`, `dc-adr-<label>-<part>`       | one part of it: `street`, `postalcode` (or `zip`), `city`, `country` (its name in the card's language, else in the one on screen)                         |
 | `dc-social-<network>`                          | a profile: `website` (shown without `https://`), `linkedin`, `github`, `mastodon`, `bluesky`, `instagram`, `x`, `telegram`, `whatsapp`, `signal`, `other` |
 | `dc-photo`                                     | the photo: an `<image>`, filled with the person's photo                                                                                                   |
 | `dc-if-<field>`                                | a group (`<g>`) shown only when that field has a value: `dc-if-tel`, `dc-if-photo`, `dc-if-social-website` …                                              |

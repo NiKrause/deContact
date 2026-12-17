@@ -121,7 +121,7 @@ export const melodyOf = (template) => extrasOf(template).melody
  * (renderBusinessCard); undefined when the template has none, or it cannot be rendered.
  *
  * @param {any} card
- * @param {{ orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure, still?: boolean }} [options]
+ * @param {{ orientation?: import('./render.js').Orientation, language?: string, locale?: string, measure?: import('./fill.js').Measure, still?: boolean }} [options]
  */
 export function renderCover(card, options = {}) {
     const cover = coverOf(card?.template)
@@ -139,9 +139,9 @@ export function renderCover(card, options = {}) {
  * its own cannot be rendered (from a newer app, broken): a card always shows.
  *
  * @param {any} card
- * @param {{ variants?: readonly string[], orientation?: import('./render.js').Orientation, language?: string, measure?: import('./fill.js').Measure, still?: boolean }} [options]
- *   variants: a template other than the card's (the form's preview of a design);
- *   still: nothing moves (render.js withoutMotion)
+ * @param {{ variants?: readonly string[], orientation?: import('./render.js').Orientation, language?: string, locale?: string, measure?: import('./fill.js').Measure, still?: boolean }} [options]
+ *   variants: a template other than the card's (the form's preview of a design); locale:
+ *   the language on screen (fill.js); still: nothing moves (render.js withoutMotion)
  */
 export function renderBusinessCard(card, { variants, ...options } = {}) {
     const template = templateOf(card?.template)

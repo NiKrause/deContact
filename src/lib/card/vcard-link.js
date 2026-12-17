@@ -14,7 +14,8 @@ import { appUrlIn } from '../app-url.js'
  * @param {{ peer?: string, language: string, tr: (key: string, values?: object) => string }} options
  *   peer: a device of theirs known from elsewhere (the invitation link); language: the one on
  *   screen; tr: the catalogue
- * @returns {{ link?: string, note: string }}
+ * @returns {{ link?: string, note: string, locale: string }} locale: the language on screen,
+ *   for the name of a country (vcard.js toVCard)
  */
 export function vCardExtraOf(card, { peer, language, tr }) {
     const did = typeof card?.owner === 'string' ? card.owner : ''
@@ -22,5 +23,5 @@ export function vCardExtraOf(card, { peer, language, tr }) {
     const device = [peer, ...devices].find((it) => isPeerId(it))
     // with the relay their card names (#234): the link then reaches them from an app that uses none of their relays
     const link = did && device ? askLink(appUrlIn(language), contactAddress(did, device, relayForCode(relaysOfCard(card)))) : undefined
-    return { link, note: link ? tr('vcard.note', { link }) : tr('vcard.noteNoLink') }
+    return { link, note: link ? tr('vcard.note', { link }) : tr('vcard.noteNoLink'), locale: language }
 }

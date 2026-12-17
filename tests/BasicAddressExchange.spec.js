@@ -70,11 +70,11 @@ test.describe('Simple exchange of address between Alice and Bob', async () => {
 		await pageBob.getByPlaceholder('Enter zipcode...').fill(users[2].zipcode);
 		await pageBob.getByPlaceholder('Enter city...').click();
 		await pageBob.getByPlaceholder('Enter city...').fill(users[2].city);
-		await pageBob.getByPlaceholder('Enter country...').fill(users[2].country);
+		await chooseCountry(pageBob, users[2].country);
 		await pageBob.getByRole('button', { name: 'Update' }).click();
-		// in Alice's book and in her list, without a reload
+		// in Alice's book and in her list, without a reload; the country as its code
 		await expect.poll(() => cardOf(pageAlice, users[1].did), { timeout: 90000, message: "Bob's update in Alice's book" })
-			.toMatchObject({ lastName: users[2].lastname, street: users[2].street, city: users[2].city });
+			.toMatchObject({ lastName: users[2].lastname, street: users[2].street, city: users[2].city, countryRegion: users[2].code });
 		await pageAlice.getByRole('link', { name: 'Contacts' }).click();
 		await expect(pageAlice.getByTestId('contact-row').filter({ hasText: users[2].lastname })).toBeVisible({ timeout: 30000 });
 	});
@@ -87,10 +87,10 @@ test.describe('Simple exchange of address between Alice and Bob', async () => {
 		await pageAlice.getByPlaceholder('Enter street...').fill(users[3].street);
 		await pageAlice.getByPlaceholder('Enter zipcode...').fill(users[3].zipcode);
 		await pageAlice.getByPlaceholder('Enter city...').fill(users[3].city);
-		await pageAlice.getByPlaceholder('Enter country...').fill(users[3].country);
+		await chooseCountry(pageAlice, users[3].country);
 		await pageAlice.getByRole('button', { name: 'Update' }).click();
 		await expect.poll(() => cardOf(pageBob, users[0].did), { timeout: 90000, message: "Alice's update in Bob's book" })
-			.toMatchObject({ lastName: users[3].lastname, street: users[3].street, city: users[3].city });
+			.toMatchObject({ lastName: users[3].lastname, street: users[3].street, city: users[3].city, countryRegion: users[3].code });
 		await pageBob.getByRole('link', { name: 'Contacts' }).click();
 		await expect(pageBob.getByTestId('contact-row').filter({ hasText: users[3].lastname })).toBeVisible({ timeout: 30000 });
 	});
@@ -117,7 +117,7 @@ function cardOf(page, did) {
 		const card = (await window.mydb.all()).map((record) => record.value)
 			// their card: not our placeholder for them, not the record of their book (subscriber)
 			.find((value) => value.owner === did && value.firstName !== 'invited' && !value.subscriber);
-		return card ? { lastName: card.lastName, street: card.street, city: card.city } : undefined;
+		return card ? { lastName: card.lastName, street: card.street, city: card.city, countryRegion: card.countryRegion } : undefined;
 	}, did);
 }
 
@@ -137,6 +137,18 @@ function keyOf(page, did) {
 	}, did);
 }
 
+/**
+ * The country of the address, picked from the list by its name: the card keeps its code.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {string} country
+ */
+async function chooseCountry(page, country) {
+	await page.getByPlaceholder('Choose a country...').fill(country);
+	await page.getByRole('option', { name: country, exact: true }).click();
+	await expect(page.getByPlaceholder('Choose a country...')).toHaveValue(country);
+}
+
 async function fillInput(page, placeholder, value) {
 	await page.click(`[placeholder="${placeholder}"]`);
 	await page.fill(`[placeholder="${placeholder}"]`, value);
@@ -151,7 +163,7 @@ async function fillForm(page, user) {
 	await fillInput(page, 'Enter street...', user.street);
 	await fillInput(page, 'Enter zipcode...', user.zipcode);
 	await fillInput(page, 'Enter city...', user.city);
-	await fillInput(page, 'Enter country...', user.country);
+	await chooseCountry(page, user.country);
 }
 
 async function initializeNewPage(browser, user) {
@@ -187,7 +199,8 @@ const users = [
 		zipcode: '84444',
 		did: '',
 		city: 'Berlin',
-		country: 'Germany'
+		country: 'Germany',
+		code: 'DE'
 	},
 	{
 		identity: 'Bob',
@@ -197,7 +210,8 @@ const users = [
 		zipcode: '565544',
 		did: '',
 		city: 'Berlin',
-		country: 'Germany'
+		country: 'Germany',
+		code: 'DE'
 	},
 	{
 		identity: 'Bob',
@@ -207,7 +221,8 @@ const users = [
 		zipcode: '1111111',
 		did: '',
 		city: 'Rom',
-		country: 'Italy'
+		country: 'Italy',
+		code: 'IT'
 	},
 	{
 		identity: 'Alice',
@@ -217,6 +232,7 @@ const users = [
 		zipcode: '84444',
 		did: '',
 		city: 'Rom',
-		country: 'Italy'
+		country: 'Italy',
+		code: 'IT'
 	},
 ];

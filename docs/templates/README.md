@@ -49,7 +49,7 @@ the style guide, the mark and the wordmark of `logo/svg`. Its texts are bound by
 | `dc-tel`            | the first phone                                    | +49 174 9 89 19 49                                                                |
 | `dc-email`          | the first email                                    | nico.krause@le-space.de                                                           |
 | `dc-social-website` | the website, without `https://`                    | le-space.de                                                                       |
-| `dc-adr-country`    | the country of the first address                   | Germany                                                                           |
+| `dc-adr-country`    | the country of the first address, by its name      | Germany                                                                           |
 
 Each contact line sits in a group `dc-if-…`: a card without a website shows no `web` line.
 English and German come from the card, not from the design: the card's job title in German,

@@ -49,7 +49,7 @@
     import { entriesOf } from "#lib/card/entries.js";
     import { templateOf } from "#lib/card/template.js";
     import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
-    import { _, formatDate } from "#lib/i18n/index.js";
+    import { _, formatDate, language } from "#lib/i18n/index.js";
 
     /** who answered our link for a post (#298): the name and city their request carries, as the request dialog says it */
     const answerer = (answer) => {
@@ -168,7 +168,7 @@
     const rendered = $derived.by(() => {
         void fontsAdded;
         if (!shownCard) return undefined;
-        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, measure, still: lessMotion() });
+        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, locale: $language, measure, still: lessMotion() });
     });
     const shownName = $derived(shownCard ? fullNameOf(entriesOf(shownCard)) : "");
 

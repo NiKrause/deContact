@@ -157,16 +157,16 @@ normal, viewable design with sample text in it.
 <g id="dc-if-org">…</g>      <!-- shown only when the card has an organisation -->
 ```
 
-| Id                                        | Field                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `dc-fn`, `dc-n-given`, `dc-n-family`      | the name, whole (in the order of its language) or in parts                                             |
-| `dc-org`, `dc-title`                      | organisation, title                                                                                    |
-| `dc-tel-<label>`, `dc-email-<label>`      | the first phone or email with that label (`work`, `mobile`, …); without a label the first one          |
-| `dc-adr-<label>`, `dc-adr-<label>-<part>` | an address, formatted after its country, or one part (`street`, `postalCode`, `city`, `countryRegion`) |
-| `dc-social-<network>`                     | a profile (`linkedin`, `github`, `website`, …)                                                         |
-| `dc-photo`                                | the business card's or the person's photo                                                              |
-| `dc-if-<field>`                           | a group shown only when the field has a value                                                          |
-| `…@<lang>`                                | the same, in that language                                                                             |
+| Id                                        | Field                                                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `dc-fn`, `dc-n-given`, `dc-n-family`      | the name, whole (in the order of its language) or in parts                                                                 |
+| `dc-org`, `dc-title`                      | organisation, title                                                                                                        |
+| `dc-tel-<label>`, `dc-email-<label>`      | the first phone or email with that label (`work`, `mobile`, …); without a label the first one                              |
+| `dc-adr-<label>`, `dc-adr-<label>-<part>` | an address, formatted after its country, or one part (`street`, `postalCode`, `city`, `countryRegion`: the country's name) |
+| `dc-social-<network>`                     | a profile (`linkedin`, `github`, `website`, …)                                                                             |
+| `dc-photo`                                | the business card's or the person's photo                                                                                  |
+| `dc-if-<field>`                           | a group shown only when the field has a value                                                                              |
+| `…@<lang>`                                | the same, in that language                                                                                                 |
 
 The template as stored:
 

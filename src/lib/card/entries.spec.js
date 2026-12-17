@@ -163,6 +163,11 @@ describe('the line under a name', () => {
 	it('an address reads in lines', () => {
 		expect(addressLines(entriesOf(alice).addresses[0])).toEqual(['Wolkenweg 1', '12345 Musterstadt', 'Exampleland']);
 		expect(addressLines({ street: '', postalCode: '', city: 'Musterstadt', countryRegion: '' })).toEqual(['Musterstadt']);
+		// a country's code by its name in the language on screen; text of before as it was written
+		const coded = { street: '', postalCode: '12345', city: 'Musterstadt', countryRegion: 'DE' };
+		expect(addressLines(coded, 'de')).toEqual(['12345 Musterstadt', 'Deutschland']);
+		expect(addressLines(coded, 'en')).toEqual(['12345 Musterstadt', 'Germany']);
+		expect(addressLines({ ...coded, countryRegion: 'Germany' }, 'de')).toEqual(['12345 Musterstadt', 'Deutschland']);
 	});
 });
 

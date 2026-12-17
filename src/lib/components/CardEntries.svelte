@@ -14,7 +14,7 @@
     import Phone from "carbon-icons-svelte/lib/Phone.svelte";
     import { addressLines, emailLink, entriesOf, phoneLink, profileLink } from "#lib/card/entries.js";
     import { notify } from "../../utils/utils.js";
-    import { _, t } from "#lib/i18n/index.js";
+    import { _, language, t } from "#lib/i18n/index.js";
 
     /** @type {{ card: any, reach?: boolean, testid?: string }} */
     let { card, reach = false, testid } = $props();
@@ -26,7 +26,7 @@
     const rows = $derived([
         ...entries.phones.map((it) => ({ kind: "phone", icon: Phone, label: labelled($_, "phone", it.label), lines: [it.value], href: reach ? phoneLink(it.value) : undefined })),
         ...entries.emails.map((it) => ({ kind: "email", icon: Email, label: labelled($_, "email", it.label), lines: [it.value], href: reach ? emailLink(it.value) : undefined })),
-        ...entries.addresses.map((it) => ({ kind: "address", icon: Location, label: labelled($_, "address", it.label), lines: addressLines(it), copy: reach })),
+        ...entries.addresses.map((it) => ({ kind: "address", icon: Location, label: labelled($_, "address", it.label), lines: addressLines(it, $language), copy: reach })),
         ...entries.social.map((it) => ({
             kind: "social",
             icon: Link,

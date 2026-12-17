@@ -46,8 +46,22 @@ describe('a card as a vCard (#146)', () => {
 		expect(lines).toContainEqual(['TEL;TYPE=CELL', '+49 170 0000000']);
 		expect(lines).toContainEqual(['TEL;TYPE=WORK', '+49 30 0000000']);
 		expect(lines).toContainEqual(['EMAIL;TYPE=INTERNET,WORK', 'alice@example.com']);
-		expect(lines).toContainEqual(['ADR;TYPE=WORK', ';;Musterstraße 1;Musterstadt;;12345;Deutschland']);
+		// the country by its name, in the language on screen where the card does not say its own
+		expect(lines).toContainEqual(['ADR;TYPE=WORK', ';;Musterstraße 1;Musterstadt;;12345;Germany']);
 		expect(lines).toContainEqual(['URL', 'https://github.com/alice-example']);
+	});
+
+	it('names the country, never its code: in the language of the card, else the one on screen', () => {
+		/** @param {object} card @param {{ locale?: string }} [extra] */
+		const adr = (card, extra) => parse(toVCard(card, extra)).find((/** @type {string[]} */ [name]) => name.startsWith('ADR'))?.[1];
+		/** @param {string} countryRegion */
+		const at = (countryRegion) => ({ ...alice, addresses: [{ ...alice.addresses[0], countryRegion }] });
+		expect(adr(at('DE'))).toBe(';;Musterstraße 1;Musterstadt;;12345;Germany');
+		expect(adr(at('DE'), { locale: 'de' })).toBe(';;Musterstraße 1;Musterstadt;;12345;Deutschland');
+		expect(adr({ ...at('DE'), lang: 'de' }, { locale: 'en' })).toBe(';;Musterstraße 1;Musterstadt;;12345;Deutschland');
+		// a country written as text that names none stays as it was written
+		expect(adr(at('Musterland'), { locale: 'de' })).toBe(';;Musterstraße 1;Musterstadt;;12345;Musterland');
+		expect(adr(at(''))).toBe(';;Musterstraße 1;Musterstadt;;12345;');
 	});
 
 	it('leaves out what is not part of the card for others: DID, book address, notes, unlinked profiles', () => {
@@ -132,6 +146,7 @@ describe('the title and other languages in a vCard (docs/business-card-templates
 		expect(lines).toContainEqual(['TITLE', 'المدير العام']);
 		// no organisation in Arabic: the default
 		expect(lines).toContainEqual(['ORG', 'Desert Cloud LLC']);
-		expect(lines).toContainEqual(['ADR;TYPE=WORK', ';;طريق الملك فهد 1;الرياض;;;Saudi Arabia']);
+		// the country by its name in that language
+		expect(lines).toContainEqual(['ADR;TYPE=WORK', ';;طريق الملك فهد 1;الرياض;;;المملكة العربية السعودية']);
 	});
 });

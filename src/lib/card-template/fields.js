@@ -20,6 +20,7 @@
  */
 import { ADDRESS_FIELDS, ADDRESS_LABELS, EMAIL_LABELS, NETWORKS, PHONE_LABELS, addressLines, entriesOf } from '../card/entries.js'
 import { inLanguage, languageOf } from '../card/languages.js'
+import { countryText } from '../card/countries.js'
 import { isPhoto } from '../photo/photo.js'
 
 /** a placeholder id: `dc-` and the field, then optionally `@` or `_` and a language */
@@ -66,8 +67,8 @@ function entryBy(entries, labels, which) {
     return labels.includes(which) ? entries.find((entry) => entry.label === which) : undefined
 }
 
-/** an address in one line, in the order addressLines writes it */
-export const addressLine = (address) => addressLines(address).join(', ')
+/** an address in one line, in the order addressLines writes it; the country by its name in `locale` */
+export const addressLine = (address, locale = 'en') => addressLines(address, locale).join(', ')
 
 /** a profile as a card shows it: a website without its scheme and its last slash */
 function profileText({ network, handle }) {
@@ -78,12 +79,16 @@ function profileText({ network, handle }) {
 /**
  * The text a placeholder shows, or '' when the card has nothing for it.
  *
+ * A country shows by its name (card/countries.js) in the language of the values: `language`,
+ * else the card's, else `locale`, the language on screen.
+ *
  * @param {string} field e.g. `fn`, `tel-work`, `adr-home-city`, `social-github`
  * @param {any} card the card as its reader has it
  * @param {string} [language] '' for the card's default values
+ * @param {string} [locale] the language on screen
  * @returns {string}
  */
-export function valueOf(field, card, language = '') {
+export function valueOf(field, card, language = '', locale = 'en') {
     const read = entriesOf(card)
     const entries = inLanguage(read, language)
     const valuesLanguage = language || read.lang
@@ -108,7 +113,9 @@ export function valueOf(field, card, language = '') {
         const address = entryBy(read.addresses, ADDRESS_LABELS, which)
         if (!address) return ''
         const shown = inLanguage(address, language)
-        return part ? shown[part] ?? '' : addressLine(shown)
+        const names = valuesLanguage || locale
+        if (part === 'countryRegion') return countryText(shown.countryRegion, names)
+        return part ? shown[part] ?? '' : addressLine(shown, names)
     }
     return ''
 }

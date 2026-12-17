@@ -5,6 +5,10 @@
  * - `phones: [{ label, value }]`, `emails: [{ label, value }]`,
  *   `addresses: [{ label, street, postalCode, city, countryRegion }]`,
  *   `social: [{ network, handle }]`, and an optional `organization`.
+ * - An address's `countryRegion` is an ISO 3166-1 alpha-2 code (countries.js), picked from a
+ *   list. A card of before held it as text: read and saved, a text that names one country is
+ *   its code; any other stays as it was written, and shows so. An address with a code has no
+ *   country in its other languages: the code names it in every language.
  * - The order is the person's: the first entry of each kind is the primary one.
  * - Cards from before #109 hold one email and one address in flat fields (`email`,
  *   `street`, `postalCode`, `city`, `countryRegion`) and a `category` for both. They read
@@ -18,6 +22,7 @@
  */
 import { clean, cut, lengthOf } from './text.js'
 import { MAX_LANGUAGES, altOf, languageOf, withAlt } from './languages.js'
+import { countryCodeOf, countryText, isCountryCode } from './countries.js'
 
 /** the most entries of one kind a card holds */
 export const MAX_ENTRIES = 5
@@ -80,13 +85,31 @@ function listOf(value, map, filled) {
 
 const phoneOf = (it) => ({ label: oneOf(it.label, PHONE_LABELS), value: text(it.value, MAX_LENGTH.phone) })
 const emailOf = (it) => ({ label: oneOf(it.label, EMAIL_LABELS), value: text(it.value, MAX_LENGTH.email) })
+/** a country as kept: its code where the text names one country (countries.js), else the text as written @param {string} value */
+const countryOf = (value) => countryCodeOf(value) ?? value
+/**
+ * An address's other languages, without the country where the address has a code: the code
+ * names it in every language.
+ *
+ * @param {Record<string, Record<string, string>>} alt
+ * @param {string} countryRegion
+ */
+function altOfAddress(alt, countryRegion) {
+    if (!isCountryCode(countryRegion)) return alt
+    /** @type {Record<string, Record<string, string>>} */
+    const kept = {}
+    for (const [language, values] of Object.entries(alt)) {
+        // eslint-disable-next-line no-unused-vars
+        const { countryRegion: _country, ...rest } = values
+        if (Object.keys(rest).length > 0) kept[language] = rest
+    }
+    return kept
+}
 /** an address as read; its other languages under `alt`, only when it has some */
 const addressOf = (it, language = '') => {
-    const address = {
-        label: oneOf(it.label, ADDRESS_LABELS),
-        ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, text(it[field], MAX_LENGTH[field])]))
-    }
-    const alt = altOf(it.alt, ADDRESS_FIELDS, MAX_LENGTH, language)
+    const fields = Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, text(it[field], MAX_LENGTH[field])]))
+    const address = { label: oneOf(it.label, ADDRESS_LABELS), ...fields, countryRegion: countryOf(fields.countryRegion) }
+    const alt = altOfAddress(altOf(it.alt, ADDRESS_FIELDS, MAX_LENGTH, language), address.countryRegion)
     return Object.keys(alt).length > 0 ? { ...address, alt } : address
 }
 const profileOf = (it) => ({ network: oneOf(it.network, NETWORKS), handle: text(it.handle, MAX_LENGTH.handle) })
@@ -120,7 +143,8 @@ function withPrimary(entries, flat, same, merge) {
  * @returns {{ firstName: string, lastName: string, organization: string, title: string,
  *   lang: string, alt: Record<string, Record<string, string>>,
  *   phones: { label: string, value: string }[], emails: { label: string, value: string }[],
- *   addresses: { label: string, street: string, postalCode: string, city: string, countryRegion: string }[],
+ *   addresses: { label: string, street: string, postalCode: string, city: string, countryRegion: string,
+ *     alt?: Record<string, Record<string, string>> }[],
  *   social: { network: string, handle: string }[] }}
  */
 export function entriesOf(card) {
@@ -170,9 +194,15 @@ export function subtitleOf(card) {
     return organization || addresses[0]?.city || ''
 }
 
-/** an address in lines: street; postal code and city; country */
-export function addressLines(address) {
-    return [address.street, [address.postalCode, address.city].filter(Boolean).join(' '), address.countryRegion].filter(Boolean)
+/**
+ * An address in lines: street; postal code and city; country, by its name in `locale` (the
+ * language on screen) where it is a code, else as it was written (countries.js countryText).
+ *
+ * @param {{ street: string, postalCode: string, city: string, countryRegion: string }} address
+ * @param {string} [locale]
+ */
+export function addressLines(address, locale = 'en') {
+    return [address.street, [address.postalCode, address.city].filter(Boolean).join(' '), countryText(address.countryRegion, locale)].filter(Boolean)
 }
 
 /** a domain name: letters, digits and hyphens between dots, ending in a top-level domain of letters */
@@ -289,9 +319,9 @@ const records = (value) => (Array.isArray(value) ? value.filter(isRecord) : [])
 
 /**
  * A card as it is saved (#109): its entries trimmed, the empty ones out, unknown labels
- * Other; the first email and the first address also in the flat fields, for older app
- * versions; the `category` of before #109 gone, the labels say it now. Nothing is cut:
- * problemsOf says what is too long.
+ * Other, a country its code where the text names one country; the first email and the first
+ * address also in the flat fields, for older app versions; the `category` of before #109
+ * gone, the labels say it now. Nothing is cut: problemsOf says what is too long.
  *
  * @param {any} card the form's card
  */
@@ -305,8 +335,10 @@ export function withEntries(card) {
         .filter((it) => it.value !== '')
     const addresses = records(card.addresses)
         .map((it) => {
-            const address = { label: oneOf(it.label, ADDRESS_LABELS), ...Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, trimmed(it[field])])) }
-            const alt = withAlt(it.alt, ADDRESS_FIELDS, lang)
+            const fields = Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, trimmed(it[field])]))
+            // a country of before, typed as text, is saved as its code where it names one country
+            const address = { label: oneOf(it.label, ADDRESS_LABELS), ...fields, countryRegion: countryOf(fields.countryRegion) }
+            const alt = altOfAddress(withAlt(it.alt, ADDRESS_FIELDS, lang), address.countryRegion)
             return Object.keys(alt).length > 0 ? { ...address, alt } : address
         })
         .filter(hasAddress)

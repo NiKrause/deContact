@@ -109,15 +109,15 @@ export const svgUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURICom
  *
  * @param {string[]} variants the template's SVG texts (templates.js variantsOf)
  * @param {any} card the card as its reader has it
- * @param {{ orientation?: Orientation, language?: string, measure?: import('./fill.js').Measure,
+ * @param {{ orientation?: Orientation, language?: string, locale?: string, measure?: import('./fill.js').Measure,
  *   fonts?: { family: string, data: string }[], primaryFont?: boolean, still?: boolean }} [options]
- *   fonts: the card's own (withFonts); primaryFont: the first replaces the template's;
- *   still: nothing moves (withoutMotion)
+ *   locale: the language on screen (fill.js); fonts: the card's own (withFonts); primaryFont:
+ *   the first replaces the template's; still: nothing moves (withoutMotion)
  * @returns {{ url: string, svg: string, orientation: Orientation, width: number, height: number }}
  */
-export function renderCard(variants, card, { orientation, language = '', measure, fonts = [], primaryFont = false, still = false } = {}) {
+export function renderCard(variants, card, { orientation, language = '', locale = 'en', measure, fonts = [], primaryFont = false, still = false } = {}) {
     const variant = variantFor(variants, orientation)
-    const filled = fillTemplate(withFonts(variant.svg, fonts, { primary: primaryFont }), card, { language, measure })
+    const filled = fillTemplate(withFonts(variant.svg, fonts, { primary: primaryFont }), card, { language, locale, measure })
     const svg = serializeXml(still ? withoutMotion(filled) : filled)
     const { width, height } = viewBoxOf(variant.svg)
     return { url: svgUrl(svg), svg, orientation: variant.orientation, width, height }

@@ -712,7 +712,18 @@ export default {
 		city: 'City',
 		cityPlaceholder: 'Enter city...',
 		country: 'Country',
-		countryPlaceholder: 'Enter country...',
+		countryPlaceholder: 'Choose a country...',
+		// a country typed as text before it was chosen from a list (card/countries.js): it stays until one is chosen
+		countryAsWritten: 'Typed as text before: choose the country from the list, or it stays as it is.',
+		// the list of countries (CountryPicker.svelte), for a screen reader
+		countryList: {
+			open: 'Open the list of countries',
+			close: 'Close the list of countries',
+			clear: 'Remove the country',
+			cleared: 'Country removed',
+			found: { one: '{count} country found', other: '{count} countries found' },
+			none: 'No country found'
+		},
 		update: 'Update',
 		delete: 'Delete',
 		save: 'Save',
@@ -820,7 +831,7 @@ export default {
 		city: 'City',
 		cityPlaceholder: 'Enter city...',
 		country: 'Country',
-		countryPlaceholder: 'Enter country...',
+		countryPlaceholder: 'Choose a country...',
 		phone: 'Phone',
 		phonePlaceholder: 'Phone number',
 		saveAndShare: 'Save and share with {name}',

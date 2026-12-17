@@ -86,6 +86,15 @@ describe('onlyOn', () => {
 		]);
 		expect(onlyOn(kept, old)).toEqual([]);
 	});
+
+	it('a country is the same however it was written, and reads in the language on screen', () => {
+		/** @param {string} owner @param {string} countryRegion */
+		const at = (owner, countryRegion) =>
+			card(owner, { addresses: [{ label: 'home', street: 'Beispielweg 1', postalCode: '12345', city: 'Musterstadt', countryRegion }] });
+		expect(onlyOn(at('a', 'Germany'), at('b', 'DE'))).toEqual([]);
+		expect(onlyOn(at('a', 'DE'), at('b', 'AT'), 'de')).toEqual(['Beispielweg 1, 12345 Musterstadt, Deutschland']);
+		expect(onlyOn(at('a', 'Musterland'), at('b', 'DE'), 'de')).toEqual(['Beispielweg 1, 12345 Musterstadt, Musterland']);
+	});
 });
 
 describe('mergedAbout', () => {

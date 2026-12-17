@@ -6,8 +6,10 @@
  *   did not say). The default is what every app version shows, so a card always has one.
  * - `alt` holds the same fields in other languages, as vCard 4 does with ALTID and
  *   LANGUAGE: `{ ar: { firstName, lastName, organization, title } }` on the card or a
- *   profile, `{ ar: { street, postalCode, city, countryRegion } }` on an address. A field
- *   missing in a language falls back to the default.
+ *   profile, `{ ar: { street, postalCode, city } }` on an address. A field missing in a
+ *   language falls back to the default. The country is a code (countries.js), which names
+ *   it in every language; only a country kept as text, from before, may have its
+ *   `countryRegion` in another language too.
  * - Languages are BCP 47 tags as people use them on cards (`ar`, `zh-hant`, `sr-latn`),
  *   at most MAX_LANGUAGES besides the default.
  *

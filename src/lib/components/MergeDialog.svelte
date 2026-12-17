@@ -11,7 +11,7 @@
     import { mergeContacts } from "#lib/network/p2p-operations.js";
     import { selectedRowIds } from "../../stores.js";
     import { notify } from "../../utils/utils.js";
-    import { _, formatDateTime, t } from "#lib/i18n/index.js";
+    import { _, formatDateTime, language, t } from "#lib/i18n/index.js";
 
     /** @type {{ open: boolean, cards: Array<Record<string, any>>, onclose?: () => void }} */
     let { open = $bindable(false), cards, onclose } = $props();
@@ -30,7 +30,7 @@
     const kept = $derived(cards.find((card) => card.owner === keep));
     const others = $derived(cards.filter((card) => card.owner !== keep));
     /** what only the others say, as lines for our note */
-    const carried = $derived(kept ? [...new Set(others.flatMap((card) => onlyOn(card, kept)))] : []);
+    const carried = $derived(kept ? [...new Set(others.flatMap((card) => onlyOn(card, kept, $language)))] : []);
 
     async function merge() {
         if (!kept) return;

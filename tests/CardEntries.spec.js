@@ -6,10 +6,11 @@ import { fillOnboardingCard, invitationLink, openLink, times, onboardingStep } f
 // 1. Alice fills in her card: an organisation, two phones, an email, two profiles. Saved,
 //    the card holds them in their order, and the first email and address again in the flat
 //    fields that older app versions read.
-// 2. Bob opens her invitation link and adds a phone at the second step of the onboarding form.
+// 2. Bob opens her invitation link and adds a phone at the second step of the onboarding form,
+//    and his country at the third, picked from the list, found by its German name.
 // 3. Bob sees every entry of hers on her contact page: the phone calls, the email writes, the
 //    Mastodon profile is a link the app built, the other profile is text.
-// 4. Alice sees Bob's phone on his page.
+// 4. Alice sees Bob's phone and his country on his page; his card holds the country's code.
 // 5. A contact Alice adds by hand and then changes stays in her book: it does not go out as
 //    her card (it once did, since such a card has her DID as its owner).
 
@@ -97,6 +98,12 @@ test("a card's entries: filled in, sent, shown with their labels and links", asy
 			// the phone has a step of its own, after the name
 			await onboardingStep(bob.page, 'contact');
 			await bob.page.getByPlaceholder('Phone number').fill(people.bob.phone);
+			// the country is picked from a list; its German name finds it too
+			await onboardingStep(bob.page, 'address');
+			const country = bob.page.getByRole('combobox', { name: 'Country' });
+			await country.fill('deutsch');
+			await bob.page.getByRole('option', { name: 'Germany', exact: true }).click();
+			await expect(country).toHaveValue('Germany');
 			await onboardingStep(bob.page, 'save');
 			await bob.page.getByRole('button', { name: `Save and share with ${people.alice.first}` }).click({ timeout: 120000 });
 		});
@@ -118,11 +125,18 @@ test("a card's entries: filled in, sent, shown with their labels and links", asy
 			await expect(details.getByRole('button', { name: 'Copy address' })).toBeVisible();
 		});
 
-		await test.step("Alice sees Bob's phone from the onboarding form", async () => {
+		await test.step("Alice sees Bob's phone and country from the onboarding form", async () => {
 			await expect.poll(async () => (await listedContacts(alice.page)).join(' | '), { timeout: 120000 }).toContain(people.bob.last);
 			await openContact(alice.page, people.bob.last);
 			await expect(alice.page.getByTestId('contact-details').getByRole('link', { name: people.bob.phone })).toHaveAttribute('href', 'tel:+493098765432');
 			await expect(alice.page.getByTestId('contact-details')).toContainText('Phone · Mobile');
+			// the country by its name; his card holds its code
+			await expect(alice.page.getByTestId('contact-details')).toContainText('Germany');
+			const country = await alice.page.evaluate(async (last) => {
+				const card = (await window.mydb.all()).map((record) => record.value).find((value) => value.lastName === last && value.firstName !== 'invited' && !value.subscriber);
+				return card?.addresses?.[0]?.countryRegion;
+			}, people.bob.last);
+			expect(country).toBe('DE');
 		});
 
 		await test.step('a contact Alice adds by hand and changes stays in her book', async () => {

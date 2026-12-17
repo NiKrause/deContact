@@ -50,7 +50,7 @@
             // the card's own fonts in the page first: its texts are fitted by measuring them
             const fonts = templateOf(card?.template)?.fonts;
             if (fonts?.length) await addDocumentFonts(fonts);
-            const picture = renderBusinessCard(card, { measure: canvasMeasure(), still: true });
+            const picture = renderBusinessCard(card, { locale: $language, measure: canvasMeasure(), still: true });
             const name = fullNameOf(entriesOf(card));
             const files = [await cardPng(picture, vCardFileName(card).replace(/\.vcf$/, "")), await vCardFileOf(card, extra())];
             await shareFiles(files, { title: name ? $_("card.businessCardOf", { name }) : $_("card.businessCard") });
