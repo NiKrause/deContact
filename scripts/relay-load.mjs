@@ -152,7 +152,7 @@ const cardOf = (index, version = 1) => ({
 			street: `Teststraße ${version}`,
 			postalCode: '12345',
 			city: 'Teststadt',
-			countryRegion: 'Germany'
+			countryRegion: 'DE'
 		}
 	],
 	updatedAt: new Date().toISOString(),

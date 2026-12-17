@@ -33,14 +33,14 @@ export const SAMPLE_CARDS = {
 				street: 'Musterstraße 1',
 				postalCode: '10115',
 				city: 'Berlin',
-				countryRegion: 'Germany'
+				countryRegion: 'DE'
 			},
 			{
 				label: 'home',
 				street: 'Am Hang 7',
 				postalCode: '48149',
 				city: 'Münster',
-				countryRegion: 'Germany'
+				countryRegion: 'DE'
 			}
 		],
 		// a 1 × 1 WebP: what a photo looks like to a template

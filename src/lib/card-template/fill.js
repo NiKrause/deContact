@@ -135,10 +135,12 @@ function textWith(element, value, path, box, measure) {
  *
  * @param {any} svg the cleaned template (clean.js cleanSvg)
  * @param {any} card the card as its reader has it
- * @param {{ language?: string, measure?: Measure }} [options] language: one of the card's
- *   other languages for the placeholders without one; measure: widths for fitting, none: no fitting
+ * @param {{ language?: string, locale?: string, measure?: Measure }} [options] language: one of the card's
+ *   other languages for the placeholders without one; locale: the language on screen, for the
+ *   name of a country where the card does not say its language; measure: widths for fitting,
+ *   none: no fitting
  */
-export function fillTemplate(svg, card, { language = '', measure } = {}) {
+export function fillTemplate(svg, card, { language = '', locale = 'en', measure } = {}) {
     const box = viewBoxOf(svg)
     const fill = (node, path) => {
         if (!isElement(node)) return node
@@ -147,12 +149,12 @@ export function fillTemplate(svg, card, { language = '', measure } = {}) {
             const { field } = placeholder
             const shownLanguage = placeholder.language || language
             if (field.startsWith('if-')) {
-                if (!valueOf(field.slice(3), card, shownLanguage)) return undefined
+                if (!valueOf(field.slice(3), card, shownLanguage, locale)) return undefined
             } else if (field === 'photo') {
                 if (node.name !== 'image' || !isPhoto(card?.photo)) return undefined
                 return withAttribute(node, 'href', card.photo)
             } else {
-                const value = valueOf(field, card, shownLanguage)
+                const value = valueOf(field, card, shownLanguage, locale)
                 if (!value || (node.name !== 'text' && node.name !== 'tspan')) return undefined
                 return textWith(node, value, path, box, measure)
             }

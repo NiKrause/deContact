@@ -33,11 +33,11 @@ async function jpegOf(photo) {
  * A card as a vCard file, `<name>.vcf`, to download or to share (share-card.js).
  *
  * @param {object} card the card as the book has it
- * @param {{ link?: string, note?: string, language?: string }} extra see toVCard
+ * @param {{ link?: string, note?: string, language?: string, locale?: string }} extra see toVCard
  * @returns {Promise<File>}
  */
-export async function vCardFileOf(card, { link, note, language } = {}) {
-    const text = toVCard(card, { link, note, language, photo: await jpegOf(card.photo) })
+export async function vCardFileOf(card, { link, note, language, locale } = {}) {
+    const text = toVCard(card, { link, note, language, locale, photo: await jpegOf(card.photo) })
     return new File([text], vCardFileName(card), { type: 'text/vcard;charset=utf-8' })
 }
 
@@ -57,7 +57,7 @@ export function download(file) {
 
 /**
  * @param {object} card the card as the book has it
- * @param {{ link?: string, note?: string, language?: string }} extra see toVCard
+ * @param {{ link?: string, note?: string, language?: string, locale?: string }} extra see toVCard
  */
 export async function saveVCard(card, extra = {}) {
     download(await vCardFileOf(card, extra))

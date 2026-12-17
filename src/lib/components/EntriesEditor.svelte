@@ -7,7 +7,9 @@
      *
      * An address has its fields in each of the card's other languages below it
      * (languages.js), for a bilingual card: folded, and open from the start where they hold
-     * something, so that a second language does not double every address on screen.
+     * something, so that a second language does not double every address on screen. Its
+     * country is picked from a list (CountryPicker.svelte), once: the app names it in every
+     * language.
      *
      * `record` is bound: the form's card, or one of its other business cards. Field ids start
      * with `prefix`, so that the card's and each business card's are distinct (the card's have
@@ -19,6 +21,8 @@
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import { ADDRESS_FIELDS, ADDRESS_LABELS, EMAIL_LABELS, MAX_ENTRIES, MAX_LENGTH, NETWORKS, PHONE_LABELS, handleHintKey, newEntry, profileLink } from "#lib/card/entries.js";
     import { lengthOf } from "#lib/card/text.js";
+    import { isCountryCode } from "#lib/card/countries.js";
+    import CountryPicker from "./CountryPicker.svelte";
     import { _ } from "#lib/i18n/index.js";
 
     /**
@@ -78,6 +82,13 @@
         if (filled) node.open = true;
     };
     const hasAlt = (address, language) => ADDRESS_FIELDS.some((field) => altValue(address, language, field).trim() !== "");
+    /**
+     * The fields of an address in another language: no country where the address has a code,
+     * whose name the app gives in every language; a country kept as text, from before, has it.
+     *
+     * @param {{ countryRegion?: string } | undefined} address
+     */
+    const altFields = (address) => (isCountryCode(address?.countryRegion) ? ADDRESS_FIELDS.filter((field) => field !== "countryRegion") : ADDRESS_FIELDS);
 
     const tooLong = (value, max) => lengthOf(value) > max;
     /** a label or a network in words */
@@ -141,15 +152,15 @@
                                        invalid={tooLong(entry.city, MAX_LENGTH.city)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.city })}
                                        bind:value={getter("addresses", i, "city"), setter("addresses", i, "city")} />
                         </div>
-                        <TextInput data-cy="txtCountry" size="xl" labelText={$_("form.country")} placeholder={$_("form.countryPlaceholder")} autocomplete={fill("country-name")}
-                                   invalid={tooLong(entry.countryRegion, MAX_LENGTH.countryRegion)} invalidText={$_("form.tooLong", { max: MAX_LENGTH.countryRegion })}
-                                   bind:value={getter("addresses", i, "countryRegion"), setter("addresses", i, "countryRegion")} />
+                        <!-- picked from a list: a code, its name in every language (card/countries.js) -->
+                        <CountryPicker size="xl" labelText={$_("form.country")} placeholder={$_("form.countryPlaceholder")} autocomplete={fill("country-name")}
+                                       bind:value={getter("addresses", i, "countryRegion"), setter("addresses", i, "countryRegion")} />
                         {#each languages as language (language)}
-                            <!-- the address in another language: what a bilingual card shows on its other side -->
+                            <!-- the address in another language: what a bilingual card shows on its other side; the country's name comes with its code -->
                             <details class="in-language" use:openIfFilled={hasAlt(entry, language)} data-testid="{prefix}address-{i}-in-{language}">
                                 <summary>{$_("form.addressIn", { language: languageName(language) })}</summary>
                                 <div class="pair">
-                                    {#each ADDRESS_FIELDS as field (field)}
+                                    {#each altFields(entry) as field (field)}
                                         <TextInput size="xl" labelText={$_(ADDRESS_TEXTS[field])} lang={language} dir="auto" autocomplete="off"
                                                    value={altValue(entry, language, field)}
                                                    invalid={tooLong(altValue(entry, language, field), MAX_LENGTH[field])} invalidText={$_("form.tooLong", { max: MAX_LENGTH[field] })}

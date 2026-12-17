@@ -97,12 +97,12 @@
     const still = lessMotion();
     const rendered = $derived.by(() => {
         void fontsAdded;
-        return renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure, still });
+        return renderBusinessCard(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, locale: $uiLanguage, measure, still });
     });
     /** the other side of the card, shown first: a template's cover, if it has one */
     const cover = $derived.by(() => {
         void fontsAdded;
-        return renderCover(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, measure, still });
+        return renderCover(card, { orientation: view.shown === "square" ? undefined : view.shown, language: shownLanguage, locale: $uiLanguage, measure, still });
     });
     /** which side is up, where there are two: the cover first */
     let side = $state("cover");

@@ -80,6 +80,24 @@ describe('the placeholders of a template', () => {
 		expect(valueOf('adr-city', alice, 'ar')).toBe('مدينة')
 	})
 
+	it('name the country in the language of the values: the one shown, the card\'s, else the one on screen', () => {
+		/** @param {any} card @param {string} countryRegion */
+		const at = (card, countryRegion) => ({ ...card, addresses: [{ ...card.addresses[0], countryRegion }] })
+		const withCountry = at(alice, 'DE')
+		expect(valueOf('adr-country', withCountry)).toBe('Germany')
+		expect(valueOf('adr-country', withCountry, 'ar')).toBe('ألمانيا')
+		expect(valueOf('adr', withCountry, '', 'de')).toBe('Fabrikstraße 2, 12345 Musterstadt, Germany')
+		// a card that does not say its language: the one on screen
+		const unsaid = { ...withCountry, lang: undefined }
+		expect(valueOf('adr-countryregion', unsaid, '', 'de')).toBe('Deutschland')
+		expect(valueOf('adr', unsaid, '', 'de')).toBe('Fabrikstraße 2, 12345 Musterstadt, Deutschland')
+		expect(valueOf('adr-country', unsaid)).toBe('Germany')
+		// written as text before: as it was written; mapped where it names one country
+		expect(valueOf('adr-country', at(alice, 'Musterland'), 'ar')).toBe('Musterland')
+		expect(valueOf('adr-country', at(unsaid, 'Deutschland'), '', 'en')).toBe('Germany')
+		expect(renderCard(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><text id="dc-adr-country">x</text></svg>'], unsaid, { locale: 'de' }).svg).toContain('>Deutschland<')
+	})
+
 	it('put a name in the order of its language', () => {
 		expect(fullNameOf({ firstName: 'Anna', lastName: 'Kovács' })).toBe('Anna Kovács')
 		expect(fullNameOf({ firstName: 'Anna', lastName: 'Kovács' }, 'hu')).toBe('Kovács Anna')

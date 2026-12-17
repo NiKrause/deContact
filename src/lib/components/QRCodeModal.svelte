@@ -181,7 +181,7 @@
         try {
             const own = ownCardOf($myAddressBook, me)
             const card = cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard ?? '' })
-            const options = { measure, still: true }
+            const options = { locale: $language, measure, still: true }
             const picture = renderCover(card, options) ?? renderBusinessCard(card, options)
             const file = await cardPng(picture, vCardFileName(card).replace(/\.vcf$/, ''))
             const name = fullNameOf(entriesOf(card))

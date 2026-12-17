@@ -303,11 +303,15 @@ export const SOURCE_AREAS = [
 	['tests/fixtures/fonts/**', ['card']],
 	['tests/fixtures/plain-relay.mjs', ['network']],
 	['src/lib/card/entries.js', ['card', 'exchange']],
+	// the country of an address: on every card, and on the invitee's form
+	['src/lib/card/countries.js', ['card', 'exchange']],
 	['src/lib/card/own.js', ['card', 'exchange']],
 	['src/lib/card/**', ['card']],
 	['src/lib/photo/**', ['card']],
 	// the inviter's card on the whole screen, on the invitee's form too
 	...components(['card', 'exchange'], ['BusinessCard.svelte', 'CardViewer.svelte']),
+	// the list of countries: in the card form and on the invitee's form
+	...components(['card', 'exchange'], ['CountryPicker.svelte']),
 	...components(
 		['card'],
 		[
