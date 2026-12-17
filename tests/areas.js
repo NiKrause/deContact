@@ -75,6 +75,7 @@ export const SPEC_AREAS = {
 	'OwnCard.spec.js': ['card'],
 	'OwnRelay.spec.js': ['network'],
 	'Passkeys.spec.js': ['identity'],
+	'PeerRelays.spec.js': ['network'],
 	'PeersToggletip.spec.js': ['network'],
 	'PhotoCrop.spec.js': ['card'],
 	'PostLink.spec.js': ['exchange', 'network'],

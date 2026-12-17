@@ -6,8 +6,10 @@ import path from 'node:path';
 // A third relay beside the suite's two, with owners: src/relay.js with RELAY_OWNER_DIDS, which
 // keeps the address books of its owners' circle only (#228, step 3; src/relay-circle.js). A
 // spec starts it once it knows the owner's DID, and stops it when it is done
-// (tests/RelayCircle.spec.js, tests/InvitationRelay.spec.js). The suite runs one spec at a
-// time, so they share the ports.
+// (tests/RelayCircle.spec.js, tests/InvitationRelay.spec.js). Without owners it keeps every
+// book, as the suite's relays do, and settings of the spec's own go with it: a relay that
+// stays connected to the suite's first one (tests/PeerRelays.spec.js). The suite runs one spec
+// at a time, so they share the ports.
 
 const rootDir = process.cwd();
 const ports = {
@@ -20,9 +22,10 @@ const ports = {
 /**
  * @param {string} name names the relay's data and its log under test-results/
  * @returns the relay, not started yet. datastore: where it keeps its data; circlePath: what it
- *   noted of the books (decontact-circle.json); reset(): empties data and log; start(owner):
- *   starts it for the DID(s) and resolves with what its page prints of its addresses; stop();
- *   log(): what it printed since the log was emptied; clearLog()
+ *   noted of the books (decontact-circle.json); reset(): empties data and log; start(owner, { env }):
+ *   starts it for the DID(s), or for everybody without them, with `env` besides the suite's
+ *   settings, and resolves with what its page prints of its addresses; stop(); log(): what it
+ *   printed since the log was emptied; clearLog()
  */
 export function circleRelay(name) {
 	const datastore = path.join(rootDir, 'test-results', `e2e-${name}-datastore`);
@@ -30,13 +33,13 @@ export function circleRelay(name) {
 	/** @type {import('node:child_process').ChildProcess | undefined} */
 	let relay;
 
-	async function start(owner) {
+	async function start(owner, { env = {} } = {}) {
 		relay = spawn('node', [path.join(rootDir, 'src', 'relay.js'), '--test'], {
 			cwd: datastore,
 			env: {
 				...process.env,
 				NODE_ENV: 'development',
-				RELAY_OWNER_DIDS: owner,
+				...(owner ? { RELAY_OWNER_DIDS: owner } : {}),
 				RELAY_TCP_PORT: ports.tcp,
 				RELAY_WS_PORT: ports.ws,
 				RELAY_WEBRTC_PORT: ports.webrtc,
@@ -54,7 +57,8 @@ export function circleRelay(name) {
 				STRUCTURED_LOGS: 'false',
 				ENABLE_GENERAL_LOGS: 'true',
 				DEBUG_COLORS: 'false',
-				ENABLE_SYNC_LOGS: 'true'
+				ENABLE_SYNC_LOGS: 'true',
+				...env
 			},
 			stdio: ['ignore', 'pipe', 'pipe']
 		});
