@@ -20,7 +20,7 @@ const state = {
 
 describe('the sections of Settings', () => {
 	it('an address names a section, or the list', () => {
-		expect(SECTIONS).toEqual(['appearance', 'security', 'circles', 'network', 'developer']);
+		expect(SECTIONS).toEqual(['appearance', 'security', 'circles', 'apps', 'network', 'developer']);
 		expect(sectionOf('circles')).toBe('circles');
 		expect(sectionOf('')).toBeUndefined();
 		expect(sectionOf(undefined)).toBeUndefined();
@@ -34,6 +34,7 @@ describe('the sections of Settings', () => {
 		expect(lines.appearance.text).toBe('light or dark as the device · Blue');
 		expect(lines.security).toEqual({ text: '1 passkey · no recovery words' });
 		expect(lines.circles.text).toBe('4 circles · new codes: your whole card');
+		expect(lines.apps.text).toBe('No app connected');
 		expect(lines.network.text).toBe('1 peer: 1 relay · WebRTC on');
 		expect(lines.developer.text).toBe('DID, peer id, dropping the databases');
 	});
@@ -55,6 +56,8 @@ describe('the sections of Settings', () => {
 		expect(lines.security.text).toBe('2 Passkeys · Wiederherstellungswörter eingerichtet');
 		expect(lines.circles.text).toBe('4 Kreise · neue Codes: Geschäftlich');
 		expect(lines.network.text).toMatch(/· WebRTC aus$/);
+		expect(sectionStates({ ...state, apps: 2 }, de).apps.text).toBe('2 Apps verbunden');
+		expect(sectionStates({ ...state, apps: 1 }, en).apps.text).toBe('1 app connected');
 	});
 
 	it('a temporary identity: the one line that asks for something', () => {

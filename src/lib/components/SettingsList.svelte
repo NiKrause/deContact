@@ -8,6 +8,7 @@
     import ColorPalette from "carbon-icons-svelte/lib/ColorPalette.svelte";
     import Password from "carbon-icons-svelte/lib/Password.svelte";
     import Events from "carbon-icons-svelte/lib/Events.svelte";
+    import Connect from "carbon-icons-svelte/lib/Connect.svelte";
     import Network from "carbon-icons-svelte/lib/Network_3.svelte";
     import Code from "carbon-icons-svelte/lib/Code.svelte";
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
@@ -16,16 +17,17 @@
     import { session } from "#lib/identity/session.js";
     import { SECTIONS, sectionStates } from "#lib/settings-sections.js";
     import { circles, peerList, useWebRTC } from "../../stores.js";
+    import { connectedApps } from "#lib/apps/apps.js";
     import { browserHasWebRTC } from "#lib/network/webrtc-support.js";
 
     /** @type {{ current?: string }} the section shown beside the list, if any */
     let { current } = $props();
 
-    const ICONS = { appearance: ColorPalette, security: Password, circles: Events, network: Network, developer: Code };
+    const ICONS = { appearance: ColorPalette, security: Password, circles: Events, apps: Connect, network: Network, developer: Code };
 
     const states = $derived(
         sectionStates(
-            { theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC && browserHasWebRTC() },
+            { theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC && browserHasWebRTC(), apps: $connectedApps.length },
             $_
         )
     );

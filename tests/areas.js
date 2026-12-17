@@ -22,6 +22,7 @@ export const AREAS = {
 		'relays and reservations, the peers toggletip, the search for relays, what comes from a relay while the other app is closed',
 	shell:
 		'the frame around it all: settings, theme, language, layout, PWA and installing, the update banner, the Content-Security-Policy',
+	apps: 'other apps connected to the address book: pairing by link or code, what they may search and read, disconnecting',
 	screens:
 		'the tours of every screen at every width, light and dark: axe and the screenshots. Every component and stylesheet runs them'
 };
@@ -29,6 +30,7 @@ export const AREAS = {
 /** every spec in tests/, by file name, with the areas it exercises */
 export const SPEC_AREAS = {
 	'Accessibility.spec.js': ['screens'],
+	'ConnectedApps.spec.js': ['apps'],
 	'AddressArrives.spec.js': ['exchange', 'network'],
 	'BasicAddressExchange.spec.js': ['exchange', 'card'],
 	'BusinessCards.spec.js': ['card', 'exchange'],
@@ -140,6 +142,8 @@ export const SOURCE_AREAS = [
 	['.github/workflows/main.yml', EVERYTHING, 'the workflow that runs the tests'],
 	['tests/areas.js', EVERYTHING, 'these tables'],
 	['scripts/tests-for-changes.mjs', EVERYTHING, 'the selection itself'],
+	// the app on the other side of ConnectedApps.spec.js only
+	['tests/helpers/ucep-app.js', ['apps']],
 	['tests/helpers/**', EVERYTHING, 'the helpers of nearly every spec'],
 	['tests/start-e2e-server.mjs', EVERYTHING, 'the relay and the build every spec runs against'],
 	['src/relay.js', EVERYTHING, "the suite's relay"],
@@ -308,6 +312,9 @@ export const SOURCE_AREAS = [
 	['src/lib/card/countries.js', ['card', 'exchange']],
 	['src/lib/card/own.js', ['card', 'exchange']],
 	['src/lib/card/**', ['card']],
+	// other apps connected to the address book (docs/connected-apps.md)
+	['src/lib/apps/**', ['apps']],
+	...components(['apps'], ['ConnectedAppsSettings.svelte', 'PairingRequest.svelte']),
 	['src/lib/photo/**', ['card']],
 	// the inviter's card on the whole screen, on the invitee's form too
 	...components(['card', 'exchange'], ['BusinessCard.svelte', 'CardViewer.svelte']),

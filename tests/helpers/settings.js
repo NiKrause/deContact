@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 
 /** the sections of Settings, in the order of its list (src/lib/settings-sections.js) */
-export const SETTINGS_SECTIONS = /** @type {const} */ (['appearance', 'security', 'circles', 'network', 'developer']);
+export const SETTINGS_SECTIONS = /** @type {const} */ (['appearance', 'security', 'circles', 'apps', 'network', 'developer']);
 
 /**
  * Settings at one of its sections (#110): the place in the navigation, then the section's row
