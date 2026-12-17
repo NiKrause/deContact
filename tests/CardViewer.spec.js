@@ -251,9 +251,13 @@ test('show my code: the business card behind it, and a business card chosen for 
 			await expect(which).toHaveText('Le Space · 2 of 2');
 			await expect(which).toHaveAttribute('aria-live', 'polite');
 			// right after Exchange is clicked in the navigation, its link keeping the focus, the
-			// keys work too: no click on the card first
+			// keys work too: no click on the card first. The address changes with the click, the
+			// screen only with its hashchange: a key before that reaches Contacts, so the test
+			// waits for each screen
 			await page.getByRole('link', { name: 'Contacts' }).click();
+			await expect(page.getByTestId('place-contacts')).toBeVisible();
 			await page.getByRole('link', { name: 'Exchange' }).click();
+			await expect(which).toHaveText('Le Space · 2 of 2');
 			await expect(page.getByRole('link', { name: 'Exchange' })).toBeFocused();
 			await page.keyboard.press('ArrowRight');
 			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
@@ -314,6 +318,7 @@ test('show my code: the business card behind it, and a business card chosen for 
 			await expect(page.locator('img.qrcode')).toHaveCount(0);
 			// it stays the one the start screen shows
 			await page.getByRole('link', { name: 'Contacts' }).click();
+			await expect(page.getByTestId('place-contacts')).toBeVisible();
 			await page.getByRole('link', { name: 'Exchange' }).click();
 			await expect.poll(shown).toContain('Le Space UG');
 		});
