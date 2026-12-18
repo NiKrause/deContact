@@ -46,7 +46,7 @@ pnpm test:unit       # unit tests only: Vitest, then the ones that need a real b
 pnpm test:e2e        # E2E: starts its own relay and a production build
 pnpm test:e2e:manual # E2E headed, with the Playwright inspector
 pnpm test:changed    # what this branch changed: the unit tests that import it, the E2E specs of its areas
-pnpm relay:load      # a load test of one relay: memory, disk and times for a number of people; --relay measures one on a server (docs/relays.md)
+pnpm relay:load      # a load test of one relay: memory, disk and times for a number of people; --relay measures one on a node (docs/relays.md)
 ```
 
 | Suite | What it checks |
@@ -223,6 +223,6 @@ src/
 └── relay-circle.js              whose address books a relay keeps (RELAY_OWNER_DIDS)
 packages/
 └── orbitdb-access-controller-decontact/   the access controller, published to npm
-relay/                           Docker Compose file and settings for a relay on a server (docs/run-a-relay.md)
+relay/                           Docker Compose file and settings for a relay on a node (docs/run-a-relay.md)
 tests/                           Playwright E2E tests, their server and helpers (generated test images with EXIF)
 ```

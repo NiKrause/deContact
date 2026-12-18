@@ -102,13 +102,13 @@ export default {
 		dialog: {
 			eyebrow: 'Network',
 			title: 'Start a relay of your own',
-			intro: 'A small server you rent. deContact sets it up and enters it for you.',
+			intro: 'Your own relay node: a small virtual machine you rent. deContact sets it up and enters it for you.',
 			close: 'Close',
 			cancel: 'Cancel'
 		},
 		connect: {
 			title: 'Connect wallet',
-			text: 'The server runs on Aleph Cloud and is paid with Aleph credits from your wallet. MetaMask is supported.',
+			text: 'The node runs on Aleph Cloud and is paid with Aleph credits from your wallet. MetaMask is supported.',
 			none: 'No wallet was found in this browser. On a computer it works with the MetaMask extension, on a phone in the browser of the MetaMask app.',
 			again: 'Search again',
 			connected: '{account} connected',
@@ -117,7 +117,7 @@ export default {
 		},
 		costs: {
 			title: 'Check the costs',
-			server: 'Server',
+			server: 'Node',
 			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
 			perDay: 'Costs',
 			perDayValue: '{credits} credits per day',
@@ -134,7 +134,7 @@ export default {
 		run: {
 			title: 'Start',
 			parts: {
-				server: 'Creating the server',
+				server: 'Creating the node',
 				relay: 'Starting the relay',
 				dial: 'deContact dials it',
 				books: 'The relay keeps your address book'
@@ -144,7 +144,7 @@ export default {
 			done: 'deContact dials it first from now on, and your business card names it: your other devices use it too.',
 			view: 'View relay',
 			failed: 'The relay could not be started.',
-			noAnswer: 'The server was created, but the relay did not answer in time. Check later in Settings → Network whether it runs.',
+			noAnswer: 'The virtual machine was created, but the relay node did not answer in time. Check later in Settings → Network whether it runs.',
 			again: 'Try again'
 		}
 	},
@@ -1077,7 +1077,7 @@ export default {
 		settingsTitle: 'Not secured yet',
 		settingsText: 'This address book lives in this tab only. Secure it with a passkey to open it again later.',
 		installTitle: 'One more step: install deContact',
-		installWhy: 'Installed, your contacts stay on this phone, and their new addresses and numbers reach you by themselves, without a server.',
+		installWhy: 'Installed, your contacts stay on this phone, and their new addresses and numbers reach you by themselves, without a server that owns them.',
 		words: 'Write down recovery words',
 		signIn: 'Already have a deContact passkey? Sign in',
 		// an iPhone: the installed app keeps its address book apart from Safari's

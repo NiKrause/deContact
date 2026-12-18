@@ -21,7 +21,7 @@ The app finds Le Space's relays with the libp2p discovery service of [`@le-space
 
 ## Run your own relay
 
-On a rented server, step by step, with a certificate the relay gets by itself: [Run a relay of your own](run-a-relay.md). In short, on your own computer:
+On a rented virtual machine, your own hardware or a Raspberry Pi, step by step, with a certificate the relay gets by itself: [Run a relay of your own](run-a-relay.md). In short, on your own computer:
 
 ```bash
 pnpm relay                                   # in a second terminal:
@@ -35,7 +35,7 @@ docker build -t decontact-relay .
 # RELAY_PRIV_KEY is optional: without it the relay generates a key and keeps it in the volume
 docker run -p 12345:12345 -e RELAY_PRIV_KEY=<hex protobuf private key> -v relay-data:/data decontact-relay
 ```
-[`relay/docker-compose.yml`](../relay/docker-compose.yml) is the same with what a server needs: the public address the relay announces, its ports, whom it keeps address books for, and its page with the addresses. That page (`/multiaddrs`, port `9090`) listens inside the container only, unless `METRICS_HOST=0.0.0.0` is set and the port is published. The steps are in [Run a relay of your own](run-a-relay.md).
+[`relay/docker-compose.yml`](../relay/docker-compose.yml) is the same with what a node needs: the public address the relay announces, its ports, whom it keeps address books for, and its page with the addresses. That page (`/multiaddrs`, port `9090`) listens inside the container only, unless `METRICS_HOST=0.0.0.0` is set and the port is published. The steps are in [Run a relay of your own](run-a-relay.md).
 
 ### How the relay is built
 
@@ -44,15 +44,15 @@ deContact's relay is no fork of orbitdb-relay. It is orbitdb-relay as a dependen
 - **The start file.** [`src/relay.js`](../src/relay.js) does a few things. It registers deContact's access controller with OrbitDB (`useAccessController`), wrapped in the circle when `RELAY_OWNER_DIDS` is set ([`relay-circle.js`](../src/relay-circle.js), [below](#who-a-relay-keeps-address-books-for)). It switches off orbitdb-relay's attest bridge, which deContact has no use for. It calls orbitdb-relay's `startRelay()`, and afterwards takes the `did` identity provider out of use (*Identities* above). A promise nobody caught does not end the relay either: orbitdb-relay (from 0.11.6) logs it and counts it on `/metrics` (`relay_unhandled_rejections_total`) instead, so that a peer's bad entry does not stop the relay for everybody; `RELAY_UNHANDLED_REJECTIONS=exit` keeps Node's default. Everything else is orbitdb-relay's, set through its environment ([Configuration](configuration.md)): the connections, the circuit relay, the certificate, the ports, the HTTP page, storing and replicating.
 - **Why registering is enough.** The lock file holds one `@orbitdb/core`, the patched 4.0.4, for the app and for orbitdb-relay alike. So the access controller that `relay.js` registers there is the one orbitdb-relay's OrbitDB finds when it opens an address book. Should an update of orbitdb-relay bring a second `@orbitdb/core` (a version range the app's pin does not meet), the relay would start and relay connections, but keep no address book; the app then says that the relay does not keep the person's book. From 0.11.6 on, orbitdb-relay also reads the heads exchange one head at a time in its own code ([orbitdb#1261](https://github.com/orbitdb/orbitdb/issues/1261)), so it hands the patched OrbitDB exactly one head per chunk; the two do not get in each other's way.
 - **The image.** The [`Dockerfile`](../Dockerfile) at the top of the repository starts from `node:22` and copies `package.json`, the lock file, [`packages/`](../packages) (the access controller, a workspace package) and [`patches/`](../patches). `pnpm install --prod --frozen-lockfile` installs exactly what the lock file names, orbitdb-relay among it, with the patches applied; the relay runs two of them, OrbitDB's sync and the delegated routing client. Then `src/` is copied, and the command is `node src/relay.js`. Nothing is built for the relay alone: the image holds the whole of `src/` and every dependency of `package.json` that is not a development one, though the relay runs two files of `src/`.
-- **The Compose file.** [`relay/docker-compose.yml`](../relay/docker-compose.yml) builds that image from the repository it lies in and sets what a server needs (above).
-- **Which version runs.** The one of the commit the server has checked out: `git pull` and `docker compose up -d --build` build the image again from that commit's lock file. No image is published, and no workflow builds one: the tests start `src/relay.js` directly, as `pnpm relay` does.
+- **The Compose file.** [`relay/docker-compose.yml`](../relay/docker-compose.yml) builds that image from the repository it lies in and sets what a node needs (above).
+- **Which version runs.** The one of the commit the node has checked out: `git pull` and `docker compose up -d --build` build the image again from that commit's lock file. No image is published, and no workflow builds one: the tests start `src/relay.js` directly, as `pnpm relay` does.
 - **Without building: orbitdb-relay as it ships.** From 0.11.0 on, orbitdb-relay loads deContact's access controller by itself when `RELAY_ACCESS_CONTROLLERS` names its package, `@le-space/orbitdb-access-controller-decontact`; Le Space's relays run that way. Such a relay keeps every address book: the circle is in deContact's start file, and comes only with deContact's own relay.
 
 ## A relay of your own in the app
 
 **Settings → Network → Your own relay** takes the address of a relay you run, or somebody you trust ([#228](https://github.com/NiKrause/deContact/issues/228), steps 1 and 2 of 5; for whom a relay keeps books is [below](#who-a-relay-keeps-address-books-for)). The section links to [Run a relay of your own](run-a-relay.md) (step 4), and *Copy my DID* there copies what that guide's first step asks for: the DID the relay is run for.
 
-- **What to paste.** Whatever the relay prints: one address, several lines, or the JSON of its `/multiaddrs` page. The app takes the addresses a browser can dial, which are the WebSocket ones that end in `/p2p/<peer id>`, and leaves out TCP and QUIC. From the published app (an https page) only an encrypted address counts, with `/tls/ws` or `/wss` in it: the relay needs a certificate, which orbitdb-relay's AutoTLS gets by itself on a server with a public address.
+- **What to paste.** Whatever the relay prints: one address, several lines, or the JSON of its `/multiaddrs` page. The app takes the addresses a browser can dial, which are the WebSocket ones that end in `/p2p/<peer id>`, and leaves out TCP and QUIC. From the published app (an https page) only an encrypted address counts, with `/tls/ws` or `/wss` in it: the relay needs a certificate, which orbitdb-relay's AutoTLS gets by itself on a node with a public address.
 - **What the app asks before it saves.** The relay has to answer at the address, offer the circuit relay's hop protocol, and hold your address book after the app sent it the book's heads. Only a relay that knows deContact's access controller does the last: `src/relay.js`, or orbitdb-relay 0.11 and later started with `RELAY_ACCESS_CONTROLLERS=@le-space/orbitdb-access-controller-decontact`. The check takes up to half a minute and says what failed.
 - **What is kept.** The relay's peer id and up to four addresses, in this device's `localStorage` under `decontact.relays`, and on your business card ([below](#the-relay-on-your-business-card)); up to three relays.
 - **What it changes.** The relay is dialled at every start, a second before the built-in ones, and the app keeps a reservation on it beside the two it keeps on the others. A relay that is lost is dialled again whatever the others give. Your address book goes to it like to any relay you are connected to.
@@ -79,7 +79,7 @@ A deContact relay (`src/relay.js`) keeps every address book a browser brings, un
 docker run -p 12345:12345 -e RELAY_OWNER_DIDS=did:key:z6Mk… -v relay-data:/data decontact-relay
 ```
 
-- **The owners.** One DID or several, separated by commas: a family, a club, a company. *Copy my DID* under **Settings → Network → Your own relay** copies it. The text of one's own code names the DID too, and the relay takes it out of either form: the contact address (`did:key:…?peer=…`) and the invitation link (`https://…#/onboarding/did:key:…?onBoardingToken=…`), which is what a tap on the code copies by default; an invitation link carries a one-time token, so the DID alone is the better thing to keep on a server. What is no DID stops the relay at the start, so that a typing mistake does not leave it open.
+- **The owners.** One DID or several, separated by commas: a family, a club, a company. *Copy my DID* under **Settings → Network → Your own relay** copies it. The text of one's own code names the DID too, and the relay takes it out of either form: the contact address (`did:key:…?peer=…`) and the invitation link (`https://…#/onboarding/did:key:…?onBoardingToken=…`), which is what a tap on the code copies by default; an invitation link carries a one-time token, so the DID alone is the better thing to keep on a node. What is no DID stops the relay at the start, so that a typing mistake does not leave it open.
 - **How far.** `RELAY_CIRCLE_DEPTH` says how many steps from an owner a book may be: `0` the owners alone, `1` their contacts too, `2` their contacts' contacts too (the default), `3` at most. Each step multiplies the people.
 - **How the relay knows.** The people tell it ([#273](https://github.com/NiKrause/deContact/issues/273)). The app of somebody who entered the relay as their own sends it the DIDs of their contacts: everybody who has a card in their book, or the place they made for one. The list is signed with the key of the person's DID, names the relay it is for and the time it was made, and goes over a stream to the relay alone (`/decontact/circle/1.0.0`, [`circle-list.js`](../src/lib/network/circle-list.js)); the latest one counts. The relay takes a list from its owners and from whoever is nearer to them than the circle goes, and from nobody else. An address book says it no longer: a contact's card lies under a DID they have [in that book alone](how-it-works.md#a-did-for-one-book-alone).
 - **So a contact's contacts are in once that contact uses the relay too.** At the default depth the owners' contacts are in as soon as an owner's app said so. Their contacts follow when they entered the relay as their own, because only then their app tells it whom they know. Nobody's contacts are told to a relay they did not choose.
@@ -110,7 +110,7 @@ deContact has no server that holds everybody's data, so there is nothing central
 - **What every relay keeps for anybody.** Vault records and the mailboxes of invitation links carry no owner, so a relay with owners keeps them for whoever brings them, and it relays connections for whoever asks, within orbitdb-relay's limits.
 - **Two steps can be many people.** Each step of `RELAY_CIRCLE_DEPTH` multiplies the circle: a hundred contacts with a hundred contacts each are ten thousand address books. `1` keeps a relay to its owners' contacts.
 - **Eight relays of contacts.** An app follows the relays of at most eight contacts' cards, the ones most contacts name first. The books of the other contacts reach it over the relays the two have in common.
-- **Measured on one machine, not on a server.** How many address books one relay keeps is [below](#what-one-relay-carries). How many apps it serves at once is known only up to about 25. From orbitdb-relay 0.12.0 on, a relay connects to the relays it sees on its discovery topic (`RELAY_PEER_DISCOVERY`, [Configuration](configuration.md)), but does not copy their address books for that ([peer relays](https://github.com/NiKrause/orbitdb-relay/blob/main/docs/docusaurus/docs/concepts/peer-relays.md)). How many people that serves is not measured; [below](#when-two-relays-are-peers) is what it does for two.
+- **Measured on one machine, not yet on a small node.** How many address books one relay keeps is [below](#what-one-relay-carries). How many apps it serves at once is known only up to about 25. From orbitdb-relay 0.12.0 on, a relay connects to the relays it sees on its discovery topic (`RELAY_PEER_DISCOVERY`, [Configuration](configuration.md)), but does not copy their address books for that ([peer relays](https://github.com/NiKrause/orbitdb-relay/blob/main/docs/docusaurus/docs/concepts/peer-relays.md)). How many people that serves is not measured; [below](#when-two-relays-are-peers) is what it does for two.
 
 ### When two relays are peers
 
@@ -144,11 +144,11 @@ Measured on 2026-12-05 in a container with 4 cores (Xeon, 2.3 GHz) and 16 GB, No
 - **When something did not arrive.** Until the app's bounds were raised ([above](#what-one-relay-carries), *Books an app hears of*), 640 of 20,000 cards did not reach the relay by themselves with 1,000 books, in two runs on two machines; with 100 and 300 books there were none. They were the 20 cards of each of the 32 books the relay had taken last: the books past the 968 an app heard of. A card for one of them was published to nobody. It reached the relay only when its writer sent its heads, as the app does when it hands a book to a relay ([`relay-heads.js`](../src/lib/network/relay-heads.js)): 589 of them in the first run and 499 in the second; the other 51 and 141 were not on the relay a minute later either, and the test gave up on them. The writers of such a book did not hear of each other's cards, so the book had several newest entries at once, and OrbitDB's head exchange does not read several heads that arrive in one piece ([orbitdb#1261](https://github.com/orbitdb/orbitdb/issues/1261)): the 807 errors in the relay's log of the second run (`CBOR decode error: too many terminals, data makes no sense`, in `receiveHeads`) were in 32 books. That fault was still there for a book two people write into before they hear of each other, until deContact's patch of OrbitDB took its fix ([How it works](how-it-works.md#orbitdb-sync-patch)): a device that opens such a book then held none of its entries, and holds all of them now. The same run after the change (2026-12-12, the same machine, the heap held to 512 MB): all 20,000 cards on the relay by themselves, half of them within 0.6 s and 95 % within 2 s, none late, none lost, and no such error in the relay's log. The test now lists the cards that came late, by the book they went into and by who wrote them (`results.json`, `steps.exchange.late`).
 - **A book the relay first sees empty.** A relay opens a book when the app subscribes to it, and keeps it only if it found entries within a few seconds. An app that subscribes and writes later is not looked at again by the relay: the book reaches it only when the app sends its heads, which the app does when it shows a code or opens a link. The test's people bring their books with their first entries in them.
 
-### How large a server
+### How large a node
 
 From the table, with room for the system and for apps that are open at once:
 
-| Books the relay keeps | Memory of the server | |
+| Books the relay keeps | Memory of the node | |
 | --- | --- | --- |
 | up to 300 | 1 GB | measured: 681 MB |
 | up to 1,000 | 2 GB | measured: 1,165 MB |
@@ -163,15 +163,15 @@ The table's numbers are what the relay used with 16 GB to spare. Node takes less
 | 300 | 256 MB | 425 MB | every book and all 6,000 cards taken, none lost |
 | 1,000 | 512 MB | 772 MB | every book and all 20,000 cards taken, none lost and none late (the run after the app's bounds were raised, see above; the run before it: 721 MB, and the 640 cards) |
 
-The relay did not stop in either run. That is not yet a relay in a container or on a server with 1 GB or 2 GB in all: [on a server](#on-a-server) says how to measure that.
+The relay did not stop in either run. That is not yet a relay in a container or on a node with 1 GB or 2 GB in all: [on a node](#on-a-node) says how to measure that.
 
-A relay with owners keeps the books of their circle only ([above](#who-a-relay-keeps-address-books-for)), and only the books that are brought to it. At depth 1 that is the owners and their contacts: a family of four with 200 contacts each is at most about 800 books, a small server's worth. At depth 2, the default, their contacts' contacts may come too. Disk is no concern below a few GB unless many cards carry photos and change often.
+A relay with owners keeps the books of their circle only ([above](#who-a-relay-keeps-address-books-for)), and only the books that are brought to it. At depth 1 that is the owners and their contacts: a family of four with 200 contacts each is at most about 800 books, a small node's worth. At depth 2, the default, their contacts' contacts may come too. Disk is no concern below a few GB unless many cards carry photos and change often.
 
 ### What is not measured
 
 - **Many apps open at once.** An app that stays open dials every other deContact app it hears of on the discovery topic, which without WebRTC means through the relay. With 100 books and 25 such apps the relay used 1,009 MB instead of 503 MB and 60 % of a core, with 50 apps 1,284 MB. The machine running the scripted apps was then the limit, not the relay (they lagged by up to 3.6 s), so the times a change took to reach an open app in this step are not reported. Measuring more needs the scripted apps spread over several machines.
 - **Many apps reached through one relay share one IP address for gossipsub.** gossipsub scores down the peers behind one IP address once there are more than ten. An app reached through a relay counts at the relay's address, and so does the relay itself. With 20 open apps on one relay, a writing app had nobody left in its gossipsub mesh for the contact's book: a card it wrote reached neither the relay nor the open app of the contact, until the writer sent its heads. Without that score (`--one-address-ok`) it arrived within 7 s, and the measurements with 25 and 50 open apps above ran without it. The test's apps all ran on one machine, so their direct connections shared an address as well, and the apps had WebRTC off; whether real phones, which mostly reach each other over WebRTC, run into this has not been tried.
-- **A real server, the internet, real phones.** Everything above ran on one machine, the relay in a container with 16 GB. That 1 GB is enough for 300 books is what the relay used there, not a relay that was held to 1 GB. The test can measure a relay on a server now ([below](#on-a-server)); no such run is reported here yet.
+- **A real node, the internet, real phones.** Everything above ran on one machine, the relay in a container with 16 GB. That 1 GB is enough for 300 books is what the relay used there, not a relay that was held to 1 GB. The test can measure a relay on a node now ([below](#on-a-node)); no such run is reported here yet.
 
 To run it:
 
@@ -183,30 +183,30 @@ pnpm relay:load --people 100 --online 10,25      # and then 10, then 25 apps ope
 
 It prints each step and writes `results.json` into `--out` (by default a folder in the system's temporary directory), the relay's log beside it. On Linux the relay's numbers are what the system says of its process; elsewhere (a Mac) what the relay says of itself on its `/metrics` page, where its open files are not counted.
 
-### On a server
+### On a node
 
 With `--relay` the test starts no relay: it measures one that runs elsewhere, as its operator started it, with the scripted people on another machine and the internet between them.
 
-On the server, the relay of [the guide](run-a-relay.md) with a second Compose file for the test ([`relay/docker-compose.load-test.yml`](../relay/docker-compose.load-test.yml)):
+On the node, the relay of [the guide](run-a-relay.md) with a second Compose file for the test ([`relay/docker-compose.load-test.yml`](../relay/docker-compose.load-test.yml)):
 
 ```bash
 cd deContact/relay    # with .env as in the guide
 RELAY_MEMORY=1g docker compose -f docker-compose.yml -f docker-compose.load-test.yml up -d --build
 ```
 
-That file makes three changes, none of them for a relay people use. The relay keeps every address book, since the scripted people are nobody's contacts. It has no limits per address, since they all come from one machine. And the container may use `RELAY_MEMORY` and no swap, so that a larger server stands in for one of that size: Node sizes its heap by the container's limit as it would by a small server's memory.
+That file makes three changes, none of them for a relay people use. The relay keeps every address book, since the scripted people are nobody's contacts. It has no limits per address, since they all come from one machine. And the container may use `RELAY_MEMORY` and no swap, so that a larger node stands in for a smaller one: Node.js sizes its heap by the container's limit as it would by the memory of a small node.
 
-On the machine that runs the test, the relay's HTTP page through an SSH tunnel (the relay shows it to its own server only), then the test:
+On the machine that runs the test, the relay's HTTP page through an SSH tunnel (the relay shows it to its own node only), then the test:
 
 ```bash
-ssh -N -L 9090:127.0.0.1:9090 user@server &
+ssh -N -L 9090:127.0.0.1:9090 user@node &
 pnpm relay:load --people 300 --contacts 20 --relay http://127.0.0.1:9090 \
-  --relay-disk-command "ssh user@server 'docker exec relay-relay-1 du -sb /data | cut -f1'" \
-  --relay-restart-command "ssh user@server 'cd deContact/relay && docker compose restart relay'"
+  --relay-disk-command "ssh user@node 'docker exec relay-relay-1 du -sb /data | cut -f1'" \
+  --relay-restart-command "ssh user@node 'cd deContact/relay && docker compose restart relay'"
 ```
 
 - **What it reads.** The relay's memory, processor time and open files from `/metrics` on that page; the books it holds from `/pinning/stats`. The scripted people dial the WebSocket address the page names first (`--relay-address` names another).
-- **What needs a command.** The size of the relay's data and a restart: only the server can say or do that. Without `--relay-disk-command` the disk is not measured, without `--relay-restart-command` step 5 is left out.
+- **What needs a command.** The size of the relay's data and a restart: only the node can say or do that. Without `--relay-disk-command` the disk is not measured, without `--relay-restart-command` step 5 is left out.
 - **Start on empty data** for numbers that compare: what the relay held before counts into its memory. The test says so when the relay holds books already. `docker compose down -v` empties it.
 - **Afterwards** start the relay again without the second file, or remove it: as the test needs it, it keeps every address book anybody brings.
 

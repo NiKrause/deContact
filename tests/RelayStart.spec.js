@@ -67,7 +67,7 @@ test('without an account in this browser: the toggletip offers the start first, 
 		const dialog = page.getByTestId('relay-start');
 		await expect(dialog.getByRole('heading', { name: 'Start a relay of your own' })).toBeVisible();
 		await expect(dialog.locator('[data-step="connect"]')).toHaveAttribute('data-mark', 'now');
-		await expect(dialog).toContainText('The server runs on Aleph Cloud and is paid with Aleph credits from your wallet. MetaMask is supported.');
+		await expect(dialog).toContainText('The node runs on Aleph Cloud and is paid with Aleph credits from your wallet. MetaMask is supported.');
 		await dialog.getByRole('button', { name: 'Connect wallet' }).click();
 		await expect(dialog.getByTestId('relay-start-no-wallet')).toHaveText(
 			'No wallet was found in this browser. On a computer it works with the MetaMask extension, on a phone in the browser of the MetaMask app.'
@@ -102,7 +102,7 @@ test('with an account: costs, the parts of the start, and then her own relay, re
 		await page.getByTestId('own-relays').getByRole('button', { name: 'Start a relay' }).click();
 		const dialog = page.getByTestId('relay-start');
 
-		await test.step('connected: what a server costs per day, her credits, and how long they last', async () => {
+		await test.step('connected: what a node costs per day, her credits, and how long they last', async () => {
 			await dialog.getByRole('button', { name: 'Connect wallet' }).click();
 			await expect(dialog.getByTestId('relay-start-account')).toHaveText('0xe2e2…e2e2 connected');
 			await expect(dialog.locator('[data-step="connect"]')).toHaveAttribute('data-mark', 'done');
@@ -117,7 +117,7 @@ test('with an account: costs, the parts of the start, and then her own relay, re
 		await test.step('started: the parts one after the other, until the relay keeps her address book', async () => {
 			await dialog.getByRole('button', { name: 'Start a relay' }).click();
 			const parts = dialog.getByTestId('relay-start-parts');
-			await expect(parts.locator('li')).toHaveText(['Creating the server …', 'Starting the relay', 'deContact dials it', 'The relay keeps your address book']);
+			await expect(parts.locator('li')).toHaveText(['Creating the node …', 'Starting the relay', 'deContact dials it', 'The relay keeps your address book']);
 			await expect(dialog).toContainText('342,000 credits per day · lasts about 29 days');
 			await expect(dialog.getByRole('button', { name: 'Close, it keeps going' })).toBeVisible();
 			const done = dialog.getByTestId('relay-start-done');

@@ -92,7 +92,7 @@ There is no central server to outgrow, and deContact does not need one relay tha
 
 So what such a relay carries follows from the circle of the people who run it, not from how many people use deContact. What a phone carries follows from its own contacts: its own address book and a copy of each of theirs. More people can mean more relays instead of bigger ones.
 
-Not everything is spread out yet. The relays built into the app keep the address book of everybody who reaches them, also of people with a relay of their own. Two people who have no relay of their own meet there. One relay keeps about a thousand address books in 2 GB of memory, measured on one machine and not yet on a server, and how many apps it serves at once is known only up to about 25 ([measured](docs/relays.md#what-one-relay-carries)). → [What grows with what, and what is still shared](docs/relays.md#how-decontact-grows-with-its-relays)
+Not everything is spread out yet. The relays built into the app keep the address book of everybody who reaches them, also of people with a relay of their own. Two people who have no relay of their own meet there. One relay keeps about a thousand address books in 2 GB of memory, measured on one machine and not yet on a small node, and how many apps it serves at once is known only up to about 25 ([measured](docs/relays.md#what-one-relay-carries)). → [What grows with what, and what is still shared](docs/relays.md#how-decontact-grows-with-its-relays)
 
 ## Quick start
 ```bash
@@ -115,7 +115,7 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 | [Connected apps](docs/connected-apps.md) | other apps looking up addresses in your address book: connecting one, what it may do, the rules behind it |
 | [Threat model](docs/threat-model.md) | what deContact protects against, what it cannot, who is involved and what each of them sees, and what you can do |
 | [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
-| [Run a relay of your own](docs/run-a-relay.md) | from a rented server with Docker to a relay your app uses, step by step |
+| [Run a relay of your own](docs/run-a-relay.md) | from a rented virtual machine, your own hardware or a Raspberry Pi, with Docker, to a relay node your app uses, step by step |
 | [Run deContact under a name of your own](docs/run-your-own-instance.md) | an instance with its own name, address, colours and operator, and how instances exchange cards |
 | [Add a language](docs/add-a-language.md) | translating the app's texts without programming, sending them, and wiring a language into the app |
 | [Configuration](docs/configuration.md) | environment variables of the app and the relay, the WebRTC switch |
