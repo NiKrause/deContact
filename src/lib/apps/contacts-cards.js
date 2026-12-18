@@ -1,7 +1,8 @@
 /**
- * The cards another app sees through the extension `contacts` 0.1.0 (Le-Space/ucep-spec,
- * extensions/contacts.md): which cards, in which form, how a search finds them, and the
- * `ref` that names one. Pure: the cards and the key come in, nothing is read or written here.
+ * The cards another app sees through the extension `contacts` 0.2.0 (Le-Space/ucep-spec,
+ * extensions/contacts.md): which cards, in which form, how a search finds them, the `ref`
+ * that names one, and the card an app adds (`add`). Pure: the cards and the key come in,
+ * nothing is read or written here.
  *
  * - Every contact's card is answered, also those of family and friends (the spec's "Which
  *   cards"): the protection is the pairing, which shows the person behind the app. Our own card,
@@ -12,20 +13,25 @@
  * - Labels: deContact's e-mail label `private` is the spec's `home`.
  * - A country is its ISO 3166-1 alpha-2 code (card/countries.js); a country written as text
  *   that names no one country is left out, never guessed.
+ * - A card an app adds is checked as strictly as one from a form, and refused, never repaired,
+ *   at the first member that breaks a rule (`addArgsOf`); deContact keeps it as its own entries
+ *   (`entriesOfAdded`).
  */
-import { countryCodeOf } from '#lib/card/countries.js';
+import { countryCodeOf, isCountryCode } from '#lib/card/countries.js';
+import { isEmailAddress, isExtraKey } from '#lib/forms/form-template.js';
 import { MAX_ENTRIES, entriesOf } from '#lib/card/entries.js';
 import { fullNameOf } from '#lib/card-template/fields.js';
 import { graphemesOf } from '#lib/card/text.js';
 import { isContactCard } from '#lib/identity/temporary.js';
 
 export const EXTENSION_ID = 'contacts';
-export const EXTENSION_VERSION = '0.1.0';
+export const EXTENSION_VERSION = '0.2.0';
 
-/** the scopes of contacts 0.1.0 */
+/** the scopes of contacts 0.2.0 */
 export const SCOPES = Object.freeze({
 	search: 'contacts:card:search',
 	read: 'contacts:card:read',
+	create: 'contacts:card:create',
 	formLink: 'contacts:form-link:create'
 });
 
@@ -334,4 +340,197 @@ export async function refOf(key, id) {
 		await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`card\n${id}`))
 	);
 	return toBase64url(mac).slice(0, 22);
+}
+
+/** the labels of each kind as the spec names them */
+const SPEC_LABELS = Object.freeze({
+	addresses: ['work', 'home', 'other'],
+	emails: ['work', 'home', 'other'],
+	phones: ['work', 'mobile', 'home', 'other']
+});
+const CARD_MEMBERS = [
+	'name',
+	'givenName',
+	'familyName',
+	'organization',
+	'title',
+	'addresses',
+	'emails',
+	'phones',
+	'extras'
+];
+const ADDRESS_MEMBERS = ['label', 'street', 'postalCode', 'city', 'region', 'country'];
+const ADD_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** a card `add` refuses: where (a JSON Pointer), and why, for the error's data */
+class Refused extends Error {
+	/** @param {string} field */
+	constructor(field) {
+		super(field);
+		this.field = field;
+	}
+}
+const refuse = (/** @type {string} */ field) => {
+	throw new Refused(field);
+};
+
+/** @param {any} value @param {string} at @param {string[]} allowed @param {string[]} [required] */
+function membersOf(value, at, allowed, required = []) {
+	// the whole arguments: RFC 6901's pointer to the whole document is ''
+	if (!isRecord(value)) refuse(at);
+	for (const key of Object.keys(value)) if (!allowed.includes(key)) refuse(`${at}/${key}`);
+	for (const key of required) if (!Object.hasOwn(value, key)) refuse(`${at}/${key}`);
+}
+
+/**
+ * A string member: absent, or trimmed, in NFC, within `max` code points. Empty, or white space
+ * only, counts as absent; a control character or more than `max` refuses the card.
+ *
+ * @param {any} record @param {string} key @param {string} at @param {number} max
+ * @returns {string | undefined}
+ */
+function stringOf(record, key, at, max) {
+	if (!Object.hasOwn(record, key)) return undefined;
+	const value = record[key];
+	if (typeof value !== 'string' || !value.isWellFormed() || HAS_CONTROL.test(value))
+		refuse(`${at}/${key}`);
+	const text = value.trim().normalize('NFC');
+	if (text === '') return undefined;
+	if (codePoints(text) > max) refuse(`${at}/${key}`);
+	return text;
+}
+
+/** @param {any} card @param {'addresses' | 'emails' | 'phones' | 'extras'} kind @param {number} max */
+function listOf(card, kind, max) {
+	if (!Object.hasOwn(card, kind)) return [];
+	if (!Array.isArray(card[kind]) || card[kind].length > max) refuse(`/card/${kind}`);
+	return card[kind];
+}
+
+/** @param {any} entry @param {string} at @param {'addresses' | 'emails' | 'phones'} kind */
+function labelOf(entry, at, kind) {
+	const label = stringOf(entry, 'label', at, 10);
+	if (!label || !SPEC_LABELS[kind].includes(label)) refuse(`${at}/label`);
+	return /** @type {string} */ (label);
+}
+
+/**
+ * The arguments of `add`, checked as the spec's rules say ("add"): an id of the app's own and
+ * a card as `get` answers one, without `ref` and `truncated`. A card is refused at its first
+ * member that breaks a rule, never shortened or repaired.
+ *
+ * @param {unknown} args argsJson
+ * @returns {{ ok: true, id: string, card: AddedCard } | { ok: false, field: string, reason?: 'card-invalid' }}
+ */
+export function addArgsOf(args) {
+	try {
+		membersOf(args, '', ['id', 'card'], ['id', 'card']);
+		const { id, card } = /** @type {any} */ (args);
+		if (typeof id !== 'string' || !ADD_ID.test(id)) refuse('/id');
+		return { ok: true, id, card: addedCardOf(card) };
+	} catch (error) {
+		if (!(error instanceof Refused)) throw error;
+		return error.field.startsWith('/card')
+			? { ok: false, field: error.field, reason: 'card-invalid' }
+			: { ok: false, field: error.field };
+	}
+}
+
+/**
+ * @typedef {{ name?: string, givenName?: string, familyName?: string, organization?: string, title?: string,
+ *   addresses: { label: string, street?: string, postalCode?: string, city?: string, region?: string, country?: string }[],
+ *   emails: { label: string, value: string }[], phones: { label: string, value: string }[],
+ *   extras: { key: string, value: string, label?: string }[] }} AddedCard
+ */
+
+/** @param {any} card @returns {AddedCard} */
+function addedCardOf(card) {
+	membersOf(card, '/card', CARD_MEMBERS);
+	const out = /** @type {AddedCard} */ ({ addresses: [], emails: [], phones: [], extras: [] });
+	for (const key of /** @type {const} */ ([
+		'name',
+		'givenName',
+		'familyName',
+		'organization',
+		'title'
+	])) {
+		const text = stringOf(card, key, '/card', LIMITS[key]);
+		if (text !== undefined) out[key] = text;
+	}
+	if (!out.name && !out.givenName && !out.familyName && !out.organization) refuse('/card');
+	out.addresses = listOf(card, 'addresses', MAX_ENTRIES).map((address, i) => {
+		const at = `/card/addresses/${i}`;
+		membersOf(address, at, ADDRESS_MEMBERS);
+		const entry = /** @type {AddedCard['addresses'][number]} */ ({
+			label: labelOf(address, at, 'addresses')
+		});
+		for (const field of /** @type {const} */ (['street', 'postalCode', 'city', 'region'])) {
+			const text = stringOf(address, field, at, LIMITS[field]);
+			if (text !== undefined) entry[field] = text;
+		}
+		const country = stringOf(address, 'country', at, 100);
+		if (country !== undefined && !isCountryCode(country)) refuse(`${at}/country`);
+		if (country !== undefined) entry.country = country;
+		if (Object.keys(entry).length === 1) refuse(at);
+		return entry;
+	});
+	for (const kind of /** @type {const} */ (['emails', 'phones'])) {
+		out[kind] = listOf(card, kind, MAX_ENTRIES).map((entry, i) => {
+			const at = `/card/${kind}/${i}`;
+			membersOf(entry, at, ['label', 'value']);
+			const label = labelOf(entry, at, kind);
+			const value = stringOf(entry, 'value', at, kind === 'emails' ? LIMITS.email : LIMITS.phone);
+			if (value === undefined || (kind === 'emails' && !isEmailAddress(value)))
+				refuse(`${at}/value`);
+			return { label, value: /** @type {string} */ (value) };
+		});
+	}
+	const keys = new Set();
+	out.extras = listOf(card, 'extras', LIMITS.extras).map((extra, i) => {
+		const at = `/card/extras/${i}`;
+		membersOf(extra, at, ['key', 'value', 'label'], ['key']);
+		if (!isExtraKey(extra.key) || keys.has(extra.key)) refuse(`${at}/key`);
+		keys.add(extra.key);
+		const value = stringOf(extra, 'value', at, LIMITS.extraValue);
+		if (value === undefined) refuse(`${at}/value`);
+		const label = stringOf(extra, 'label', at, LIMITS.extraLabel);
+		return { key: extra.key, value: /** @type {string} */ (value), ...(label ? { label } : {}) };
+	});
+	return out;
+}
+
+/**
+ * A card an app added, as deContact keeps a card's entries (card/entries.js): the parts of the
+ * name when they make up the name (or there is no name), else the name whole as the family
+ * name, as a form does it (forms/form-card.js); the spec's `home` e-mail is deContact's
+ * `private`; the country as its code.
+ *
+ * @param {AddedCard} card checked by addArgsOf
+ */
+export function entriesOfAdded(card) {
+	const joined = [card.givenName, card.familyName].filter(Boolean).join(' ');
+	const parts = joined !== '' && (!card.name || card.name === joined);
+	return {
+		firstName: parts ? (card.givenName ?? '') : '',
+		lastName: parts ? (card.familyName ?? '') : (card.name ?? joined),
+		organization: card.organization ?? '',
+		title: card.title ?? '',
+		addresses: card.addresses.map(
+			({ label, street = '', postalCode = '', city = '', region, country = '' }) => ({
+				label,
+				street,
+				postalCode,
+				city,
+				countryRegion: country,
+				...(region ? { region } : {})
+			})
+		),
+		emails: card.emails.map(({ label, value }) => ({
+			label: label === 'home' ? 'private' : label,
+			value
+		})),
+		phones: card.phones.map(({ label, value }) => ({ label, value })),
+		social: [],
+		...(card.extras.length > 0 ? { extras: card.extras } : {})
+	};
 }

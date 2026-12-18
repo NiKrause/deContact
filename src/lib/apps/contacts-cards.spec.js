@@ -73,7 +73,7 @@ describe('which cards another app sees', () => {
 	});
 });
 
-describe('a card in the form of contacts 0.1.0', () => {
+describe('a card in the form of contacts 0.2.0', () => {
 	it('takes the name, the entries and their labels', () => {
 		expect(contactsCardOf(erika, 'r1')).toEqual({
 			ref: 'r1',

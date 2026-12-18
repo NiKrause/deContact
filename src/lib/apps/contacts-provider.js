@@ -1,15 +1,20 @@
 /**
- * deContact as the provider of the UCEP extension `contacts` 0.1.0 (Le-Space/ucep-spec,
+ * deContact as the provider of the UCEP extension `contacts` 0.2.0 (Le-Space/ucep-spec,
  * extensions/contacts.md; docs/connected-apps.md): an app the person paired with this address
- * book searches its cards and reads the one its user picks.
+ * book searches its cards, reads the one its user picks, and adds a card its user typed in.
  *
  * - Pairing (ucep-auth.md) with an invitation (a link or QR code this app shows) or in-band (a
  *   window of two minutes, a six-digit code). Either way the person sees the app's name, the
  *   person behind it (a DID the app must bind, DID_REQUIRED otherwise) and what it asks for,
  *   and types the code the app shows: an invitation is confirmed too, never granted at once.
- * - Commands: `help` for anyone; `search`, `get` and `form-link` for a paired app with their
- *   scope. `form-link` makes a one-time link to a form (lib/forms; form-link-requests.js).
- * - Limits per grant (the spec's SHOULD): 600 searches and 100 cards an hour.
+ * - Commands: `help` for anyone; `search`, `get`, `add` and `form-link` for a paired app with
+ *   their scope. `form-link` makes a one-time link to a form (lib/forms; form-link-requests.js).
+ * - `add` always makes a new card, marked with the app: it never merges one into a card the
+ *   book holds and never says that a similar one exists, so an app that may add but not search
+ *   learns nothing of the book. An id the app already sent answers the card it made then.
+ * - The person may grant fewer scopes than an app asks for; pairing the same app again replaces
+ *   its grant (@le-space/ucep does), and the ids it sent stay, kept per app, not per grant.
+ * - Limits per grant (the spec's SHOULD): 600 searches, 100 cards read and 100 added an hour.
  *
  * The provider runs while the address book is open; another app reaches it only then.
  */
@@ -18,7 +23,9 @@ import {
 	EXTENSION_ID,
 	EXTENSION_VERSION,
 	SCOPES,
+	addArgsOf,
 	contactsCardOf,
+	entriesOfAdded,
 	formLinkArgsOf,
 	getArgsOf,
 	isAnswered,
@@ -27,10 +34,17 @@ import {
 	search,
 	searchArgsOf
 } from './contacts-cards.js';
-import { forgetExpiredInvitations, grantsKey, invitationsKey, keyValueIn } from './app-storage.js';
+import {
+	addedKey,
+	forgetExpiredInvitations,
+	forgetOldAdded,
+	grantsKey,
+	invitationsKey,
+	keyValueIn
+} from './app-storage.js';
 
-/** how many searches and cards one grant may ask for in an hour */
-export const PER_HOUR = Object.freeze({ search: 600, get: 100 });
+/** how many searches, cards read and cards added one grant may ask for in an hour */
+export const PER_HOUR = Object.freeze({ search: 600, get: 100, add: 100 });
 const HOUR = 60 * 60_000;
 
 /** what the manifest says of the scopes, in the spec's words */
@@ -39,6 +53,8 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
 		'Search all cards in your address book, also those of family and friends, by name, organization or city, and see the name, organization and city of up to ten matches at a time.',
 	[SCOPES.read]:
 		'Read any card in your address book in full: name, organization, title, addresses, e-mail addresses, phone numbers and extra fields.',
+	[SCOPES.create]:
+		'Add new cards to your address book. It cannot change or remove a card, and every card it adds is marked with its name.',
 	[SCOPES.formLink]:
 		'Create one-time links to a form, made from a form template you added, through which someone can add their card to your address book.'
 });
@@ -47,7 +63,7 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
 const invalid = (field, reason) =>
 	new UcepError(
 		'INVALID_ARGUMENTS',
-		reason ? `${field}: ${reason}` : `${field}: not as contacts 0.1.0 has it`,
+		reason ? `${field}: ${reason}` : `${field}: not as contacts 0.2.0 has it`,
 		{
 			data: reason ? { field, reason } : { field }
 		}
@@ -56,20 +72,24 @@ const invalid = (field, reason) =>
 /**
  * Counts per grant and command within the last hour.
  * @param {() => number} now
+ * @param {Record<string, number>} perHour
  */
-function hourlyLimits(now) {
+function hourlyLimits(now, perHour) {
 	/** `${grantId} ${command}` -> times @type {Map<string, number[]>} */
 	const seen = new Map();
 	return {
-		/** @param {string} grantId @param {'search' | 'get'} command */
+		/** @param {string} grantId @param {'search' | 'get' | 'add'} command */
 		take(grantId, command) {
 			const at = now();
 			const key = `${grantId} ${command}`;
 			const times = (seen.get(key) ?? []).filter((time) => time > at - HOUR);
-			if (times.length >= PER_HOUR[command]) {
+			if (times.length >= perHour[command]) {
 				seen.set(key, times);
-				throw new UcepError('RATE_LIMITED', `at most ${PER_HOUR[command]} an hour`, {
-					data: { retryAfterMs: times[0] + HOUR - at }
+				throw new UcepError('RATE_LIMITED', `at most ${perHour[command]} an hour`, {
+					data: {
+						...(command === 'add' ? { reason: 'too-many-cards' } : {}),
+						retryAfterMs: times[0] + HOUR - at
+					}
 				});
 			}
 			times.push(at);
@@ -86,11 +106,27 @@ function hourlyLimits(now) {
  *   me: () => string | undefined,
  *   refKey: () => Promise<CryptoKey>,
  *   formLinks?: { request: ReturnType<typeof import('./form-link-requests.js').createFormLinkRequests>['request'] },
- *   now?: () => number
- * }} init cards: the rows of the address book now; me: our DID; formLinks: `form-link`
+ *   added?: import('./app-storage.js').KeyValue<any>,
+ *   addCard?: (entries: ReturnType<typeof entriesOfAdded>, app: { label: string, at: number }) => Promise<string>,
+ *   now?: () => number,
+ *   perHour?: Partial<Record<keyof typeof PER_HOUR, number>>
+ * }} init cards: the rows of the address book now; me: our DID; formLinks: `form-link`;
+ *   added: the ids apps sent with `add`; addCard: puts a card into the book, returns its id.
+ *   Without `added` and `addCard`, `add` is not offered. perHour: other limits, for tests
  */
-export function contactsCommands({ cards, me, refKey, formLinks, now = Date.now }) {
-	const limits = hourlyLimits(now);
+export function contactsCommands({
+	cards,
+	me,
+	refKey,
+	formLinks,
+	added,
+	addCard,
+	now = Date.now,
+	perHour = {}
+}) {
+	const limits = hourlyLimits(now, { ...PER_HOUR, ...perHour });
+	/** `${peerId} ${id}` -> the `add` still running for it: a card sent twice at once is one card */
+	const adding = new Map();
 	/** card id -> ref: the HMAC once per card @type {Map<string, string>} */
 	const refs = new Map();
 
@@ -131,6 +167,16 @@ export function contactsCommands({ cards, me, refKey, formLinks, now = Date.now 
 						description: 'One card in full',
 						scope: SCOPES.read
 					},
+					...(added && addCard
+						? [
+								{
+									name: 'add',
+									syntax: 'add { id, card }',
+									description: 'A new card, marked with the app that added it',
+									scope: SCOPES.create
+								}
+							]
+						: []),
 					...(formLinks
 						? [
 								{
@@ -171,6 +217,44 @@ export function contactsCommands({ cards, me, refKey, formLinks, now = Date.now 
 				return contactsCardOf(found.card, found.ref);
 			}
 		},
+		...(added && addCard
+			? {
+					add: {
+						scope: SCOPES.create,
+						idempotent: true,
+						description: 'A new card, marked with the app that added it',
+						syntax: 'add { id, card }',
+						/** @param {{ argsJson: any, grant: any, peerId: string }} ctx */
+						handler: async ({ argsJson, grant, peerId }) => {
+							const args = addArgsOf(argsJson);
+							if (!args.ok) throw invalid(args.field, args.reason);
+							// kept per app (its PeerId), not per grant: pairing again keeps them
+							const key = `${peerId} ${args.id}`;
+							const running = adding.get(key);
+							if (running) return running;
+							const answer = (async () => {
+								const known = await added.get(key);
+								if (known?.ref) return { ref: known.ref };
+								limits.take(grant.grantId, 'add');
+								const at = now();
+								const id = await addCard(entriesOfAdded(args.card), {
+									label: String(grant.label ?? ''),
+									at
+								});
+								const ref = await refOf(await refKey(), id);
+								await added.set(key, { key, ref, at });
+								return { ref };
+							})();
+							adding.set(key, answer);
+							try {
+								return await answer;
+							} finally {
+								adding.delete(key);
+							}
+						}
+					}
+				}
+			: {}),
 		...(formLinks
 			? {
 					'form-link': {
@@ -205,9 +289,10 @@ export function contactsCommands({ cards, me, refKey, formLinks, now = Date.now 
  *   cards: () => any[],
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   formLinks?: { request: Function },
+ *   addCard?: (entries: any, app: { label: string, at: number }) => Promise<string>,
  *   now?: () => number
- * }} init name: the app's name, as other apps list it; formLinks: `form-link`, without it the
- *   command is not offered
+ * }} init name: the app's name, as other apps list it; formLinks: `form-link`, addCard: `add`,
+ *   each command not offered without it
  */
 export function createContactsProvider({
 	libp2p,
@@ -216,9 +301,12 @@ export function createContactsProvider({
 	cards,
 	storage,
 	formLinks,
+	addCard,
 	now = Date.now
 }) {
 	const invitations = keyValueIn(storage, invitationsKey(signer.did));
+	const added = keyValueIn(storage, addedKey(signer.did));
+	let addedTidied = -Infinity;
 	/** @type {Promise<CryptoKey> | undefined} */
 	let key;
 	const provider = createProvider({
@@ -230,6 +318,7 @@ export function createContactsProvider({
 			description: 'The cards of an address book, for the apps its owner pairs with it',
 			scopes: Object.values(SCOPES)
 				.filter((scope) => formLinks || scope !== SCOPES.formLink)
+				.filter((scope) => addCard || scope !== SCOPES.create)
 				.map((scope) => ({
 					name: scope,
 					description: SCOPE_DESCRIPTIONS[scope]
@@ -240,6 +329,7 @@ export function createContactsProvider({
 			me: () => signer.did,
 			refKey: () => (key ??= refKeyOf(signer)),
 			formLinks: /** @type {any} */ (formLinks),
+			...(addCard ? { added, addCard } : {}),
 			now
 		}),
 		pairingModes: ['INVITATION', 'IN_BAND'],
@@ -250,7 +340,12 @@ export function createContactsProvider({
 	});
 	return {
 		provider,
-		/** forget the invitations that ran out, with their secrets */
-		tidy: () => forgetExpiredInvitations(invitations, now())
+		/** forget the invitations that ran out, with their secrets; old ids of added cards hourly */
+		tidy: async () => {
+			await forgetExpiredInvitations(invitations, now());
+			if (now() - addedTidied < HOUR) return;
+			addedTidied = now();
+			await forgetOldAdded(added, now());
+		}
 	};
 }

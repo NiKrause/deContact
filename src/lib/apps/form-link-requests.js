@@ -1,5 +1,5 @@
 /**
- * `form-link` of contacts 0.1.0 (Le-Space/ucep-spec, extensions/contacts.md): a connected app
+ * `form-link` of contacts 0.2.0 (Le-Space/ucep-spec, extensions/contacts.md): a connected app
  * asks for a one-time link to a form made from a template, by the template's CID.
  *
  * - A template the person **added** gives a link at once; the same `requestId` within 24

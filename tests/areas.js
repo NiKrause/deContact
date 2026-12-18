@@ -22,7 +22,7 @@ export const AREAS = {
 		'relays and reservations, the peers toggletip, the search for relays, what comes from a relay while the other app is closed',
 	shell:
 		'the frame around it all: settings, theme, language, layout, PWA and installing, the update banner, the Content-Security-Policy',
-	apps: 'other apps connected to the address book: pairing by link or code, what they may search and read, form links they ask for, disconnecting',
+	apps: 'other apps connected to the address book: pairing by link or code, the scopes granted, what they may search, read and add, form links they ask for, connecting again, disconnecting',
 	screens:
 		'the tours of every screen at every width, light and dark: axe and the screenshots. Every component and stylesheet runs them'
 };

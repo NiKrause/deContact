@@ -11,8 +11,10 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 /**
  * @param {import('@playwright/test').Page} page
  * @param {string} screen named in each finding
+ * @param {{ include?: string }} [only] include: a CSS selector to check alone, e.g. a dialog,
+ *   whose overlay dims the page behind it (axe would measure that page's contrast through it)
  */
-export async function checkEveryWidth(page, screen) {
+export async function checkEveryWidth(page, screen, { include } = {}) {
 	for (const look of LOOKS) {
 		await page.emulateMedia({ colorScheme: look });
 		await expect(page.locator('html')).toHaveAttribute('theme', look === 'dark' ? 'g90' : 'white');
@@ -31,7 +33,8 @@ export async function checkEveryWidth(page, screen) {
 					{ timeout: 5000 }
 				)
 				.catch(() => {});
-			const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+			const builder = new AxeBuilder({ page }).withTags(WCAG);
+			const { violations } = await (include ? builder.include(include) : builder).analyze();
 			const found = violations.map(
 				(violation) =>
 					`${violation.id} (${violation.impact}): ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`

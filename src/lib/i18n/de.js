@@ -477,6 +477,7 @@ export default {
 		// wann sie ihre Karte geändert haben (ihre Uhr) und wann sie auf diesem Gerät ankam (ContactPage.svelte)
 		fromForm: 'Eingetragen im Formular „{template}“',
 		fromFormLink: 'Eingetragen über den Formular-Link „{label}“ ({template})',
+		fromApp: 'Hinzugefügt von {app}',
 		changedAt: 'Geändert am {time}',
 		arrivedAt: 'Hier angekommen am {time}',
 		canceled: 'Anfrage abgelehnt',
@@ -1186,7 +1187,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, die Karte eines Kontakts vollständig lesen und Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
+		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, die Karte eines Kontakts vollständig lesen, neue Kontakte eintragen und Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
 		notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Apps verbinden.',
 		connectWithLink: 'Mit einem Link verbinden',
 		connectWithCode: 'Mit einem Code verbinden',
@@ -1218,13 +1219,15 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Alle deine Kontakte nach Name, Organisation oder Ort durchsuchen',
 			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen',
+			'contacts:card:create': 'Neue Kontakte in dein Adressbuch eintragen, mit ihrem Namen markiert; nie einen ändern oder entfernen',
 			'contacts:form-link:create': 'Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, über die jemand seine Karte in dein Adressbuch einträgt'
 		},
 		request: {
 			title: '{app} möchte sich verbinden',
 			who: 'Benutzt von {who}',
 			device: 'Gerät {peer}',
-			asks: 'Sie möchte:',
+			asks: 'Sie möchte (nimm das Häkchen weg bei dem, was sie nicht darf):',
+			noScope: 'Lass mindestens ein Häkchen stehen, oder lehne ab.',
 			code: 'Code, den die App zeigt',
 			codeHelp: 'Sechs Ziffern. Verbinde nur, wenn es die sind, die die App zeigt.',
 			wrongCode: 'Das ist nicht der Code, den die App zeigt. Schau noch einmal nach oder lehne ab.',

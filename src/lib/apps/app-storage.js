@@ -53,9 +53,28 @@ export function keyValueIn(storage, key) {
 	};
 }
 
-/** the keys of an identity's grants and invitations */
+/** the keys of an identity's grants and invitations, and of the cards apps added (`add`) */
 export const grantsKey = (did) => `decontact.apps.grants.${did}`;
 export const invitationsKey = (did) => `decontact.apps.invitations.${did}`;
+export const addedKey = (did) => `decontact.apps.added.${did}`;
+
+/** how long the ids of the cards an app added are kept: the spec asks for at least 30 days */
+export const ADDED_KEPT_MS = 90 * 24 * 60 * 60_000;
+
+/**
+ * Forget the ids of cards apps added longer ago than ADDED_KEPT_MS.
+ *
+ * @param {KeyValue<any>} added
+ * @param {number} nowMs
+ */
+export async function forgetOldAdded(added, nowMs) {
+	const all = await added.values();
+	if (all.length === 0) return;
+	for (const entry of all) {
+		if (!isRecord(entry) || typeof entry.key !== 'string') continue;
+		if (!(entry.at > nowMs - ADDED_KEPT_MS)) await added.delete(entry.key);
+	}
+}
 
 /**
  * Forget the invitations that ran out, with their secrets (ucep-auth.md §11): the library keeps
