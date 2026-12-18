@@ -466,7 +466,7 @@ export async function startAddressBook(signer, keys) {
     // our links for a post that still work, for the start screen (#298)
     showPostLinks()
     // the apps paired with this address book reach its cards while it is open (lib/apps)
-    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage, forms: formsForApps(_orbitdb.identity.id) })
+    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage, forms: formsForApps(_orbitdb.identity.id), addCard: addCardFromApp })
         .catch((error) => console.log('connected apps did not start:', error?.message))
     // the form templates of this identity, deContact's own among them, and its form links (lib/forms)
     addOwnTemplate(_orbitdb.identity.id)
@@ -2389,6 +2389,24 @@ export async function makeFormLink({ cid, label = '', app = '', grantId = '', re
     console.log(`made a form link from the template ${cid}, its mailbox ${mailbox.address}`)
     await showForms()
     return { link: formLinkOf(appUrl(), me, key), expiresAt }
+}
+
+/**
+ * A card a connected app added (`add`, lib/apps): checked there, kept here as a copy that no
+ * one updates, under an owner made for it alone, as a card from a form is; marked with the app
+ * and when. It never replaces a card: every card an app adds is a new one.
+ *
+ * @param {Record<string, any>} entries lib/apps/contacts-cards.js entriesOfAdded
+ * @param {{ label: string, at: number }} app
+ * @returns {Promise<string>} the card's id
+ */
+async function addCardFromApp(entries, app) {
+    const owner = (await signerOfRoot(newRoot())).did
+    const key = contactKey(owner)
+    await _dbMyAddressBook.put({ ...entries, _id: key, owner, snapshot: true, app })
+    console.log(`a connected app added the card ${key}`)
+    await getAddressRecords()
+    return key
 }
 
 /**

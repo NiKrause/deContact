@@ -3,14 +3,17 @@
 	 * @component An app asks to connect (lib/apps, docs/connected-apps.md): on every screen, as
 	 * the request may come while the person is elsewhere. It names the app, the person who uses
 	 * it (the DID the app proved, by name where the person knows it), the device, and what it
-	 * asks for; and it connects only once the person typed the six digits the app shows
-	 * (ucep-auth.md recommends typing over clicking "matches"). A wrong code says so and the
-	 * request stays; Decline refuses it. One request at a time, the oldest first.
+	 * asks for, each with a box ticked because the app asks for it: the person may leave any
+	 * out and still connect, with at least one (extensions/contacts.md, "Fewer scopes"). It
+	 * connects only once the person typed the six digits the app shows (ucep-auth.md recommends
+	 * typing over clicking "matches"). A wrong code says so and the request stays; Decline
+	 * refuses it. One request at a time, the oldest first.
 	 *
 	 * Each request gets a modal of its own, open from the start: a modal that closed itself (X,
 	 * Escape, Decline) keeps itself closed and would not open again for the next request.
 	 */
 	import {
+		Checkbox,
 		ComposedModal,
 		ModalBody,
 		ModalFooter,
@@ -31,6 +34,8 @@
 	let code = $state('');
 	let wrong = $state(false);
 	let busy = $state(false);
+	/** the scopes the person leaves ticked: all the app asks for, at first */
+	let chosen = $state(/** @type {string[]} */ ([]));
 	/** the request the field belongs to: another one starts empty */
 	let shownId = '';
 	$effect(() => {
@@ -38,8 +43,15 @@
 			shownId = request?.id ?? '';
 			code = '';
 			wrong = false;
+			chosen = [...(request?.scopes ?? [])];
 		}
 	});
+	/** @param {string} scope @param {boolean} on */
+	function choose(scope, on) {
+		chosen = on
+			? (request?.scopes ?? []).filter((it) => it === scope || chosen.includes(it))
+			: chosen.filter((it) => it !== scope);
+	}
 
 	const who = $derived(
 		request?.did
@@ -50,13 +62,13 @@
 				})
 			: ''
 	);
-	const ready = $derived(/^\d{6}$/.test(code.replace(/\s+/g, '')));
+	const ready = $derived(/^\d{6}$/.test(code.replace(/\s+/g, '')) && chosen.length > 0);
 
 	async function connect() {
 		if (!request || !ready || busy) return;
 		busy = true;
 		try {
-			await approvePairing(request.id, code);
+			await approvePairing(request.id, code, chosen);
 		} catch {
 			wrong = true;
 		} finally {
@@ -86,10 +98,21 @@
 					<p class="hint">
 						<code>{$_('apps.request.device', { peer: shortDid(request.peerId) })}</code>
 					</p>
-					<p>{$_('apps.request.asks')}</p>
-					<ul class="scopes">
-						{#each request.scopes as scope (scope)}<li>{$_(`apps.scopes.${scope}`)}</li>{/each}
-					</ul>
+					<fieldset class="scopes" data-testid="pairing-scopes">
+						<legend>{$_('apps.request.asks')}</legend>
+						{#each request.scopes as scope (scope)}
+							<Checkbox
+								id="pairing-scope-{scope}"
+								labelText={$_(`apps.scopes.${scope}`)}
+								checked={chosen.includes(scope)}
+								on:change={(event) =>
+									choose(scope, /** @type {HTMLInputElement} */ (event.target).checked)}
+								data-testid="pairing-scope"
+								data-scope={scope}
+							/>
+						{/each}
+						{#if chosen.length === 0}<p class="hint">{$_('apps.request.noScope')}</p>{/if}
+					</fieldset>
 					<TextInput
 						id="pairing-code"
 						labelText={$_('apps.request.code')}
@@ -131,7 +154,14 @@
 		overflow-wrap: anywhere;
 	}
 	.scopes {
-		list-style: disc;
-		padding-left: 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		border: 0;
+		padding: 0;
+		margin: 0;
+	}
+	.scopes legend {
+		margin-bottom: 0.25rem;
 	}
 </style>

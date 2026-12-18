@@ -1,13 +1,15 @@
 import { test, expect } from './helpers/policy.js';
-import { newPerson } from './helpers/passkeys.js';
+import { newPerson, openContact } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
+import { checkEveryWidth } from './helpers/axe.js';
 import { newApp, settled } from './helpers/ucep-app.js';
 
 // Other apps connected to the address book (docs/connected-apps.md): an app in Node.js pairs
-// through the suite's relay, as a UCEP consumer, and searches and reads the person's cards,
-// and asks for form links (docs/form-links.md). It gets nothing before the person typed the
-// code it shows, nothing without a user of its own (a DID it proves), no link from a template
-// the person did not add, and nothing more once it is disconnected.
+// through the suite's relay, as a UCEP consumer, searches and reads the person's cards, adds
+// contacts, and asks for form links (docs/form-links.md). It gets nothing before the person
+// typed the code it shows, nothing without a user of its own (a DID it proves), nothing the
+// person unticked, no link from a template the person did not add, and nothing more once it is
+// disconnected. Connecting again replaces its grant.
 
 /** a contact in the person's book, written as the app writes one; a made-up person */
 const ERIKA = {
@@ -47,8 +49,12 @@ function codeOf() {
 /** a code that is not `code` */
 const otherThan = (code) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
 
-/** `app` connects by an invitation link of the person's; returns the provider's peer id */
-async function pair(page, app) {
+/**
+ * `app` connects by an invitation link of the person's, who unticks the scopes `untick` names
+ * (their texts in the dialog); with `axe`, the dialog is checked at every width before the code
+ * is typed. Returns the provider's peer id and the scopes granted.
+ */
+async function pair(page, app, { untick = [], axe = false } = {}) {
 	await openSettings(page, 'apps');
 	await page.getByTestId('apps-connect-link').click();
 	const uri = await page.getByTestId('apps-invitation-link').inputValue();
@@ -57,13 +63,26 @@ async function pair(page, app) {
 	const shown = await code;
 	const dialog = page.getByTestId('pairing-request');
 	await expect(dialog).toBeVisible({ timeout: 60000 });
+	for (const text of untick) {
+		// Carbon hides the box itself: its label is what one clicks
+		await dialog.getByText(text).click();
+		await expect(dialog.getByLabel(text)).not.toBeChecked();
+	}
+	if (axe) {
+		await checkEveryWidth(page, 'the pairing dialog, a box per scope', {
+			include: '[data-testid="pairing-request"]'
+		});
+	}
 	await page.getByTestId('pairing-code').fill(shown);
 	await dialog.getByRole('button', { name: 'Connect' }).click();
 	await expect(dialog).toBeHidden();
 	const paired = await pairing;
 	expect(paired.error).toBeUndefined();
-	return paired.value.providerPeerId;
+	return { peer: paired.value.providerPeerId, scopes: [...paired.value.scopes].sort() };
 }
+
+const ADD_CONTACTS =
+	'Add new contacts to your address book, marked with its name; never change or remove one';
 
 /** a template of a shop: the form asks for a name, an e-mail address and a branch code */
 const SHOP_TEMPLATE = {
@@ -135,6 +154,7 @@ test.describe('Connected apps', () => {
 			await expect(dialog).toContainText('Search all your contacts by name, organization or city');
 			await expect(dialog).toContainText("Read a contact's card in full");
 			await expect(dialog).toContainText('Make form links from templates you added');
+			await expect(dialog).toContainText(ADD_CONTACTS);
 
 			// a wrong code connects nothing, and the request stays
 			await page.getByTestId('pairing-code').fill(otherThan(shown));
@@ -147,6 +167,7 @@ test.describe('Connected apps', () => {
 			const paired = await pairing;
 			expect(paired.error).toBeUndefined();
 			expect(paired.value.scopes.sort()).toEqual([
+				'contacts:card:create',
 				'contacts:card:read',
 				'contacts:card:search',
 				'contacts:form-link:create'
@@ -233,7 +254,7 @@ test.describe('Connected apps', () => {
 			await shopRow.getByRole('button', { name: 'Remove' }).click();
 			await expect(templates).toHaveCount(1);
 
-			const peer = await pair(page, app);
+			const { peer } = await pair(page, app);
 			const formLink = (template, requestId) =>
 				settled(
 					app.consumer.call(
@@ -285,6 +306,95 @@ test.describe('Connected apps', () => {
 				'2 form templates · 2 links open'
 			);
 		} finally {
+			await app.stop();
+			await person.close();
+		}
+	});
+
+	test('an app adds contacts, marked, once per id; one connected without that may not, until it connects again', async ({
+		browser
+	}) => {
+		test.setTimeout(300000);
+		const person = await alice(browser);
+		const { page } = person;
+		const app = await newApp({ label: 'Invoices (test)' });
+		const shop = await newApp({ label: 'Shop (test)' });
+		try {
+			const { peer } = await pair(page, app);
+			const LENA = {
+				id: 'customer-17',
+				card: {
+					givenName: 'Lena',
+					familyName: 'Musterfrau',
+					organization: 'Beispiel AG',
+					addresses: [
+						{
+							label: 'work',
+							street: 'Musterweg 3',
+							postalCode: '1010',
+							city: 'Musterdorf',
+							country: 'AT'
+						}
+					],
+					emails: [{ label: 'work', value: 'lena.musterfrau@example.org' }],
+					extras: [{ key: 'customer-number', label: 'Customer number', value: '10017' }]
+				}
+			};
+			const added = await app.consumer.call(peer, 'contacts', 'add', LENA);
+			expect(added.ref).toMatch(/^[A-Za-z0-9_-]{22}$/);
+			// sent again after a lost answer: the same card, no second one
+			expect(await app.consumer.call(peer, 'contacts', 'add', LENA)).toEqual(added);
+			expect(
+				(await app.consumer.call(peer, 'contacts', 'search', { query: 'lena' })).cards
+			).toEqual([
+				{ ref: added.ref, name: 'Lena Musterfrau', organization: 'Beispiel AG', city: 'Musterdorf' }
+			]);
+			// a card that breaks a rule is refused, at its member
+			const broken = await settled(
+				app.consumer.call(peer, 'contacts', 'add', {
+					id: 'customer-18',
+					card: { name: 'Nora Neu', emails: [{ label: 'work', value: 'nora@' }] }
+				})
+			);
+			expect(broken.error?.code).toBe('INVALID_ARGUMENTS');
+			expect(broken.error?.data).toEqual({ field: '/card/emails/0/value', reason: 'card-invalid' });
+
+			// the person sees the contact, marked with the app
+			await openContact(page, 'Musterfrau');
+			await expect(page.getByTestId('contact-from-app')).toHaveText('Added by Invoices (test)');
+			await expect(page.getByTestId('contact-page')).toContainText('lena.musterfrau@example.org');
+
+			// another app, connected without adding: it may search, not add
+			const first = await pair(page, shop, { untick: [ADD_CONTACTS], axe: true });
+			expect(first.scopes).toEqual([
+				'contacts:card:read',
+				'contacts:card:search',
+				'contacts:form-link:create'
+			]);
+			const refused = await settled(
+				shop.consumer.call(first.peer, 'contacts', 'add', {
+					id: 'shop-1',
+					card: { name: 'Nora Neu' }
+				})
+			);
+			expect(refused.error?.code).toBe('SCOPE_MISSING');
+			// connected again with everything: its new grant takes the old one's place
+			const again = await pair(page, shop);
+			expect(again.scopes).toContain('contacts:card:create');
+			expect(
+				(
+					await shop.consumer.call(again.peer, 'contacts', 'add', {
+						id: 'shop-1',
+						card: { name: 'Nora Neu' }
+					})
+				).ref
+			).toMatch(/^[A-Za-z0-9_-]{22}$/);
+			await openSettings(page, 'apps');
+			const listed = page.getByTestId('connected-app');
+			await expect(listed).toHaveCount(2);
+			await expect(listed.filter({ hasText: 'Shop (test)' })).toContainText(ADD_CONTACTS);
+		} finally {
+			await shop.stop();
 			await app.stop();
 			await person.close();
 		}

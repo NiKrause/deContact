@@ -511,6 +511,8 @@ export default {
 		// a card made from a form link of ours (lib/forms)
 		fromForm: 'Entered in the form “{template}”',
 		fromFormLink: 'Entered through the form link “{label}” ({template})',
+		// a card a connected app added (lib/apps, `add`)
+		fromApp: 'Added by {app}',
 		changedAt: 'Changed on {time}',
 		arrivedAt: 'Arrived here on {time}',
 		canceled: 'request canceled',
@@ -1265,7 +1267,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, read a contact's card in full, and make form links from templates you added. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
+		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, read a contact's card in full, add new contacts, and make form links from templates you added. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
 		notSecured: 'Secure your address book with a passkey first. Then you can connect apps.',
 		connectWithLink: 'Connect with a link',
 		connectWithCode: 'Connect with a code',
@@ -1297,13 +1299,15 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Search all your contacts by name, organization or city',
 			'contacts:card:read': "Read a contact's card in full",
+			'contacts:card:create': 'Add new contacts to your address book, marked with its name; never change or remove one',
 			'contacts:form-link:create': 'Make form links from templates you added, through which someone adds their card to your address book'
 		},
 		request: {
 			title: '{app} wants to connect',
 			who: 'Used by {who}',
 			device: 'Device {peer}',
-			asks: 'It asks to:',
+			asks: 'It asks to (untick what it should not do):',
+			noScope: 'Leave at least one ticked, or decline.',
 			code: 'Code the app shows',
 			codeHelp: 'Six digits. Connect only if they are the ones the app shows.',
 			wrongCode: 'That is not the code the app shows. Look again, or decline.',

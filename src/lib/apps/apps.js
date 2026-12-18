@@ -4,8 +4,9 @@
  *
  * - `connectedApps`: the apps paired with this address book on this device (their grants).
  * - `pairingRequests`: apps that asked to connect and wait for the person: the dialog asks for
- *   the code the app shows. An in-band request waits two minutes, one by invitation until the
- *   invitation runs out.
+ *   the code the app shows, and which of the scopes it asks for to grant. An in-band request
+ *   waits two minutes, one by invitation until the invitation runs out. An app that connects
+ *   again gets a new grant in place of its old one (@le-space/ucep replaces it).
  * - `pairingWindow`: until when apps may ask without an invitation (ms since 1970, 0: closed).
  * - `templateQuestions`: form templates an app asked for that the person has not added: the
  *   dialog asks whether to add each (form-link-requests.js, TemplateQuestion.svelte).
@@ -54,10 +55,12 @@ function tick() {
  * Start the provider for the identity just opened; the one of an earlier identity stops.
  *
  * @param {{ libp2p: any, name: string, signer: any, cards: () => any[], storage: Pick<Storage, 'getItem' | 'setItem'>,
- *   forms?: Omit<Parameters<typeof createFormLinkRequests>[0], 'ask' | 'lapse'> }} init
- *   forms: the form templates and links of this identity, for `form-link` (p2p-operations.js)
+ *   forms?: Omit<Parameters<typeof createFormLinkRequests>[0], 'ask' | 'lapse'>,
+ *   addCard?: (entries: any, app: { label: string, at: number }) => Promise<string> }} init
+ *   forms: the form templates and links of this identity, for `form-link`; addCard: puts a card
+ *   an app added into the book, for `add` (p2p-operations.js)
  */
-export async function startConnectedApps({ libp2p, name, signer, cards, storage, forms }) {
+export async function startConnectedApps({ libp2p, name, signer, cards, storage, forms, addCard }) {
 	await stopConnectedApps();
 	const formLinks = forms
 		? createFormLinkRequests({
@@ -71,7 +74,7 @@ export async function startConnectedApps({ libp2p, name, signer, cards, storage,
 					templateQuestions.update((questions) => questions.filter((it) => it.id !== id))
 			})
 		: undefined;
-	const made = createContactsProvider({ libp2p, name, signer, cards, storage, formLinks });
+	const made = createContactsProvider({ libp2p, name, signer, cards, storage, formLinks, addCard });
 	const expiries = new Map();
 	made.provider.events.addEventListener('pairing:pending', (/** @type {any} */ event) => {
 		// the code the app shows stays with the provider, which compares what the person types
@@ -86,7 +89,17 @@ export async function startConnectedApps({ libp2p, name, signer, cards, storage,
 			{ ...request, label: label(request.label), until }
 		]);
 	});
-	made.provider.events.addEventListener('pairing:granted', () => void showApps());
+	made.provider.events.addEventListener('pairing:granted', (/** @type {any} */ event) => {
+		// an app that connected again: its new grant took the old one's place, and what was kept
+		// for the old one (the templates it was asked about) goes with it
+		const grant = event.detail;
+		for (const old of get(connectedApps)) {
+			if (old.consumerPeerId === grant?.consumerPeerId && old.grantId !== grant?.grantId) {
+				formLinks?.forget(old.grantId);
+			}
+		}
+		void showApps();
+	});
 	made.provider.events.addEventListener('grant:revoked', (/** @type {any} */ event) => {
 		if (event.detail?.grantId) formLinks?.forget(event.detail.grantId);
 		void showApps();
@@ -168,16 +181,24 @@ export function providerLink() {
 }
 
 /**
- * Connect the app that asked, if the code typed is the one it shows. A wrong code throws
- * (PAIRING_DENIED) and the request stays, for another try.
+ * Connect the app that asked, if the code typed is the one it shows, with the scopes the person
+ * left ticked. A wrong code throws (PAIRING_DENIED) and the request stays, for another try.
  *
  * @param {string} id the request's id
  * @param {string} code six digits
+ * @param {string[]} [scopes] the scopes to grant, of those the app asked for; all if absent
  */
-export async function approvePairing(id, code) {
+export async function approvePairing(id, code, scopes) {
 	if (!running) throw new Error('connected apps are not running');
 	const request = get(pairingRequests).find((it) => it.id === id);
-	await running.provider.approve(id, { code: String(code).replace(/\s+/g, '') });
+	const asked = request?.scopes ?? [];
+	const granted = scopes ? asked.filter((scope) => scopes.includes(scope)) : asked;
+	if (scopes && granted.length === 0) throw new Error('grant at least one scope');
+	await running.provider.approve(id, {
+		code: String(code).replace(/\s+/g, ''),
+		// fewer only when the person left some out: the library grants what was asked otherwise
+		...(scopes && granted.length < asked.length ? { scopes: granted } : {})
+	});
 	pairingRequests.update((requests) => requests.filter((it) => it.id !== id));
 	// the window closes after the first app connected through it (ucep-auth.md §5.2)
 	if (request?.mode === 'in-band') pairingWindow.set(0);

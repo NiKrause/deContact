@@ -66,6 +66,11 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 /** HTML's valid e-mail address, as `<input type="email">` checks it */
 const EMAIL =
 	/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+/** whether `value` is an e-mail address by HTML's rule; also for a card a connected app adds */
+export const isEmailAddress = (/** @type {string} */ value) => EMAIL.test(value);
+/** whether `key` is an extra field's key: its form, and no name of a field */
+export const isExtraKey = (/** @type {unknown} */ key) =>
+	typeof key === 'string' && KEY.test(key) && !FORM_FIELDS.includes(key);
 
 /** A template, a CID or the values of a form that break a rule: which one, and where. */
 export class TemplateRefused extends Error {

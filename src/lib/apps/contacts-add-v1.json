@@ -1,0 +1,2357 @@
+{
+  "version": "contacts-add-v1",
+  "spec": "extensions/contacts.md#add-scope-contactscardcreate-idempotent",
+  "countries": "the countries of form-templates-v1.json",
+  "cards": [
+    {
+      "name": "minimal",
+      "description": "A name and nothing else.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "full",
+      "description": "Every member of the card, two addresses, two extra fields, one without a label.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "organization-only",
+      "description": "An organization without a name.",
+      "args": {
+        "id": "c-2",
+        "card": {
+          "organization": "Beispiel GmbH"
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "name-from-parts",
+      "description": "Given and family name without a name: the name is made from them.",
+      "args": {
+        "id": "c-3",
+        "card": {
+          "givenName": "Max",
+          "familyName": "Mustermann"
+        }
+      },
+      "expected": "accepted",
+      "cardName": "Max Mustermann"
+    },
+    {
+      "name": "family-name-only",
+      "description": "A family name alone is a name.",
+      "args": {
+        "id": "c-4",
+        "card": {
+          "familyName": "Mustermann"
+        }
+      },
+      "expected": "accepted",
+      "cardName": "Mustermann"
+    },
+    {
+      "name": "empty-strings-absent",
+      "description": "Empty and blank optional strings count as absent; the organization still names the card.",
+      "args": {
+        "id": "c-5",
+        "card": {
+          "name": "  ",
+          "title": "",
+          "organization": "Beispiel GmbH",
+          "addresses": [
+            {
+              "label": "work",
+              "city": "Musterstadt",
+              "region": ""
+            }
+          ]
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "trimmed",
+      "description": "Values are trimmed before their limits are checked: 100 characters and spaces around them.",
+      "args": {
+        "id": "c-6",
+        "card": {
+          "organization": "  OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOO  "
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "astral-at-limit",
+      "description": "100 characters outside the BMP (200 UTF-16 code units) for a 100-character member.",
+      "args": {
+        "id": "c-7",
+        "card": {
+          "organization": "𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞"
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "id-64",
+      "description": "An id of 64 characters, all of the allowed kinds.",
+      "args": {
+        "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz09_-",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "id-uuid",
+      "description": "A UUID is an id.",
+      "args": {
+        "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "five-of-each",
+      "description": "Five addresses, five e-mail addresses, five phone numbers, ten extra fields.",
+      "args": {
+        "id": "c-8",
+        "card": {
+          "name": "Erika Mustermann",
+          "addresses": [
+            {
+              "label": "other",
+              "city": "Musterstadt 1"
+            },
+            {
+              "label": "other",
+              "city": "Musterstadt 2"
+            },
+            {
+              "label": "other",
+              "city": "Musterstadt 3"
+            },
+            {
+              "label": "other",
+              "city": "Musterstadt 4"
+            },
+            {
+              "label": "other",
+              "city": "Musterstadt 5"
+            }
+          ],
+          "emails": [
+            {
+              "label": "other",
+              "value": "erika1@example.org"
+            },
+            {
+              "label": "other",
+              "value": "erika2@example.org"
+            },
+            {
+              "label": "other",
+              "value": "erika3@example.org"
+            },
+            {
+              "label": "other",
+              "value": "erika4@example.org"
+            },
+            {
+              "label": "other",
+              "value": "erika5@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "other",
+              "value": "+49 123 456780"
+            },
+            {
+              "label": "other",
+              "value": "+49 123 456781"
+            },
+            {
+              "label": "other",
+              "value": "+49 123 456782"
+            },
+            {
+              "label": "other",
+              "value": "+49 123 456783"
+            },
+            {
+              "label": "other",
+              "value": "+49 123 456784"
+            }
+          ],
+          "extras": [
+            {
+              "key": "extra-1",
+              "value": "1"
+            },
+            {
+              "key": "extra-2",
+              "value": "2"
+            },
+            {
+              "key": "extra-3",
+              "value": "3"
+            },
+            {
+              "key": "extra-4",
+              "value": "4"
+            },
+            {
+              "key": "extra-5",
+              "value": "5"
+            },
+            {
+              "key": "extra-6",
+              "value": "6"
+            },
+            {
+              "key": "extra-7",
+              "value": "7"
+            },
+            {
+              "key": "extra-8",
+              "value": "8"
+            },
+            {
+              "key": "extra-9",
+              "value": "9"
+            },
+            {
+              "key": "extra-10",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "country-xk",
+      "description": "XK, not officially assigned, but accepted.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "XK"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "email-without-dot",
+      "description": "A domain without a dot: HTML's rule accepts it.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max@localhost"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "accepted"
+    },
+    {
+      "name": "not-an-object",
+      "description": "The arguments are a list.",
+      "args": [
+        {
+          "id": "c-1",
+          "card": {
+            "name": "Erika Mustermann"
+          }
+        }
+      ],
+      "expected": "refused",
+      "rule": "wrong-type",
+      "at": ""
+    },
+    {
+      "name": "id-missing",
+      "description": "No id.",
+      "args": {
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "refused",
+      "rule": "missing-member",
+      "at": "/id"
+    },
+    {
+      "name": "card-missing",
+      "description": "No card.",
+      "args": {
+        "id": "c-1"
+      },
+      "expected": "refused",
+      "rule": "missing-member",
+      "at": "/card",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "member-beside-card",
+      "description": "A ref beside the card.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann"
+        },
+        "ref": "k2v8d3f1q9"
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/ref"
+    },
+    {
+      "name": "id-65",
+      "description": "An id of 65 characters.",
+      "args": {
+        "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "refused",
+      "rule": "id-invalid",
+      "at": "/id"
+    },
+    {
+      "name": "id-empty",
+      "description": "An empty id.",
+      "args": {
+        "id": "",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "refused",
+      "rule": "id-invalid",
+      "at": "/id"
+    },
+    {
+      "name": "id-dot",
+      "description": "A dot in the id.",
+      "args": {
+        "id": "c.1",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "refused",
+      "rule": "id-invalid",
+      "at": "/id"
+    },
+    {
+      "name": "id-number",
+      "description": "An id as a JSON number.",
+      "args": {
+        "id": 42,
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "refused",
+      "rule": "id-invalid",
+      "at": "/id"
+    },
+    {
+      "name": "card-ref",
+      "description": "The card carries a ref.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann",
+          "ref": "k2v8d3f1q9"
+        }
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/card/ref",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "card-truncated",
+      "description": "The card carries truncated.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann",
+          "truncated": true
+        }
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/card/truncated",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "card-unknown-member",
+      "description": "A member The card does not list.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann",
+          "birthday": "1970-01-01"
+        }
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/card/birthday",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "card-without-name",
+      "description": "Only an e-mail address.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "emails": [
+            {
+              "label": "work",
+              "value": "erika@example.org"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "card-without-name",
+      "at": "/card",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "card-blank-names",
+      "description": "Name and organization of white space only.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": " ",
+          "organization": " "
+        }
+      },
+      "expected": "refused",
+      "rule": "card-without-name",
+      "at": "/card",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "name-201",
+      "description": "A name of 201 characters.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN"
+        }
+      },
+      "expected": "refused",
+      "rule": "string-too-long",
+      "at": "/card/name",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "organization-astral-101",
+      "description": "101 characters outside the BMP.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "organization": "𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞𝄞"
+        }
+      },
+      "expected": "refused",
+      "rule": "string-too-long",
+      "at": "/card/organization",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "postal-code-21",
+      "description": "A postal code of 21 characters.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "111111111111111111111",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "string-too-long",
+      "at": "/card/addresses/0/postalCode",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "phone-41",
+      "description": "A phone number of 41 characters.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "11111111111111111111111111111111111111111"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "string-too-long",
+      "at": "/card/phones/0/value",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-value-201",
+      "description": "An extra field of 201 characters.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "string-too-long",
+      "at": "/card/extras/0/value",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-label-61",
+      "description": "An extra field's label of 61 characters.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "string-too-long",
+      "at": "/card/extras/0/label",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "line-feed",
+      "description": "A line feed in the street.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7\nHinterhaus",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "string-control-character",
+      "at": "/card/addresses/0/street",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "line-separator",
+      "description": "U+2028 in the name.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann"
+        }
+      },
+      "expected": "refused",
+      "rule": "string-control-character",
+      "at": "/card/name",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "lone-surrogate",
+      "description": "A lone surrogate in the title.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer \ud800",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "string-lone-surrogate",
+      "at": "/card/title",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "name-number",
+      "description": "A name as a JSON number.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": 42
+        }
+      },
+      "expected": "refused",
+      "rule": "wrong-type",
+      "at": "/card/name",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "emails-object",
+      "description": "emails as an object, not a list.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": {
+            "label": "work",
+            "value": "max@example.org"
+          },
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "wrong-type",
+      "at": "/card/emails",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "six-addresses",
+      "description": "Six addresses.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "city": "Musterstadt"
+            },
+            {
+              "label": "work",
+              "city": "Musterstadt"
+            },
+            {
+              "label": "work",
+              "city": "Musterstadt"
+            },
+            {
+              "label": "work",
+              "city": "Musterstadt"
+            },
+            {
+              "label": "work",
+              "city": "Musterstadt"
+            },
+            {
+              "label": "work",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "too-many-entries",
+      "at": "/card/addresses",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "eleven-extras",
+      "description": "Eleven extra fields.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "extra-1",
+              "value": "x"
+            },
+            {
+              "key": "extra-2",
+              "value": "x"
+            },
+            {
+              "key": "extra-3",
+              "value": "x"
+            },
+            {
+              "key": "extra-4",
+              "value": "x"
+            },
+            {
+              "key": "extra-5",
+              "value": "x"
+            },
+            {
+              "key": "extra-6",
+              "value": "x"
+            },
+            {
+              "key": "extra-7",
+              "value": "x"
+            },
+            {
+              "key": "extra-8",
+              "value": "x"
+            },
+            {
+              "key": "extra-9",
+              "value": "x"
+            },
+            {
+              "key": "extra-10",
+              "value": "x"
+            },
+            {
+              "key": "extra-11",
+              "value": "x"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "too-many-entries",
+      "at": "/card/extras",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "address-label-only",
+      "description": "An address with nothing besides its label.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "address-empty",
+      "at": "/card/addresses/1",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "address-blank",
+      "description": "An address whose only field is blank.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "  "
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "address-empty",
+      "at": "/card/addresses/1",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "address-unknown-member",
+      "description": "A house number apart from the street.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE",
+              "houseNumber": "7"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/card/addresses/0/houseNumber",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "label-missing",
+      "description": "An e-mail address without a label.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "label-missing",
+      "at": "/card/emails/0/label",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "label-mobile-email",
+      "description": "mobile is a label of phone numbers only.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "mobile",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "label-unknown",
+      "at": "/card/emails/0/label",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "label-upper-case",
+      "description": "Work, not work.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "Work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "label-unknown",
+      "at": "/card/addresses/0/label",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "email-no-value",
+      "description": "An e-mail address without a value.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-missing",
+      "at": "/card/emails/0/value",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "phone-blank",
+      "description": "A phone number of white space.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "   "
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-missing",
+      "at": "/card/phones/0/value",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "email-no-domain",
+      "description": "An e-mail address without a domain.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max@"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-not-an-email",
+      "at": "/card/emails/0/value",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "country-lower-case",
+      "description": "A country code in lower case.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "de"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-not-a-country",
+      "at": "/card/addresses/0/country",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "country-name",
+      "description": "A country name instead of a code.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "Germany"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-not-a-country",
+      "at": "/card/addresses/0/country",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "country-user-assigned",
+      "description": "ZZ, a user-assigned code.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "ZZ"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-not-a-country",
+      "at": "/card/addresses/0/country",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-key-upper-case",
+      "description": "An extra key with a capital letter.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "Customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "extra-key-invalid",
+      "at": "/card/extras/0/key",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-key-field-name",
+      "description": "An extra key that names a field of the card.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "email",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "extra-key-invalid",
+      "at": "/card/extras/0/key",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-key-41",
+      "description": "An extra key of 41 characters.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "kaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "extra-key-invalid",
+      "at": "/card/extras/0/key",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-key-twice",
+      "description": "Two extra fields with one key.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "customer-number",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "extra-key-twice",
+      "at": "/card/extras/1/key",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-no-value",
+      "description": "An extra field without a value.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042"
+            },
+            {
+              "key": "department"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "value-missing",
+      "at": "/card/extras/1/value",
+      "reason": "card-invalid"
+    },
+    {
+      "name": "extra-unknown-member",
+      "description": "An extra field with a kind, which belongs to templates.",
+      "args": {
+        "id": "c-2026-0042",
+        "card": {
+          "name": "Max Mustermann",
+          "givenName": "Max",
+          "familyName": "Mustermann",
+          "organization": "Muster & Co. KG",
+          "title": "Buyer",
+          "addresses": [
+            {
+              "label": "work",
+              "street": "Beispielweg 7",
+              "postalCode": "54321",
+              "city": "Beispielhausen",
+              "region": "Musterland",
+              "country": "DE"
+            },
+            {
+              "label": "home",
+              "city": "Musterstadt"
+            }
+          ],
+          "emails": [
+            {
+              "label": "work",
+              "value": "max.mustermann@example.org"
+            }
+          ],
+          "phones": [
+            {
+              "label": "mobile",
+              "value": "+49 170 0000000"
+            }
+          ],
+          "extras": [
+            {
+              "key": "customer-number",
+              "label": "Customer number",
+              "value": "10042",
+              "kind": "text"
+            },
+            {
+              "key": "department",
+              "value": "Purchasing"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/card/extras/0/kind",
+      "reason": "card-invalid"
+    }
+  ],
+  "sequences": [
+    {
+      "name": "sent-again",
+      "description": "The same card sent twice, after a lost answer: one card.",
+      "limitPerHour": 100,
+      "steps": [
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Erika Mustermann"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        },
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Erika Mustermann"
+            }
+          },
+          "expected": {
+            "sameAs": 0
+          }
+        }
+      ],
+      "cards": 1
+    },
+    {
+      "name": "same-id-other-card",
+      "description": "A known id with another card: the earlier card's ref, nothing added, nothing changed.",
+      "limitPerHour": 100,
+      "steps": [
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Erika Mustermann"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        },
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Max Mustermann"
+            }
+          },
+          "expected": {
+            "sameAs": 0
+          }
+        }
+      ],
+      "cards": 1
+    },
+    {
+      "name": "same-name-two-ids",
+      "description": "Two ids, one name: two cards. The address book never merges, and never says a contact exists.",
+      "limitPerHour": 100,
+      "steps": [
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Erika Mustermann"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        },
+        {
+          "args": {
+            "id": "c-2",
+            "card": {
+              "name": "Erika Mustermann"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        }
+      ],
+      "cards": 2
+    },
+    {
+      "name": "limit",
+      "description": "With a limit of 3 an hour: the fourth new card is refused; a known id is still answered and does not count.",
+      "limitPerHour": 3,
+      "steps": [
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "A"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        },
+        {
+          "args": {
+            "id": "c-2",
+            "card": {
+              "name": "B"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        },
+        {
+          "args": {
+            "id": "c-3",
+            "card": {
+              "name": "C"
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        },
+        {
+          "args": {
+            "id": "c-4",
+            "card": {
+              "name": "D"
+            }
+          },
+          "expected": {
+            "refused": "too-many-cards"
+          }
+        },
+        {
+          "args": {
+            "id": "c-2",
+            "card": {
+              "name": "B"
+            }
+          },
+          "expected": {
+            "sameAs": 1
+          }
+        }
+      ],
+      "cards": 3
+    },
+    {
+      "name": "refused-not-remembered",
+      "description": "A refused card leaves its id unused: sent again fixed, it is added.",
+      "limitPerHour": 100,
+      "steps": [
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Erika",
+              "emails": [
+                {
+                  "label": "work",
+                  "value": "erika@"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "refused": "card-invalid"
+          }
+        },
+        {
+          "args": {
+            "id": "c-1",
+            "card": {
+              "name": "Erika",
+              "emails": [
+                {
+                  "label": "work",
+                  "value": "erika@example.org"
+                }
+              ]
+            }
+          },
+          "expected": {
+            "added": true
+          }
+        }
+      ],
+      "cards": 1
+    }
+  ]
+}

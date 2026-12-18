@@ -120,6 +120,8 @@
         const template = formTextIn(names, $language, Object.keys(names)[0] ?? "");
         return { template, label: typeof form.label === "string" ? form.label : "" };
     });
+    /** a card a connected app added (lib/apps, `add`): the app's name as the person saw it when connecting it */
+    const fromApp = $derived(card?.app && typeof card.app === "object" && typeof card.app.label === "string" ? card.app.label : undefined);
 
     /** a card to show: the two tabs; a placeholder has none, only the details */
     const hasCard = $derived(!placeholder && Boolean(name));
@@ -137,8 +139,9 @@
 </script>
 
 {#snippet times()}
-    {#if changedAt !== undefined || arrivedAt !== undefined || fromForm}
+    {#if changedAt !== undefined || arrivedAt !== undefined || fromForm || fromApp !== undefined}
         <p class="times" data-testid="contact-times">
+            {#if fromApp !== undefined}<span data-testid="contact-from-app">{$_("contacts.fromApp", { app: fromApp || $_("formLink.question.anApp") })}</span>{/if}
             {#if fromForm}<span data-testid="contact-from-form">{fromForm.label ? $_("contacts.fromFormLink", fromForm) : $_("contacts.fromForm", fromForm)}</span>{/if}
             {#if changedAt !== undefined}<span data-testid="contact-changed">{$_("contacts.changedAt", { time: formatDateTime(changedAt) })}</span>{/if}
             {#if arrivedAt !== undefined}<span data-testid="contact-arrived">{$_("contacts.arrivedAt", { time: formatDateTime(arrivedAt) })}</span>{/if}
