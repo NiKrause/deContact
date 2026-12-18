@@ -11,7 +11,10 @@
  * Aleph clients. Each relay started here is remembered on this device (`startedRelays`), with
  * the account that pays for it, so that Settings can say how long its credits last.
  *
- * The pure parts (stepOf, costsOf, partOf, addressesOf, daysLeft) are checked by
+ * The costs are shown in credits and in money (#320, moneyOf): Aleph prices in credits, and the
+ * controller says what they are in US dollars and in euros, and where each figure is from.
+ *
+ * The pure parts (stepOf, costsOf, moneyOf, moneyText, partOf, addressesOf, daysLeft) are checked by
  * relay-start.spec.js; the whole flow by tests/RelayStart.spec.js against a controller that plays
  * Aleph's part (relay-start-fake.js, only in a build for the end-to-end tests).
  */
@@ -27,6 +30,8 @@ export const ANSWER_WITHIN_MS = 15 * 60 * 1000
 /** how often its addresses are looked for, and it is asked again, until it answers */
 export const RETRY_MS = 15 * 1000
 const HOURS_PER_DAY = 24
+/** the month the dialog counts with: Aleph bills by the hour, a month has no fixed length */
+export const DAYS_PER_MONTH = 30
 const SECONDS_PER_DAY = 24 * 60 * 60
 
 /** where the relays started on this device are remembered */
@@ -36,6 +41,12 @@ const STARTED_KEY = 'decontact.startedRelays'
  * @typedef {'connect' | 'noWallet' | 'costs' | 'starting' | 'done' | 'failed'} Step
  * @typedef {{ perDay: number | null, balance: number | null, days: number | null, vcpus: number | null, memoryGiB: number | null, enough: boolean }} Costs
  * @typedef {{ id: string, instance: string, account: string, at: number }} StartedRelay
+ * @typedef {{ usd: number, eur: number | null }} Amount
+ * @typedef {{
+ *   perDay: Amount | null, perMonth: Amount | null, balance: Amount | null,
+ *   rate: { eurPerUsd: number, date: string, source: string } | null,
+ *   creditsPerUsd: number | null, creditsPerUsdSource: string | null, pricingSource: string | null
+ * }} Money
  */
 
 /**
@@ -73,6 +84,86 @@ export function costsOf(state) {
         // a day at least: the start itself takes a few minutes of it
         enough: days !== null && days >= 1
     }
+}
+
+/**
+ * The costs in money (#320), from what the controller says (@le-space/ui 0.13.2,
+ * `pricingSummary.money`): the credits in US dollars, at Aleph's fixed ratio, and in euros where
+ * a rate of the day was read. With the place each figure is from, for the dialog to link to:
+ * Aleph's pricing, the line of Aleph's command-line tool that states the ratio, and the address
+ * the euro rate was read at. Nothing is worked out here but the day and the month from the hour.
+ *
+ * Without a rate there are no euros: dollars only, nothing is guessed. A source that is no
+ * https address is left out, so that the dialog links nowhere else.
+ *
+ * @param {any} state the controller's
+ * @returns {Money}
+ */
+export function moneyOf(state) {
+    const money = state?.pricingSummary?.money ?? {}
+    const rate = rateOf(money.eurRate)
+    /** @param {unknown} usd @param {unknown} eur @param {number} times */
+    const amount = (usd, eur, times) => {
+        const dollars = finite(usd)
+        if (dollars === null) return null
+        const euros = rate ? finite(eur) : null
+        return { usd: dollars * times, eur: euros === null ? null : euros * times }
+    }
+    const ratio = finite(money.creditsPerUsd)
+    return {
+        perDay: amount(money.requiredUsd, money.requiredEur, HOURS_PER_DAY),
+        perMonth: amount(money.requiredUsd, money.requiredEur, HOURS_PER_DAY * DAYS_PER_MONTH),
+        balance: amount(money.availableUsd, money.availableEur, 1),
+        rate,
+        creditsPerUsd: ratio !== null && ratio > 0 ? ratio : null,
+        creditsPerUsdSource: httpsAddress(money.creditsPerUsdSource),
+        pricingSource: httpsAddress(money.pricingSource)
+    }
+}
+
+/** the euro rate the controller read, where it is whole: a rate, its day, the address it is from */
+function rateOf(/** @type {any} */ raw) {
+    const eurPerUsd = finite(raw?.eurPerUsd)
+    const source = httpsAddress(raw?.source)
+    if (eurPerUsd === null || !(eurPerUsd > 0) || !source || !/^\d{4}-\d{2}-\d{2}$/.test(String(raw?.date ?? ''))) return null
+    return { eurPerUsd, date: String(raw.date), source }
+}
+
+/** an address to link to: https only @param {unknown} value @returns {string | null} */
+function httpsAddress(value) {
+    if (typeof value !== 'string') return null
+    try {
+        return new URL(value).protocol === 'https:' ? value : null
+    } catch {
+        return null
+    }
+}
+
+/**
+ * An amount of money as people write it in a language: "$0.34", "0,34 $". Cents, and four
+ * places under ten cents, where cents would say nothing.
+ *
+ * @param {number} value @param {'USD' | 'EUR'} currency @param {string} locale
+ */
+export function moneyText(value, currency, locale) {
+    return new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: Math.abs(value) < 0.1 ? 4 : 2
+    }).format(value)
+}
+
+/**
+ * An amount beside its credits: "≈ $0.34 (≈ €0.29)", dollars only without a euro rate. Always
+ * "about": Aleph bills by the hour, and a rate moves.
+ *
+ * @param {Amount | null} amount @param {string} locale @returns {string} '' where it is unknown
+ */
+export function amountText(amount, locale) {
+    if (!amount) return ''
+    const euros = amount.eur === null ? '' : ` (≈ ${moneyText(amount.eur, 'EUR', locale)})`
+    return `≈ ${moneyText(amount.usd, 'USD', locale)}${euros}`
 }
 
 /**

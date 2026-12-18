@@ -97,6 +97,7 @@ export function cspDirectives({ localRelay = false, startsRelays = false } = {})
 			// Starting a relay of one's own (relay-button, @le-space/ui) asks Aleph's API hosts,
 			// its scheduler and its list of compute nodes, then tells the node it chose, which may
 			// be any of them, and reads the new relay's addresses from its proxy: any host over TLS.
+			// The euro rate of the day for the costs (api.frankfurter.dev, #320) is among them.
 			// Only in an instance that starts relays.
 			...(startsRelays ? ['https:'] : []),
 			...(localRelay ? ['ws://127.0.0.1:*', 'ws://localhost:*'] : [])

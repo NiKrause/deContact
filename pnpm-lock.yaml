@@ -78,8 +78,8 @@ importers:
         specifier: 0.2.0-draft.8
         version: 0.2.0-draft.8
       '@le-space/ui':
-        specifier: 0.13.0
-        version: 0.13.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2)(typescript@6.0.3)
+        specifier: 0.13.2
+        version: 0.13.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2)(typescript@6.0.3)
       '@libp2p/autonat':
         specifier: 3.0.33
         version: 3.0.33
@@ -537,11 +537,14 @@ packages:
   '@le-space/aleph-bootstrap@0.13.0':
     resolution: {integrity: sha512-wWSTX84I+LKAn4G3QNdI0HxFYfL2p8H1zTBm2KCX+UX155Hm56ZA17UEBd54yR96XolRJysV9z2q/t0S3Dsq7g==}
 
-  '@le-space/browser@0.13.0':
-    resolution: {integrity: sha512-TSDdpGsHpqx+ln4eTZEh1gmoQZA4TJTbnQz9bDJ6zzk2SPXSU4qBi+CeimRI9VHP7jyK2RNbqrHOjvDuNvN3Eg==}
+  '@le-space/aleph-bootstrap@0.13.2':
+    resolution: {integrity: sha512-ZKu1O7xyMnMstZ4h9rek+Htqlg5MIrzfjud8N1J6/NFDOV1QDN7EkzbN9HergpP3xJLlXqfRgrVkFqvrYZnHmw==}
 
-  '@le-space/core@0.13.0':
-    resolution: {integrity: sha512-UT2wZzU3zBzs07E0m3HTBxKrFZ/SsWXQ5sjuTQJb4vREgwQdGsv/bluk1JtOhqYHzvLcTwvGXu5RQUlXg1JZwA==}
+  '@le-space/browser@0.13.2':
+    resolution: {integrity: sha512-so3xo/FhMTromEUmipsOI3X31LybjbK1QGwB/erkEpMXwVwas6Jm7h2nJEbQBZIWcKzXmjlvDsk+GugCDh4zjg==}
+
+  '@le-space/core@0.13.2':
+    resolution: {integrity: sha512-X7g/mEh+vnqGilEY38fsViKSgOC2UxwW/+OmhCHTuveAz0u25gBOGeil1VHpWV67BX/CfQUTtKXgZxwFTLRwhA==}
 
   '@le-space/iso-base@4.3.0':
     resolution: {integrity: sha512-aZerTomLgkGAAh6zAa8PWQu2rfMzrA5tiBIe4PWI8LDBJHwlgFwRsiDpdM/3eRjE7ocHi4rrPXdVfy+FH7knFA==}
@@ -577,8 +580,8 @@ packages:
     peerDependencies:
       '@orbitdb/core': 4.0.4
 
-  '@le-space/shared-types@0.13.0':
-    resolution: {integrity: sha512-k3feRPp2yUkAgWT48vTJ3Ux3aduklc1Fo1/oRIdHoNM4dzwk/Xc6N8A1eoVWWN64XoD/MqD8iXeR+DDMTJlgVg==}
+  '@le-space/shared-types@0.13.2':
+    resolution: {integrity: sha512-0K42KV/MvHVHD3Y7Yur3shjP8jMHDGsvSoDuv/kLpbE2pReqC7k+vsxLRSDw78pcqJ6nyD09aWTQxrxxZ6BBng==}
 
   '@le-space/ucanto-interface@11.1.1':
     resolution: {integrity: sha512-K7f/itvJMeeYyylR9D1TD83IBBW9OWrhdjEGT6vFcsjaResVL1zFVte3kt+8opyGhqgSNJ8cLotEfIbDcKyrkw==}
@@ -590,8 +593,8 @@ packages:
     resolution: {integrity: sha512-keo4a2yi8FRM3KaSmwctM0/HxLZ6q1Cfr4HwGCr5T+KC0ZnjJjSimerqP6RPlcmy3rnqxxb8+Ec1QRabLvq+cA==}
     engines: {node: '>=22'}
 
-  '@le-space/ui@0.13.0':
-    resolution: {integrity: sha512-qj13TmxZ7AtApGOyLspUhfeCzfWKvTr1uqI/B7+jb2bQjGBZNnbWYj6/piQr6Rnza0TCrc6NHEwg1e0y0jnaKg==}
+  '@le-space/ui@0.13.2':
+    resolution: {integrity: sha512-XdhwFoOYFCsubTXO4HmRWDhSm4jKyVO2Vn8X8A+dAZAG8U/kgLOiyJIv/FvdeNMPBJjLcvrOr2GIeW0viojnXg==}
     peerDependencies:
       react: '>=18'
       react-dom: '>=18'
@@ -4016,12 +4019,25 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@le-space/browser@0.13.0': {}
-
-  '@le-space/core@0.13.0(typescript@6.0.3)':
+  '@le-space/aleph-bootstrap@0.13.2(typescript@6.0.3)':
     dependencies:
-      '@le-space/aleph-bootstrap': 0.13.0(typescript@6.0.3)
-      '@le-space/shared-types': 0.13.0
+      '@libp2p/bootstrap': 11.0.47
+      '@libp2p/peer-id': 6.0.18
+      '@multiformats/multiaddr': 13.0.3
+      viem: 2.58.6(typescript@6.0.3)
+    transitivePeerDependencies:
+      - bufferutil
+      - mppx
+      - typescript
+      - utf-8-validate
+      - zod
+
+  '@le-space/browser@0.13.2': {}
+
+  '@le-space/core@0.13.2(typescript@6.0.3)':
+    dependencies:
+      '@le-space/aleph-bootstrap': 0.13.2(typescript@6.0.3)
+      '@le-space/shared-types': 0.13.2
     transitivePeerDependencies:
       - bufferutil
       - mppx
@@ -4097,7 +4113,7 @@ snapshots:
       iso-webauthn-varsig: '@le-space/iso-webauthn-varsig@0.3.0'
       multiformats: 14.0.7
 
-  '@le-space/shared-types@0.13.0': {}
+  '@le-space/shared-types@0.13.2': {}
 
   '@le-space/ucanto-interface@11.1.1':
     dependencies:
@@ -4125,10 +4141,10 @@ snapshots:
       uint8arraylist: 3.0.2
       uint8arrays: 6.1.1
 
-  '@le-space/ui@0.13.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2)(typescript@6.0.3)':
+  '@le-space/ui@0.13.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2)(typescript@6.0.3)':
     dependencies:
-      '@le-space/browser': 0.13.0
-      '@le-space/core': 0.13.0(typescript@6.0.3)
+      '@le-space/browser': 0.13.2
+      '@le-space/core': 0.13.2(typescript@6.0.3)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       svelte: 5.59.2

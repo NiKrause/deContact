@@ -6,10 +6,29 @@
  *
  * What the test says: `wallet` (false: no account in this browser), `address` (the address the
  * "started" relay answers at: one of the tests' relays), `perHour` and `balance` (credits),
- * `days` (what Settings says the credits last).
+ * `days` (what Settings says the credits last), `eurPerUsd` (the euro rate of the day; without
+ * it the money is in dollars only, as when the rate could not be read).
  */
 
-/** @param {{ wallet?: boolean, address?: string, perHour?: number, balance?: number }} test */
+/** as @le-space/ui's controller fills `pricingSummary.money` (its moneyOf; relay-start.spec.js compares the two) */
+export function fakeMoney(/** @type {number | null} */ required, /** @type {number | null} */ available, /** @type {number | undefined} */ eurPerUsd) {
+    const CREDITS_PER_USD = 1_000_000
+    const usd = (/** @type {number | null} */ credits) => (credits === null ? null : credits / CREDITS_PER_USD)
+    const eur = (/** @type {number | null} */ credits) => (credits === null || !eurPerUsd ? null : (credits / CREDITS_PER_USD) * eurPerUsd)
+    return {
+        requiredUsd: usd(required),
+        availableUsd: usd(available),
+        requiredEur: eur(required),
+        availableEur: eur(available),
+        eurRate: eurPerUsd ? { eurPerUsd, date: '2026-12-17', source: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR' } : null,
+        creditsPerUsd: CREDITS_PER_USD,
+        creditsPerUsdSource:
+            'https://github.com/aleph-im/aleph-rs/blob/ef2127de76426a634455b36603fc5b76fd80748f/crates/aleph-cli/src/commands/account.rs#L429-L430',
+        pricingSource: 'https://api.aleph.im/api/v0/aggregates/0xFba561a84A537fCaa567bb7A2257e7142701ae2A.json?keys=pricing'
+    }
+}
+
+/** @param {{ wallet?: boolean, address?: string, perHour?: number, balance?: number, eurPerUsd?: number }} test */
 export function createFakeController(test) {
     const instance = 'e2e0'.padEnd(64, '0')
     /** @type {Set<(state: any) => void>} */
@@ -38,13 +57,20 @@ export function createFakeController(test) {
         },
         getState: () => state,
         async init() {
-            patch({ pricingSummary: { ...state.pricingSummary, requiredCredits: test.perHour ?? 14250, vcpus: 1, memoryMiB: 2048 } })
+            const requiredCredits = test.perHour ?? 14250
+            patch({
+                pricingSummary: { ...state.pricingSummary, requiredCredits, vcpus: 1, memoryMiB: 2048, money: fakeMoney(requiredCredits, null, test.eurPerUsd) }
+            })
         },
         async connectWallet() {
             await pause(200)
             patch({
                 wallet: { connected: true, address: '0x' + 'e2'.repeat(20), chainId: '0x1', isMetaMask: true },
-                pricingSummary: { ...state.pricingSummary, availableCredits: test.balance ?? 10_000_000 }
+                pricingSummary: {
+                    ...state.pricingSummary,
+                    availableCredits: test.balance ?? 10_000_000,
+                    money: fakeMoney(state.pricingSummary.requiredCredits, test.balance ?? 10_000_000, test.eurPerUsd)
+                }
             })
         },
         async refresh() {},

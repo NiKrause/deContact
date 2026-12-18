@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { PARTS, addressesOf, costsOf, daysLeft, partOf, runwayOf, stepOf } from './relay-start.js'
+import { moneyOf as controllersMoney } from '@le-space/ui'
+import { DAYS_PER_MONTH, PARTS, addressesOf, amountText, costsOf, daysLeft, moneyOf, moneyText, partOf, runwayOf, stepOf } from './relay-start.js'
+import { fakeMoney } from './relay-start-fake.js'
 
 const RELAY = '12D3KooWAJSLehgfdX2ChjdSWpbYrhjgD7n5LmNR2DYYHUzAGYBe'
 const INSTANCE = '2661cdad5c92b98889d4110ee8f1604e736dc84eb260f16292c269c73eebb847'
@@ -24,6 +26,87 @@ describe('starting a relay of one\'s own', () => {
         // not read yet: nothing is claimed
         expect(costsOf({ pricingSummary: { requiredCredits: null, availableCredits: null } })).toMatchObject({ perDay: null, balance: null, days: null, enough: false })
         expect(costsOf(null)).toMatchObject({ perDay: null, days: null, enough: false })
+    })
+
+    describe('the costs in money (#320)', () => {
+        const PRICING = 'https://api.aleph.im/api/v0/aggregates/0xFba561a84A537fCaa567bb7A2257e7142701ae2A.json?keys=pricing'
+        const RATE = { eurPerUsd: 0.85, date: '2026-12-17', source: 'https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR' }
+        // Aleph's price of one compute unit, 14250 credits an hour, and the credits of an account
+        const withRate = { pricingSummary: { money: controllersMoney(14250, 3_428_026, RATE, PRICING) } }
+        const withoutRate = { pricingSummary: { money: controllersMoney(14250, 3_428_026, null, PRICING) } }
+
+        it('says a day, 30 days and the credits in dollars and euros, from what relay-button\'s controller gives', () => {
+            const money = moneyOf(withRate)
+            expect(DAYS_PER_MONTH).toBe(30)
+            expect(money.perDay?.usd).toBeCloseTo(0.342, 10)
+            expect(money.perDay?.eur).toBeCloseTo(0.2907, 10)
+            expect(money.perMonth?.usd).toBeCloseTo(10.26, 10)
+            expect(money.perMonth?.eur).toBeCloseTo(8.721, 10)
+            expect(money.balance?.usd).toBeCloseTo(3.428026, 10)
+            expect(money.balance?.eur).toBeCloseTo(2.9138221, 10)
+            expect(money.rate).toEqual(RATE)
+        })
+
+        it('names where each figure is from: the ratio in Aleph\'s command-line tool, Aleph\'s pricing, the rate', () => {
+            const money = moneyOf(withRate)
+            expect(money.creditsPerUsd).toBe(1_000_000)
+            expect(money.creditsPerUsdSource).toMatch(/^https:\/\/github\.com\/aleph-im\/aleph-rs\/blob\/[0-9a-f]{40}\/.+account\.rs#L\d+/)
+            expect(money.pricingSource).toBe(PRICING)
+            expect(money.rate?.source).toBe(RATE.source)
+        })
+
+        it('shows dollars only without a euro rate, and guesses nothing', () => {
+            const money = moneyOf(withoutRate)
+            expect(money.rate).toBeNull()
+            expect(money.perDay).toEqual({ usd: expect.closeTo(0.342, 10), eur: null })
+            expect(money.perMonth?.eur).toBeNull()
+            expect(money.balance?.eur).toBeNull()
+            expect(amountText(money.perDay, 'en')).toBe('≈ $0.34')
+            // a rate that is not whole is none: no day, no number, no address
+            for (const eurRate of [{ ...RATE, date: 'yesterday' }, { ...RATE, eurPerUsd: 0 }, { ...RATE, eurPerUsd: '0.85' }, { ...RATE, source: 'javascript:alert(1)' }]) {
+                const broken = moneyOf({ pricingSummary: { money: { ...withRate.pricingSummary.money, eurRate } } })
+                expect(broken.rate, JSON.stringify(eurRate)).toBeNull()
+                expect(broken.perDay?.eur).toBeNull()
+            }
+        })
+
+        it('claims nothing before the costs are read', () => {
+            const empty = { perDay: null, perMonth: null, balance: null, rate: null, creditsPerUsd: null, creditsPerUsdSource: null, pricingSource: null }
+            expect(moneyOf(null)).toEqual(empty)
+            expect(moneyOf({ pricingSummary: { requiredCredits: 14250 } })).toEqual(empty)
+            // the price is read before the person connects: the costs are there, the credits not yet
+            const before = moneyOf({ pricingSummary: { money: controllersMoney(14250, null, RATE, PRICING) } })
+            expect(before.perDay?.usd).toBeCloseTo(0.342, 10)
+            expect(before.balance).toBeNull()
+            expect(amountText(null, 'en')).toBe('')
+        })
+
+        it('links to https addresses only', () => {
+            const money = moneyOf({
+                pricingSummary: { money: { ...withRate.pricingSummary.money, creditsPerUsdSource: 'javascript:alert(1)', pricingSource: 'http://api.aleph.im/pricing' } }
+            })
+            expect(money.creditsPerUsdSource).toBeNull()
+            expect(money.pricingSource).toBeNull()
+            expect(money.perDay?.usd).toBeCloseTo(0.342, 10)
+        })
+
+        it('writes an amount as its language does, to the cent, and finer under ten cents', () => {
+            const plain = (/** @type {string} */ text) => text.replace(/\s/g, ' ')
+            expect(moneyText(0.342, 'USD', 'en')).toBe('$0.34')
+            expect(moneyText(10.26, 'USD', 'en')).toBe('$10.26')
+            expect(moneyText(0.2907, 'EUR', 'en')).toBe('€0.29')
+            expect(plain(moneyText(0.342, 'USD', 'de'))).toBe('0,34 $')
+            expect(plain(moneyText(8.721, 'EUR', 'de'))).toBe('8,72 €')
+            // an hour of one compute unit: cents would say "$0.01"
+            expect(moneyText(0.01425, 'USD', 'en')).toBe('$0.0143')
+            expect(amountText(moneyOf(withRate).perDay, 'en')).toBe('≈ $0.34 (≈ €0.29)')
+            expect(plain(amountText(moneyOf(withRate).perMonth, 'de'))).toBe('≈ 10,26 $ (≈ 8,72 €)')
+        })
+
+        it('plays the controller\'s part in the tests with the same figures', () => {
+            expect(fakeMoney(14250, 3_428_026, 0.85)).toEqual(controllersMoney(14250, 3_428_026, RATE, PRICING))
+            expect(fakeMoney(14250, null, undefined)).toEqual(controllersMoney(14250, null, null, PRICING))
+        })
     })
 
     it('counts days only from numbers it has', () => {

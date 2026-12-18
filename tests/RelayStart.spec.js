@@ -12,10 +12,12 @@ import { shortId } from '../src/lib/network/peer-list.js';
 // 1. Without an account in the browser: the toggletip puts "Start a relay" first, with the way
 //    that was there before below it; the dialog says no account was found and leads to where an
 //    address is entered.
-// 2. With one: connected, the costs per day, the credits and how long they last; started, the
+// 2. With one: connected, the costs per day, the credits and how long they last, each also in
+//    dollars and euros with the line that says where the figures are from (#320); started, the
 //    parts of the start one after the other, until the relay answers and keeps the address book.
 //    Then it is her own relay, reserved, named in Settings as started from here with how long
 //    the credits last, and in the toggletip as running.
+// 3. Without a euro rate: dollars only, and the dialog says that no rate could be read.
 // WebRTC is off: everything goes through the relays.
 
 const alice = { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' };
@@ -93,7 +95,8 @@ test('with an account: costs, the parts of the start, and then her own relay, re
 	test.setTimeout(240000);
 	const { a, b } = relays();
 	// 14250 credits an hour (Aleph's price of one compute unit), 10 million credits: 29 days
-	const play = { wallet: true, address: b.address, perHour: 14250, balance: 10_000_000, days: 29 };
+	// a euro rate of the day: 0.85 euros a dollar
+	const play = { wallet: true, address: b.address, perHour: 14250, balance: 10_000_000, days: 29, eurPerUsd: 0.85 };
 	const person = await newPerson(browser, alice, { webRTC: false, relays: { use: [a.address] }, setup: withStart(play) });
 	const { page } = person;
 	try {
@@ -111,6 +114,22 @@ test('with an account: costs, the parts of the start, and then her own relay, re
 			await expect(costs).toContainText('342,000 credits per day');
 			await expect(costs).toContainText('10,000,000 credits');
 			await expect(dialog.getByTestId('relay-start-days')).toHaveText('29 days');
+			// the same in money (#320): a million credits are a dollar, euros at the rate of the day
+			await expect(dialog.getByTestId('relay-start-per-day-money')).toHaveText('≈ $0.34 (≈ €0.29)');
+			await expect(dialog.getByTestId('relay-start-per-month')).toHaveText('≈ $10.26 (≈ €8.72)');
+			await expect(dialog.getByTestId('relay-start-balance-money')).toHaveText('≈ $10.00 (≈ €8.50)');
+			// and where the figures are from, each with its link
+			const sources = dialog.getByTestId('relay-start-sources');
+			await expect(sources).toContainText('1,000,000 credits are 1 US dollar (Aleph’s command-line tool).');
+			await expect(sources).toContainText('Price per hour from Aleph’s price list.');
+			await expect(sources).toContainText('Euros at the ECB reference rate of Dec 17, 2026 (api.frankfurter.dev).');
+			await expect(sources.getByTestId('relay-start-source-ratio')).toHaveAttribute('href', /^https:\/\/github\.com\/aleph-im\/aleph-rs\/blob\/[0-9a-f]{40}\//);
+			await expect(sources.getByTestId('relay-start-source-price')).toHaveAttribute('href', /^https:\/\/api\.aleph\.im\/api\/v0\/aggregates\/0x[0-9a-fA-F]{40}\.json\?keys=pricing$/);
+			await expect(sources.getByTestId('relay-start-source-rate')).toHaveAttribute('href', /^https:\/\/api\.frankfurter\.dev\//);
+			for (const link of await sources.getByRole('link').all()) {
+				await expect(link).toHaveAttribute('target', '_blank');
+				await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+			}
 			await expect(dialog).toContainText('When the credits are used up, the relay ends. Your address book stays on your devices.');
 		});
 
@@ -149,6 +168,32 @@ test('with an account: costs, the parts of the start, and then her own relay, re
 			await running.getByRole('link', { name: 'Manage' }).click();
 			await expect(page).toHaveURL(/#\/settings\/network$/);
 		});
+	} finally {
+		await person.close();
+	}
+});
+
+test('without a euro rate: the costs in dollars only, and the dialog says so', async ({ browser }) => {
+	test.setTimeout(120000);
+	const { a, b } = relays();
+	// the rate could not be read: the controller gives dollars, no euros
+	const play = { wallet: true, address: b.address, perHour: 14250, balance: 3_428_026, days: 10 };
+	const person = await newPerson(browser, alice, { webRTC: false, relays: { use: [a.address] }, setup: withStart(play) });
+	const { page } = person;
+	try {
+		await openSettings(page, 'network');
+		await page.getByTestId('own-relays').getByRole('button', { name: 'Start a relay' }).click();
+		const dialog = page.getByTestId('relay-start');
+		await dialog.getByRole('button', { name: 'Connect wallet' }).click();
+		await expect(dialog.getByTestId('relay-start-costs')).toContainText('3,428,026 credits');
+		await expect(dialog.getByTestId('relay-start-per-day-money')).toHaveText('≈ $0.34');
+		await expect(dialog.getByTestId('relay-start-per-month')).toHaveText('≈ $10.26');
+		await expect(dialog.getByTestId('relay-start-balance-money')).toHaveText('≈ $3.43');
+		const sources = dialog.getByTestId('relay-start-sources');
+		await expect(sources).toContainText('1,000,000 credits are 1 US dollar');
+		await expect(sources.getByTestId('relay-start-no-rate')).toHaveText('No euro rate could be read: dollars only.');
+		await expect(sources.getByTestId('relay-start-source-rate')).toHaveCount(0);
+		await expect(dialog).not.toContainText('€');
 	} finally {
 		await person.close();
 	}
