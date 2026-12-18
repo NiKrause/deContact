@@ -16,7 +16,8 @@ other as if they used the same app.
 - the operator: the imprint, the privacy policy and the terms of use name them, as a private
   person or as a company with its representative, register and VAT id
 - where it is served from: GitHub Pages or Aleph, which the privacy policy names
-- whether people start a relay of their own from the app (`relayStart`, below)
+- whether people start a relay of their own from the app (`relayStart`, below); the privacy policy then
+  says what starting one does and whom the app asks
 
 ## What stays the same in every instance
 

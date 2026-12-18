@@ -19,7 +19,7 @@ export const OPERATOR = INSTANCE.operator
 
 /** the date of the terms and of the privacy policy as they are now: a new one asks again */
 export const TERMS_VERSION = '2026-12-01'
-export const PRIVACY_VERSION = '2026-12-16'
+export const PRIVACY_VERSION = '2026-12-18'
 
 export const TERMS_KEY = 'decontact.terms-accepted.v1'
 
