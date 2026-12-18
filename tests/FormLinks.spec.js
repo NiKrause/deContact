@@ -2,22 +2,42 @@ import { test, expect } from '@playwright/test';
 import { names, newPerson, openContact, showDetails, takeCeremonies } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
+import { newApp, settled } from './helpers/ucep-app.js';
 
 // A form link (lib/forms, docs/form-links.md): somebody without deContact adds their card to
 // Alice's address book through a form.
 // 1. Alice adds a template from a file, under Settings → Form links, beside deContact's own,
-//    and makes a link from it.
+//    and connects an app (in Node.js, docs/connected-apps.md), which asks for a link from it.
 // 2. Erika opens it in a browser without deContact: Alice's card and the template's form, no
 //    passkey. A value that does not fit the template's pattern is said so (the pattern runs in
 //    a Web Worker, under the page's Trusted Types). She sends; nothing of it stays in her
 //    browser's storage.
 // 3. Alice's app makes the card from her values: in the book, with the extra field, and saying
-//    it came from the form. The link is used: whoever opens it next reads so.
-// 4. A link Alice cancels says so too.
+//    it came from the form; the connected app finds it by search and reads it. The link is
+//    used: whoever opens it next reads so.
+// 4. A link Alice made herself, and cancels, says so too.
 
 /** as long as the app keeps handing a mailbox to the relays (p2p-operations.js RELAY_ROUNDS, half a minute each) */
 const RELAY_WAIT = 150000;
 const alicePerson = { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' };
+
+/** `app` connects to Alice's address book by an invitation link; returns her device's peer id */
+async function connect(page, app) {
+	await openSettings(page, 'apps');
+	await page.getByTestId('apps-connect-link').click();
+	const uri = await page.getByTestId('apps-invitation-link').inputValue();
+	let showCode;
+	const shown = new Promise((resolve) => (showCode = resolve));
+	const pairing = settled(app.consumer.pairWithInvitation(uri, { onCode: (code) => showCode(code) }));
+	const dialog = page.getByTestId('pairing-request');
+	await expect(dialog).toBeVisible({ timeout: 60000 });
+	await page.getByTestId('pairing-code').fill(await shown);
+	await dialog.getByRole('button', { name: 'Connect' }).click();
+	await expect(dialog).toBeHidden();
+	const paired = await pairing;
+	expect(paired.error).toBeUndefined();
+	return paired.value.providerPeerId;
+}
 
 /** a template of a shop, as a file: one extra field, with a pattern, and a look of its own */
 const shopTemplate = {
@@ -57,9 +77,11 @@ test('a form link: somebody without deContact adds their card, once', async ({ b
 	test.setTimeout(600000);
 	const alice = await newPerson(browser, alicePerson);
 	const others = [];
+	const app = await newApp({ label: 'Shop app (test)' });
 	try {
 		let link;
-		await test.step('Alice adds a template from a file and makes a link from it', async () => {
+		let peer;
+		await test.step('Alice adds a template from a file; an app she connects asks for a link from it', async () => {
 			await openSettings(alice.page, 'forms');
 			const templates = alice.page.getByTestId('form-template');
 			await expect(templates, "deContact's own template, from the start").toHaveCount(1, { timeout: 30000 });
@@ -71,11 +93,14 @@ test('a form link: somebody without deContact adds their card, once', async ({ b
 			const shop = templates.filter({ hasText: 'Delivery address' });
 			await expect(shop).toHaveCount(1);
 			await expect(shop).toContainText('Branch code');
-			await shop.getByRole('button', { name: 'Make a link' }).click();
-			link = await alice.page.getByTestId('form-link-made').getByRole('textbox').inputValue();
+			const cid = await shop.getAttribute('data-cid');
+			peer = await connect(alice.page, app);
+			({ link } = await app.consumer.call(peer, 'contacts', 'form-link', { template: cid, label: 'New customer' }));
 			expect(link).toMatch(new RegExp(`#/form/${alice.did}\\?k=[A-Za-z0-9_-]{22}$`));
+			await openSettings(alice.page, 'forms');
 			await expect(alice.page.getByTestId('form-link')).toHaveCount(1);
 			await expect(alice.page.getByTestId('form-link')).toContainText('Open until');
+			await expect(alice.page.getByTestId('form-link')).toContainText('made by Shop app (test)');
 			await expect.poll(() => alice.saw('a relay holds a form link'), { timeout: RELAY_WAIT, message: "the offer in the link's mailbox, on the relay" }).toBe(true);
 		});
 
@@ -115,15 +140,25 @@ test('a form link: somebody without deContact adds their card, once', async ({ b
 			expect(kept).toEqual({ databases: [], local: [] });
 		});
 
-		await test.step("Alice's app makes the card: in her book, with the extra field, from the form", async () => {
+		await test.step("Alice's app makes the card: in her book, with the extra field, from the form; the connected app finds it", async () => {
 			await expect.poll(() => names(alice.page), { timeout: 120000, message: "Erika's card in Alice's book" }).toContain('Erika Mustermann');
 			expect(alice.saw('a form link made the card contact:')).toBe(true);
 			await openContact(alice.page, 'Mustermann');
 			await showDetails(alice.page);
-			await expect(alice.page.getByTestId('contact-from-form')).toHaveText('Entered in the form “Delivery address”');
+			await expect(alice.page.getByTestId('contact-from-form')).toHaveText('Entered through the form link “New customer” (Delivery address)');
 			await expect(alice.page.getByTestId('contact-details')).toContainText('Branch code');
 			await expect(alice.page.getByTestId('contact-details')).toContainText('0042');
 			await expect(alice.page.getByTestId('contact-details')).toContainText('erika@example.org');
+			// the app that asked for the link finds the new card by search, and reads it in full
+			const found = await app.consumer.call(peer, 'contacts', 'search', { query: 'erika muster' });
+			expect(found.cards).toEqual([
+				{ ref: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/), name: 'Erika Mustermann', organization: 'Beispiel GmbH' }
+			]);
+			expect(await app.consumer.call(peer, 'contacts', 'get', { ref: found.cards[0].ref })).toMatchObject({
+				name: 'Erika Mustermann',
+				emails: [{ label: 'work', value: 'erika@example.org' }],
+				extras: [{ key: 'branch-code', label: 'Branch code', value: '0042' }]
+			});
 			await openSettings(alice.page, 'forms');
 			await expect(alice.page.getByTestId('form-link')).toHaveAttribute('data-state', 'used');
 			await expect.poll(() => alice.saw('a relay holds the note that a form link was used'), { timeout: RELAY_WAIT }).toBe(true);
@@ -137,7 +172,7 @@ test('a form link: somebody without deContact adds their card, once', async ({ b
 			await expect(next.page.getByTestId('form-closed')).toHaveText('Each link works once. Ask Alice Wolkenfabrik for a new one.');
 		});
 
-		await test.step('a link Alice cancels says so', async () => {
+		await test.step('a link Alice made herself, and cancels, says so', async () => {
 			const own = alice.page.getByTestId('form-template').filter({ hasText: 'Address' }).filter({ hasNotText: 'Delivery' });
 			await own.getByRole('button', { name: 'Make a link' }).click();
 			const cancelled = await alice.page.getByTestId('form-link-made').getByRole('textbox').inputValue();
@@ -155,6 +190,7 @@ test('a form link: somebody without deContact adds their card, once', async ({ b
 		const shown = (person) => JSON.stringify(person.lines.filter((line) => /form|relay holds|could not|mailbox/i.test(line)).slice(-15), null, 1);
 		console.log(`Alice: ${shown(alice)}`);
 		for (const other of others) console.log(`other: ${shown(other)}`);
+		await app.stop();
 		await Promise.all([alice, ...others].map((person) => person.close()));
 	}
 });
