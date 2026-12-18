@@ -508,6 +508,9 @@ export default {
 		merge: 'Merge …',
 		invited: 'invited',
 		// when they changed their card (their clock) and when it reached this device (ContactPage.svelte)
+		// a card made from a form link of ours (lib/forms)
+		fromForm: 'Entered in the form “{template}”',
+		fromFormLink: 'Entered through the form link “{label}” ({template})',
 		changedAt: 'Changed on {time}',
 		arrivedAt: 'Arrived here on {time}',
 		canceled: 'request canceled',
@@ -735,6 +738,99 @@ export default {
 		deleteTitle: 'Delete {name}?',
 		deleteTitleNameless: 'Delete this business card?',
 		deleteText: 'The business card leaves your address book.'
+	},
+	// a form link (lib/forms, docs/form-links.md): the page whoever opens it sees, and Settings → Form links
+	formLink: {
+		invalid: {
+			title: 'This link is incomplete',
+			text: 'Part of the link is missing. Ask whoever sent it for the whole link.'
+		},
+		waiting: 'Looking for the form…',
+		waitingWhy: 'The form comes over the network from whoever sent the link. This can take a moment.',
+		kept: 'What you enter is kept in the address book of {name}, and nowhere else. Nothing of it stays in this browser.',
+		sending: 'Sending…',
+		failed: 'Your details could not be sent. Check the connection and try again.',
+		optional: '(optional)',
+		sent: { title: 'Thank you', text: '{name} receives your details.' },
+		used: { title: 'This link was used already', text: 'Each link works once. Ask {name} for a new one.' },
+		cancelled: { title: 'This link was cancelled', text: '{name} cancelled it. Ask for a new one.' },
+		expired: { title: 'This link has expired', text: 'Ask {name} for a new one.' },
+		broken: {
+			title: 'This form cannot be shown',
+			text: 'Its template does not check out. Ask {name} for a new link.'
+		},
+		// deContact's own template (lib/forms/neutral-template.js): a new text there makes a new template
+		template: {
+			name: 'Address',
+			title: 'Your contact details',
+			intro: '{inviter} asks for your contact details.',
+			button: 'Save'
+		},
+		// the fields a template may ask for (extensions/contacts.md of UCEP)
+		field: {
+			name: 'Name',
+			givenName: 'Given name',
+			familyName: 'Family name',
+			organization: 'Organization',
+			title: 'Title',
+			street: 'Street and number',
+			postalCode: 'Postal code',
+			city: 'City',
+			region: 'State or region',
+			country: 'Country',
+			email: 'Email',
+			phone: 'Phone'
+		},
+		// a value that does not fit the template, by the rule it breaks (lib/forms/form-template.js)
+		problem: {
+			'value-required': 'Please fill this in.',
+			'value-too-long': 'This is too long.',
+			'value-not-an-email': 'This is not an email address.',
+			'value-not-a-country': 'Pick a country from the list.',
+			'value-pattern-mismatch': 'This does not have the form asked for.',
+			'value-control-character': 'This contains characters that cannot be kept.',
+			'value-not-asked': 'This was not asked for.',
+			'wrong-type': 'This cannot be kept.'
+		},
+		// a connected app asks for a link from a template not added yet (TemplateQuestion.svelte)
+		question: {
+			title: '{app} wants to use a form template',
+			anApp: 'An app',
+			text: 'It asks for form links made from the template “{name}”. The form asks for:',
+			hint: 'Add it, and the app can make links from it. You can remove it in Settings → Form links at any time.',
+			add: 'Add template',
+			decline: 'Decline'
+		},
+		settings: {
+			intro: 'A form link asks somebody who does not use deContact for their contact details. What they enter becomes a contact in your address book. A template says which fields the form asks for and how it looks. Each link works once, for 14 days.',
+			notSecured: 'Secure your address book with a passkey first. Then you can make form links.',
+			templates: 'Templates',
+			builtin: 'deContact',
+			noTemplates: 'No template yet.',
+			makeLink: 'Make a link',
+			preview: 'Show the form',
+			hidePreview: 'Hide the form',
+			remove: 'Remove',
+			link: 'Link for one person',
+			copy: 'Copy link',
+			copied: 'Copied',
+			cid: 'Add a template by its CID',
+			cidHelp: 'A template is a small public file. Whoever made it gives you its CID.',
+			add: 'Add',
+			addFile: 'Add from a file',
+			unreachable: 'No peer has this template right now. Try again later, or add it from a file.',
+			notACid: 'That is not the CID of a form template.',
+			refused: 'This is not a form template deContact can use ({rule}).',
+			addFailed: 'The template could not be added.',
+			links: 'Links',
+			noLinks: 'No link yet.',
+			byApp: 'made by {app}',
+			openUntil: 'Open until {date}',
+			used: 'Used on {date}',
+			cancelled: 'Cancelled',
+			expired: 'Expired',
+			cancel: 'Cancel link'
+		}
 	},
 	qr: {
 		heading: 'Share your contact',
@@ -1169,7 +1265,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, and read a contact's card in full. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
+		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, read a contact's card in full, and make form links from templates you added. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
 		notSecured: 'Secure your address book with a passkey first. Then you can connect apps.',
 		connectWithLink: 'Connect with a link',
 		connectWithCode: 'Connect with a code',
@@ -1200,7 +1296,8 @@ export default {
 		disconnect: 'Disconnect',
 		scopes: {
 			'contacts:card:search': 'Search all your contacts by name, organization or city',
-			'contacts:card:read': "Read a contact's card in full"
+			'contacts:card:read': "Read a contact's card in full",
+			'contacts:form-link:create': 'Make form links from templates you added, through which someone adds their card to your address book'
 		},
 		request: {
 			title: '{app} wants to connect',
@@ -1270,6 +1367,7 @@ export default {
 			security: 'Passkeys and recovery',
 			circles: 'Circles',
 			apps: 'Connected apps',
+			forms: 'Form links',
 			network: 'Network',
 			// what only a developer needs
 			developer: 'Developer'
@@ -1295,6 +1393,10 @@ export default {
 			wholeCard: 'your whole card',
 			apps: { one: '{count} app connected', other: '{count} apps connected' },
 			noApps: 'No app connected',
+			forms: '{templates} · {open}',
+			formTemplates: { one: '{count} form template', other: '{count} form templates' },
+			openLinks: { one: '{count} link open', other: '{count} links open' },
+			noOpenLinks: 'no link open',
 			network: '{peers} · {webrtc}',
 			webrtcOn: 'WebRTC on',
 			webrtcOff: 'WebRTC off',

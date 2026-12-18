@@ -18,9 +18,11 @@ export const mailboxName = (id) => `decontact/link/${id}`
  *
  * @param {any} orbitdb
  * @param {string} id what the link's key gives (link-mail.js mailboxIdOf)
+ * @param {{ headsStorage?: any, indexStorage?: any }} [storage] where its heads and index are
+ *   kept, if not in IndexedDB: the form page keeps them in memory (lib/forms)
  */
-export function openMailbox(orbitdb, id) {
-    return orbitdb.open(mailboxName(id), { type: 'events', AccessController: IPFSAccessController({ write: ['*'] }), sync: true })
+export function openMailbox(orbitdb, id, storage = {}) {
+    return orbitdb.open(mailboxName(id), { type: 'events', AccessController: IPFSAccessController({ write: ['*'] }), sync: true, ...storage })
 }
 
 /** every entry of a mailbox, oldest first: `[{ hash, value }]` */

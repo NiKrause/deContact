@@ -8,7 +8,13 @@ import { DEFAULT_CIRCLES } from '#lib/card/circles.js';
 const en = (key, values) => textIn('en', key, values);
 const de = (key, values) => textIn('de', key, values);
 
-const relay = { id: 'relay', short: '12D3Koo…AbCd', kind: 'relay', best: { transport: 'wss', relayed: false }, connections: [] };
+const relay = {
+	id: 'relay',
+	short: '12D3Koo…AbCd',
+	kind: 'relay',
+	best: { transport: 'wss', relayed: false },
+	connections: []
+};
 const state = {
 	theme: 'system',
 	accent: 'blue',
@@ -20,7 +26,15 @@ const state = {
 
 describe('the sections of Settings', () => {
 	it('an address names a section, or the list', () => {
-		expect(SECTIONS).toEqual(['appearance', 'security', 'circles', 'apps', 'network', 'developer']);
+		expect(SECTIONS).toEqual([
+			'appearance',
+			'security',
+			'circles',
+			'apps',
+			'forms',
+			'network',
+			'developer'
+		]);
 		expect(sectionOf('circles')).toBe('circles');
 		expect(sectionOf('')).toBeUndefined();
 		expect(sectionOf(undefined)).toBeUndefined();
@@ -37,6 +51,10 @@ describe('the sections of Settings', () => {
 		expect(lines.apps.text).toBe('No app connected');
 		expect(lines.network.text).toBe('1 peer: 1 relay · WebRTC on');
 		expect(lines.developer.text).toBe('DID, peer id, dropping the databases');
+		expect(lines.forms.text).toBe('0 form templates · no link open');
+		expect(sectionStates({ ...state, forms: { templates: 1, open: 2 } }, en).forms.text).toBe(
+			'1 form template · 2 links open'
+		);
 	});
 
 	it('in German, and with words, a circle for new codes and WebRTC off', () => {
@@ -58,10 +76,15 @@ describe('the sections of Settings', () => {
 		expect(lines.network.text).toMatch(/· WebRTC aus$/);
 		expect(sectionStates({ ...state, apps: 2 }, de).apps.text).toBe('2 Apps verbunden');
 		expect(sectionStates({ ...state, apps: 1 }, en).apps.text).toBe('1 app connected');
+		expect(sectionStates({ ...state, forms: { templates: 2, open: 1 } }, de).forms.text).toBe(
+			'2 Formularvorlagen · 1 Link offen'
+		);
 	});
 
 	it('a temporary identity: the one line that asks for something', () => {
-		expect(sectionStates({ ...state, session: { slots: [], temporary: true } }, en).security).toEqual({
+		expect(
+			sectionStates({ ...state, session: { slots: [], temporary: true } }, en).security
+		).toEqual({
 			text: 'Not secured yet: this tab only',
 			attention: true
 		});

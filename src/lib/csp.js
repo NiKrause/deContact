@@ -19,12 +19,14 @@ export const ALEPH_API = 'https://api.aleph.im';
  *   script registers;
  * - `decontact-font-worker`: ours, for the address of the Web Worker that cuts the font of a
  *   business card (lib/fonts/subset.js); it lets that one file of the app's own origin
- *   through, nothing else.
+ *   through, nothing else;
+ * - `decontact-pattern-worker`: ours, for the address of the Web Worker that matches the
+ *   patterns of a form template's extra fields (lib/forms/pattern-match.js), likewise one file.
  * No `default` policy: a string handed to any other sink (`innerHTML`, a script's `src`,
  * `eval`) is refused. `<passkey-step-dialog>` set its markup as a string; deContact's patch
  * builds it with DOM calls (patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch).
  */
-export const TRUSTED_TYPES_POLICIES = ['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker'];
+export const TRUSTED_TYPES_POLICIES = ['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker', 'decontact-pattern-worker'];
 
 /**
  * The inline styles the policy lets through, by the hash of their exact text: these and no

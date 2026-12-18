@@ -32,13 +32,24 @@
  *   link: one design of the set (card/design-set.js), a mail for each. Whoever has the link
  *   reads them. A design carries no personal data.
  *
+ * Three kinds belong to a form link (lib/forms, extensions/contacts.md of UCEP), a link of its
+ * own too, through which somebody without an app adds their card to the inviter's book:
+ *
+ * - `form`, from the inviter, sealed to the link: the form template's CID and file, her card
+ *   as it is shown to a new contact, and when the link expires. The link names her DID, and
+ *   only an offer she signed counts.
+ * - `form-values`, from whoever filled in the form, sealed to the inviter and signed by a key
+ *   made for this one mail: the values they entered, and the language the form was shown in.
+ *   No card: the inviter's app checks the values against the template and makes the card itself.
+ * - `form-closed`, from the inviter, sealed to the link: the link was used or cancelled.
+ *
  * Pure functions (link-mail.spec.js); p2p-operations.js writes and reads the mailbox.
  */
 import { base64url } from 'multiformats/bases/base64'
 import { publicKeyFromDid } from '@le-space/orbitdb-access-controller-decontact'
 import { encryptionKeyOfDid, encryptionKeysFromSeed, isSeal, openJson, sealJson } from '../encryption/sealing.js'
 
-export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design', 'taken', 'withdrawn'])
+export const MAIL_KINDS = /** @type {const} */ (['offer', 'answer', 'reply', 'design', 'taken', 'withdrawn', 'form', 'form-values', 'form-closed'])
 /** the largest mail, sealed: a card with a photo and a request */
 export const MAX_MAIL_LENGTH = 400 * 1024
 const KEY_BYTES = 16
@@ -306,4 +317,123 @@ export async function sealDesign(signer, linkKey, part, options) {
 export async function openDesign(mail, linkKey) {
     const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
     return openMail(mail, { kind: 'design', to, keys })
+}
+
+/** a base64url text of at most `max` bytes, as bytes; undefined for anything else */
+function bytesOf(text, max) {
+    if (typeof text !== 'string' || !/^[A-Za-z0-9_-]*$/.test(text) || text.length > Math.ceil((max * 4) / 3)) return undefined
+    try {
+        return base64url.baseDecode(text)
+    } catch {
+        return undefined
+    }
+}
+
+/** the largest template file a `form` offer carries (extensions/contacts.md: 32 KiB) */
+const MAX_FORM_FILE = 32 * 1024
+
+/**
+ * The inviter's offer for a form link: the template's CID and file, her card as a new contact
+ * sees it, and when the link expires (ms since 1970); sealed to the link.
+ *
+ * @param {{ did: string, sign: (bytes: Uint8Array) => Promise<Uint8Array> }} signer
+ * @param {string} linkKey
+ * @param {{ template: string, file: Uint8Array, card: object, expiresAt: number }} offer
+ * @param {{ now?: number }} [options]
+ */
+export async function sealFormOffer(signer, linkKey, { template, file, card, expiresAt }, options) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    const body = { template, file: base64url.baseEncode(file), card, expiresAt }
+    return sealMail(signer, { kind: 'form', to, key: keys.publicKey, body }, options)
+}
+
+/**
+ * The offer of a form link, if `mail` is it: signed by the inviter the link names. The
+ * template's file is not checked here (forms/form-template.js readTemplate).
+ *
+ * @param {any} mail
+ * @param {string} linkKey
+ * @param {{ inviter: string }} link
+ * @returns {Promise<{ ok: true, template: string, file: Uint8Array, card: object, expiresAt: number, at: number } | { ok: false, reason: string }>}
+ */
+export async function openFormOffer(mail, linkKey, { inviter }) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    const opened = await openMail(mail, { kind: 'form', to, keys })
+    if (!opened.ok) return opened
+    if (opened.sender !== inviter) return { ok: false, reason: 'not from the inviter' }
+    const { template, card, expiresAt } = opened.body
+    const file = bytesOf(opened.body.file, MAX_FORM_FILE)
+    if (typeof template !== 'string' || !file) return { ok: false, reason: 'no template' }
+    if (!isRecord(card)) return { ok: false, reason: 'no card' }
+    if (!Number.isSafeInteger(expiresAt)) return { ok: false, reason: 'no expiry' }
+    return { ok: true, template, file, card, expiresAt, at: opened.at }
+}
+
+/**
+ * What a new contact entered in a form, sealed to the inviter: the values by field and their
+ * extra fields by key (forms/form-template.js), and the language the form was shown in. For
+ * this one link: values copied into another link's mailbox do not count there.
+ *
+ * @param {{ did: string, sign: (bytes: Uint8Array) => Promise<Uint8Array> }} signer a key made for this mail
+ * @param {string} inviter
+ * @param {string} linkKey
+ * @param {{ values: object, lang: string, parts?: { given: string, family: string } }} filled
+ *   parts: the name as the form asked for it, in two fields
+ * @param {{ now?: number }} [options]
+ */
+export async function sealFormValues(signer, inviter, linkKey, { values, lang, parts }, options) {
+    const key = encryptionKeyOfDid(inviter)
+    if (!key) throw new Error(`${inviter} is not a did:key we can seal to`)
+    const link = await mailboxIdOf(linkKey)
+    return sealMail(signer, { kind: 'form-values', to: inviter, key, body: { link, values, lang, ...(parts ? { parts } : {}) } }, options)
+}
+
+/**
+ * Values in the mailbox of a form link of ours. What they hold is checked against the
+ * template by whoever reads them.
+ *
+ * @param {any} mail
+ * @param {{ me: string, keys: object, linkKey: string }} options our DID and X25519 pair, the link's key
+ * @returns {Promise<{ ok: true, sender: string, values: object, lang: string, parts?: { given: string, family: string }, at: number } | { ok: false, reason: string }>}
+ */
+export async function openFormValues(mail, { me, keys, linkKey }) {
+    const opened = await openMail(mail, { kind: 'form-values', to: me, keys })
+    if (!opened.ok) return opened
+    if (opened.body.link !== (await mailboxIdOf(linkKey))) return { ok: false, reason: 'for another link' }
+    if (!isRecord(opened.body.values)) return { ok: false, reason: 'no values' }
+    if (typeof opened.body.lang !== 'string') return { ok: false, reason: 'no language' }
+    const { parts } = opened.body
+    const named = isRecord(parts) && typeof parts.given === 'string' && typeof parts.family === 'string'
+    return { ok: true, sender: opened.sender, values: opened.body.values, lang: opened.body.lang, ...(named ? { parts: { given: parts.given, family: parts.family } } : {}), at: opened.at }
+}
+
+/** why a form link closed */
+export const FORM_CLOSED = Object.freeze(['used', 'cancelled'])
+
+/**
+ * The inviter's note that a form link was used or cancelled: sealed to the link.
+ *
+ * @param {{ did: string, sign: (bytes: Uint8Array) => Promise<Uint8Array> }} signer
+ * @param {string} linkKey
+ * @param {{ reason: typeof FORM_CLOSED[number] }} note
+ * @param {{ now?: number }} [options]
+ */
+export async function sealFormClosed(signer, linkKey, { reason }, options) {
+    if (!FORM_CLOSED.includes(reason)) throw new TypeError('Not a reason a form link closes for')
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    return sealMail(signer, { kind: 'form-closed', to, key: keys.publicKey, body: { reason } }, options)
+}
+
+/**
+ * The note that a form link closed, if `mail` is it: signed by the inviter the link names.
+ *
+ * @returns {Promise<{ ok: true, reason: typeof FORM_CLOSED[number], at: number } | { ok: false, reason: string }>}
+ */
+export async function openFormClosed(mail, linkKey, { inviter }) {
+    const [to, keys] = await Promise.all([mailboxIdOf(linkKey), linkKeysOf(linkKey)])
+    const opened = await openMail(mail, { kind: 'form-closed', to, keys })
+    if (!opened.ok) return opened
+    if (opened.sender !== inviter) return { ok: false, reason: 'not from the inviter' }
+    if (!FORM_CLOSED.includes(opened.body.reason)) return { ok: false, reason: 'no reason' }
+    return { ok: true, reason: opened.body.reason, at: opened.at }
 }

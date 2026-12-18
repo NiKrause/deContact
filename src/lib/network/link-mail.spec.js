@@ -3,7 +3,7 @@ import { generateKeyPairFromSeed } from '@libp2p/crypto/keys';
 import { base58btc } from 'multiformats/bases/base58';
 import { encryptionKeysFromSeed } from '../encryption/sealing.js';
 import { createSigner } from './contact-messages.js';
-import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealMail, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from './link-mail.js';
+import { MAX_MAIL_LENGTH, MailTooLarge, isLinkKey, linkKeysOf, mailboxIdOf, newLinkKey, openAnswer, openDesign, openFormClosed, openFormOffer, openFormValues, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealFormClosed, sealFormOffer, sealFormValues, sealMail, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from './link-mail.js';
 
 async function person(n) {
 	const seed = new Uint8Array(32).fill(n);
@@ -180,5 +180,53 @@ describe('a design of a set (#215)', () => {
 	it('is refused when it is more than a mail holds', async () => {
 		const large = { ...part, template: { v: 1, variants: ['x'.repeat(MAX_MAIL_LENGTH)] } };
 		await expect(sealDesign(alice.signer, key, large)).rejects.toBeInstanceOf(MailTooLarge);
+	});
+});
+
+describe('a form link (lib/forms)', () => {
+	const file = new TextEncoder().encode('{"v":1}');
+	const offered = { template: 'bagaaieraexample', file, card, expiresAt: 5000 };
+
+	it("the offer opens for whoever has the link, from the inviter the link names only", async () => {
+		const offer = await sealFormOffer(alice.signer, key, offered, { now: 1000 });
+		expect(JSON.stringify(offer)).not.toContain('Wolkenfabrik');
+		expect(await openFormOffer(offer, key, { inviter: alice.did })).toEqual({ ok: true, ...offered, at: 1000 });
+		expect(await openFormOffer(offer, newLinkKey(), { inviter: alice.did })).toMatchObject({ ok: false });
+		// Carol has the link, and offers a form of her own in its mailbox
+		const forged = await sealFormOffer(carol.signer, key, offered);
+		expect(await openFormOffer(forged, key, { inviter: alice.did })).toMatchObject({ ok: false, reason: 'not from the inviter' });
+	});
+
+	it('an offer without a template file, a card or an expiry is none', async () => {
+		const to = await mailboxIdOf(key);
+		const sealTo = (await linkKeysOf(key)).publicKey;
+		for (const body of [
+			{ template: 'b', card, expiresAt: 1 },
+			{ template: 'b', file: '***', card, expiresAt: 1 },
+			{ template: 'b', file: 'AAAA', expiresAt: 1 },
+			{ template: 'b', file: 'AAAA', card },
+			{ file: 'AAAA', card, expiresAt: 1 }
+		]) {
+			const mail = await sealMail(alice.signer, { kind: 'form', to, key: sealTo, body });
+			expect((await openFormOffer(mail, key, { inviter: alice.did })).ok, JSON.stringify(body)).toBe(false);
+		}
+	});
+
+	it('the values open for the inviter only, for this one link', async () => {
+		const values = { name: 'Bob Beispiel', extras: { 'branch-code': '0042' } };
+		const mail = await sealFormValues(bob.signer, alice.did, key, { values, lang: 'de' }, { now: 2000 });
+		expect(JSON.stringify(mail)).not.toContain('Beispiel');
+		expect(await openFormValues(mail, { me: alice.did, keys: alice.keys, linkKey: key })).toEqual({ ok: true, sender: bob.did, values, lang: 'de', at: 2000 });
+		expect((await openFormValues(mail, { me: carol.did, keys: carol.keys, linkKey: key })).ok).toBe(false);
+		// copied into the mailbox of another link of hers, it does not count there
+		expect(await openFormValues(mail, { me: alice.did, keys: alice.keys, linkKey: newLinkKey() })).toMatchObject({ ok: false, reason: 'for another link' });
+	});
+
+	it('the note that a link closed: used or cancelled, from the inviter only', async () => {
+		const used = await sealFormClosed(alice.signer, key, { reason: 'used' }, { now: 3000 });
+		expect(await openFormClosed(used, key, { inviter: alice.did })).toEqual({ ok: true, reason: 'used', at: 3000 });
+		const forged = await sealFormClosed(carol.signer, key, { reason: 'cancelled' });
+		expect(await openFormClosed(forged, key, { inviter: alice.did })).toMatchObject({ ok: false, reason: 'not from the inviter' });
+		await expect(sealFormClosed(alice.signer, key, { reason: 'gone' })).rejects.toThrow();
 	});
 });

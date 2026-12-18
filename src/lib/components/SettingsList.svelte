@@ -11,6 +11,8 @@
     import Connect from "carbon-icons-svelte/lib/Connect.svelte";
     import Network from "carbon-icons-svelte/lib/Network_3.svelte";
     import Code from "carbon-icons-svelte/lib/Code.svelte";
+    import Document from "carbon-icons-svelte/lib/Document.svelte";
+    import { formLinks, formTemplates } from "#lib/forms/forms-state.js";
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
     import { _ } from "#lib/i18n/index.js";
     import { accent, theme } from "#lib/theme.js";
@@ -23,11 +25,15 @@
     /** @type {{ current?: string }} the section shown beside the list, if any */
     let { current } = $props();
 
-    const ICONS = { appearance: ColorPalette, security: Password, circles: Events, apps: Connect, network: Network, developer: Code };
+    const ICONS = { appearance: ColorPalette, security: Password, circles: Events, apps: Connect, forms: Document, network: Network, developer: Code };
 
     const states = $derived(
         sectionStates(
-            { theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC && browserHasWebRTC(), apps: $connectedApps.length },
+            {
+                theme: $theme, accent: $accent, session: $session, circles: $circles, peers: $peerList, webRTC: $useWebRTC && browserHasWebRTC(),
+                apps: $connectedApps.length,
+                forms: { templates: $formTemplates.length, open: $formLinks.filter((link) => link.state === 'open' && link.expiresAt > Date.now()).length }
+            },
             $_
         )
     );

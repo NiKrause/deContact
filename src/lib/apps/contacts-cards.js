@@ -22,10 +22,11 @@ import { isContactCard } from '#lib/identity/temporary.js';
 export const EXTENSION_ID = 'contacts';
 export const EXTENSION_VERSION = '0.1.0';
 
-/** the scopes of contacts 0.1.0 this address book offers (form links come later) */
+/** the scopes of contacts 0.1.0 */
 export const SCOPES = Object.freeze({
 	search: 'contacts:card:search',
-	read: 'contacts:card:read'
+	read: 'contacts:card:read',
+	formLink: 'contacts:form-link:create'
 });
 
 /** the limits of the spec's "Limits", in code points */
@@ -44,7 +45,12 @@ export const LIMITS = Object.freeze({
 	city: 100,
 	region: 100,
 	email: 254,
-	phone: 40
+	phone: 40,
+	extraKey: 40,
+	extraLabel: 60,
+	extraValue: 200,
+	extras: 10,
+	formLinkLabel: 60
 });
 
 const REF = /^[A-Za-z0-9_-]{1,64}$/;
@@ -140,7 +146,7 @@ export function contactsCardOf(card, ref) {
 	out.addresses = [];
 	for (const address of entries.addresses) {
 		const entry = /** @type {Record<string, string>} */ ({ label: addressLabel(address.label) });
-		for (const field of /** @type {const} */ (['street', 'postalCode', 'city'])) {
+		for (const field of /** @type {const} */ (['street', 'postalCode', 'city', 'region'])) {
 			const value = take(address[field], LIMITS[field]);
 			if (value) entry[field] = value;
 		}
@@ -154,7 +160,18 @@ export function contactsCardOf(card, ref) {
 	out.phones = entries.phones
 		.map((phone) => ({ label: phoneLabel(phone.label), value: take(phone.value, LIMITS.phone) }))
 		.filter((phone) => phone.value);
+	// the extra fields a form added (lib/forms): the key as the template named it
 	out.extras = [];
+	for (const extra of entries.extras ?? []) {
+		const value = take(extra.value, LIMITS.extraValue);
+		if (!value || codePoints(extra.key) > LIMITS.extraKey) continue;
+		if (out.extras.length === LIMITS.extras) {
+			truncated = true;
+			break;
+		}
+		const label = take(extra.label, LIMITS.extraLabel);
+		out.extras.push({ key: extra.key, value, ...(label ? { label } : {}) });
+	}
 	for (const kind of ['addresses', 'emails', 'phones']) {
 		if (out[kind].length > MAX_ENTRIES) {
 			out[kind] = out[kind].slice(0, MAX_ENTRIES);
@@ -206,6 +223,29 @@ export function getArgsOf(args) {
 	return typeof args.ref === 'string' && REF.test(args.ref)
 		? { ok: true, ref: args.ref }
 		: { ok: false, field: 'ref' };
+}
+
+/** a CID as `form-link` takes it: CIDv1 in base32, lower case */
+const TEMPLATE_CID = /^b[a-z2-7]{20,120}$/;
+
+/**
+ * The arguments of `form-link`: the template's CID, and a label of at most 60 characters.
+ * Whether the CID is one a template may have is the template's check (forms/form-template.js).
+ *
+ * @param {unknown} args argsJson
+ * @returns {{ ok: true, template: string, label: string } | { ok: false, field: string }}
+ */
+export function formLinkArgsOf(args) {
+	if (!isRecord(args)) return { ok: false, field: 'template' };
+	for (const key of Object.keys(args))
+		if (key !== 'template' && key !== 'label') return { ok: false, field: key };
+	if (typeof args.template !== 'string' || !TEMPLATE_CID.test(args.template))
+		return { ok: false, field: 'template' };
+	const label = args.label === undefined ? '' : args.label;
+	if (typeof label !== 'string' || HAS_CONTROL.test(label)) return { ok: false, field: 'label' };
+	const trimmed = label.normalize('NFC').trim();
+	if (codePoints(trimmed) > LIMITS.formLinkLabel) return { ok: false, field: 'label' };
+	return { ok: true, template: args.template, label: trimmed };
 }
 
 /**

@@ -22,7 +22,7 @@ export const AREAS = {
 		'relays and reservations, the peers toggletip, the search for relays, what comes from a relay while the other app is closed',
 	shell:
 		'the frame around it all: settings, theme, language, layout, PWA and installing, the update banner, the Content-Security-Policy',
-	apps: 'other apps connected to the address book: pairing by link or code, what they may search and read, disconnecting',
+	apps: 'other apps connected to the address book: pairing by link or code, what they may search and read, form links they ask for, disconnecting',
 	screens:
 		'the tours of every screen at every width, light and dark: axe and the screenshots. Every component and stylesheet runs them'
 };
@@ -81,6 +81,7 @@ export const SPEC_AREAS = {
 	'PeersToggletip.spec.js': ['network'],
 	'PhotoCrop.spec.js': ['card'],
 	'PostLink.spec.js': ['exchange', 'network'],
+	'FormLinks.spec.js': ['exchange', 'card', 'network', 'apps'],
 	'Pwa.spec.js': ['shell'],
 	'QrScan.spec.js': ['exchange'],
 	'RelayStart.spec.js': ['network'],
@@ -285,6 +286,11 @@ export const SOURCE_AREAS = [
 	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
 	// the invitee's form: their card, their temporary identity
 	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// a form link (lib/forms): the page whoever opens it sees, and its section of Settings
+	// what a connected app asks for links from too (lib/apps/form-link-requests.js)
+	['src/lib/forms/**', ['exchange', 'card', 'apps']],
+	...components(['exchange', 'card'], ['FormPage.svelte']),
+	...components(['exchange', 'shell', 'apps'], ['FormsSettings.svelte', 'FormPreview.svelte']),
 	// the inviter's card on its way: the step it is at in one line, the steps on a tap
 	...components(['exchange'], ['CardArriving.svelte']),
 	['src/lib/network/onboarding-steps.js', ['exchange']],
@@ -314,7 +320,7 @@ export const SOURCE_AREAS = [
 	['src/lib/card/**', ['card']],
 	// other apps connected to the address book (docs/connected-apps.md)
 	['src/lib/apps/**', ['apps']],
-	...components(['apps'], ['ConnectedAppsSettings.svelte', 'PairingRequest.svelte']),
+	...components(['apps'], ['ConnectedAppsSettings.svelte', 'PairingRequest.svelte', 'TemplateQuestion.svelte']),
 	['src/lib/photo/**', ['card']],
 	// the inviter's card on the whole screen, on the invitee's form too
 	...components(['card', 'exchange'], ['BusinessCard.svelte', 'CardViewer.svelte']),

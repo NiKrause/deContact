@@ -128,7 +128,7 @@ describe('policyProblems', () => {
 			'require-trusted-types-for is missing',
 			'trusted-types also allows default',
 			'Trusted Types are not required',
-			'trusted-types allows more than svelte-trusted-html, sveltekit-trusted-url, decontact-font-worker: svelte-trusted-html sveltekit-trusted-url decontact-font-worker default'
+			'trusted-types allows more than svelte-trusted-html, sveltekit-trusted-url, decontact-font-worker, decontact-pattern-worker: svelte-trusted-html sveltekit-trusted-url decontact-font-worker decontact-pattern-worker default'
 		]);
 	});
 

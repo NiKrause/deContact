@@ -86,6 +86,7 @@
 		"@noble/curves": "2.4.0",
 		"@orbitdb/core": "4.0.4",
 		"bip39": "^3.1.0",
+		"blockstore-core": "7.0.1",
 		"blockstore-level": "4.0.1",
 		"carbon-icons-svelte": "^13.18.2",
 		"datastore-level": "13.0.1",

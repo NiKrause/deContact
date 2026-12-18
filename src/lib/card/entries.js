@@ -10,6 +10,9 @@
  *   its code; any other stays as it was written, and shows so. An address with a code has no
  *   country in its other languages: the code names it in every language.
  * - The order is the person's: the first entry of each kind is the primary one.
+ * - Two things only a form behind a form link fills in (lib/forms): an address's `region`, a
+ *   state or province, and `extras: [{ key, label, value }]`, the extra fields of its template.
+ *   They are read, kept and shown; the card form does not edit them.
  * - Cards from before #109 hold one email and one address in flat fields (`email`,
  *   `street`, `postalCode`, `city`, `countryRegion`) and a `category` for both. They read
  *   as the first email and the first address, labelled after the category.
@@ -57,8 +60,15 @@ export const MAX_LENGTH = Object.freeze({
     postalCode: 20,
     city: 100,
     countryRegion: 100,
+    region: 100,
     handle: 200
 })
+
+/** the most extra fields a card holds, and how long their key, label and value may be */
+export const MAX_EXTRAS = 10
+export const EXTRA_LIMITS = Object.freeze({ key: 40, label: 60, value: 200 })
+/** an extra field's key: lower case letters, digits and hyphens, a letter first */
+const EXTRA_KEY = /^[a-z][a-z0-9-]{0,39}$/
 
 /**
  * The fields of a card that may be kept in other languages besides its default
@@ -105,15 +115,32 @@ function altOfAddress(alt, countryRegion) {
     }
     return kept
 }
-/** an address as read; its other languages under `alt`, only when it has some */
+/** an address as read; its region only when it has one, its other languages under `alt`, only when it has some */
 const addressOf = (it, language = '') => {
     const fields = Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, text(it[field], MAX_LENGTH[field])]))
-    const address = { label: oneOf(it.label, ADDRESS_LABELS), ...fields, countryRegion: countryOf(fields.countryRegion) }
+    const region = text(it.region, MAX_LENGTH.region)
+    const address = { label: oneOf(it.label, ADDRESS_LABELS), ...fields, countryRegion: countryOf(fields.countryRegion), ...(region ? { region } : {}) }
     const alt = altOfAddress(altOf(it.alt, ADDRESS_FIELDS, MAX_LENGTH, language), address.countryRegion)
     return Object.keys(alt).length > 0 ? { ...address, alt } : address
 }
 const profileOf = (it) => ({ network: oneOf(it.network, NETWORKS), handle: text(it.handle, MAX_LENGTH.handle) })
-const hasAddress = (address) => ADDRESS_FIELDS.some((field) => address[field] !== '')
+const hasAddress = (address) => ADDRESS_FIELDS.some((field) => address[field] !== '') || Boolean(address.region)
+/** an extra field as read: its key of the right form, a value, a label if it has one */
+const extraOf = (it) => {
+    const key = typeof it.key === 'string' && EXTRA_KEY.test(it.key) ? it.key : ''
+    const label = text(it.label, EXTRA_LIMITS.label)
+    return { key, ...(label ? { label } : {}), value: text(it.value, EXTRA_LIMITS.value) }
+}
+/** the extra fields of a card: each key once, the first kept, at most MAX_EXTRAS */
+function extrasOf(value) {
+    if (!Array.isArray(value)) return []
+    const seen = new Set()
+    return value
+        .filter(isRecord)
+        .map(extraOf)
+        .filter((it) => it.key !== '' && it.value !== '' && !seen.has(it.key) && seen.add(it.key))
+        .slice(0, MAX_EXTRAS)
+}
 
 /**
  * The first entry as the flat field has it: the flat field is what every app version
@@ -144,8 +171,9 @@ function withPrimary(entries, flat, same, merge) {
  *   lang: string, alt: Record<string, Record<string, string>>,
  *   phones: { label: string, value: string }[], emails: { label: string, value: string }[],
  *   addresses: { label: string, street: string, postalCode: string, city: string, countryRegion: string,
- *     alt?: Record<string, Record<string, string>> }[],
- *   social: { network: string, handle: string }[] }}
+ *     region?: string, alt?: Record<string, Record<string, string>> }[],
+ *   social: { network: string, handle: string }[],
+ *   extras: { key: string, label?: string, value: string }[] }}
  */
 export function entriesOf(card) {
     const c = isRecord(card) ? card : {}
@@ -184,7 +212,8 @@ export function entriesOf(card) {
         phones: listOf(c.phones, phoneOf, (it) => it.value !== ''),
         emails,
         addresses,
-        social: listOf(c.social, profileOf, (it) => it.handle !== '')
+        social: listOf(c.social, profileOf, (it) => it.handle !== ''),
+        extras: extrasOf(c.extras)
     }
 }
 
@@ -195,14 +224,14 @@ export function subtitleOf(card) {
 }
 
 /**
- * An address in lines: street; postal code and city; country, by its name in `locale` (the
- * language on screen) where it is a code, else as it was written (countries.js countryText).
+ * An address in lines: street; postal code and city; region; country, by its name in `locale`
+ * (the language on screen) where it is a code, else as it was written (countries.js countryText).
  *
- * @param {{ street: string, postalCode: string, city: string, countryRegion: string }} address
+ * @param {{ street: string, postalCode: string, city: string, countryRegion: string, region?: string }} address
  * @param {string} [locale]
  */
 export function addressLines(address, locale = 'en') {
-    return [address.street, [address.postalCode, address.city].filter(Boolean).join(' '), countryText(address.countryRegion, locale)].filter(Boolean)
+    return [address.street, [address.postalCode, address.city].filter(Boolean).join(' '), address.region, countryText(address.countryRegion, locale)].filter(Boolean)
 }
 
 /** a domain name: letters, digits and hyphens between dots, ending in a top-level domain of letters */
@@ -336,8 +365,10 @@ export function withEntries(card) {
     const addresses = records(card.addresses)
         .map((it) => {
             const fields = Object.fromEntries(ADDRESS_FIELDS.map((field) => [field, trimmed(it[field])]))
+            // a region, which only a form fills in, stays as it was (the card form does not edit it)
+            const region = trimmed(it.region)
             // a country of before, typed as text, is saved as its code where it names one country
-            const address = { label: oneOf(it.label, ADDRESS_LABELS), ...fields, countryRegion: countryOf(fields.countryRegion) }
+            const address = { label: oneOf(it.label, ADDRESS_LABELS), ...fields, countryRegion: countryOf(fields.countryRegion), ...(region ? { region } : {}) }
             const alt = altOfAddress(withAlt(it.alt, ADDRESS_FIELDS, lang), address.countryRegion)
             return Object.keys(alt).length > 0 ? { ...address, alt } : address
         })
@@ -346,10 +377,13 @@ export function withEntries(card) {
         .map((it) => ({ network: oneOf(it.network, NETWORKS), handle: trimmed(it.handle) }))
         .filter((it) => it.handle !== '')
     // eslint-disable-next-line no-unused-vars
-    const { category, lang: _lang, alt: _alt, ...rest } = card
+    const { category, lang: _lang, alt: _alt, extras: _extras, ...rest } = card
     const alt = withAlt(card.alt, CARD_ALT_FIELDS, lang)
+    // the extra fields a form filled in: kept as they were read (the card form does not edit them)
+    const extras = extrasOf(card.extras)
     return {
         ...rest,
+        ...(extras.length > 0 ? { extras } : {}),
         ...(lang ? { lang } : {}),
         ...(Object.keys(alt).length > 0 ? { alt } : {}),
         firstName: trimmed(card.firstName),

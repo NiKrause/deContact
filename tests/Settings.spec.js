@@ -31,10 +31,12 @@ test('Settings: a list of sections, each at its own address', async ({ browser }
 			expect(await hashOf(page)).toBe('#/settings');
 			await expect(list).toBeVisible();
 			await expect(section).toBeHidden();
-			await expect(list.getByRole('link')).toHaveCount(6);
+			await expect(list.getByRole('link')).toHaveCount(7);
 			await expect(page.getByTestId('settings-state-appearance')).toHaveText('light or dark as the device · Blue');
 			await expect(page.getByTestId('settings-state-security')).toHaveText('1 passkey · no recovery words');
 			await expect(page.getByTestId('settings-state-circles')).toHaveText('4 circles · new codes: your whole card');
+			// deContact's own form template, from the start (lib/forms)
+			await expect(page.getByTestId('settings-state-forms')).toHaveText('1 form template · no link open');
 			await expect(page.getByTestId('settings-state-network')).toHaveText(/relay.* · WebRTC on$/, { timeout: 60000 });
 			// beside nothing, no row is marked
 			await expect(list.locator('[aria-current]')).toHaveCount(0);
