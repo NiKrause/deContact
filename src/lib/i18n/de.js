@@ -97,13 +97,13 @@ export default {
 		dialog: {
 			eyebrow: 'Netzwerk',
 			title: 'Eigenes Relay starten',
-			intro: 'Ein kleiner Server, den du mietest. deContact richtet ihn ein und trägt ihn bei dir ein.',
+			intro: 'Dein eigener Relay-Knoten: eine kleine virtuelle Maschine, die du mietest. deContact richtet ihn ein und trägt ihn bei dir ein.',
 			close: 'Schließen',
 			cancel: 'Abbrechen'
 		},
 		connect: {
 			title: 'Wallet verbinden',
-			text: 'Der Server läuft bei Aleph Cloud und wird mit Aleph-Guthaben aus deinem Wallet bezahlt. Unterstützt wird MetaMask.',
+			text: 'Der Knoten läuft bei Aleph Cloud und wird mit Aleph-Guthaben aus deinem Wallet bezahlt. Unterstützt wird MetaMask.',
 			none: 'In diesem Browser wurde kein Wallet gefunden. Am Computer geht es mit der MetaMask-Erweiterung, am Handy im Browser der MetaMask-App.',
 			again: 'Erneut suchen',
 			connected: '{account} verbunden',
@@ -112,7 +112,7 @@ export default {
 		},
 		costs: {
 			title: 'Kosten prüfen',
-			server: 'Server',
+			server: 'Knoten',
 			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
 			perDay: 'Kosten',
 			perDayValue: '{credits} Credits pro Tag',
@@ -129,7 +129,7 @@ export default {
 		run: {
 			title: 'Starten',
 			parts: {
-				server: 'Server wird angelegt',
+				server: 'Knoten wird angelegt',
 				relay: 'Relay startet',
 				dial: 'deContact wählt es an',
 				books: 'Relay bewahrt dein Adressbuch auf'
@@ -139,7 +139,7 @@ export default {
 			done: 'deContact wählt es ab jetzt zuerst an, und deine Visitenkarte nennt es: Deine anderen Geräte nutzen es auch.',
 			view: 'Relay ansehen',
 			failed: 'Das Relay konnte nicht gestartet werden.',
-			noAnswer: 'Der Server wurde angelegt, aber das Relay hat nicht rechtzeitig geantwortet. Prüfe später unter Einstellungen → Netzwerk, ob es läuft.',
+			noAnswer: 'Die virtuelle Maschine wurde angelegt, aber der Relay-Knoten hat nicht rechtzeitig geantwortet. Prüfe später unter Einstellungen → Netzwerk, ob es läuft.',
 			again: 'Erneut versuchen'
 		}
 	},
@@ -1009,7 +1009,7 @@ export default {
 		settingsTitle: 'Noch nicht gesichert',
 		settingsText: 'Dieses Adressbuch gibt es nur in diesem Tab. Sichere es mit einem Passkey, um es später wieder zu öffnen.',
 		installTitle: 'Noch ein Schritt: deContact installieren',
-		installWhy: 'Installiert bleiben deine Kontakte auf diesem Handy, und ihre neuen Adressen und Nummern kommen von selbst bei dir an, ohne Server.',
+		installWhy: 'Installiert bleiben deine Kontakte auf diesem Handy, und ihre neuen Adressen und Nummern kommen von selbst bei dir an, ohne einen Server, dem sie gehören.',
 		words: 'Wiederherstellungswörter aufschreiben',
 		signIn: 'Du hast schon einen deContact-Passkey? Anmelden',
 		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',

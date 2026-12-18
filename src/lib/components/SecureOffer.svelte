@@ -7,7 +7,7 @@
      *   pass (temporary.js offerSecuring); nothing is written meanwhile;
      * - in Settings (`inSettings`), always.
      * Right after securing, the last step: installing the app (InstallApp.svelte), so that
-     * the contacts stay on this phone and their changes keep coming without a server.
+     * the contacts stay on this phone and their changes keep coming without a server that owns them.
      * Securing comes first, as on an iPhone the installed app starts empty and opens with
      * the passkey (#181). Recovery words and a second passkey are not asked here: in a field
      * test they stopped a new user on the way in. They come with the second contact
