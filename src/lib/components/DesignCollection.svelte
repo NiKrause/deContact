@@ -129,7 +129,7 @@
         <section class="publish" aria-labelledby="collection-publish" data-testid="design-collection-publish">
             <h3 id="collection-publish">{$_("collection.publishTitle")}</h3>
             <ol>
-                <li>{$_("collection.publishStep1", { where: $_("form.design.import") })}</li>
+                <li>{$_("collection.publishStep1", { share: $_("designs.share"), add: $_("designs.addFiles"), where: $_("form.design.import") })}</li>
                 <li>{$_("collection.publishStep2", { share: $_("designs.share"), to: $_("designs.toPublic") })}</li>
                 <li>{$_("collection.publishStep3")}</li>
             </ol>

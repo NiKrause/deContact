@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { test, expect } from './helpers/policy.js';
 import {
 	editMyCard,
@@ -25,6 +27,9 @@ import {
 //    refused, each with its reason.
 // 5. The app's own Christmas collection: every app holds it, so it opens at once, seven designs
 //    with Bob's card, and he takes one as a new business card.
+// 7. A collection from files: Erin adds seven SVG files in "Share designs", one of them with a
+//    file that is no design, and publishes them as one collection. None of them is laid on a
+//    business card: her card keeps the design it had, and names the collection of seven.
 // 6. The relay keeps a collection: Alice's card names it and its design (`collections`, sealed;
 //    card/published-collections.js), her book names their CIDs beside the seal (`mediaIds`),
 //    orbitdb-relay pins them, and Dave, who never met her, opens the collection while her app
@@ -430,5 +435,98 @@ test('the relay keeps a collection: named on the card, pinned by the mediaIds, o
 		});
 	} finally {
 		await Promise.all([alice.close(), dave?.close()]);
+	}
+});
+
+test('a collection from files: seven SVG files at once, none of them on a business card', async ({
+	browser
+}) => {
+	test.setTimeout(300000);
+	const erin = await newPerson(browser, { first: 'Erin', last: 'Sammelt', city: 'Musterstadt' });
+	try {
+		const { page } = erin;
+		const files = [
+			'harp-bogen',
+			'harp-konzertsaal',
+			'harp-saiten',
+			'le-space-business-card',
+			'piano-fluegel',
+			'piano-nocturne',
+			'piano-partitur'
+		].map((name) => {
+			const path = `docs/templates/${name}.svg`;
+			return { name: basename(path), mimeType: 'image/svg+xml', buffer: readFileSync(path) };
+		});
+		const before = (await ownCard(erin))?.template;
+		let cid;
+
+		await test.step('she adds the files in the dialog: seven designs, the file that is none named', async () => {
+			await page.getByRole('link', { name: 'My business card' }).click();
+			await page.getByTestId('design-collections-open').click();
+			const publish = page.getByTestId('design-collection-publish');
+			await expect(publish).toContainText('Add SVG files');
+			await publish.getByTestId('design-collection-share').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			await expect(dialog.getByTestId('share-designs-to')).toHaveValue('public');
+			// nothing of her own yet: the dialog says so until files are there
+			await expect(dialog.getByTestId('share-designs-none')).toBeVisible();
+			await dialog.getByTestId('share-designs-files').setInputFiles([
+				...files,
+				{ name: 'notes.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('no design') }
+			]);
+			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(7);
+			await expect(dialog.getByTestId('share-designs-none')).toHaveCount(0);
+			await expect(dialog.getByTestId('share-designs-file-problems')).toContainText('notes.svg');
+			// named after its file, and hers to change
+			await expect(dialog.getByTestId('share-designs-name').nth(0)).toHaveValue('Harp Bogen');
+			await dialog.getByTestId('share-designs-name').nth(0).fill('Bow');
+			// the same files again add nothing
+			await dialog.getByTestId('share-designs-files').setInputFiles(files.slice(0, 2));
+			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(7);
+			// seven are more than a set takes, and fine for a collection
+			await expect(dialog.getByTestId('share-designs-too-many')).toHaveCount(0);
+			await dialog.getByTestId('share-designs-to').selectOption({ label: 'Anybody with the link' });
+			await expect(dialog.getByTestId('share-designs-too-many')).toContainText('6');
+			await dialog
+				.getByTestId('share-designs-to')
+				.selectOption({ label: 'Everybody: a public collection' });
+			await dialog.getByLabel('Name of the set (optional)').fill('Seven from files');
+			await dialog.getByRole('button', { name: 'Publish collection' }).click();
+			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(
+				/#\/collection\?cid=bagaaiera[a-z2-7]+$/,
+				{ timeout: 30000 }
+			);
+			cid = (await dialog.getByTestId('share-designs-link').inputValue()).split('cid=')[1];
+			await dialog.getByTestId('share-designs-done').click();
+		});
+
+		await test.step('her card names the collection of seven and keeps the design it had', async () => {
+			await expect
+				.poll(async () => (await ownCard(erin))?.collections?.[0]?.designs?.length, {
+					message: 'the designs of the collection on her card'
+				})
+				.toBe(7);
+			const card = await ownCard(erin);
+			expect(card.collections[0].cid).toBe(cid);
+			expect(card.template).toEqual(before);
+			expect(card.businessCards ?? []).toEqual([]);
+		});
+
+		await test.step('the collection opens with its seven designs, the first by the name she gave it', async () => {
+			const view = page.getByTestId('design-collection');
+			await view.getByTestId('design-collection-cid').fill(cid);
+			await view.getByTestId('design-collection-open').click();
+			await expect(view.getByRole('heading', { name: 'Designs: Seven from files' })).toBeVisible({
+				timeout: WAIT
+			});
+			const designs = view.getByTestId('design-collection-design');
+			await expect(designs).toHaveCount(7, { timeout: WAIT });
+			await expect(designs.nth(0)).toContainText('Bow');
+			// with her own card, and nothing the file was drawn with
+			const shown = await svgOf(designs.nth(0).getByTestId('design-collection-card'));
+			expect(shown).toContain('Erin Sammelt');
+		});
+	} finally {
+		await erin.close();
 	}
 });
