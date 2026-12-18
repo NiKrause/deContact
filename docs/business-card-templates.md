@@ -685,8 +685,9 @@ new business card or for one one has. Taken, a design is **a design of one's own
 card**, as an imported one: its card's variants and fonts, **without cover and melody** for
 now. Below the designs the link and the CID, to pass on.
 Without a CID the page also says how a collection of one's own comes about, in three steps
-(each design on a business card of one's own, *Share designs* on *Everybody: a public
-collection*, the link to pass on by messenger or email), that a published one cannot be
+(*Share designs* with *Add SVG files*, several at once and none of them on a business card;
+*Everybody: a public collection*; the link to pass on by messenger or email), that a
+published one cannot be
 taken back or changed, and offers *Share designs*, opened on *Everybody*, and *Import a
 design* (the form of one's card on *Design*).
 
@@ -711,6 +712,24 @@ collection*. The chosen designs (one's own, their fonts cut as for a set, and th
 with their cover and melody) become a collection in one's blockstore; the dialog gives the
 link and the CID, and says that one's devices hand it out while they are online, and that
 the relays keep it too. A collection cannot be taken back.
+
+**Designs from files** (`card/design-files.js`, `designsFromFiles`). *Add SVG files* in
+*Share designs* takes several files at once. Each goes the way of an import (`importDesign`,
+then `bindByValue` with one's own card) and becomes a design **in the dialog only**: no
+business card is made or changed, and closing the dialog drops them. So a collection needs no
+business card per design, and is not held to the five business cards one may have.
+
+- **Name**: from the file, `golden-strings.svg` → *Golden Strings*; it can be changed in the
+  dialog as any design's.
+- **Two formats of one design**: two files that differ only in the format at the end of the
+  name (`-portrait` / `-landscape`, `-hoch` / `-quer`, `-hochformat` / `-querformat`) and
+  really are one portrait and one landscape become one design with two variants.
+- **Left out and named**: a file that is not a business card design. The same drawing twice
+  is taken once.
+- **How many**: a public collection takes 50 designs (`MAX_COLLECTION_DESIGNS`), a set for
+  one person stays at six (`MAX_SET_DESIGNS`); the dialog says which limit is passed.
+- **Shared neutral**, as every design of one's own: `withoutValues` takes one's own values
+  out before anything leaves the device.
 
 **Pinning on the relays** (orbitdb-relay 0.11, not changed; decided with Nico, 2026-12-08).
 The way of a card's sound and film (above, *The relays*): a relay pins the CIDs it finds in
