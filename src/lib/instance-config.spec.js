@@ -168,6 +168,22 @@ describe('the legal texts of an instance', () => {
         expect(all(instanceOf(deContact), 'privacy', 'de')).toContain('GitHub Pages')
     })
 
+    it('of an instance that starts relays say what starting one does and whom it asks, and only there', () => {
+        for (const language of ['de', 'en']) {
+            const starts = all(instanceOf(leSpaceKontakte, known), 'privacy', language)
+            // every outside service the start talks to, the rate for the euros among them
+            for (const host of ['api.aleph.im', 'api.frankfurter.dev', 'scheduler.api.aleph.cloud', 'crns-list.aleph.sh', 'MetaMask']) expect(starts, host).toContain(host)
+            // what becomes public, and who answers for the relay
+            expect(starts).toMatch(language === 'de' ? /öffentlich und dauerhaft lesbar/ : /public there and stays readable/)
+            expect(starts).toMatch(language === 'de' ? /du bist sein Betreiber/ : /you are its operator/)
+            expect(starts).toContain(leSpaceKontakte.name)
+            for (const without of [deContact, p2pKontakt]) {
+                const privacy = all(instanceOf(without, known), 'privacy', language)
+                for (const word of ['api.frankfurter.dev', 'MetaMask', 'scheduler.api.aleph.cloud']) expect(privacy, word).not.toContain(word)
+            }
+        }
+    })
+
     it('say where the passkeys belong when they are shared with other instances, and only then', () => {
         const shared = { passkeyDomain: 'kontakt.nicokrause.com', passkeyDomainOperator: 'Nico Krause, Lichtenberg 44, 84307 Eggenfelden', formerPasskeyDomains: [] }
         for (const language of ['de', 'en']) {

@@ -183,7 +183,20 @@ const de = (i) => {
 							'Teilst du Designs für Visitenkarten per Link („Designs teilen“), liegen diese Designs verschlüsselt auf dem Relay, signiert mit deiner Kennung (DID). Lesen kann sie, wer den Link hat. Von deiner Visitenkarte geht dabei nichts mit.',
 							'Bei der Verbindung verarbeitet werden: IP-Adresse, Peer-ID deines Geräts, Zeitpunkt der Verbindung, nur solange die Verbindung besteht. Die Relays führen keine Protokolle (Logs).'
 						],
-						'Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des Dienstes) und lit. f (sicherer Betrieb).'
+						'Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des Dienstes) und lit. f (sicherer Betrieb).',
+						...(i.relayStart
+							? [
+									`Ein eigenes Relay aus der App starten: Unter Einstellungen → Netzwerk kannst du mit „Relay starten“ ein eigenes Relay bei Aleph Cloud anlegen. Es wird aus deinem eigenen Konto bei Aleph bezahlt, und du bist sein Betreiber, nicht der Anbieter von ${N}. Dabei geschieht Folgendes:`,
+									[
+										'Öffnest du den Dialog, liest die App bei Aleph (unter anderem api.aleph.im), was ein Knoten kostet und welche Fassung des Relays die neueste ist. Um die Kosten auch in Euro zu zeigen, liest sie den Referenzkurs der Europäischen Zentralbank beim Dienst Frankfurter (api.frankfurter.dev). Beide sehen dabei deine IP-Adresse; Inhalte werden nicht übertragen.',
+										'Verbindest du dein Konto über MetaMask, erfährt die App die Adresse dieses Kontos und fragt Aleph nach seinem Guthaben. Aleph sieht dabei diese Adresse zusammen mit deiner IP-Adresse. MetaMask ist ein Programm eines anderen Anbieters in deinem Browser; für das, was es verarbeitet, ist dieser verantwortlich.',
+										'Startest du das Relay, bestätigst du in MetaMask einen Auftrag, den die App an das Aleph-Netz sendet. Der Auftrag ist dort öffentlich und dauerhaft lesbar: Er nennt die Adresse deines Kontos und die gemietete virtuelle Maschine. Die App wendet sich dazu an Alephs Vermittlung (scheduler.api.aleph.cloud), an die Liste der Rechenknoten (crns-list.aleph.sh) und an den Rechenknoten, auf dem die Maschine läuft. Dessen Betreiber, einer von vielen im Aleph-Netz, sieht deine IP-Adresse.',
+										'Das neue Relay meldet seine Adressen öffentlich bei Aleph an, damit Apps es finden. Die App trägt es als dein eigenes Relay ein: Seine Adresse steht dann auf deiner Visitenkarte und in deinen Codes, wie oben bei eingetragenen Relays beschrieben.',
+										'Auf diesem Gerät merkt sich die App, welches Relay du gestartet hast und mit welchem Konto. Damit zeigt sie unter Einstellungen → Netzwerk, wie lange das Guthaben reicht; dazu fragt sie Aleph (api.aleph.im) nach Guthaben und Preis.'
+									],
+									'Rechtsgrundlage dafür: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung der von dir gewünschten Funktion).'
+								]
+							: [])
 					]
 				},
 				{
@@ -395,7 +408,20 @@ const en = (i) => {
 							'When you share business card designs by a link ("Share designs"), those designs lie encrypted on the relay, signed with your identifier (DID). Whoever has the link can read them. Nothing of your business card goes along.',
 							"Processed on connection: IP address, your device's peer ID, time of the connection, only while the connection lasts. The relays keep no logs."
 						],
-						'Legal basis: Art. 6(1)(b) GDPR (providing the service) and (f) (secure operation).'
+						'Legal basis: Art. 6(1)(b) GDPR (providing the service) and (f) (secure operation).',
+						...(i.relayStart
+							? [
+									`Starting a relay of your own from the app: under Settings → Network, “Start a relay” creates a relay of your own on Aleph Cloud. It is paid from your own account with Aleph, and you are its operator, not the provider of ${N}. This is what happens:`,
+									[
+										'When you open the dialog, the app reads from Aleph (api.aleph.im among others) what a node costs and which version of the relay is the newest. To show the costs in euros as well, it reads the reference rate of the European Central Bank from the service Frankfurter (api.frankfurter.dev). Both see your IP address; no content is sent.',
+										'When you connect your account through MetaMask, the app learns the address of that account and asks Aleph for its credits. Aleph sees that address together with your IP address. MetaMask is a program of another provider in your browser; that provider is responsible for what it processes.',
+										'When you start the relay, you confirm an order in MetaMask, which the app sends to the Aleph network. The order is public there and stays readable: it names the address of your account and the virtual machine you rent. For this the app turns to Aleph’s scheduler (scheduler.api.aleph.cloud), to the list of compute nodes (crns-list.aleph.sh) and to the compute node the machine runs on. Its operator, one of many in the Aleph network, sees your IP address.',
+										'The new relay registers its addresses publicly with Aleph, so that apps find it. The app enters it as your own relay: its address is then on your business card and in your codes, as described above for relays you enter.',
+										'On this device the app remembers which relay you started and with which account. With that it shows under Settings → Network how long the credits last; for this it asks Aleph (api.aleph.im) for the credits and the price.'
+									],
+									'Legal basis for this: Art. 6(1)(b) GDPR (providing the function you asked for).'
+								]
+							: [])
 					]
 				},
 				{
