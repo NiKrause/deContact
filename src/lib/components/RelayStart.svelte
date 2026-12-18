@@ -6,6 +6,9 @@
      * server costs and how long the credits last, start. The start goes on when the dialog is
      * closed; once the relay answers, deContact enters it as the person's own and the business
      * card names it.
+     *
+     * The costs stand in credits, as Aleph prices them, and beside each figure in US dollars and
+     * euros (#320, relay-start.js moneyOf), with a line that says where the figures are from.
      */
     import { Button, ComposedModal, InlineLoading, ModalBody, ModalFooter, ModalHeader } from 'carbon-components-svelte'
     import { _, currentLocale } from '#lib/i18n/index.js'
@@ -13,9 +16,11 @@
     import { addOwnRelay } from '#lib/network/p2p-operations.js'
     import {
         PARTS,
+        amountText,
         closeRelayStart,
         connectAccount,
         costsOf,
+        moneyOf,
         partOf,
         relayStart,
         searchAgain,
@@ -25,6 +30,7 @@
 
     const step = $derived(stepOf($relayStart.state, $relayStart))
     const costs = $derived(costsOf($relayStart.state))
+    const money = $derived(moneyOf($relayStart.state))
     const part = $derived(partOf($relayStart.state?.deploymentProgress, $relayStart.asking))
     const connecting = $derived(Boolean($relayStart.state?.busy?.connectingWallet))
     const account = $derived($relayStart.state?.wallet?.address ?? '')
@@ -36,6 +42,12 @@
     const number = (/** @type {number | null} */ value) =>
         value === null ? '–' : new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 0 }).format(value)
     const shortAccount = (/** @type {string} */ address) => (address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address)
+    const about = (/** @type {import('#lib/network/relay-start.js').Amount | null} */ amount) => amountText(amount, currentLocale())
+    /** the day the euro rate is of, as people write a date */
+    const rateDay = $derived(
+        money.rate ? new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${money.rate.date}T00:00:00Z`)) : ''
+    )
+    const hostOf = (/** @type {string} */ address) => new URL(address).host
     const days = $derived(costs.days === null ? '–' : $_('relayStart.costs.lastsValue', { count: costs.days }))
 
     /** a step's mark: done, now, or still to come */
@@ -78,10 +90,41 @@
                                     {#if costs.vcpus !== null && costs.memoryGiB !== null}
                                         <div><dt>{$_('relayStart.costs.server')}</dt><dd>{$_('relayStart.costs.serverSpec', { vcpus: costs.vcpus, memory: costs.memoryGiB })}</dd></div>
                                     {/if}
-                                    <div><dt>{$_('relayStart.costs.perDay')}</dt><dd>{$_('relayStart.costs.perDayValue', { credits: number(costs.perDay) })}</dd></div>
-                                    <div><dt>{$_('relayStart.costs.balance')}</dt><dd>{$_('relayStart.costs.balanceValue', { credits: number(costs.balance) })}</dd></div>
+                                    <div>
+                                        <dt>{$_('relayStart.costs.perDay')}</dt>
+                                        <dd>
+                                            <span>{$_('relayStart.costs.perDayValue', { credits: number(costs.perDay) })}</span>
+                                            {#if money.perDay}<span class="money" data-testid="relay-start-per-day-money">{about(money.perDay)}</span>{/if}
+                                        </dd>
+                                    </div>
+                                    {#if money.perMonth}
+                                        <div><dt>{$_('relayStart.costs.perMonth')}</dt><dd data-testid="relay-start-per-month">{about(money.perMonth)}</dd></div>
+                                    {/if}
+                                    <div>
+                                        <dt>{$_('relayStart.costs.balance')}</dt>
+                                        <dd>
+                                            <span>{$_('relayStart.costs.balanceValue', { credits: number(costs.balance) })}</span>
+                                            {#if money.balance}<span class="money" data-testid="relay-start-balance-money">{about(money.balance)}</span>{/if}
+                                        </dd>
+                                    </div>
                                     <div><dt>{$_('relayStart.costs.lasts')}</dt><dd data-testid="relay-start-days">{days}</dd></div>
                                 </dl>
+                                {#if money.perDay}
+                                    <!-- where the figures are from: the ratio, the price, the rate of the day -->
+                                    <p class="note sources" data-testid="relay-start-sources">
+                                        {#if money.creditsPerUsd}
+                                            <span>{$_('relayStart.costs.sources.ratio', { credits: number(money.creditsPerUsd) })}{#if money.creditsPerUsdSource}{' '}(<a href={money.creditsPerUsdSource} target="_blank" rel="noopener noreferrer" data-testid="relay-start-source-ratio">{$_('relayStart.costs.sources.ratioLink')}</a>){/if}.</span>
+                                        {/if}
+                                        {#if money.pricingSource}
+                                            <span>{$_('relayStart.costs.sources.price')}{' '}<a href={money.pricingSource} target="_blank" rel="noopener noreferrer" data-testid="relay-start-source-price">{$_('relayStart.costs.sources.priceLink')}</a>.</span>
+                                        {/if}
+                                        {#if money.rate}
+                                            <span>{$_('relayStart.costs.sources.rate', { date: rateDay })}{' '}(<a href={money.rate.source} target="_blank" rel="noopener noreferrer" data-testid="relay-start-source-rate">{hostOf(money.rate.source)}</a>).</span>
+                                        {:else}
+                                            <span data-testid="relay-start-no-rate">{$_('relayStart.costs.sources.noRate')}</span>
+                                        {/if}
+                                    </p>
+                                {/if}
                                 <p class="note">{costs.enough ? $_('relayStart.costs.end') : $_('relayStart.costs.short')}</p>
                             {/if}
                         {:else if stage > 2}
@@ -221,6 +264,21 @@
     }
     .costs dt {
         color: var(--cds-text-secondary, #e0e0e0);
+    }
+    .costs dd {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        text-align: right;
+    }
+    .money {
+        font-size: 0.75rem;
+        line-height: 1rem;
+        color: var(--cds-text-secondary, #e0e0e0);
+    }
+    .sources a {
+        color: inherit;
+        text-decoration: underline;
     }
     .note {
         color: var(--cds-text-secondary, #c6c6c6);

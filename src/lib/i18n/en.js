@@ -121,6 +121,15 @@ export default {
 			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
 			perDay: 'Costs',
 			perDayValue: '{credits} credits per day',
+			perMonth: 'In 30 days',
+			sources: {
+				ratio: '{credits} credits are 1 US dollar',
+				ratioLink: 'Aleph’s command-line tool',
+				price: 'Price per hour from',
+				priceLink: 'Aleph’s price list',
+				rate: 'Euros at the ECB reference rate of {date}',
+				noRate: 'No euro rate could be read: dollars only.'
+			},
 			balance: 'Your credits',
 			balanceValue: '{credits} credits',
 			lasts: 'Lasts about',

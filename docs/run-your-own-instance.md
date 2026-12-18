@@ -151,6 +151,20 @@ it was built with.
    starting one talks to Aleph's API hosts and the compute node it chose. Le Space Kontakte
    starts relays; deContact and P2P-Kontakt do not.
 
+   **The costs in money.** Aleph prices in credits. The dialog shows each figure in credits and
+   beside it in US dollars and euros, for a day, for 30 days and for the credits one has, and a
+   line that links to where the figures are from (`moneyOf`, `src/lib/network/relay-start.js`;
+   the figures are relay-button's, `pricingSummary.money` in `@le-space/ui` from 0.13.2):
+
+   - the price of a compute unit per hour, from Aleph's pricing settings on `api.aleph.im`;
+   - 1,000,000 credits are one US dollar: Aleph's API has no field for the ratio, so it is a
+     constant in relay-button, with a link to the line of Aleph's command-line tool that states it;
+   - euros at the ECB's reference rate of the day, read from `api.frankfurter.dev` when the
+     dialog opens. That service sees the IP address, nothing else. Without an answer the dialog
+     shows dollars only and says so; nothing is guessed.
+
+   Always with "≈": Aleph bills by the hour, and a rate moves.
+
 2. Build it:
 
    ```sh
