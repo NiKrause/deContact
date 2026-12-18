@@ -20,7 +20,8 @@
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
     import { notify } from "../../utils/utils.js";
     import { issueOnboardingToken, onLinkOutcome } from "#lib/network/p2p-operations.js";
-    import { _, language } from "#lib/i18n/index.js";
+    import { ONBOARDING_TOKEN_TTL_MS, POST_LINK_DAYS } from "#lib/network/contact-messages.js";
+    import { _, formatDate, language } from "#lib/i18n/index.js";
     import { appUrlIn, invitationUrlIn } from "#lib/app-url.js";
     import { PAIRWISE_PART, contactAddress, relayForCode, relayPart } from "#lib/network/contact-address.js";
 
@@ -34,12 +35,18 @@
     let onBoardingToken = $state()
     /** the link's key: its mailbox on the relay holds our card while this phone is offline (#163, link-mail.js) */
     let linkKey = $state()
+    /** when the link shown expires: a link for a post is shown again while it works (#298) */
+    let linkExpiresAt = $state()
     /**
      * What the code does:
      * - 'now': an invitation link; the first person who opens it gets our card at once;
+     * - 'post': an invitation link for a post (#298): it works for longer (postDays), whoever has
+     *   it can read our card, and we decide on everybody who answers it;
      * - 'ask': our contact address; whoever scans it in deContact sends us a request, and we decide.
      */
     let mode = $state('now')
+    /** with 'post': how many days the link works, one of POST_LINK_DAYS (as text, for the radio buttons) */
+    let postDays = $state(String(POST_LINK_DAYS[0]))
     /** with 'now': whoever opens the link may share their card with us in return (#86) */
     let twoWay = $state(true)
     /**
@@ -70,24 +77,37 @@
         wasOpen = qrCodeOpen
     })
     const shareNow = $derived(mode === 'now')
+    const forPost = $derived(mode === 'post')
+    /** an invitation link, with a token: 'now' or 'post' */
+    const linkMode = $derived(shareNow || forPost)
+    /** how long a link for a post works, in words */
+    const postDuration = $derived($_(postDays === String(POST_LINK_DAYS[0]) ? 'qr.postWeek' : 'qr.postMonth'))
+    /** until when it works: the link's own day, once it is there */
+    const postUntil = $derived(formatDate(linkExpiresAt ?? Date.now() + Number(postDays) * ONBOARDING_TOKEN_TTL_MS))
     /** one sentence that says what happens when somebody scans the code */
-    const summary = $derived(!shareNow ? 'qr.summaryAsk' : twoWay ? 'qr.summaryBoth' : 'qr.summaryNow')
+    const summary = $derived(
+        !linkMode ? $_('qr.summaryAsk')
+            : forPost ? $_('qr.summaryPost', { date: postUntil })
+            : $_(twoWay ? 'qr.summaryBoth' : 'qr.summaryNow')
+    )
 
     // a new one-time token each time the dialog opens, the link is chosen or the checkbox
     // changes (it is signed in); the contact address needs none
     let issuing = 0
     $effect(() => {
-        if (qrCodeOpen && $orbitdb && shareNow) issueToken(twoWay, circle, businessCard)
+        if (qrCodeOpen && $orbitdb && linkMode) issueToken(twoWay, circle, businessCard, forPost ? Number(postDays) : undefined)
     })
-    function issueToken(twoWay, circle, businessCard) {
+    function issueToken(twoWay, circle, businessCard, days) {
         const issue = ++issuing
         onBoardingToken = undefined
         linkKey = undefined
-        issueOnboardingToken({ twoWay, circle, businessCard })
+        linkExpiresAt = undefined
+        issueOnboardingToken({ twoWay, circle, businessCard, ...(days ? { days } : {}) })
             .then((link) => {
                 if (issue !== issuing) return
                 onBoardingToken = link.token
                 linkKey = link.key
+                linkExpiresAt = link.expiresAt
             })
             .catch((error) => console.log("could not create an invitation link:", error?.message))
     }
@@ -104,7 +124,7 @@
     onMount(() => onLinkOutcome((event) => {
         if (!qrCodeOpen) return
         const ours = event.kind === 'taken' ? shareNow && event.token === onBoardingToken
-            : event.kind === 'asked' ? !shareNow && event.token === undefined
+            : event.kind === 'asked' ? !linkMode && event.token === undefined
             : false
         if (!ours) return
         onclose()
@@ -126,15 +146,24 @@
      * design has one; it stands still. The link is copied too, and first: some apps take the
      * picture and drop the text, and a share sheet that does not open leaves the link to be
      * pasted, which the app then says. Before the link, a sentence that says whose card it is.
+     *
+     * On a computer (no touch screen) a click on the code copies the link, and the share sheet
+     * with the picture is a button of its own under it. The share sheet of a Mac also takes
+     * files, but its "Copy" puts the picture alone on the clipboard, without the sentence and
+     * the link, and in place of the link copied before: pasted into a chat, only the picture
+     * arrives.
      */
     const canPicture = canSharePictures()
-    /** a tap on the code: the link through the share sheet where the phone has one, else copied */
-    const sharesPicture = $derived(shareNow && canPicture)
+    const touchScreen = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches
+    /** a tap on the code: the link through the share sheet on a phone that has one, else copied */
+    const sharesPicture = $derived(linkMode && canPicture && touchScreen)
+    /** on a computer, under the code: the link with the picture through the share sheet */
+    const offersPicture = $derived(linkMode && canPicture && !touchScreen)
     async function tapped() {
         if (sharesPicture) return shareWithPicture()
         await navigator.clipboard.writeText(sentLink)
         onclose()
-        notify($_(shareNow ? 'notify.invitationCopied' : 'notify.addressCopied'))
+        notify($_(linkMode ? 'notify.invitationCopied' : 'notify.addressCopied'))
     }
     const measure = canvasMeasure()
     let sharing = $state(false)
@@ -152,7 +181,7 @@
         try {
             const own = ownCardOf($myAddressBook, me)
             const card = cardForContact(own, { fields: fieldsOf($circles, circle || undefined), businessCard: businessCard ?? '' })
-            const options = { measure, still: true }
+            const options = { locale: $language, measure, still: true }
             const picture = renderCover(card, options) ?? renderBusinessCard(card, options)
             const file = await cardPng(picture, vCardFileName(card).replace(/\.vcf$/, ''))
             const name = fullNameOf(entriesOf(card))
@@ -182,13 +211,16 @@
     const circleOfCode = $derived($circles.circles.find((it) => it.id === circle))
     /** the options in a few words, for their line */
     const optionsNow = $derived(
-        !shareNow ? $_('qr.optionsAsk') : twoWay ? `${$_('qr.optionsNow')}, ${$_('qr.optionsTwoWay')}` : $_('qr.optionsNow')
+        [
+            !linkMode ? $_('qr.optionsAsk') : forPost ? $_('qr.optionsPost', { duration: postDuration }) : $_('qr.optionsNow'),
+            ...(linkMode && twoWay ? [$_('qr.optionsTwoWay')] : [])
+        ].join(', ')
     )
     /** the checklist (readiness.js): the code shows once book, network, link and card are there */
     const readiness = $derived(readinessOf({
         bookOpen: Boolean(me && $dbMyAddressBook?.address),
         network: $networkState,
-        linkSigned: shareNow ? Boolean(onBoardingToken) : undefined,
+        linkSigned: linkMode ? Boolean(onBoardingToken) : undefined,
         ownCard: ownCardOf($myAddressBook, me),
         late
     }))
@@ -206,7 +238,7 @@
     // the invitation link leads back to this app, wherever it runs, to the page of the
     // language on screen: a messenger's preview of it is in that language (app-url.js,
     // seo.js); with 'ask', the contact address for the Scan field (contact-address.js)
-    const invitation = $derived((shareNow && onBoardingToken)
+    const invitation = $derived((linkMode && onBoardingToken)
         ? `#/onboarding/${qrCodeData}?onBoardingToken=${onBoardingToken}&peer=${peer}${linkKey ? `&k=${linkKey}` : ''}${relayPart(codeRelay)}${PAIRWISE_PART}`
         : undefined)
     const linkUrl = $derived(invitation ? `${appUrlIn($language)}${invitation}` : contactAddress(qrCodeData, peer, codeRelay))
@@ -229,7 +261,7 @@
        iconDescription={$_('common.close')}
        on:close={() => onclose()}>
     <div class="qr-dialog">
-        {#if shareNow}
+        {#if linkMode}
             <!-- what this code gives; both are chosen on the start screen, behind the dialog -->
             <p class="for" data-testid="qr-for">
                 <span>{circleOfCode ? $_('qr.cardFor', { card: cardName, circle: circleName($_, circleOfCode) }) : $_('qr.cardForAll', { card: cardName })}</span>
@@ -238,14 +270,17 @@
         {/if}
         {#if qrCodeData && qrCodeOpen && readiness.codeReady}
             <!-- a tap sends what the code holds another way: the share sheet, or the clipboard -->
-            <button type="button" class="qr-copy" disabled={sharing} aria-label={$_(sharesPicture ? 'qr.shareLink' : shareNow ? 'qr.copyLink' : 'qr.copyAddress')} onclick={tapped} data-testid="qr-tap">
+            <button type="button" class="qr-copy" disabled={sharing} aria-label={$_(sharesPicture ? 'qr.shareLink' : linkMode ? 'qr.copyLink' : 'qr.copyAddress')} onclick={tapped} data-testid="qr-tap">
                 <!-- the code alone, on its white tile: the business card is on the start screen -->
                 <span class="qr-stage" data-testid="qr-stage">
                     <span class="qr-tile"><QrCodeImage value={linkUrl} /></span>
                 </span>
             </button>
-            <p class="scan">{$_(shareNow ? 'qr.scan' : 'qr.scanAsk')}</p>
-            <p class="hint">{$_(sharesPicture ? 'qr.shareLinkHint' : shareNow ? 'qr.copyLinkHint' : 'qr.copyAddress')}</p>
+            <p class="scan">{$_(forPost ? 'qr.scanPost' : shareNow ? 'qr.scan' : 'qr.scanAsk')}</p>
+            <p class="hint">{$_(sharesPicture ? 'qr.shareLinkHint' : linkMode ? 'qr.copyLinkHint' : 'qr.copyAddress')}</p>
+            {#if offersPicture}
+                <button type="button" class="bx--btn bx--btn--tertiary bx--btn--sm share-picture" disabled={sharing} onclick={shareWithPicture} data-testid="qr-share-picture">{$_('qr.sharePicture')}</button>
+            {/if}
             {#if shareProblem}
                 <p class="problem" role="status" data-testid="qr-share-problem">{$_(shareProblem === 'copied' ? 'qr.shareFailedCopied' : 'qr.shareFailed')}</p>
             {/if}
@@ -261,16 +296,23 @@
             <div class="options-panel" id="qr-options" hidden={!optionsOpen}>
                 <RadioButtonGroup legendText={$_('qr.mode')} name="qr-mode" bind:selected={mode}>
                     <RadioButton value="now" labelText={$_('qr.shareNow')} />
+                    <RadioButton value="post" labelText={$_('qr.forPost')} />
                     <RadioButton value="ask" labelText={$_('qr.letThemAsk')} />
                 </RadioButtonGroup>
-                {#if shareNow}
+                {#if forPost}
+                    <RadioButtonGroup legendText={$_('qr.postFor')} name="qr-post-days" bind:selected={postDays}>
+                        <RadioButton value={String(POST_LINK_DAYS[0])} labelText={$_('qr.postWeek')} />
+                        <RadioButton value={String(POST_LINK_DAYS[1])} labelText={$_('qr.postMonth')} />
+                    </RadioButtonGroup>
+                {/if}
+                {#if linkMode}
                     <div>
                         <Checkbox id="two-way-exchange" labelText={$_('qr.twoWay')} bind:checked={twoWay} />
                         <div class="bx--form__helper-text">{$_('qr.twoWayHelp')}</div>
                     </div>
                 {/if}
                 <!-- what the chosen options mean for whoever has the code -->
-                <p class="summary" data-testid="qr-summary">{$_(summary)}</p>
+                <p class="summary" data-testid="qr-summary">{summary}</p>
             </div>
         </div>
     </div>
@@ -348,6 +390,10 @@
         font-size: 0.875rem;
     }
     .hint {
+        margin: 0;
+    }
+    .share-picture {
+        align-self: center;
         margin: 0;
     }
     /* the share sheet did not open: what became of the link, as ReadinessList says a problem */

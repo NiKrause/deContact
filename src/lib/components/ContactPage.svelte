@@ -42,6 +42,7 @@
     import { stopSharing, withdrawDesigns } from "#lib/network/p2p-operations.js";
     import { aboutContact, cardArrivedAt, contactTab, myAddressBook, orbitdb, selectedAddr, selectedRowIds } from "../../stores.js";
     import { updatedAtOf } from "#lib/card/updated.js";
+    import { textIn as formTextIn } from "#lib/forms/form-template.js";
     import { deleteContact } from "../../operations.js";
     import { notify } from "../../utils/utils.js";
     import { _, t, formatDateTime, language, readerLanguages } from "#lib/i18n/index.js";
@@ -111,6 +112,14 @@
      */
     const changedAt = $derived(placeholder ? undefined : updatedAtOf(card));
     const arrivedAt = $derived(placeholder ? undefined : $cardArrivedAt.get(card.owner));
+    /** a card made from what somebody entered in a form link of ours (lib/forms): the link and its template */
+    const fromForm = $derived.by(() => {
+        const form = card?.form;
+        if (!form || typeof form !== "object") return undefined;
+        const names = form.template && typeof form.template === "object" ? form.template : {};
+        const template = formTextIn(names, $language, Object.keys(names)[0] ?? "");
+        return { template, label: typeof form.label === "string" ? form.label : "" };
+    });
 
     /** a card to show: the two tabs; a placeholder has none, only the details */
     const hasCard = $derived(!placeholder && Boolean(name));
@@ -128,8 +137,9 @@
 </script>
 
 {#snippet times()}
-    {#if changedAt !== undefined || arrivedAt !== undefined}
+    {#if changedAt !== undefined || arrivedAt !== undefined || fromForm}
         <p class="times" data-testid="contact-times">
+            {#if fromForm}<span data-testid="contact-from-form">{fromForm.label ? $_("contacts.fromFormLink", fromForm) : $_("contacts.fromForm", fromForm)}</span>{/if}
             {#if changedAt !== undefined}<span data-testid="contact-changed">{$_("contacts.changedAt", { time: formatDateTime(changedAt) })}</span>{/if}
             {#if arrivedAt !== undefined}<span data-testid="contact-arrived">{$_("contacts.arrivedAt", { time: formatDateTime(arrivedAt) })}</span>{/if}
         </p>
@@ -322,6 +332,13 @@
         color: var(--cds-text-secondary, #c6c6c6);
         font-size: 0.875rem;
         text-align: center;
+    }
+    /* a desktop: the page is wider than the card, which stands on the left; the hint starts
+       where the card does, as the times under it, not in the middle of the empty room */
+    @media (min-width: 66rem) {
+        .hint {
+            text-align: start;
+        }
     }
     /* designs between us and them: a notice, like the one on My business card */
     .designs {

@@ -22,6 +22,7 @@ export const AREAS = {
 		'relays and reservations, the peers toggletip, the search for relays, what comes from a relay while the other app is closed',
 	shell:
 		'the frame around it all: settings, theme, language, layout, PWA and installing, the update banner, the Content-Security-Policy',
+	apps: 'other apps connected to the address book: pairing by link or code, what they may search and read, form links they ask for, disconnecting',
 	screens:
 		'the tours of every screen at every width, light and dark: axe and the screenshots. Every component and stylesheet runs them'
 };
@@ -29,6 +30,7 @@ export const AREAS = {
 /** every spec in tests/, by file name, with the areas it exercises */
 export const SPEC_AREAS = {
 	'Accessibility.spec.js': ['screens'],
+	'ConnectedApps.spec.js': ['apps'],
 	'AddressArrives.spec.js': ['exchange', 'network'],
 	'BasicAddressExchange.spec.js': ['exchange', 'card'],
 	'BusinessCards.spec.js': ['card', 'exchange'],
@@ -40,6 +42,7 @@ export const SPEC_AREAS = {
 	'CardViewer.spec.js': ['card', 'exchange'],
 	'ChristmasCard.spec.js': ['card', 'exchange'],
 	'CardCircles.spec.js': ['card'],
+	'CircleAddedLater.spec.js': ['card'],
 	'Circles.spec.js': ['card'],
 	'ContactPanes.spec.js': ['card', 'shell'],
 	'ContactsHead.spec.js': ['card', 'shell', 'exchange'],
@@ -65,6 +68,7 @@ export const SPEC_AREAS = {
 	'Layout.spec.js': ['shell', 'screens'],
 	'LegalTexts.spec.js': ['shell', 'identity'],
 	'MyDevicesAutoSync.spec.js': ['identity', 'network'],
+	'RecoveryWordsFromNetwork.spec.js': ['identity', 'network'],
 	'Notes.spec.js': ['card'],
 	'NoticesRoom.spec.js': ['exchange', 'shell'],
 	'OfflineInvitation.spec.js': ['exchange', 'network'],
@@ -73,10 +77,14 @@ export const SPEC_AREAS = {
 	'OwnCard.spec.js': ['card'],
 	'OwnRelay.spec.js': ['network'],
 	'Passkeys.spec.js': ['identity'],
+	'PeerRelays.spec.js': ['network'],
 	'PeersToggletip.spec.js': ['network'],
 	'PhotoCrop.spec.js': ['card'],
+	'PostLink.spec.js': ['exchange', 'network'],
+	'FormLinks.spec.js': ['exchange', 'card', 'network', 'apps'],
 	'Pwa.spec.js': ['shell'],
 	'QrScan.spec.js': ['exchange'],
+	'RelayStart.spec.js': ['network'],
 	'RelayAfterAnHour.spec.js': ['network'],
 	'RelayCircle.spec.js': ['network'],
 	'RelaySearch.spec.js': ['network'],
@@ -135,6 +143,8 @@ export const SOURCE_AREAS = [
 	['.github/workflows/main.yml', EVERYTHING, 'the workflow that runs the tests'],
 	['tests/areas.js', EVERYTHING, 'these tables'],
 	['scripts/tests-for-changes.mjs', EVERYTHING, 'the selection itself'],
+	// the app on the other side of ConnectedApps.spec.js only
+	['tests/helpers/ucep-app.js', ['apps']],
 	['tests/helpers/**', EVERYTHING, 'the helpers of nearly every spec'],
 	['tests/start-e2e-server.mjs', EVERYTHING, 'the relay and the build every spec runs against'],
 	['src/relay.js', EVERYTHING, "the suite's relay"],
@@ -167,6 +177,8 @@ export const SOURCE_AREAS = [
 	['src/app.html', EVERYTHING, 'the page every spec loads'],
 	['src/service-worker.js', EVERYTHING, 'it answers every request of every page'],
 	['src/lib/csp.js', EVERYTHING, 'every spec fails on what the policy refuses'],
+	// … unless its diff can be read: then the specs that look for a text it changed
+	// (scripts/tests-for-changes.mjs, englishChanges)
 	['src/lib/i18n/en.js', EVERYTHING, 'the specs find buttons and texts by their English wording'],
 	['src/lib/i18n/index.js', EVERYTHING, 'every text on every screen'],
 	['src/lib/i18n/locale.svelte.js', EVERYTHING, 'every text on every screen'],
@@ -274,6 +286,11 @@ export const SOURCE_AREAS = [
 	...components(['exchange', 'card'], ['QRCodeModal.svelte']),
 	// the invitee's form: their card, their temporary identity
 	...components(['exchange', 'card', 'identity'], ['OnBoarding.svelte']),
+	// a form link (lib/forms): the page whoever opens it sees, and its section of Settings
+	// what a connected app asks for links from too (lib/apps/form-link-requests.js)
+	['src/lib/forms/**', ['exchange', 'card', 'apps']],
+	...components(['exchange', 'card'], ['FormPage.svelte']),
+	...components(['exchange', 'shell', 'apps'], ['FormsSettings.svelte', 'FormPreview.svelte']),
 	// the inviter's card on its way: the step it is at in one line, the steps on a tap
 	...components(['exchange'], ['CardArriving.svelte']),
 	['src/lib/network/onboarding-steps.js', ['exchange']],
@@ -297,11 +314,18 @@ export const SOURCE_AREAS = [
 	['tests/fixtures/fonts/**', ['card']],
 	['tests/fixtures/plain-relay.mjs', ['network']],
 	['src/lib/card/entries.js', ['card', 'exchange']],
+	// the country of an address: on every card, and on the invitee's form
+	['src/lib/card/countries.js', ['card', 'exchange']],
 	['src/lib/card/own.js', ['card', 'exchange']],
 	['src/lib/card/**', ['card']],
+	// other apps connected to the address book (docs/connected-apps.md)
+	['src/lib/apps/**', ['apps']],
+	...components(['apps'], ['ConnectedAppsSettings.svelte', 'PairingRequest.svelte', 'TemplateQuestion.svelte']),
 	['src/lib/photo/**', ['card']],
 	// the inviter's card on the whole screen, on the invitee's form too
 	...components(['card', 'exchange'], ['BusinessCard.svelte', 'CardViewer.svelte']),
+	// the list of countries: in the card form and on the invitee's form
+	...components(['card', 'exchange'], ['CountryPicker.svelte']),
 	...components(
 		['card'],
 		[
@@ -336,9 +360,11 @@ export const SOURCE_AREAS = [
 	// everything else there dials, reserves or replicates: an exchange depends on it
 	['src/lib/network/**', ['network', 'exchange']],
 	['src/config.js', ['network', 'exchange']],
+	// the browser's net for @le-space/ui, which starts a relay of one's own (vite.config.js)
+	['src/lib/polyfills/**', ['network']],
 	...components(
 		['network'],
-		['OwnRelays.svelte', 'PeerList.svelte', 'PeersStatus.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
+		['OwnRelayOffer.svelte', 'OwnRelays.svelte', 'PeerList.svelte', 'PeersStatus.svelte', 'RelayStart.svelte', 'RelaySearch.svelte', 'Statistics.svelte']
 	),
 	...components(['network', 'shell'], ['NetworkSettings.svelte']),
 

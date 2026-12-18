@@ -159,6 +159,26 @@ export function platformNow(nav = globalThis.navigator) {
  * @param {any} error
  * @param {{ platform?: 'ios' | 'android' | 'other' }} [options] where the prompt failed; found from the browser
  */
+/**
+ * What is wrong with recovery words, in the language on screen: how many there are, which
+ * are not recovery words (by their place, at most three, with what each was probably meant
+ * to be), or that 24 recovery words do not fit together.
+ *
+ * @param {ReturnType<typeof import('./recovery-words.js').readWords>} report
+ */
+export function wordsProblem(report) {
+    const parts = []
+    if (report.count !== 24) parts.push(t('wordsProblem.count', { count: report.count }))
+    const shown = report.unknown.slice(0, 3)
+    for (const { position, word, suggestions } of shown) {
+        const unknown = t('wordsProblem.unknown', { position, word })
+        parts.push(suggestions.length > 0 ? `${unknown} ${t('wordsProblem.meant', { words: suggestions.map((suggestion) => t('wordsProblem.quoted', { word: suggestion })).join(t('wordsProblem.or')) })}` : unknown)
+    }
+    if (report.unknown.length > shown.length) parts.push(t('wordsProblem.more', { count: report.unknown.length - shown.length }))
+    if (report.count === 24 && report.unknown.length === 0 && !report.checksum) parts.push(t('wordsProblem.checksum'))
+    return parts.join(' ')
+}
+
 export function passkeyProblem(error, { platform = platformNow() } = {}) {
     // the browser's refusal, also when the identity provider wrapped it in an error of its own
     // (its English "Biometric authentication was cancelled or failed", its `cause` the browser's)
@@ -175,6 +195,7 @@ export function passkeyProblem(error, { platform = platformNow() } = {}) {
         // iOS passes no PRF to a security key such as a YubiKey: there only iCloud Keychain does
         return t(platform === 'ios' ? 'passkeyProblem.noPrfIos' : 'passkeyProblem.noPrf')
     }
+    if (error?.code === 'RECOVERY_WORDS_INVALID' && error.report) return wordsProblem(error.report)
     switch (error?.code) {
         case 'VAULT_SLOT_REMOVED':
             return t('passkeyProblem.slotRemoved')
@@ -187,6 +208,8 @@ export function passkeyProblem(error, { platform = platformNow() } = {}) {
             return t('passkeyProblem.slotInUse')
         case 'VAULT_STORE_UNREADABLE':
             return t('passkeyProblem.storeUnreadable')
+        case 'WORDS_NO_VAULT':
+            return t('passkeyProblem.wordsNoVault')
     }
     // anything else is the browser's or a library's own message
     return error?.message ?? String(error)

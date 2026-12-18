@@ -75,17 +75,21 @@ export function lastSeen(card, now = Date.now()) {
 export const toKeep = (a, b, now = Date.now()) => (lastSeen(b, now) > lastSeen(a, now) ? b : a)
 
 /**
- * What `card` says that `other` does not: its entries, as lines of text.
+ * What `card` says that `other` does not: its entries, as lines of text, a country by its
+ * name in `locale` (the language on screen).
  *
+ * @param {any} card
+ * @param {any} other
+ * @param {string} [locale]
  * @returns {string[]}
  */
-export function onlyOn(card, other) {
+export function onlyOn(card, other, locale = 'en') {
     const a = entriesOf(card)
     const b = entriesOf(other)
     const digits = (value) => value.replace(/[^\d+]/g, '')
     const phones = new Set(b.phones.map((phone) => digits(phone.value)))
     const emails = new Set(b.emails.map((email) => normal(email.value)))
-    const addressText = (address) => addressLines(address).join(', ')
+    const addressText = (address) => addressLines(address, locale).join(', ')
     const addresses = new Set(b.addresses.map((address) => normal(addressText(address))))
     const profiles = new Set(b.social.map((profile) => `${profile.network} ${normal(profile.handle)}`))
     return [

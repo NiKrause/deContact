@@ -31,10 +31,11 @@
     import { _, language } from "#lib/i18n/index.js";
 
     /**
-     * @type {{ open: boolean, card: any, contact?: string, onclose?: () => void }}
-     *   contact: the DID of the contact chosen as it opens (their page)
+     * @type {{ open: boolean, card: any, contact?: string, audience?: string, onclose?: () => void }}
+     *   contact: the DID of the contact chosen as it opens (their page);
+     *   audience: "public" to start on Everybody, a public collection (the page of collections)
      */
-    let { open = $bindable(false), card, contact, onclose } = $props();
+    let { open = $bindable(false), card, contact, audience, onclose } = $props();
 
     /** our own designs, each going along unless left out */
     const own = $derived(designsOfCard(card));
@@ -83,7 +84,7 @@
             link = undefined;
             published = undefined;
             sentTo = undefined;
-            to = contacts.some((it) => it.did === contact) ? contact : "";
+            to = contacts.some((it) => it.did === contact) ? contact : audience === PUBLIC ? PUBLIC : "";
             held = undefined;
             problem = undefined;
             narrow = false;

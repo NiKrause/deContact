@@ -59,7 +59,9 @@ describe('businessCards: one person, several working lives', () => {
 	it('are saved with the card, each with its own organisation, title, photo and work entries', () => {
 		expect(alice.businessCards).toHaveLength(1);
 		expect(leSpace).toMatchObject({ id: 'le-space', name: 'Le Space (side job)', organization: 'Le Space UG', title: 'CTO', photo: COMPANY_PORTRAIT });
-		expect(leSpace.addresses[0]).toMatchObject({ city: 'Leipzig', alt: { en: { countryRegion: 'Germany' } } });
+		// a country written as text before is read as its code, which names it in English too
+		expect(leSpace.addresses[0]).toMatchObject({ city: 'Leipzig', countryRegion: 'DE' });
+		expect(leSpace.addresses[0]).not.toHaveProperty('alt');
 		// the default card is as it was: an older app version reads it as before
 		expect(entriesOf(alice)).toMatchObject({ organization: 'Wolkenfabrik GmbH', title: 'Geschäftsführerin', lang: 'de' });
 		expect(alice).toMatchObject({ email: 'alice@home.example', street: 'Wolkenweg 1' });

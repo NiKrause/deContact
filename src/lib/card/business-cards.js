@@ -27,6 +27,7 @@ import { isPhoto } from '../photo/photo.js'
 import { templateOf, withTemplate } from './template.js'
 import { DEFAULT_TEMPLATE } from '../card-template/builtins.js'
 import { templateWithoutValues } from '../card-template/neutral.js'
+import { withoutAnyOpened } from './opened-collections.js'
 
 /** the most business cards a card holds besides the default one */
 export const MAX_BUSINESS_CARDS = 5
@@ -195,7 +196,8 @@ export function cardWithBusinessCard(card, businessCard) {
 
 /**
  * Our card as a contact gets it: the business card chosen for them (none, or one that is gone:
- * the default card), then what their circle shows. Never with our business cards.
+ * the default card), then what their circle shows. Never with our business cards, nor with the
+ * design collections we opened (opened-collections.js).
  *
  * The card they get changes when another business card is chosen for them, though ours does
  * not: `chosenAt`, when that was, is its `updatedAt` (updated.js) where it is later than our
@@ -209,8 +211,9 @@ export function cardWithBusinessCard(card, businessCard) {
  */
 export function cardForContact(card, { fields, businessCard, chosenAt } = {}) {
     const chosen = businessCardOf(card, businessCard)
+    // the collections we opened are ours alone (opened-collections.js)
     // eslint-disable-next-line no-unused-vars
-    const { businessCards: _profiles, ...base } = card
+    const { businessCards: _profiles, ...base } = withoutAnyOpened(card)
     const next = cardForCircle(chosen ? cardWithBusinessCard(base, chosen) : base, fields)
     // eslint-disable-next-line no-unused-vars
     const { businessCards: _left, ...out } = next

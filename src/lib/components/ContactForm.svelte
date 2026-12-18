@@ -15,8 +15,9 @@
      * (languages.js) and other business cards, one per company or project (business-cards.js), each
      * with its own organisation, title, photo and work entries (EntriesEditor.svelte).
      *
-     * Our own card has four parts, each behind a tab, all of them in the page so that nothing
-     * typed is lost by looking at another: Details · Design · Languages · Other cards. The
+     * Our own card has three parts, each behind a tab, all of them in the page so that nothing
+     * typed is lost by looking at another: Details · Design · Other cards. Its other languages
+     * are among the details, folded behind one line until asked for. The
      * other cards are a list; one of them at a time is open to edit. A phone and an email
      * field are there from the start.
      *
@@ -36,6 +37,7 @@
     import ArrowLeft from "carbon-icons-svelte/lib/ArrowLeft.svelte";
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
+    import Translate from "carbon-icons-svelte/lib/Translate.svelte";
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
     import View from "carbon-icons-svelte/lib/View.svelte";
     import BusinessCard from "./BusinessCard.svelte";
@@ -61,7 +63,7 @@
 
     /** our own business card: its parts are behind tabs */
     const own = $derived(Boolean($selectedAddr.own));
-    const TABS = ["details", "design", "languages", "cards"];
+    const TABS = ["details", "design", "cards"];
     let tab = $state(untrack(() => (TABS.includes(start) ? start : "details")));
     /** @type {HTMLFormElement | undefined} */
     let formElement = $state();
@@ -202,6 +204,17 @@
     const defaultChoices = $derived([...new Set([...LANGUAGE_CHOICES, ...($selectedAddr.lang ? [$selectedAddr.lang] : [])])]);
     const addable = $derived(LANGUAGE_CHOICES.filter((tag) => tag !== $selectedAddr.lang && !languages.includes(tag)));
     let adding = $state("");
+    /**
+     * Few cards need another language: the part stays folded behind one line until somebody
+     * asks for it, or the card has a language. Its first field then has the focus.
+     */
+    let languagesAsked = $state(false);
+    const languagesShown = $derived(languages.length > 0 || languagesAsked);
+    async function askLanguages() {
+        languagesAsked = true;
+        await tick();
+        document.getElementById("add-language-choice")?.focus();
+    }
     function addLanguage() {
         const tag = adding || addable[0];
         if (!tag || languages.length >= MAX_LANGUAGES) return;
@@ -316,14 +329,23 @@
 </script>
 
 {#snippet languagesPart()}
-    <!-- a bilingual card (languages.js): the name, organisation and title in other languages -->
+    <!-- a bilingual card (languages.js): the name, organisation and title in other languages,
+         each typed by the owner; folded until asked for -->
+    {#if !languagesShown}
+        <div class="languages-ask">
+            <Button kind="ghost" size="sm" icon={Translate} on:click={askLanguages} data-testid="languages-ask">{$_("form.languages.ask")}</Button>
+        </div>
+    {:else}
     <fieldset class="section" data-testid="card-languages">
         <legend class="bx--label">{$_("form.languages.legend")}</legend>
         <p class="help">{$_("form.languages.help")}</p>
-        <Select size="xl" labelText={$_("form.languages.default")} helperText={$_("form.languages.defaultHelp")} bind:selected={$selectedAddr.lang} data-testid="card-language">
-            <SelectItem value="" text={$_("form.languages.notSet")} />
-            {#each defaultChoices as tag (tag)}<SelectItem value={tag} text={nameOf(tag)} />{/each}
-        </Select>
+        <!-- which language the fields above are in matters only once there is another -->
+        {#if languages.length > 0}
+            <Select size="xl" labelText={$_("form.languages.default")} helperText={$_("form.languages.defaultHelp")} bind:selected={$selectedAddr.lang} data-testid="card-language">
+                <SelectItem value="" text={$_("form.languages.notSet")} />
+                {#each defaultChoices as tag (tag)}<SelectItem value={tag} text={nameOf(tag)} />{/each}
+            </Select>
+        {/if}
         {#each languages as tag (tag)}
             <fieldset class="in-language" data-testid="card-in-{tag}">
                 <div class="heading">
@@ -343,14 +365,18 @@
         {#if languages.length < MAX_LANGUAGES && addable.length > 0}
             <div class="add-language">
                 <!-- the first language offered is chosen until another is -->
-                <Select size="xl" labelText={$_("form.languages.another")} selected={addable.includes(adding) ? adding : addable[0]}
+                <Select id="add-language-choice" size="xl" labelText={$_("form.languages.another")} selected={addable.includes(adding) ? adding : addable[0]}
                         on:change={(event) => (adding = event.currentTarget.value)} data-testid="add-language-choice">
                     {#each addable as tag (tag)}<SelectItem value={tag} text={nameOf(tag)} />{/each}
                 </Select>
                 <Button kind="ghost" icon={Add} on:click={addLanguage} data-testid="add-language">{$_("form.languages.add")}</Button>
             </div>
         {/if}
+        {#if languages.length === 0}
+            <Button kind="ghost" size="sm" on:click={() => (languagesAsked = false)} data-testid="languages-fold">{$_("form.languages.fold")}</Button>
+        {/if}
     </fieldset>
+    {/if}
 {/snippet}
 
 <div class="form-layout">
@@ -358,7 +384,7 @@
     {#if own}
         <div class="tabs" role="tablist" aria-label={$_("form.tabs.label")} data-testid="form-tabs">
             {#each TABS as which (which)}
-                {@const count = which === "languages" ? languages.length : which === "cards" ? businessCards.length : 0}
+                {@const count = which === "cards" ? businessCards.length : 0}
                 <button type="button" role="tab" id="form-tab-{which}" class:selected={tab === which}
                         aria-selected={tab === which} aria-controls="form-panel-{which}" tabindex={tab === which ? 0 : -1}
                         onclick={() => show(which)} onkeydown={tabKey} data-testid="form-tab-{which}">{$_(`form.tabs.${which}`)}{#if count}<span class="count">{count}</span>{/if}</button>
@@ -397,6 +423,9 @@
                        bind:value={$selectedAddr.title} />
         </div>
 
+        <!-- our own card: its other languages right under the fields they translate -->
+        {#if own}{@render languagesPart()}{/if}
+
         <EntriesEditor bind:record={$selectedAddr} {fill} {languages} languageName={nameOf} />
 
         <!-- a contact added by hand has no tabs: its languages follow its entries -->
@@ -415,10 +444,6 @@
             <!-- the design of the business card (card/template.js), previewed with what the form holds -->
             <DesignPicker card={$selectedAddr} template={$selectedAddr.template} name="design-card" testid="card-design"
                           onchange={(template) => ($selectedAddr = { ...$selectedAddr, template })} />
-        </div>
-
-        <div class="panel" id="form-panel-languages" role="tabpanel" aria-labelledby="form-tab-languages" hidden={tab !== "languages"}>
-            {@render languagesPart()}
         </div>
 
         <!-- other business cards, one per company or project (business-cards.js): the list of
@@ -628,7 +653,7 @@
             padding-inline: 0.375rem;
         }
     }
-    /* how many languages, how many other cards */
+    /* how many other cards */
     .count {
         display: inline-block;
         min-width: 1.25rem;
@@ -684,6 +709,9 @@
         border-inline-start: 2px solid var(--cds-border-subtle-01, #c6c6c6);
     }
     .heading,
+    .languages-ask {
+        margin: 0.25rem 0 1rem;
+    }
     .add-language {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;

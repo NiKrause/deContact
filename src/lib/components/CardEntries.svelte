@@ -4,7 +4,8 @@
      * profiles, each with its label, in the card's order (lib/card/entries.js). On a contact's
      * card (`reach`) a phone number calls, an email writes and an address can be copied. A
      * profile is a link only where the app built it from a handle of a known network; anything
-     * else is text.
+     * else is text. The extra fields a form filled in (lib/forms) come last, each with its label,
+     * or its key where it has none.
      */
     import { Button } from "carbon-components-svelte";
     import Copy from "carbon-icons-svelte/lib/Copy.svelte";
@@ -12,9 +13,10 @@
     import Link from "carbon-icons-svelte/lib/Link.svelte";
     import Location from "carbon-icons-svelte/lib/Location.svelte";
     import Phone from "carbon-icons-svelte/lib/Phone.svelte";
+    import Tag from "carbon-icons-svelte/lib/Tag.svelte";
     import { addressLines, emailLink, entriesOf, phoneLink, profileLink } from "#lib/card/entries.js";
     import { notify } from "../../utils/utils.js";
-    import { _, t } from "#lib/i18n/index.js";
+    import { _, language, t } from "#lib/i18n/index.js";
 
     /** @type {{ card: any, reach?: boolean, testid?: string }} */
     let { card, reach = false, testid } = $props();
@@ -26,7 +28,7 @@
     const rows = $derived([
         ...entries.phones.map((it) => ({ kind: "phone", icon: Phone, label: labelled($_, "phone", it.label), lines: [it.value], href: reach ? phoneLink(it.value) : undefined })),
         ...entries.emails.map((it) => ({ kind: "email", icon: Email, label: labelled($_, "email", it.label), lines: [it.value], href: reach ? emailLink(it.value) : undefined })),
-        ...entries.addresses.map((it) => ({ kind: "address", icon: Location, label: labelled($_, "address", it.label), lines: addressLines(it), copy: reach })),
+        ...entries.addresses.map((it) => ({ kind: "address", icon: Location, label: labelled($_, "address", it.label), lines: addressLines(it, $language), copy: reach })),
         ...entries.social.map((it) => ({
             kind: "social",
             icon: Link,
@@ -34,7 +36,8 @@
             lines: [it.handle],
             href: profileLink(it),
             external: true
-        }))
+        })),
+        ...entries.extras.map((it) => ({ kind: "extra", icon: Tag, label: it.label || it.key, lines: [it.value] }))
     ]);
 
     async function copy(lines) {

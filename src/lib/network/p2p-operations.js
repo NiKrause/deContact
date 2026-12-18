@@ -5,6 +5,8 @@ import * as dagCbor from "@ipld/dag-cbor";
 import { IPFSBlockStorage, useAccessController } from '@orbitdb/core';
 import { LevelBlockstore } from "blockstore-level"
 import { LevelDatastore } from "datastore-level";
+import { MemoryBlockstore } from "blockstore-core/memory";
+import { MemoryDatastore } from "datastore-core/memory";
 import { get } from 'svelte/store';
 import { createLibp2pConfig, PUBLIC_RELAY_TAGS, RELAY_TAGS, seedNodes } from "../../config.js";
 import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from "./relay-book.js";
@@ -40,8 +42,11 @@ import {
     exchangesWaiting,
     invitationDelivery,
     invitationTaken,
+    invitationWithdrawn,
     invitersKnown,
-    exchangesGiven
+    exchangesGiven,
+    postAnswers,
+    postLinks
 } from "../../stores.js";
 
 import { confirm } from "../components/addressModal.js"
@@ -52,7 +57,7 @@ import AddressBookAccessController, { contactKey, createInvitation, deleteOperat
 import { contactsFor, signList, tellList } from './circle-list.js';
 import { sealedBook } from "../encryption/sealed-book.js";
 import { createPairwise } from "../identity/pairwise.js";
-import { identityFor } from "../identity/vault-directory.js";
+import { createOrbitDBFor, identityFor } from "../identity/vault-directory.js";
 import { DocumentsWithWriter, writeAs } from "./book-writer.js";
 import { contactsBefore, createMovesOffered, moveStep, offersIn, withoutMoved } from "./moves.js";
 import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withOffer, withOfferSeen, withWithheld } from "#lib/card/about.js";
@@ -66,6 +71,9 @@ import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
 import { earlierBusinessCards } from "#lib/card/earlier-business-cards.js";
 import {
     ONBOARDING_TOKEN_TTL_MS,
+    POST_LINK_DAYS,
+    answerAgeOf,
+    replyAgeOf,
     REQUEST_ADDRESS,
     codeChoiceOf,
     createOnboardingToken,
@@ -77,7 +85,7 @@ import {
     verifyOnboardingToken
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
-import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openOffer, openReply, openTaken, sealAnswer, sealDesign, sealOffer, sealReply, sealTaken, takenMark } from "./link-mail.js";
+import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openFormClosed, openFormOffer, openFormValues, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealFormClosed, sealFormOffer, sealFormValues, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from "./link-mail.js";
 import { mailOf, openMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, isCardOf, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
@@ -94,6 +102,17 @@ import { devicesOf, withDevice } from "./devices.js";
 import { addressBookOwner } from "./book-owner.js";
 // localStorage, held in memory while the identity is temporary (#97)
 import { deviceStorage } from "#lib/identity/held-storage.js";
+import { base64url } from "multiformats/bases/base64";
+import { MemoryStorage } from "@orbitdb/core";
+import { appUrl } from "#lib/app-url.js";
+import { newRoot, signerOfRoot } from "#lib/identity/vault.js";
+import { TemplateRefused, checkFormValues, parseTemplateCid, readTemplate, templateCidOf } from "#lib/forms/form-template.js";
+import { patternAnswers } from "#lib/forms/pattern-match.js";
+import { cardOfForm } from "#lib/forms/form-card.js";
+import { FORM_LINK_DAYS, formLinkOf } from "#lib/forms/form-link.js";
+import { formLinksOf, templatesOf } from "#lib/forms/form-store.js";
+import { neutralTemplateCid, neutralTemplateFile } from "#lib/forms/neutral-template.js";
+import { formLinks as formLinkList, formTemplates as formTemplateList } from "#lib/forms/forms-state.js";
 import { activeBusinessCardOf, keepActiveBusinessCard } from "#lib/card/active-business-card.js";
 import { adoptActiveCircle, cardBecameMain, followCard } from "#lib/card/active-circle.js";
 import { createPendingMerges } from "./pending-merges.js";
@@ -101,12 +120,17 @@ import { thumbnailOf } from "#lib/photo/photo.js";
 import { collectionBlocks } from "#lib/card/design-collection.js";
 import { withoutValues } from "#lib/card-template/neutral.js";
 import { withPublished } from "#lib/card/published-collections.js";
+import { withOpened, withoutOpened } from "#lib/card/opened-collections.js";
 import { OWN_COLLECTIONS } from "#lib/card-template/collections.js";
 import { coverOf, melodyOf, variantsOf } from "#lib/card-template/builtins.js";
-import { putBlocks, readCollection } from "./design-blocks.js";
+import { fetchBlock, putBlocks, readCollection } from "./design-blocks.js";
+import { startConnectedApps, stopConnectedApps } from "#lib/apps/apps.js";
+import { APP_NAME } from "#lib/instance.js";
 
-let blockstore = new LevelBlockstore("./helia-blocks")
-let datastore = new LevelDatastore("./helia-data")
+// made as the network starts: a Level store opens its IndexedDB as soon as it is made, and the
+// form page (lib/forms) keeps nothing in the browser
+let blockstore
+let datastore
 
 /** the newest verified request of each sender that we have not answered yet: sender -> { request, receivedAt } */
 const pendingRequests = new Map();
@@ -119,6 +143,25 @@ const MAX_PENDING = 64;
 const MAX_PENDING_PER_PEER = 3;
 /** requests answered at once, each with at most one dialog */
 const MAX_ANSWERING = 3;
+/**
+ * The answers to our links for a post (#298) that wait for the person's choice in one list on
+ * Exchange, instead of a dialog each: sender -> { request, nonce, circle, businessCard,
+ * askedBack, receivedAt }. In memory only: their apps resend until answered, and an answer
+ * left in a link's mailbox stays there, untaken, until it is decided on (readMailNow), so the
+ * list is whole again after a reload.
+ */
+const postAnswersWaiting = new Map();
+/** at most this many wait: anybody with the link can answer, under DIDs of their own making */
+const MAX_POST_ANSWERS = 64;
+/** the answers in the mailboxes of our links for a post read on this page, by the hash of their entry */
+const postMailRead = new Set();
+/** the mail of each sender in those mailboxes, taken once their answer is decided on: sender -> [{ nonce, hash }] */
+const postMailOf = new Map();
+/** the senders whose answer to a link for a post is being carried out */
+const decidingPost = new Set();
+/** "answers wait on Exchange" is said at most once in this long */
+const POST_ANSWERS_NOTICE_MS = 30_000;
+let postAnswersToldAt = 0;
 /** how long the two blocks that say whose a book is may take to arrive */
 const BOOK_CHECK_TIMEOUT_MS = 30_000;
 /** senders whose request we are answering (at most one dialog per sender) */
@@ -213,7 +256,13 @@ let answeringRequests = true;
  * identity known (startAddressBook).
  * @returns {Promise<void>}
  */
-export async function startNetwork() {
+/**
+ * @param {{ memory?: boolean }} [options] memory: blocks and peer records in memory only, for
+ *   the form page (lib/forms), which keeps nothing in the browser of whoever fills it in
+ */
+export async function startNetwork({ memory = false } = {}) {
+    blockstore = memory ? new MemoryBlockstore() : new LevelBlockstore("./helia-blocks")
+    datastore = memory ? new MemoryDatastore() : new LevelDatastore("./helia-data")
 
     // Helia 7 is composed: blocks come only from peers via bitswap, never from
     // public HTTP gateways (createHelia's default would ask them for every CID).
@@ -250,6 +299,7 @@ export async function startNetwork() {
     libp2p.set(_libp2p)
     helia.set(_helia)
     window.helia = _helia
+    networkUp(_helia)
 
     // the header shows peers, not connections: "Swarm connected" means a peer besides the relay
     const countPeers = () => connectedPeers.set(_libp2p.getPeers().length)
@@ -374,6 +424,11 @@ export async function startAddressBook(signer, keys) {
     designMailboxes.clear()
     mailedCards.clear()
     leftReplies.clear()
+    postAnswersWaiting.clear()
+    postMailRead.clear()
+    postMailOf.clear()
+    decidingPost.clear()
+    showPostAnswers()
     await sealWhatWasPlain(_dbMyAddressBook)
     dbMyAddressBook.set(_dbMyAddressBook)
     window.mydb = _dbMyAddressBook
@@ -408,6 +463,15 @@ export async function startAddressBook(signer, keys) {
     await getAddressRecords()
     // what waits for us in the mailboxes of our links, and of the links we opened (#163)
     void readLinkMail()
+    // our links for a post that still work, for the start screen (#298)
+    showPostLinks()
+    // the apps paired with this address book reach its cards while it is open (lib/apps)
+    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage, forms: formsForApps(_orbitdb.identity.id) })
+        .catch((error) => console.log('connected apps did not start:', error?.message))
+    // the form templates of this identity, deContact's own among them, and its form links (lib/forms)
+    addOwnTemplate(_orbitdb.identity.id)
+        .then(showForms)
+        .catch((error) => console.log('could not read the form templates:', error?.message))
 
     // this device in our own card, once the books we keep our card in are open (devices.js)
     initReplicationBackup(_orbitdb.identity.id).then(() => ensureOwnDevice())
@@ -444,6 +508,8 @@ function logSyncErrors(db) {
 
 export async function close() {
     clearTimeout(_tellAgain)
+    await stopConnectedApps().catch(() => {})
+    await forgetForm()
     await _orbitdb?.stop()
     await _helia?.stop();
 }
@@ -916,6 +982,11 @@ function processMessageQueue() {
             .finally(() => {
                 answering.delete(sender)
                 processMessageQueue()
+                // answers left in a link's mailbox for want of room are read now (readMailNow)
+                if (mailLeft) {
+                    mailLeft = false
+                    void readLinkMail()
+                }
             })
     }
 }
@@ -1016,6 +1087,8 @@ async function answerRequest(request) {
                 return
             }
         }
+        // a link for a post (#298): nothing is wrong with it, and every answer waits in one list
+        if (redeemed.reason === 'is for a post') return answerToPost(request, redeemed, requesterBook)
         console.log(`rejected the invitation link of ${sender}: it ${redeemed.reason}`)
         // our link again, from another DID: the dialog says who came first and offers to merge (duplicates.js)
         if (redeemed.usedBy === undefined) notify(t(`notify.invitationLink.${LINK_PROBLEMS[redeemed.reason] ?? 'other'}`), 'warning');
@@ -1230,7 +1303,7 @@ async function openRequesterBook(address, sender) {
  */
 async function askToConfirm(request, requesterBook, { ourLink = false, earlier, circle: linkCircle } = {}) {
     const me = _orbitdb.identity.id
-    const { sender, data } = request
+    const { sender } = request
     // their app resends until our card has arrived in their book: a resend of a request we answered asks nobody (answered.js)
     if (answeredBefore({ resentOf: request.resentOf, answered: answeredRequests.get(sender) })) {
         console.log(`dropped contact message from ${sender}: we answered their request already`)
@@ -1250,6 +1323,19 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
         ...(typeof askedBack === 'boolean' ? { askedBack } : {}),
         ...(earlier && earlier.did !== sender ? { earlier } : {})
     });
+    await carryOutChoice(request, requesterBook, { choice, circle, merge, earlier, ourLink })
+}
+
+/**
+ * What was chosen for a request, in the dialog (askToConfirm) or in the list of the answers to
+ * a link for a post (answerPostAnswer): our card, and theirs asked for or not, or "no".
+ *
+ * @param {{ choice: boolean | 'ONLY_HANDOUT', circle?: string, merge?: boolean, earlier?: { did: string }, ourLink?: boolean, businessCard?: string, linkCircle?: string }} chosen
+ *   businessCard and linkCircle: those chosen for our link for a post (#298)
+ */
+async function carryOutChoice(request, requesterBook, { choice, circle, merge, earlier, ourLink = false, businessCard: linkBusinessCard, linkCircle }) {
+    const me = _orbitdb.identity.id
+    const { sender, data } = request
     answeredRequests.set(sender, Math.max(request.timestamp, answeredRequests.get(sender) ?? 0))
     const requesterDB = await requesterBook()
 
@@ -1268,6 +1354,8 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
     }
     // the circle chosen in the dialog, before our card goes to them (#100)
     if (typeof circle === 'string') await chooseCircle(sender, circle)
+    // the business card chosen for our link for a post (#298)
+    if (typeof linkBusinessCard === 'string') await businessCardForNewContact(sender, linkBusinessCard, typeof circle === 'string' ? circle : linkCircle)
     if (choice === 'ONLY_HANDOUT') {
         // their card that came with their answer in a link's mailbox (#163) is not kept
         mailedCards.delete(sender)
@@ -1292,6 +1380,130 @@ async function askToConfirm(request, requesterBook, { ourLink = false, earlier, 
         await requestAddress(sender, true)
     }
     initReplicationBackup(me) //init replication of all subscriber ids
+}
+
+/**
+ * An answer to our link for a post (#298): it waits in Exchange's list for the person's choice
+ * (answerPostAnswer), the newest request of each sender. Decided on before, on this page or an
+ * earlier one: a resend of their app, answered as decided, without asking again.
+ */
+async function answerToPost(request, redeemed, requesterBook) {
+    const { sender, data } = request
+    const link = onboardingTokens().linkOf(request.onBoardingToken)
+    if (!link) {
+        console.log(`dropped contact message from ${sender}: our link for a post is not on this device any more`)
+        return
+    }
+    const decided = onboardingTokens().answerOf(link.nonce, sender)
+    if (decided === 'decline') {
+        console.log(`dropped contact message from ${sender}: we declined their answer to our link for a post`)
+        return
+    }
+    if (decided) {
+        console.log(`the answer of ${sender} to our link for a post: decided already`)
+        if (decided === 'share' && request.twoWay === true) await sendInvitation(sender, request.onBoardingToken)
+        await writeMyAddressIntoRequesterDB(await requesterBook(), data.invitation, { to: request.from, notice: false })
+        return
+    }
+    const waiting = postAnswersWaiting.get(sender)
+    if (waiting && waiting.request.timestamp >= request.timestamp) return
+    if (!waiting && postAnswersWaiting.size >= MAX_POST_ANSWERS) {
+        console.log(`dropped contact message from ${sender}: too many answers to our links for a post waiting`)
+        return
+    }
+    const askedBack = await codeChoiceOf(request.onBoardingToken, { inviter: _orbitdb.identity.id })
+    postAnswersWaiting.set(sender, {
+        request,
+        nonce: link.nonce,
+        circle: redeemed.circle,
+        businessCard: redeemed.businessCard,
+        askedBack: askedBack === true,
+        receivedAt: waiting?.receivedAt ?? Date.now()
+    })
+    console.log(`the answer of ${sender} to our link for a post waits for our choice`)
+    showPostAnswers()
+    if (!waiting) tellPostAnswers()
+}
+
+/** "answers wait on Exchange": at most once in POST_ANSWERS_NOTICE_MS, however many come */
+function tellPostAnswers() {
+    if (Date.now() - postAnswersToldAt < POST_ANSWERS_NOTICE_MS) return
+    postAnswersToldAt = Date.now()
+    notify(t('notify.postAnswers'), 'warning', 6000)
+}
+
+/** Exchange's list of the answers to our links for a post (#298), the oldest first */
+function showPostAnswers() {
+    postAnswers.set([...postAnswersWaiting]
+        .sort(([, a], [, b]) => a.receivedAt - b.receivedAt)
+        .map(([did, { request, nonce, askedBack }]) => {
+            const from = request.from ?? {}
+            const name = [from.firstName, from.lastName].filter((part) => typeof part === 'string' && part.trim()).join(' ')
+            return {
+                did,
+                nonce,
+                ...(name ? { name } : {}),
+                ...(typeof from.city === 'string' && from.city ? { city: from.city } : {}),
+                ...(request.photo ? { photo: request.photo } : {}),
+                // they send theirs back, if we share: the code asked for it, and they chose so
+                twoWay: askedBack && request.twoWay === true,
+                deciding: decidingPost.has(did)
+            }
+        }))
+}
+
+/**
+ * The person's choice on an answer to our link for a post (#298), from Exchange's list: 'share'
+ * gives our card with the circle and the business card chosen for the link, and takes theirs if
+ * the link asked for it and they sent it; 'decline' says no, as the dialog's Decline does. Noted
+ * for the link (contact-messages.js answered), and their mail in its mailbox is taken.
+ *
+ * @param {string} did the sender, as postAnswers lists them
+ * @param {'share' | 'decline'} decision
+ * @returns {Promise<boolean>} whether it was carried out; false: it stays in the list
+ */
+export async function answerPostAnswer(did, decision) {
+    const waiting = postAnswersWaiting.get(did)
+    if (!waiting || decidingPost.has(did)) return false
+    decidingPost.add(did)
+    showPostAnswers()
+    try {
+        const { request, nonce, circle: linkCircle, businessCard, askedBack } = waiting
+        const choice = decision === 'decline' ? false : askedBack && request.twoWay === true ? true : 'ONLY_HANDOUT'
+        const requesterBook = once(() => openRequesterBook(request.data.sharedAddress, did))
+        await carryOutChoice(request, requesterBook, { choice, circle: circleToOffer(did, linkCircle), ourLink: true, businessCard, linkCircle })
+        answeredLinks.add(`${did} ${request.onBoardingToken}`)
+        onboardingTokens().answered(nonce, did, choice === false ? 'decline' : choice === true ? 'share' : 'only')
+        for (const mail of postMailOf.get(did) ?? []) onboardingTokens().takeMail(mail.nonce, mail.hash)
+        postMailOf.delete(did)
+        postAnswersWaiting.delete(did)
+        console.log(`answered ${did} from the list of our link for a post: ${choice === false ? 'declined' : 'shared'}`)
+        return true
+    } catch (error) {
+        console.log(`could not answer ${did} from the list of our link for a post:`, error?.message)
+        notify(t('home.postAnswerFailed'), 'warning')
+        return false
+    } finally {
+        decidingPost.delete(did)
+        showPostAnswers()
+        showPostLinks()
+        // answers left in a link's mailbox for want of room are read now (readMailNow)
+        if (mailLeft) {
+            mailLeft = false
+            void readLinkMail()
+        }
+    }
+}
+
+/**
+ * The same choice for every answer to our link for a post that waits (#298), one after the
+ * other: "Share with all".
+ *
+ * @param {string} nonce the link's, as postLinks lists it
+ */
+export async function answerPostAnswers(nonce, decision = 'share') {
+    const theirs = [...postAnswersWaiting].filter(([, waiting]) => waiting.nonce === nonce).map(([did]) => did)
+    for (const did of theirs) await answerPostAnswer(did, decision)
 }
 
 /**
@@ -1861,23 +2073,64 @@ function onboardingTokens() {
 
 /**
  * A token for our invitation link (QR code): the first person who answers the link is
- * taken without us confirming; for anybody after them, or after 24 hours, we are asked.
+ * taken without us confirming; for anybody after them, or after 24 hours, we are asked. A
+ * link for a post (#298) works for `days` instead, has no first person, and everybody who
+ * answers it is asked for.
  *
- * @param {{ twoWay?: boolean, circle?: string, businessCard?: string }} options twoWay: whether they may share
+ * @param {{ twoWay?: boolean, circle?: string, businessCard?: string, days?: number }} options twoWay: whether they may share
  *   their contact data with us in return (#86): then we send them an invitation without
  *   asking, when they ask for one; circle: the one whoever opens it joins (#100), '' for the
  *   whole card; businessCard: the business card they get (business-cards.js), '' the default one; both
- *   kept on this device, not in the link
- * @returns {Promise<{ token: string, key: string }>} the token and the key of the link's mailbox (#163)
+ *   kept on this device, not in the link; days: a link for a post, one of POST_LINK_DAYS
+ * @returns {Promise<{ token: string, key: string, expiresAt: number }>} the token, the key of the link's
+ *   mailbox (#163) and when it expires
  */
-export async function issueOnboardingToken({ twoWay = true, circle, businessCard } = {}) {
-    const token = await createOnboardingToken(await signer(), { twoWay })
+export async function issueOnboardingToken({ twoWay = true, circle, businessCard, days } = {}) {
+    const post = POST_LINK_DAYS.includes(days)
+    // one link for one post: the one with these choices that still works is shown again
+    const earlier = post ? onboardingTokens().postLink({ twoWay, circle, businessCard, days }) : undefined
+    if (earlier) return { token: earlier.text, key: earlier.key, expiresAt: earlier.expiresAt }
+    const token = await createOnboardingToken(await signer(), { twoWay, ...(post ? { ttlMs: days * ONBOARDING_TOKEN_TTL_MS } : {}) })
     // the link's key: with it our card waits on the relay for whoever opens the link while
     // this phone is offline, and their answer waits there for us (#163, link-mail.js)
     const key = newLinkKey()
-    onboardingTokens().issued({ ...token, circle, businessCard, key })
-    scheduleOffer({ token: token.text, nonce: token.nonce, key, circle, businessCard })
-    return { token: token.text, key }
+    onboardingTokens().issued({ ...token, circle, businessCard, key, ...(post ? { post: true, days } : {}) })
+    scheduleOffer({ token: token.text, nonce: token.nonce, key, circle, businessCard, post })
+    return { token: token.text, key, expiresAt: token.expiresAt }
+}
+
+/**
+ * The start screen's list of our links for a post (#298), with how many got our card through
+ * each. The answers to a link that is not listed any more (withdrawn, run out) wait no more.
+ */
+function showPostLinks() {
+    const links = onboardingTokens().posts()
+    postLinks.set(links.map(({ nonce, expiresAt, shared }) => ({ nonce, expiresAt, shared })))
+    const listed = new Set(links.map((link) => link.nonce))
+    let dropped = false
+    for (const [did, waiting] of postAnswersWaiting) {
+        if (listed.has(waiting.nonce)) continue
+        postAnswersWaiting.delete(did)
+        postMailOf.delete(did)
+        dropped = true
+    }
+    if (dropped) showPostAnswers()
+}
+
+/**
+ * Withdraws a link for a post of ours (#298): nobody's answer to it is taken from here on, also
+ * none that waits in the list, and a note in its mailbox asks the apps that open it not to show
+ * our card (link-mail.js `withdrawn`). What somebody took from it before stays with them.
+ *
+ * @param {string} nonce the link's, as postLinks lists it
+ */
+export async function withdrawPostLink(nonce) {
+    const link = onboardingTokens().withdraw(nonce)
+    showPostLinks()
+    if (!link) return
+    console.log('withdrew a link for a post')
+    const mailbox = await mailboxOf(link.key)
+    await leaveMail(mailbox, await sealWithdrawn(await signer(), link.key, { token: link.text }), 'the note that the link for a post is withdrawn')
 }
 
 /** how long a link is on screen before our card is left for it: the dialog's choices make a new link each */
@@ -1975,18 +2228,383 @@ function cardFromMail(card, did, key) {
  * make it, signed by us and sealed to the link. Whoever opens the link while this phone is
  * offline reads it there.
  */
-async function leaveOffer({ token, nonce, key, circle, businessCard }) {
+async function leaveOffer({ token, nonce, key, circle, businessCard, post = false }) {
     const me = _orbitdb?.identity?.id
     const own = ownCard()
     if (!me || !own) return
     // eslint-disable-next-line no-unused-vars
     const { own: _own, id, ...card } = cardForContact(own, { fields: fieldsOf(_circles, circle || undefined), businessCard: businessCard ?? '' })
     const mailbox = await mailboxOf(key)
-    await leaveMail(mailbox, await sealOffer(await signer(), key, { token, card: { ...card, _id: contactKey(me), owner: me } }), 'our card for the invitation link')
+    await leaveMail(mailbox, await sealOffer(await signer(), key, { token, card: { ...card, _id: contactKey(me), owner: me }, post }), 'our card for the invitation link')
     // from now on its mailbox is read for answers
     onboardingTokens().offered(nonce)
+    if (post) showPostLinks()
     console.log(`left our card for the invitation link in its mailbox ${mailbox.address}`)
     handBookToRelay()
+}
+
+/* ---------------------------------------------------------------------------------------
+ * Form links (lib/forms; extensions/contacts.md of UCEP, `form-link`): a one-time link to a
+ * form, made from a template the person added, through which somebody without an app adds
+ * their card to our book. The link's mailbox carries it all (link-mail.js): our offer, their
+ * values, our note that the link closed. Nothing from outside writes into our book: our app
+ * checks the values against the template and makes the card itself.
+ * ------------------------------------------------------------------------------------- */
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** the templates and links of the identity that is open @param {string} [me] */
+const formTemplatesOf = (me = _orbitdb?.identity?.id) => templatesOf(deviceStorage, me)
+const formLinksOfMe = (me = _orbitdb?.identity?.id) => formLinksOf(deviceStorage, me)
+
+/** what Settings shows: the templates added, deContact's own first, and the links */
+async function showForms() {
+    const me = _orbitdb?.identity?.id
+    if (!me) {
+        formTemplateList.set([])
+        formLinkList.set([])
+        return
+    }
+    const shown = []
+    for (const kept of formTemplatesOf(me).all()) {
+        if (kept.removed) continue
+        try {
+            const { template, font } = await readTemplate(kept.cid, base64url.baseDecode(kept.file))
+            shown.push({ cid: kept.cid, template, font: font ?? 'sans-serif', builtin: kept.builtin === true, addedAt: kept.addedAt })
+        } catch (error) {
+            console.log(`a template kept here no longer reads: ${kept.cid}`, error?.message)
+        }
+    }
+    formTemplateList.set(shown)
+    formLinkList.set(formLinksOfMe(me).all())
+}
+
+/**
+ * deContact's own template, added once for each identity (extensions/contacts.md: a provider
+ * SHOULD ship a neutral one). The person can remove it as any other; it is not added again.
+ */
+async function addOwnTemplate(me) {
+    const templates = formTemplatesOf(me)
+    const cid = await neutralTemplateCid()
+    if (deviceStorage.getItem(`decontact.forms.builtin.${me}`) || templates.get(cid)) return
+    templates.add({ cid, file: base64url.baseEncode(neutralTemplateFile()), addedAt: Date.now(), builtin: true })
+    deviceStorage.setItem(`decontact.forms.builtin.${me}`, '1')
+}
+
+/**
+ * Adds a template the person chose, by its CID and file, once both check out.
+ *
+ * @param {string} cid
+ * @param {Uint8Array} file
+ */
+export async function addFormTemplate(cid, file) {
+    const me = _orbitdb?.identity?.id
+    if (!me) throw new Error('no address book is open')
+    await readTemplate(cid, file)
+    formTemplatesOf(me).add({ cid, file: base64url.baseEncode(file), addedAt: Date.now() })
+    await showForms()
+}
+
+/**
+ * Adds a template by its CID: from this device's blocks, else from peers over bitswap.
+ *
+ * @param {string} text the CID as the person entered it
+ * @returns {Promise<string>} the CID, base32
+ */
+export async function addFormTemplateByCid(text) {
+    const cid = parseTemplateCid(text.trim())
+    const bytes = await fetchBlock(_helia, cid, { tries: 3 }).catch(() => {
+        throw new TemplateRefused('template-unreachable', '')
+    })
+    await addFormTemplate(cid.toString(), bytes)
+    return cid.toString()
+}
+
+/**
+ * Adds a template from a file: its CID is made here, and its block kept where bitswap serves
+ * it to whoever asks.
+ *
+ * @param {Uint8Array} bytes
+ * @returns {Promise<string>} the CID
+ */
+export async function addFormTemplateFile(bytes) {
+    const cid = await templateCidOf(bytes)
+    await addFormTemplate(cid, bytes)
+    await _helia?.blockstore.put(parseTemplateCid(cid), bytes)
+    return cid
+}
+
+/**
+ * Removes a template. A link made from it keeps it: the template stays here, hidden, until
+ * no open link needs it.
+ *
+ * @param {string} cid
+ */
+export async function removeFormTemplate(cid) {
+    const me = _orbitdb?.identity?.id
+    if (!me) return
+    const templates = formTemplatesOf(me)
+    const kept = templates.get(cid)
+    if (!kept) return
+    if (formLinksOfMe(me).open().some((link) => link.cid === cid)) templates.add({ ...kept, removed: true })
+    else templates.remove(cid)
+    await showForms()
+}
+
+/** templates removed while a link needed them, once no open link does */
+function forgetUnusedTemplates(me) {
+    const templates = formTemplatesOf(me)
+    const used = new Set(formLinksOfMe(me).open().map((link) => link.cid))
+    for (const kept of templates.all()) if (kept.removed && !used.has(kept.cid)) templates.remove(kept.cid)
+}
+
+/**
+ * A form link from a template we added (extensions/contacts.md `form-link`): our offer in its
+ * mailbox, the link in our list. The same request of an app within a day is the same link.
+ *
+ * @param {{ cid: string, label?: string, app?: string, grantId?: string, requestId?: string }} request
+ * @returns {Promise<{ link: string, expiresAt: number }>} expiresAt: ms since 1970
+ */
+export async function makeFormLink({ cid, label = '', app = '', grantId = '', requestId }) {
+    const me = _orbitdb?.identity?.id
+    const own = ownCard()
+    if (!me || !own) throw new Error('no address book is open')
+    const links = formLinksOfMe(me)
+    const earlier = requestId ? links.byRequest(grantId, requestId) : undefined
+    if (earlier) return { link: formLinkOf(appUrl(), me, earlier.key), expiresAt: earlier.expiresAt }
+    const kept = formTemplatesOf(me).get(cid)
+    if (!kept || kept.removed) throw new Error(`the template ${cid} was not added`)
+    const file = base64url.baseDecode(kept.file)
+    const { template } = await readTemplate(cid, file)
+    const key = newLinkKey()
+    const id = await mailboxIdOf(key)
+    const createdAt = Date.now()
+    const expiresAt = createdAt + FORM_LINK_DAYS * DAY_MS
+    // our card as a new contact gets it: the circle of new codes, the main business card
+    // eslint-disable-next-line no-unused-vars
+    const { own: _own, id: _id, ...card } = cardForContact(own, { fields: fieldsOf(_circles, _circles?.defaultCircle || undefined), businessCard: '' })
+    const mailbox = await mailboxOf(key)
+    await leaveMail(mailbox, await sealFormOffer(await signer(), key, { template: cid, file, card: { ...card, owner: me }, expiresAt }), 'a form link')
+    links.add({ id, key, cid, name: template.name, label, app, grantId, ...(requestId ? { requestId } : {}), createdAt, expiresAt, state: 'open' })
+    console.log(`made a form link from the template ${cid}, its mailbox ${mailbox.address}`)
+    await showForms()
+    return { link: formLinkOf(appUrl(), me, key), expiresAt }
+}
+
+/**
+ * What `form-link` needs (lib/apps/form-link-requests.js): the templates and links of the
+ * identity `me`, a template fetched by its CID, a template the person added, a link made.
+ */
+function formsForApps(me) {
+    return {
+        templates: () => formTemplatesOf(me),
+        links: () => formLinksOfMe(me),
+        fetchTemplate: async (cid) => {
+            const kept = formTemplatesOf(me).get(cid)
+            if (kept) return base64url.baseDecode(kept.file)
+            return fetchBlock(_helia, parseTemplateCid(cid), { tries: 3 })
+        },
+        addTemplate: (cid, file) => addFormTemplate(cid, file),
+        makeLink: (request) => makeFormLink(request)
+    }
+}
+
+/** the address of one of our form links, to copy again @param {{ key: string }} link */
+export const addressOfFormLink = (link) => formLinkOf(appUrl(), _orbitdb?.identity?.id ?? '', link.key)
+
+/**
+ * Cancels an open form link: values that come later make no card, and the form says the
+ * link was cancelled.
+ *
+ * @param {string} id the link's id
+ */
+export async function cancelFormLink(id) {
+    const me = _orbitdb?.identity?.id
+    const link = me ? formLinksOfMe(me).get(id) : undefined
+    if (!link || link.state !== 'open') return
+    formLinksOfMe(me).close(id, 'cancelled')
+    forgetUnusedTemplates(me)
+    await showForms()
+    const mailbox = await mailboxOf(link.key)
+    await leaveMail(mailbox, await sealFormClosed(await signer(), link.key, { reason: 'cancelled' }), 'the note that a form link was cancelled')
+}
+
+/**
+ * The values somebody entered in the form of a link of ours: checked against the link's
+ * template (the patterns in a worker, pattern-match.js), then a card made of them in our
+ * book, which says it came from this link. Values that do not check out make nothing.
+ *
+ * @param {import('#lib/forms/form-store.js').FormLink} link
+ * @param {{ sender: string, values: any, lang: string, parts?: any, at: number }} filled
+ * @returns {Promise<boolean>} whether they made a card
+ */
+async function takeFormValues(link, filled) {
+    const me = _orbitdb.identity.id
+    const kept = formTemplatesOf(me).get(link.cid)
+    if (!kept) {
+        console.log(`the template of a form link is gone: ${link.cid}`)
+        return false
+    }
+    const { template } = await readTemplate(link.cid, base64url.baseDecode(kept.file))
+    try {
+        checkFormValues(template, filled.values, { matches: await patternAnswers(template, filled.values) })
+    } catch (error) {
+        console.log(`values in the mailbox of a form link do not fit its template: ${error?.message}`)
+        return false
+    }
+    const key = contactKey(filled.sender)
+    if (await _dbMyAddressBook.get(key)) return false
+    const card = cardOfForm(template, filled.values, { lang: filled.lang, parts: filled.parts })
+    await _dbMyAddressBook.put({
+        ...card,
+        _id: key,
+        owner: filled.sender,
+        snapshot: true,
+        // where it came from: the link's label and the template's name (extensions/contacts.md)
+        form: { label: link.label, app: link.app, template: link.name, cid: link.cid, at: filled.at }
+    })
+    formLinksOfMe(me).close(link.id, 'used', { contact: key })
+    forgetUnusedTemplates(me)
+    console.log(`a form link made the card ${key}`)
+    await getAddressRecords()
+    await showForms()
+    const mailbox = await mailboxOf(link.key)
+    await leaveMail(mailbox, await sealFormClosed(await signer(), link.key, { reason: 'used' }), 'the note that a form link was used')
+    return true
+}
+
+/** the mailboxes of our open form links: the first values that check out make the card */
+async function readFormMail(me) {
+    for (const link of formLinksOfMe(me).open()) {
+        const mailbox = await mailboxOf(link.key)
+        for (const { value } of await mailOf(mailbox)) {
+            if (value?.kind !== 'form-values') continue
+            const filled = await openFormValues(value, { me, keys: _keys, linkKey: link.key })
+            if (!filled.ok) continue
+            if (await takeFormValues(link, filled)) break
+        }
+    }
+}
+
+/* ---------------------------------------------------------------------------------------
+ * The form page (lib/forms): whoever opens a form link, with no address book here. The
+ * network runs on blocks in memory (startNetwork memory), and so does the link's mailbox:
+ * once the values are with a relay, nothing of the form stays in this browser.
+ * ------------------------------------------------------------------------------------- */
+
+/** Helia, once startNetwork started it: the form page opens its mailbox as soon as it can */
+let networkUp
+const networkStarted = new Promise((resolve) => (networkUp = resolve))
+
+/** @type {Promise<{ orbitdb: any, signer: any }> | undefined} the form page's OrbitDB, under a key made for this one form */
+let _formOrbitdb
+/** @type {Map<string, Promise<any>>} the mailbox of each form link opened here, by its id */
+const formMailboxes = new Map()
+
+function formOrbitdb() {
+    _formOrbitdb ??= (async () => {
+        await networkStarted
+        // a key for this one form, in memory only: it signs the values, and nothing else
+        const signer = await signerOfRoot(newRoot())
+        return { orbitdb: await createOrbitDBFor(_helia, signer, './decontact-form'), signer }
+    })()
+    _formOrbitdb.catch(() => (_formOrbitdb = undefined))
+    return _formOrbitdb
+}
+
+/** the mailbox of a form link, its heads and index in memory */
+async function formMailboxOf(key) {
+    const id = await mailboxIdOf(key)
+    let opening = formMailboxes.get(id)
+    if (!opening) {
+        opening = formOrbitdb().then(async ({ orbitdb }) =>
+            openMailbox(orbitdb, id, { headsStorage: await MemoryStorage(), indexStorage: await MemoryStorage() })
+        )
+        formMailboxes.set(id, opening)
+        opening.catch(() => formMailboxes.delete(id))
+    }
+    return opening
+}
+
+/**
+ * What the mailbox of a form link says: the inviter's offer (her card, the template, when the
+ * link expires), and whether she closed the link.
+ *
+ * @param {string} inviter the DID the link names
+ * @param {string} key the link's key
+ * @returns {Promise<{ offer?: { template: string, file: Uint8Array, card: object, expiresAt: number }, closed?: 'used' | 'cancelled' }>}
+ */
+async function readFormLink(inviter, key) {
+    const mailbox = await formMailboxOf(key)
+    const state = /** @type {any} */ ({})
+    for (const { value } of await mailOf(mailbox)) {
+        if (value?.kind === 'form' && !state.offer) {
+            const offer = await openFormOffer(value, key, { inviter })
+            if (offer.ok) state.offer = { template: offer.template, file: offer.file, card: offer.card, expiresAt: offer.expiresAt }
+        }
+        if (value?.kind === 'form-closed' && !state.closed) {
+            const closed = await openFormClosed(value, key, { inviter })
+            if (closed.ok) state.closed = closed.reason
+        }
+    }
+    return state
+}
+
+/**
+ * Follows the mailbox of a form link: `onState` hears what it says now, and again whenever
+ * something arrives (the offer comes with the relay a moment after the page opened).
+ *
+ * @param {string} inviter
+ * @param {string} key
+ * @param {(state: Awaited<ReturnType<typeof readFormLink>>) => void} onState
+ * @returns {() => void} stops following
+ */
+export function watchFormLink(inviter, key, onState) {
+    let stopped = false
+    let reading = Promise.resolve()
+    const read = () => {
+        reading = reading
+            .then(() => (stopped ? undefined : readFormLink(inviter, key)))
+            .then((state) => state && !stopped && onState(state))
+            .catch((error) => console.log('could not read the form link:', error?.message))
+    }
+    /** @type {any} */
+    let mailbox
+    formMailboxOf(key).then((opened) => {
+        if (stopped) return
+        mailbox = opened
+        mailbox.events.on('update', read)
+        read()
+    }, (error) => console.log('could not open the form link:', error?.message))
+    return () => {
+        stopped = true
+        mailbox?.events.off('update', read)
+    }
+}
+
+/**
+ * The values of a form, sealed to the inviter, into the link's mailbox, handed to a relay.
+ *
+ * @param {string} inviter
+ * @param {string} key
+ * @param {{ values: object, lang: string, parts?: { given: string, family: string } }} filled
+ * @returns {Promise<boolean>} whether a relay holds them
+ */
+export async function sendFormValues(inviter, key, filled) {
+    const mailbox = await formMailboxOf(key)
+    const { signer } = await formOrbitdb()
+    await mailbox.add(await sealFormValues(signer, inviter, key, filled))
+    return handToRelays(mailbox, 'the values of a form')
+}
+
+/** the form is sent: what this page held of it goes (its OrbitDB and its key) */
+export async function forgetForm() {
+    const opened = _formOrbitdb
+    _formOrbitdb = undefined
+    formMailboxes.clear()
+    await opened
+        ?.then(({ orbitdb }) => orbitdb.stop())
+        .catch((error) => console.log('could not stop the form\'s OrbitDB:', error?.message))
 }
 
 /** the open mailboxes of design sets (#215), by their id: `Promise<mailbox>` */
@@ -2122,6 +2740,43 @@ export function watchDesignCollection(cid, onUpdate) {
 }
 
 /**
+ * A collection we opened, on our own card (card/opened-collections.js), so that it is listed
+ * again on each of our devices. Into our own book only: no contact gets it (cardForContact),
+ * and opening a collection writes nothing into their books. Without a card of ours, or for one
+ * of the app's own collections, nothing is kept.
+ *
+ * @param {{ cid: string, name?: string }} collection
+ * @returns {Promise<boolean>} whether the card was written
+ */
+export async function rememberOpenedCollection({ cid, name }) {
+    if (OWN_COLLECTIONS[cid]) return false
+    return writeOwnCardOnly((card) => withOpened(card, { cid, name }))
+}
+
+/**
+ * A collection we opened, off the list on our own card again (rememberOpenedCollection).
+ *
+ * @param {string} cid
+ * @returns {Promise<boolean>} whether the card was written
+ */
+export function forgetOpenedCollection(cid) {
+    return writeOwnCardOnly((card) => withoutOpened(card, cid))
+}
+
+/** our card as `change` makes it, into our own book alone; nothing when it gives undefined */
+async function writeOwnCardOnly(change) {
+    const me = _orbitdb?.identity?.id
+    if (!me || typeof _dbMyAddressBook?.put !== 'function') return false
+    // the card as our book holds it (nameRelaysOnCard)
+    const own = ownCardOf((await countingRecords()).map((record) => record.value), me)
+    const next = own && change(own)
+    if (!next) return false
+    await _dbMyAddressBook.put(next)
+    await getAddressRecords()
+    return true
+}
+
+/**
  * Designs of ours as a public collection on IPFS (#240): a file for each design and one for
  * the collection, put into our blockstore, from where bitswap serves them to whoever has the
  * CID. Nothing is sealed: a collection is public in effect, and it cannot be taken back.
@@ -2154,7 +2809,7 @@ export async function publishDesignCollection({ name, description, designs }) {
     if (card) {
         // in the background: the link is there once our blockstore has the collection. Then our
         // book to the relays, which saving our card alone does not do (handBookToRelay)
-        void saveOwnCard(withPublished(card, { cid, designs: blocks.designs.map((block) => block.cid.toString()) }))
+        void saveOwnCard(withPublished(card, { cid, name, designs: blocks.designs.map((block) => block.cid.toString()) }))
             .then(handBookToRelay)
             .catch((error) => console.log('could not name the design collection on our card:', error?.message))
     }
@@ -2337,6 +2992,22 @@ async function takenByOther(exchange) {
 const goneOnAnyway = new Set()
 
 /** @param {string} inviter */
+/** whether the inviter withdrew this link for a post (#298): their note in its mailbox says so */
+async function withdrawnLink(exchange, mail) {
+    for (const { value } of mail) {
+        if (value?.kind !== 'withdrawn') continue
+        if ((await openWithdrawn(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })).ok) return true
+    }
+    return false
+}
+
+/** the link of `inviter` we opened was withdrawn (#298): the onboarding view says so */
+function markWithdrawn(inviter) {
+    if (get(invitationWithdrawn)[inviter]) return
+    console.log(`the link for a post of ${inviter} was withdrawn`)
+    invitationWithdrawn.update((all) => ({ ...all, [inviter]: true }))
+}
+
 function markTaken(inviter) {
     if (get(invitationTaken)[inviter]) return
     console.log(`the invitation link of ${inviter} was taken already: their app holds our request until the person goes on`)
@@ -2390,19 +3061,52 @@ function readLinkMail() {
     return readingMail
 }
 
+/**
+ * Answers in our links' mailboxes that waited while as many requests as can wait were waiting
+ * (roomFor): they stay in the mailbox, untaken, and are read once a request is answered. A link
+ * for a post (#298) can have many.
+ */
+let mailLeft = false
+
 async function readMailNow() {
     const me = _orbitdb?.identity?.id
     if (!me || !_keys || !_dbMyAddressBook?.address) return
+    // the form links of this identity (lib/forms): values that check out make a card
+    await readFormMail(me).catch((error) => console.log('could not read the mailboxes of the form links:', error?.message))
     // the links of this device: an answer is a request, taken as one that arrives from their phone
-    for (const link of onboardingTokens().mailboxes()) {
+    links: for (const link of onboardingTokens().mailboxes()) {
         const mailbox = await mailboxOf(link.key)
         for (const { hash, value } of await mailOf(mailbox)) {
-            if (value?.kind !== 'answer') continue
+            if (value?.kind !== 'answer' || onboardingTokens().tookMail(link.nonce, hash) || postMailRead.has(hash)) continue
             const answer = await openAnswer(value, { me, keys: _keys, token: link.text })
-            if (!answer.ok || !onboardingTokens().takeMail(link.nonce, hash)) continue
+            if (!answer.ok) continue
+            if (link.post) {
+                // a link for a post (#298): an answer decided on, here or before a reload, is done with
+                if (onboardingTokens().answerOf(link.nonce, answer.sender)) {
+                    onboardingTokens().takeMail(link.nonce, hash)
+                    continue
+                }
+                // as many answers wait in the list as may: it stays in the mailbox for the next read
+                if (!postAnswersWaiting.has(answer.sender) && postAnswersWaiting.size >= MAX_POST_ANSWERS) {
+                    mailLeft = true
+                    break links
+                }
+            }
+            // no room for another sender's request: it stays in the mailbox for the next read
+            if (!pendingRequests.has(answer.sender) && !roomFor(undefined)) {
+                mailLeft = true
+                break links
+            }
+            if (link.post) {
+                // it stays in the mailbox, untaken, until the person decided on it (answerPostAnswer):
+                // after a reload it is read again, and waits in the list again
+                postMailRead.add(hash)
+                postMailOf.set(answer.sender, [...(postMailOf.get(answer.sender) ?? []), { nonce: link.nonce, hash }])
+            } else if (!onboardingTokens().takeMail(link.nonce, hash)) continue
             console.log(`an answer of ${answer.sender} waited in the mailbox of our link`)
             if (answer.card) mailedCards.set(answer.sender, answer.card)
-            await handleMessage(answer.request, undefined, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS, claim: link.text })
+            // a link for a post (#298) has no first person, and its answers may be as old as it is
+            await handleMessage(answer.request, undefined, { maxAgeMs: answerAgeOf(link), ...(link.post ? {} : { claim: link.text }) })
                 .catch((error) => console.log(`could not take the answer of ${answer.sender}:`, error?.message))
         }
     }
@@ -2414,16 +3118,24 @@ async function readMailNow() {
         // somebody took the link before us: said, and their app holds our request (quietIfTaken)
         const taken = !exchange.choice && !goneOnAnyway.has(exchange.inviter) && (await takenByOther(exchange))
         if (taken) markTaken(exchange.inviter)
-        // their card: once their phone did not answer, or the link was taken, and as long as our book has none of theirs
+        // a link for a post they withdrew (#298): their card is not taken from it, and the page says so
+        const withdrawn = await withdrawnLink(exchange, mail)
+        if (withdrawn) markWithdrawn(exchange.inviter)
+        // their card: once their phone did not answer, or the link was taken, or at once for a
+        // link for a post (#298), and as long as our book has none of theirs
         const notAnswering = get(invitationDelivery)[exchange.inviter]?.delivered === false
-        if ((notAnswering || taken) && !cardOf(exchange.inviter)) {
+        // whether it is one is read once (exchanges.js forPost), also when their card is here already
+        const takeCard = !withdrawn && !cardOf(exchange.inviter)
+        if (takeCard || exchange.post !== true) {
             for (const { value } of mail) {
                 if (value?.kind !== 'offer') continue
                 const offer = await openOffer(value, exchange.key, { inviter: exchange.inviter, token: exchange.token })
                 if (!offer.ok) continue
+                if (offer.post) exchanges().forPost(exchange.inviter)
+                if (!takeCard || !(notAnswering || taken || offer.post)) break
                 await _dbMyAddressBook.put({ ...cardFromMail(offer.card, exchange.inviter, await keyInOurBook(exchange.inviter)), snapshot: true })
                 await getAddressRecords()
-                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: ${taken ? 'the link was taken' : 'their phone is not answering'}`)
+                console.log(`took the card of ${exchange.inviter} from the mailbox of the link: ${offer.post ? 'a link for a post' : taken ? 'the link was taken' : 'their phone is not answering'}`)
                 break
             }
         }
@@ -2433,7 +3145,7 @@ async function readMailNow() {
             const reply = await openReply(value, { me, keys: _keys, inviter: exchange.inviter, token: exchange.token })
             if (!reply.ok || !exchanges().takeMail(exchange.inviter, hash)) continue
             console.log(`an invitation of ${exchange.inviter} waited in the mailbox of the link`)
-            await handleMessage(reply.request, undefined, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS })
+            await handleMessage(reply.request, undefined, { maxAgeMs: replyAgeOf(exchanges().get(exchange.inviter) ?? exchange) })
                 .catch((error) => console.log(`could not take the invitation of ${exchange.inviter}:`, error?.message))
         }
     }

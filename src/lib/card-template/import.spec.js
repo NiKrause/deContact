@@ -64,6 +64,9 @@ describe('a design of one\'s own, imported', () => {
         expect(fieldOfValue('Wolkenfabrik, Alice', alice)).toBe('fn')
         expect(fieldOfValue('03099912', alice)).toBe('tel-work')
         expect(fieldOfValue('Hello', alice)).toBeUndefined()
+        // her country however it is written: its name in her card's language, in English, its code
+        for (const text of ['Deutschland', 'Germany', 'DE']) expect(fieldOfValue(text, alice), text).toBe('adr-country')
+        expect(fieldOfValue('Österreich', alice)).toBeUndefined()
     })
 
     it('binds by choice, and makes a bound text fixed again', () => {
@@ -95,8 +98,11 @@ describe('a design of one\'s own, imported', () => {
         const { svg } = importDesign(leSpace)
         const german = renderCard([svg], nico).svg
         expect(german).toContain('>Geschäftsführer<')
-        for (const value of ['Nico Krause', '+49 174 9 89 19 49', 'nico.krause@le-space.de', '>le-space.de<', 'Germany', '#0B0E15', '#FF6B5B']) expect(german).toContain(value)
-        expect(renderCard([svg], nico, { language: 'en' }).svg).toContain('>CEO<')
+        // the country by its name in the card's language
+        for (const value of ['Nico Krause', '+49 174 9 89 19 49', 'nico.krause@le-space.de', '>le-space.de<', '>Deutschland<', '#0B0E15', '#FF6B5B']) expect(german).toContain(value)
+        const english = renderCard([svg], nico, { language: 'en' }).svg
+        expect(english).toContain('>CEO<')
+        expect(english).toContain('>Germany<')
         // without a website, its line goes, label and all
         const plainCard = renderCard([svg], { ...nico, social: [] }).svg
         expect(plainCard).not.toContain('>web<')

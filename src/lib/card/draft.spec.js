@@ -36,7 +36,7 @@ describe('the card in the form, against the one it started from', () => {
         expect(placeOfProblem('title')).toEqual({ tab: 'details' })
         expect(placeOfProblem('phones.1.value')).toEqual({ tab: 'details' })
         expect(placeOfProblem('addresses.0.alt.ar.street')).toEqual({ tab: 'details' })
-        expect(placeOfProblem('alt.ar.firstName')).toEqual({ tab: 'languages' })
+        expect(placeOfProblem('alt.ar.firstName')).toEqual({ tab: 'details' })
         expect(placeOfProblem('businessCards.2.name')).toEqual({ tab: 'cards', index: 2 })
         expect(placeOfProblem('businessCards')).toEqual({ tab: 'cards' })
     })

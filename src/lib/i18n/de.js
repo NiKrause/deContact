@@ -82,9 +82,70 @@ export default {
 			count: { one: '({count} Peer)', other: '({count} Peers)' }
 		}
 	},
+	// ein eigenes Relay aus der App starten (RelayStart.svelte, lib/network/relay-start.js)
+	relayStart: {
+		offer: 'Du nutzt gerade ein eingebautes Relay. Ein eigenes gehört dir: Es verbindet deine Geräte und bewahrt dein Adressbuch auf, während sie aus sind.',
+		offerEnter: 'Du nutzt gerade ein eingebautes Relay. Betreibst du selbst eines, trag seine Adresse ein.',
+		start: 'Relay starten',
+		enter: 'Adresse eintragen',
+		running: 'Dein Relay läuft',
+		notConnected: 'Dein Relay',
+		manage: 'Verwalten',
+		started: 'gestartet aus deContact',
+		days: { one: 'Guthaben reicht etwa {count} Tag', other: 'Guthaben reicht etwa {count} Tage' },
+		settingsEnter: 'Du betreibst schon eines? Trag seine Adresse unten ein.',
+		dialog: {
+			eyebrow: 'Netzwerk',
+			title: 'Eigenes Relay starten',
+			intro: 'Dein eigener Relay-Knoten: eine kleine virtuelle Maschine, die du mietest. deContact richtet ihn ein und trägt ihn bei dir ein.',
+			close: 'Schließen',
+			cancel: 'Abbrechen'
+		},
+		connect: {
+			title: 'Wallet verbinden',
+			text: 'Der Knoten läuft bei Aleph Cloud und wird mit Aleph-Guthaben aus deinem Wallet bezahlt. Unterstützt wird MetaMask.',
+			none: 'In diesem Browser wurde kein Wallet gefunden. Am Computer geht es mit der MetaMask-Erweiterung, am Handy im Browser der MetaMask-App.',
+			again: 'Erneut suchen',
+			connected: '{account} verbunden',
+			button: 'Wallet verbinden',
+			connecting: 'Wird verbunden …'
+		},
+		costs: {
+			title: 'Kosten prüfen',
+			server: 'Knoten',
+			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
+			perDay: 'Kosten',
+			perDayValue: '{credits} Credits pro Tag',
+			balance: 'Dein Guthaben',
+			balanceValue: '{credits} Credits',
+			lasts: 'Reicht etwa',
+			lastsValue: { one: '{count} Tag', other: '{count} Tage' },
+			end: 'Ist das Guthaben aufgebraucht, endet das Relay. Dein Adressbuch bleibt auf deinen Geräten.',
+			short: 'Dein Guthaben reicht für keinen ganzen Tag. Lade es bei Aleph auf, bevor du das Relay startest.',
+			loading: 'Kosten werden gelesen …',
+			summary: '{credits} Credits pro Tag · reicht etwa {days}',
+			back: 'Zurück'
+		},
+		run: {
+			title: 'Starten',
+			parts: {
+				server: 'Knoten wird angelegt',
+				relay: 'Relay startet',
+				dial: 'deContact wählt es an',
+				books: 'Relay bewahrt dein Adressbuch auf'
+			},
+			wait: 'Das kann einige Minuten dauern. Du kannst das Fenster schließen: deContact trägt das Relay ein, sobald es antwortet.',
+			closeRunning: 'Schließen, es läuft weiter',
+			done: 'deContact wählt es ab jetzt zuerst an, und deine Visitenkarte nennt es: Deine anderen Geräte nutzen es auch.',
+			view: 'Relay ansehen',
+			failed: 'Das Relay konnte nicht gestartet werden.',
+			noAnswer: 'Die virtuelle Maschine wurde angelegt, aber der Relay-Knoten hat nicht rechtzeitig geantwortet. Prüfe später unter Einstellungen → Netzwerk, ob es läuft.',
+			again: 'Erneut versuchen'
+		}
+	},
 	peers: {
 		title: 'Verbundene Peers',
-		addRelay: 'Eigenes Relay hinzufügen',
+		addRelay: 'Relay hinzufügen',
 		none: 'Noch kein Peer: deContact sucht weiter nach einem Relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} Peer', other: '{count} Peers' },
@@ -100,6 +161,7 @@ export default {
 		relayedOver: 'über ein Relay ({transport})',
 		also: 'außerdem offen: {ways}',
 		kind: { relay: 'Relay', browser: 'Browser' },
+		version: 'Läuft mit orbitdb-relay {version}',
 		transport: {
 			webrtc: 'WebRTC',
 			webtransport: 'WebTransport',
@@ -310,7 +372,17 @@ export default {
 		waitingNameless: 'Warte auf das Handy der Person, die dich eingeladen hat …',
 		// die andere Seite: jemand hat unseren Code mit Austausch in beide Richtungen geöffnet (link-outcomes.js)
 		given: '{name} hat deine Visitenkarte und kann dir die eigene schicken.',
-		givenNameless: 'Deine Visitenkarte ist angekommen. Die Person kann dir ihre schicken.'
+		givenNameless: 'Deine Visitenkarte ist angekommen. Die Person kann dir ihre schicken.',
+		postLink: 'Dein Link für einen Post gilt bis {date}.',
+		withdrawPostLink: 'Zurückziehen',
+		postShared: 'Darüber geteilt: {count}',
+		postAnswersWaiting: 'Antworten, die auf dich warten: {count}',
+		postAnswerSwap: '{who} möchte Visitenkarten tauschen.',
+		postAnswerOnlyYours: '{who} möchte deine Visitenkarte.',
+		postAnswerShare: 'Mit {who} teilen',
+		postAnswerDecline: 'Die Antwort von {who} ablehnen',
+		shareWithAll: 'Mit allen teilen',
+		postAnswerFailed: 'Das ging gerade nicht. Die Antwort bleibt in der Liste: Versuch es gleich noch einmal.'
 	},
 	// was aus dem gezeigten Code geworden ist (ExchangeNotices.svelte, link-outcomes.js)
 	exchangeDone: {
@@ -403,6 +475,8 @@ export default {
 		merge: 'Zusammenführen …',
 		invited: 'eingeladen',
 		// wann sie ihre Karte geändert haben (ihre Uhr) und wann sie auf diesem Gerät ankam (ContactPage.svelte)
+		fromForm: 'Eingetragen im Formular „{template}“',
+		fromFormLink: 'Eingetragen über den Formular-Link „{label}“ ({template})',
 		changedAt: 'Geändert am {time}',
 		arrivedAt: 'Hier angekommen am {time}',
 		canceled: 'Anfrage abgelehnt',
@@ -430,7 +504,6 @@ export default {
 			label: 'Teile deiner Visitenkarte',
 			details: 'Angaben',
 			design: 'Design',
-			languages: 'Sprachen',
 			cards: 'Weitere Karten'
 		},
 		preview: 'Vorschau',
@@ -512,13 +585,15 @@ export default {
 		inLanguage: 'Auf {language}',
 		addressIn: 'Adresse auf {language}',
 		languages: {
-			legend: 'Deine Karte in weiteren Sprachen',
-			help: 'Für eine zweisprachige Visitenkarte. Kontakte bekommen sie automatisch in ihrer Sprache, wenn du sie hier hinzufügst; alle anderen sehen, was du oben eingetragen hast. Auf der Karte kann jeder von Hand umschalten. Ein leeres Feld zeigt, was du oben eingetragen hast.',
-			default: 'Sprache deiner Angaben oben',
-			defaultHelp: 'Wähle sie aus, damit die App weiß, wer deine Angaben oben lesen kann.',
+			ask: 'Name und Position auch in einer anderen Sprache oder Schrift?',
+			legend: 'Deine Karte in einer anderen Sprache oder Schrift',
+			help: 'Für Kontakte, die eine andere Schrift lesen. Du trägst jedes Feld selbst ein: deContact übersetzt nichts. Beispiel: Wang Wei, Produktmanager, fügt Chinesisch hinzu und trägt 王伟 und 产品经理 ein. Wer Telefon oder Browser auf Chinesisch eingestellt hat, bekommt dann diese Fassung; alle anderen bekommen die Felder oben. Auf der Karte kann jeder umschalten. Ein leeres Feld zeigt das obere.',
+			default: 'Sprache der Felder oben',
+			defaultHelp: 'Damit ein Kontakt, der sie liest, die Felder oben bekommt und nicht die andere Fassung.',
 			notSet: 'Nicht angegeben',
 			another: 'Weitere Sprache',
 			add: 'Sprache hinzufügen',
+			fold: 'Jetzt nicht',
 			remove: '{language} entfernen'
 		},
 		businessCards: {
@@ -588,7 +663,16 @@ export default {
 		city: 'Ort',
 		cityPlaceholder: 'Ort eingeben …',
 		country: 'Land',
-		countryPlaceholder: 'Land eingeben …',
+		countryPlaceholder: 'Land wählen …',
+		countryAsWritten: 'Früher als Text eingegeben: Wähle das Land aus der Liste, sonst bleibt es so stehen.',
+		countryList: {
+			open: 'Liste der Länder öffnen',
+			close: 'Liste der Länder schließen',
+			clear: 'Land entfernen',
+			cleared: 'Land entfernt',
+			found: { one: '{count} Land gefunden', other: '{count} Länder gefunden' },
+			none: 'Kein Land gefunden'
+		},
 		update: 'Aktualisieren',
 		delete: 'Löschen',
 		save: 'Speichern',
@@ -600,6 +684,95 @@ export default {
 		deleteTitleNameless: 'Diese Visitenkarte löschen?',
 		deleteText: 'Die Visitenkarte verschwindet aus deinem Adressbuch.'
 	},
+	// ein Formular-Link (lib/forms, docs/form-links.md)
+	formLink: {
+		invalid: {
+			title: 'Dieser Link ist unvollständig',
+			text: 'Ein Teil des Links fehlt. Bitte den Absender um den ganzen Link.'
+		},
+		waiting: 'Das Formular wird gesucht …',
+		waitingWhy: 'Das Formular kommt über das Netzwerk von dem, der dir den Link geschickt hat. Das kann einen Moment dauern.',
+		kept: 'Was du eingibst, wird im Adressbuch von {name} gespeichert und sonst nirgends. In diesem Browser bleibt nichts davon.',
+		sending: 'Wird gesendet …',
+		failed: 'Deine Angaben konnten nicht gesendet werden. Prüf die Verbindung und versuch es noch einmal.',
+		optional: '(optional)',
+		sent: { title: 'Danke', text: '{name} bekommt deine Angaben.' },
+		used: { title: 'Dieser Link wurde schon benutzt', text: 'Jeder Link gilt einmal. Bitte {name} um einen neuen.' },
+		cancelled: { title: 'Dieser Link wurde zurückgezogen', text: '{name} hat ihn zurückgezogen. Bitte um einen neuen.' },
+		expired: { title: 'Dieser Link ist abgelaufen', text: 'Bitte {name} um einen neuen.' },
+		broken: {
+			title: 'Dieses Formular lässt sich nicht zeigen',
+			text: 'Seine Vorlage ist fehlerhaft. Bitte {name} um einen neuen Link.'
+		},
+		template: {
+			name: 'Adresse',
+			title: 'Deine Kontaktdaten',
+			intro: '{inviter} bittet um deine Kontaktdaten.',
+			button: 'Speichern'
+		},
+		field: {
+			name: 'Name',
+			givenName: 'Vorname',
+			familyName: 'Nachname',
+			organization: 'Organisation',
+			title: 'Titel',
+			street: 'Straße und Hausnummer',
+			postalCode: 'Postleitzahl',
+			city: 'Ort',
+			region: 'Bundesland oder Region',
+			country: 'Land',
+			email: 'E-Mail',
+			phone: 'Telefon'
+		},
+		problem: {
+			'value-required': 'Bitte ausfüllen.',
+			'value-too-long': 'Das ist zu lang.',
+			'value-not-an-email': 'Das ist keine E-Mail-Adresse.',
+			'value-not-a-country': 'Wähl ein Land aus der Liste.',
+			'value-pattern-mismatch': 'Das hat nicht die verlangte Form.',
+			'value-control-character': 'Das enthält Zeichen, die sich nicht speichern lassen.',
+			'value-not-asked': 'Danach wurde nicht gefragt.',
+			'wrong-type': 'Das lässt sich nicht speichern.'
+		},
+		question: {
+			title: '{app} möchte eine Formularvorlage verwenden',
+			anApp: 'Eine App',
+			text: 'Sie bittet um Formular-Links aus der Vorlage „{name}“. Das Formular fragt nach:',
+			hint: 'Fügst du sie hinzu, kann die App Links daraus erstellen. Unter Einstellungen → Formular-Links kannst du sie jederzeit entfernen.',
+			add: 'Vorlage hinzufügen',
+			decline: 'Ablehnen'
+		},
+		settings: {
+			intro: 'Ein Formular-Link fragt jemanden, der deContact nicht nutzt, nach seinen Kontaktdaten. Was er eingibt, wird ein Kontakt in deinem Adressbuch. Eine Vorlage legt fest, welche Felder das Formular abfragt und wie es aussieht. Jeder Link gilt einmal, 14 Tage lang.',
+			notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Formular-Links erstellen.',
+			templates: 'Vorlagen',
+			builtin: 'deContact',
+			noTemplates: 'Noch keine Vorlage.',
+			makeLink: 'Link erstellen',
+			preview: 'Formular zeigen',
+			hidePreview: 'Formular ausblenden',
+			remove: 'Entfernen',
+			link: 'Link für eine Person',
+			copy: 'Link kopieren',
+			copied: 'Kopiert',
+			cid: 'Vorlage über ihre CID hinzufügen',
+			cidHelp: 'Eine Vorlage ist eine kleine öffentliche Datei. Wer sie erstellt hat, gibt dir ihre CID.',
+			add: 'Hinzufügen',
+			addFile: 'Aus einer Datei hinzufügen',
+			unreachable: 'Gerade hat kein Peer diese Vorlage. Versuch es später noch einmal, oder füg sie aus einer Datei hinzu.',
+			notACid: 'Das ist nicht die CID einer Formularvorlage.',
+			refused: 'Das ist keine Formularvorlage, die deContact verwenden kann ({rule}).',
+			addFailed: 'Die Vorlage konnte nicht hinzugefügt werden.',
+			links: 'Links',
+			noLinks: 'Noch kein Link.',
+			byApp: 'erstellt von {app}',
+			openUntil: 'Offen bis {date}',
+			used: 'Benutzt am {date}',
+			cancelled: 'Zurückgezogen',
+			expired: 'Abgelaufen',
+			cancel: 'Link zurückziehen'
+		}
+	},
 	qr: {
 		heading: 'Kontakt teilen',
 		cardFor: '{card} · für {circle}',
@@ -607,9 +780,12 @@ export default {
 		change: 'Ändern',
 		scan: 'Lass die andere Person diesen Code mit der Kamera scannen.',
 		scanAsk: 'Lass die andere Person diesen Code in ihrer App mit „Code scannen“ scannen.',
+		scanPost: 'Teile diesen Link in einem Post, oder lass den Code scannen.',
 		summaryBoth:
 			'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist. Die erste Person kann dir ihre sofort schicken; bei allen weiteren wirst du gefragt.',
 		summaryNow: 'Wer diesen Code hat, kann diese Visitenkarte 24 Stunden lang lesen, auch wenn dein Telefon offline ist.',
+		summaryPost:
+			'Wer diesen Link hat, kann diese Visitenkarte bis {date} lesen, auch wenn dein Telefon offline ist. Niemand wird ohne dich zum Kontakt: Du entscheidest über jede Person, die dir ihre schickt. Öffnest du dieses Fenster wieder, zeigt es denselben Link.',
 		summaryAsk:
 			'Nur in deContact scannbar: Die Person schickt dir eine Anfrage, und du entscheidest, ob du deine Kontaktdaten teilst.',
 		copyLink: 'Tippe auf den Code, um den Link zu kopieren',
@@ -617,6 +793,8 @@ export default {
 		shareLink: 'Tippe auf den Code, um den Link zu teilen',
 		shareLinkHint:
 			'Nicht im selben Raum? Tippe auf den Code und schick den Link mit einem Bild deiner Karte per Messenger, E-Mail oder Social Media. Der Link wird auch kopiert.',
+		// on a computer, under the code: the link and the card as a picture, through the share sheet
+		sharePicture: 'Mit Bild der Karte teilen',
 		// the words sent with the link through the share sheet (QRCodeModal.svelte)
 		shareMine: 'Hier ist meine Visitenkarte ({name}). Öffne den Link, um sie anzusehen.',
 		shareMineNameless: 'Hier ist meine Visitenkarte. Öffne den Link, um sie anzusehen.',
@@ -628,11 +806,16 @@ export default {
 		mode: 'Deine Kontaktdaten',
 		shareNow: 'Sofort teilen',
 		letThemAsk: 'Erst anfragen lassen',
+		forPost: 'Für einen Post, an viele',
+		postFor: 'Der Link gilt',
+		postWeek: 'eine Woche',
+		postMonth: 'einen Monat',
 		twoWay: 'Auch um ihre Kontaktdaten bitten',
 		twoWayHelp: 'Die Person entscheidet, ob sie ihre schickt.',
 		options: 'Optionen',
 		optionsNow: 'sofort teilen',
 		optionsAsk: 'erst anfragen lassen',
+		optionsPost: 'für einen Post, {duration}',
 		optionsTwoWay: 'gegenseitig'
 	},
 	request: {
@@ -680,7 +863,7 @@ export default {
 		city: 'Ort',
 		cityPlaceholder: 'Ort eingeben …',
 		country: 'Land',
-		countryPlaceholder: 'Land eingeben …',
+		countryPlaceholder: 'Land wählen …',
 		phone: 'Telefon',
 		phonePlaceholder: 'Telefonnummer',
 		saveAndShare: 'Speichern und mit {name} teilen',
@@ -805,6 +988,11 @@ export default {
 			again: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: {name} wird gefragt, ob geteilt wird.',
 			againNameless: 'Ist es dort nicht mehr, oder war es jemand anderes? Dann mach hier weiter: Die Person, die dich eingeladen hat, wird gefragt, ob geteilt wird.',
 			continue: 'Hier weitermachen'
+		},
+		withdrawn: {
+			title: 'Dieser Link wurde zurückgezogen',
+			text: '{name} hat diesen Link zurückgezogen. Frag {name} nach einem neuen.',
+			textNameless: 'Die Person, die diesen Link geteilt hat, hat ihn zurückgezogen. Frag sie nach einem neuen.'
 		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
@@ -888,7 +1076,14 @@ export default {
 		linkHint:
 			'Öffne diesen Link auf dem anderen Gerät und entsperre dort mit einem der Passkeys oder den Wiederherstellungswörtern. Die Tresordaten im Link enthalten kein Secret.',
 		deviceLink: 'Geräte-Link',
-		deviceLinkQr: 'QR-Code des Geräte-Links'
+		deviceLinkQr: 'QR-Code des Geräte-Links',
+		onRelay: {
+			asking: 'Wir fragen die Relays, ob sie dein Adressbuch und deinen Tresor halten …',
+			held: 'Ein Relay hält dein Adressbuch und deinen Tresor, für jeden Passkey und die Wiederherstellungswörter: Ein leeres Gerät findet sie.',
+			notHeld:
+				'Gerade hält kein Relay dein Adressbuch und deinen Tresor, ein leeres Gerät fände sie also weder mit einem Passkey noch mit den Wiederherstellungswörtern. Lass die App einen Moment offen und verbunden, oder lade die Tresordatei herunter.',
+			again: 'Die Relays noch einmal fragen'
+		}
 	},
 	// der Passkey nach dem Austausch (#97): bis dahin eine vorläufige Identität
 	secure: {
@@ -905,7 +1100,7 @@ export default {
 		settingsTitle: 'Noch nicht gesichert',
 		settingsText: 'Dieses Adressbuch gibt es nur in diesem Tab. Sichere es mit einem Passkey, um es später wieder zu öffnen.',
 		installTitle: 'Noch ein Schritt: deContact installieren',
-		installWhy: 'Installiert bleiben deine Kontakte auf diesem Handy, und ihre neuen Adressen und Nummern kommen von selbst bei dir an, ohne Server.',
+		installWhy: 'Installiert bleiben deine Kontakte auf diesem Handy, und ihre neuen Adressen und Nummern kommen von selbst bei dir an, ohne einen Server, dem sie gehören.',
 		words: 'Wiederherstellungswörter aufschreiben',
 		signIn: 'Du hast schon einen deContact-Passkey? Anmelden',
 		signInHere: 'Du nutzt deContact schon auf diesem Gerät? Melde dich an, dann kommt diese Visitenkarte in dein Adressbuch.',
@@ -946,6 +1141,17 @@ export default {
 		menu: 'Oder nimm das Menü dieser App (⋯ oder der Kompass): „Im Browser öffnen“.',
 		continue: 'Hier fortfahren'
 	},
+	wordsProblem: {
+		count: { one: 'Das ist 1 Wort, es braucht genau 24.', other: 'Das sind {count} Wörter, es braucht genau 24.' },
+		unknown: 'Wort {position} („{word}“) ist kein Wiederherstellungswort.',
+		quoted: '„{word}“',
+		or: ' oder ',
+		meant: 'Meintest du {words}?',
+		more: { one: '1 weiteres Wort ist kein Wiederherstellungswort.', other: '{count} weitere Wörter sind keine Wiederherstellungswörter.' },
+		checksum:
+			'Alle 24 sind Wiederherstellungswörter, aber sie passen nicht zusammen: Wahrscheinlich ist eins falsch abgeschrieben, oder zwei sind vertauscht.'
+	},
+	wordsCount: { one: '1 von 24 Wörtern', other: '{count} von 24 Wörtern' },
 	passkeyProblem: {
 		cancelledOrTimedOut: 'Die Passkey-Abfrage wurde abgebrochen oder ist abgelaufen.',
 		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)
@@ -964,7 +1170,9 @@ export default {
 		slotInUse:
 			'Womit du den Tresor in dieser Sitzung geöffnet hast, lässt sich jetzt nicht entfernen oder ersetzen. Öffne ihn zuerst mit einem anderen Passkey.',
 		storeUnreadable:
-			'Der in diesem Browser gespeicherte Tresor lässt sich nicht lesen; er bleibt unverändert.'
+			'Der in diesem Browser gespeicherte Tresor lässt sich nicht lesen; er bleibt unverändert.',
+		wordsNoVault:
+			'Zu diesen Wiederherstellungswörtern haben wir kein Adressbuch gefunden: nicht in diesem Browser, und gerade hat es auch kein Relay. Lade auf einem Gerät, auf dem dein Adressbuch offen ist, die Tresordatei herunter oder öffne einen Geräte-Link (Einstellungen → Passkeys und Wiederherstellung), öffne sie hier und dann noch einmal die Wörter. Oder es sind ältere Wörter, die du inzwischen ersetzt hast.'
 	},
 	passkeyStep: {
 		create: {
@@ -974,6 +1182,54 @@ export default {
 		prf: {
 			title: 'Jetzt der Schlüssel für deine Daten',
 			why: 'Dein Passkey gibt der App ein Secret, und daraus entsteht der Schlüssel für deine Daten.'
+		}
+	},
+	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
+	apps: {
+		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, die Karte eines Kontakts vollständig lesen und Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
+		notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Apps verbinden.',
+		connectWithLink: 'Mit einem Link verbinden',
+		connectWithCode: 'Mit einem Code verbinden',
+		link: {
+			title: 'Ein Link für eine App',
+			help: 'Öffne den Link in der App oder scanne den Code mit ihr. Gib dann hier die sechs Ziffern ein, die die App zeigt.',
+			label: 'Link für die App',
+			qr: 'QR-Code des Links für die App',
+			until: 'Gilt einmal, bis {time}.',
+			copy: 'Link kopieren',
+			copied: 'Kopiert',
+			close: 'Schließen'
+		},
+		window: {
+			title: 'Apps dürfen zwei Minuten lang fragen',
+			help: 'Füge in der App dieses Adressbuch mit der Adresse unten hinzu und verbinde es. Gib dann hier die sechs Ziffern ein, die die App zeigt.',
+			address: 'Adresse dieses Adressbuchs',
+			until: 'Offen bis {time}.',
+			close: 'Jetzt schließen'
+		},
+		list: 'Verbundene Apps',
+		none: 'Noch ist keine App verbunden.',
+		usedBy: 'Benutzt von {who}',
+		you: 'dir',
+		connected: 'Verbunden am {date}',
+		lastUsed: 'Zuletzt benutzt am {date}',
+		neverUsed: 'Noch nicht benutzt',
+		disconnect: 'Trennen',
+		scopes: {
+			'contacts:card:search': 'Alle deine Kontakte nach Name, Organisation oder Ort durchsuchen',
+			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen',
+			'contacts:form-link:create': 'Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, über die jemand seine Karte in dein Adressbuch einträgt'
+		},
+		request: {
+			title: '{app} möchte sich verbinden',
+			who: 'Benutzt von {who}',
+			device: 'Gerät {peer}',
+			asks: 'Sie möchte:',
+			code: 'Code, den die App zeigt',
+			codeHelp: 'Sechs Ziffern. Verbinde nur, wenn es die sind, die die App zeigt.',
+			wrongCode: 'Das ist nicht der Code, den die App zeigt. Schau noch einmal nach oder lehne ab.',
+			connect: 'Verbinden',
+			decline: 'Ablehnen'
 		}
 	},
 	settings: {
@@ -1029,6 +1285,8 @@ export default {
 			appearance: 'Darstellung',
 			security: 'Passkeys und Wiederherstellung',
 			circles: 'Kreise',
+			apps: 'Verbundene Apps',
+			forms: 'Formular-Links',
 			network: 'Netzwerk',
 			developer: 'Entwicklung'
 		},
@@ -1049,6 +1307,12 @@ export default {
 			circles: '{circles} · neue Codes: {newCodes}',
 			circleCount: { one: '{count} Kreis', other: '{count} Kreise' },
 			wholeCard: 'deine ganze Visitenkarte',
+			apps: { one: '{count} App verbunden', other: '{count} Apps verbunden' },
+			noApps: 'Keine App verbunden',
+			forms: '{templates} · {open}',
+			formTemplates: { one: '{count} Formularvorlage', other: '{count} Formularvorlagen' },
+			openLinks: { one: '{count} Link offen', other: '{count} Links offen' },
+			noOpenLinks: 'kein Link offen',
 			network: '{peers} · {webrtc}',
 			webrtcOn: 'WebRTC an',
 			webrtcOff: 'WebRTC aus',
@@ -1101,6 +1365,7 @@ export default {
 		designsOffered: '{name} hat Visitenkarten-Designs für dich gemacht. Sie warten unter „Meine Visitenkarte“.',
 		designsOfferedNameless: 'Ein Kontakt hat Visitenkarten-Designs für dich gemacht. Sie warten unter „Meine Visitenkarte“.',
 		requestDeclined: 'Abgelehnt. Die Person bekommt deine Visitenkarte nicht.',
+		postAnswers: 'Jemand hat auf deinen Link für einen Post geantwortet. Die Antworten warten unter „Austausch“.',
 		openedWithWords: 'Mit deinen Wiederherstellungswörtern geöffnet. Leg in den Einstellungen einen Passkey für dieses Gerät an.',
 		passkeyAdded: 'Passkey hinzugefügt. Er öffnet dasselbe Adressbuch.',
 		slotRemoved: 'Entfernt: Das öffnet dein Adressbuch nicht mehr.',
@@ -1230,8 +1495,20 @@ export default {
 		notACid: 'Das ist weder die CID einer Sammlung noch ein Link mit einer.',
 		open: 'Anzeigen',
 		noGateway: 'Die Sammlung kommt von den Relays und Geräten, mit denen deine App verbunden ist, geprüft gegen ihre CID. Kein Webserver wird danach gefragt.',
+		mine: 'Deine veröffentlichten Sammlungen',
+		publishedAt: 'veröffentlicht am {date}',
+		opened: 'Zuletzt geöffnet',
+		openedAt: 'zuletzt am {date}',
+		forget: '„{name}“ aus der Liste nehmen',
+		openedPrivate: 'Diese Liste ist nur für dich: Sie liegt verschlüsselt auf deiner Karte und erscheint auf allen deinen Geräten, aber kein Kontakt bekommt sie.',
 		appCollections: 'Die Sammlungen der App',
 		christmas: 'Weihnachten: sieben Designs aus sieben Regionen',
+		publishTitle: 'Eine eigene Sammlung veröffentlichen',
+		publishStep1: 'Lege jedes Design auf eine deiner Visitenkarten: Meine Visitenkarte → Bearbeiten → Design, „{where}“. Ein Design pro Visitenkarte; unter Weitere Karten legst du mehr an.',
+		publishStep2: 'Dann „{share}“ und unter Für „{to}“. Designs anhaken, der Sammlung einen Namen geben, veröffentlichen.',
+		publishStep3: 'Du bekommst einen Link und die CID. Schick den Link weiter, per Messenger oder E-Mail: Wer ihn öffnet, sieht jedes Design mit seiner eigenen Karte. Die CID ist für das Feld oben.',
+		publishFinal: 'Eine veröffentlichte Sammlung lässt sich nicht zurücknehmen oder ändern: Eine geänderte ist eine neue Sammlung, mit neuer CID.',
+		toImport: 'Design importieren',
 		looking: 'Die Sammlung wird gesucht…',
 		incomplete: '{count} Designs dieser Sammlung wurden nicht gefunden. Das Gerät, das sie hat, ist vielleicht offline: Versuch es später noch einmal.',
 		empty: 'Diese Sammlung hat keine Designs.',

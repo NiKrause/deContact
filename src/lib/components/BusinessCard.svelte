@@ -16,7 +16,7 @@
     import { renderBusinessCard } from "#lib/card-template/builtins.js";
     import { entriesOf } from "#lib/card/entries.js";
     import { fullNameOf } from "#lib/card-template/fields.js";
-    import { _ } from "#lib/i18n/index.js";
+    import { _, language as uiLanguage } from "#lib/i18n/index.js";
 
     /**
      * @type {{ card: any, variants?: readonly string[], orientation?: 'landscape' | 'portrait',
@@ -36,7 +36,7 @@
     });
     const rendered = $derived.by(() => {
         void fontsAdded;
-        return renderBusinessCard(card, { variants, orientation, language, measure, still });
+        return renderBusinessCard(card, { variants, orientation, language, locale: $uiLanguage, measure, still });
     });
     const name = $derived(fullNameOf(entriesOf(card)));
 </script>

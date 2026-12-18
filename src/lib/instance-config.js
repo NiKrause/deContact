@@ -91,6 +91,10 @@ export function instanceOf(raw, known = []) {
 			problems.push(`relatedOrigins belong to the passkey domain's own instance, not to ${address?.hostname}`);
 	}
 
+	// a relay of one's own, started from the app (RelayStart.svelte, lib/network/relay-start.js):
+	// the image it starts is the newest one recorded under this deployer address on Aleph
+	const relayStart = relayStartOf(raw?.relayStart, problems);
+
 	if (problems.length) throw new Error(`the instance's settings: ${problems.join('; ')}`);
 
 	const shortName = (raw.shortName ?? name).trim();
@@ -110,6 +114,7 @@ export function instanceOf(raw, known = []) {
 		formerPasskeyDomains: Object.freeze([...formerPasskeyDomains]),
 		relatedOrigins: Object.freeze([...relatedOrigins]),
 		...(passkeyDomainOperator ? { passkeyDomainOperator: passkeyDomainOperator.trim() } : {}),
+		relayStart,
 		// every other instance an invitation link may be opened in, this one left out
 		others: Object.freeze(
 			known
@@ -117,6 +122,32 @@ export function instanceOf(raw, known = []) {
 				.map((other) => Object.freeze({ name: other.name, url: new URL(other.url).href }))
 		)
 	});
+}
+
+const DEPLOYER = /^0x[0-9a-f]{40}$/i;
+const VM_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
+
+/**
+ * `relayStart`: whether people start a relay of their own from the app, and which one. Left
+ * out, they do not: the app shows how to enter the address of one they run. Given, it names
+ * the deployer address whose record of successful deployments on Aleph says which image is
+ * the newest (relay-button's `latestDeploymentFrom`), and the name of the VM in that record.
+ *
+ * @param {any} raw
+ * @param {string[]} problems
+ * @returns {{ deployer: string, vmName: string } | null}
+ */
+function relayStartOf(raw, problems) {
+	if (raw === undefined || raw === null || raw === false) return null;
+	if (typeof raw !== 'object') {
+		problems.push('relayStart is no object');
+		return null;
+	}
+	const deployer = typeof raw.deployer === 'string' ? raw.deployer.trim() : '';
+	const vmName = typeof raw.vmName === 'string' ? raw.vmName.trim() : 'orbitdb-relay';
+	if (!DEPLOYER.test(deployer)) problems.push(`relayStart.deployer ${raw.deployer} is no 0x address`);
+	if (!VM_NAME.test(vmName)) problems.push(`relayStart.vmName ${raw.vmName} is no VM name`);
+	return Object.freeze({ deployer, vmName });
 }
 
 /** "https://host" and nothing more: what /.well-known/webauthn lists */
@@ -183,6 +214,7 @@ export function invitationIn(other, hash, page = '') {
  *     register?: string, registerCourt?: string, vatId?: string },
  *   source: string, passkeyDomain: string, formerPasskeyDomains: string[],
  *   relatedOrigins: string[], passkeyDomainOperator?: string,
+ *   relayStart: { deployer: string, vmName: string } | null,
  *   others: { name: string, url: string }[]
  * }} Instance
  */

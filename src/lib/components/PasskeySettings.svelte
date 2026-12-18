@@ -3,7 +3,9 @@
      * @component The passkeys and recovery words of the vault (#60): add and remove
      * passkeys (a new one's name is asked once *Add a passkey* is chosen, #110), set up the
      * recovery words, and hand the vault record to another device (link, QR code, file). Every
-     * slot opens the same root, so every passkey writes as the same DID.
+     * slot opens the same root, so every passkey writes as the same DID. Whether a relay holds
+     * the address book and the vault record under every slot's lookup id is asked on opening,
+     * after each change and on request: what an empty device finds with a passkey or the words.
      */
     import QrCodeImage from './QrCodeImage.svelte'
     import {
@@ -22,7 +24,8 @@
     import { downloadVaultRecord } from '#lib/identity/vault-file.js'
     import RecoveryWordsDraft from './RecoveryWordsDraft.svelte'
     import { newPasskeyLabel } from './passkey-name.js'
-    import { tick } from 'svelte'
+    import { onMount, tick } from 'svelte'
+    import { checkOnRelay } from '#lib/network/p2p-operations.js'
 
     let busy = $state(false)
     /** what went wrong, read in the language on screen @type {(() => string) | undefined} */
@@ -39,6 +42,21 @@
     /** new words on screen, not kept yet */
     let draft = $state()
     let link = $state('')
+    /** whether a relay holds the address book and the vault record: undefined while asking */
+    let held = $state()
+
+    /** the relays asked once more; a record published a moment ago may take a few seconds */
+    async function askRelays({ after = 0 } = {}) {
+        held = undefined
+        if (after) await new Promise((resolve) => setTimeout(resolve, after))
+        try {
+            held = await checkOnRelay()
+        } catch (error) {
+            console.log('could not ask the relays:', error?.message)
+            held = false
+        }
+    }
+    onMount(() => void askRelays())
 
     const hasWords = $derived($session?.slots.some((slot) => slot.words) ?? false)
     /** the slot of the recovery words has a stored English label (vault.js WORDS_LABEL): shown in the language on screen */
@@ -84,6 +102,7 @@
             await addNewPasskey({ label: newPasskeyLabel(label) })
             added = true
             notify(t('notify.passkeyAdded'))
+            void askRelays({ after: 3_000 })
         })
         // once the buttons are enabled again, so that the focus can go back to it
         if (added) await stopAdding()
@@ -94,6 +113,7 @@
             removing = undefined
             await removeVaultSlot(kid)
             notify(t('notify.slotRemoved'))
+            void askRelays({ after: 3_000 })
         })
 
     function startWords() {
@@ -104,6 +124,7 @@
             await keepRecoveryWords(draft)
             draft = undefined
             notify(t('notify.wordsKept'))
+            void askRelays({ after: 3_000 })
         })
 
     const base64url = (text) =>
@@ -161,6 +182,22 @@
             <button class="bx--btn bx--btn--tertiary bx--btn--sm" disabled={busy} onclick={startWords}>
                 {hasWords ? $_('passkeys.replaceWords') : $_('passkeys.setUpWords')}
             </button>
+        </div>
+    {/if}
+
+    <!-- what an empty device finds with a passkey or the words: only what a relay holds -->
+    <p class="on-relay" role="status" data-testid="vault-on-relay" data-held={held === undefined ? 'asking' : String(held)}>
+        {#if held === undefined}
+            {$_('passkeys.onRelay.asking')}
+        {:else if held}
+            {$_('passkeys.onRelay.held')}
+        {:else}
+            {$_('passkeys.onRelay.notHeld')}
+        {/if}
+    </p>
+    {#if held !== undefined}
+        <div class="settings-actions">
+            <button class="bx--btn bx--btn--ghost bx--btn--sm flush" onclick={() => askRelays()} data-testid="vault-on-relay-again">{$_('passkeys.onRelay.again')}</button>
         </div>
     {/if}
 

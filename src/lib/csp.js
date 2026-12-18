@@ -19,12 +19,14 @@ export const ALEPH_API = 'https://api.aleph.im';
  *   script registers;
  * - `decontact-font-worker`: ours, for the address of the Web Worker that cuts the font of a
  *   business card (lib/fonts/subset.js); it lets that one file of the app's own origin
- *   through, nothing else.
+ *   through, nothing else;
+ * - `decontact-pattern-worker`: ours, for the address of the Web Worker that matches the
+ *   patterns of a form template's extra fields (lib/forms/pattern-match.js), likewise one file.
  * No `default` policy: a string handed to any other sink (`innerHTML`, a script's `src`,
  * `eval`) is refused. `<passkey-step-dialog>` set its markup as a string; deContact's patch
  * builds it with DOM calls (patches/@le-space__orbitdb-identity-provider-webauthn-did@0.14.0.patch).
  */
-export const TRUSTED_TYPES_POLICIES = ['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker'];
+export const TRUSTED_TYPES_POLICIES = ['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker', 'decontact-pattern-worker'];
 
 /**
  * The inline styles the policy lets through, by the hash of their exact text: these and no
@@ -45,12 +47,14 @@ export const INLINE_STYLE_ATTRIBUTES = {
 };
 
 /**
- * @param {{ localRelay?: boolean }} [options] `localRelay`: a relay on this machine, without
- *   TLS: the end-to-end tests' (tests/start-e2e-server.mjs, VITE_E2E) and `vite dev`'s
- *   (VITE_SEED_NODES_DEV). Never in a production build (scripts/check-production-build.mjs).
+ * @param {{ localRelay?: boolean, startsRelays?: boolean }} [options] `localRelay`: a relay on
+ *   this machine, without TLS: the end-to-end tests' (tests/start-e2e-server.mjs, VITE_E2E) and
+ *   `vite dev`'s (VITE_SEED_NODES_DEV). Never in a production build
+ *   (scripts/check-production-build.mjs). `startsRelays`: an instance whose people start a relay
+ *   of their own from the app (its `relayStart`, lib/network/relay-start.js).
  * @returns {Record<string, string[]>}
  */
-export function cspDirectives({ localRelay = false } = {}) {
+export function cspDirectives({ localRelay = false, startsRelays = false } = {}) {
 	return {
 		// Anything not named below: the app's own files only.
 		'default-src': ['self'],
@@ -90,6 +94,11 @@ export function cspDirectives({ localRelay = false } = {}) {
 			// production build: an https page dials no WebSocket in the clear anyway
 			// (lib/network/dial-policy.js). WebRTC between browsers is outside any policy.
 			'wss:',
+			// Starting a relay of one's own (relay-button, @le-space/ui) asks Aleph's API hosts,
+			// its scheduler and its list of compute nodes, then tells the node it chose, which may
+			// be any of them, and reads the new relay's addresses from its proxy: any host over TLS.
+			// Only in an instance that starts relays.
+			...(startsRelays ? ['https:'] : []),
 			...(localRelay ? ['ws://127.0.0.1:*', 'ws://localhost:*'] : [])
 		],
 		// the service worker, the app's own file

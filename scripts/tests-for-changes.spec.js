@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS, EVERYTHING, NOTHING, SOURCE_AREAS, SPEC_AREAS, UNIT } from '../tests/areas.js';
-import { needsOf, pattern, report, testsFor } from './tests-for-changes.mjs';
+import {
+	ENGLISH,
+	SHARDS,
+	englishChanges,
+	englishReaders,
+	needsOf,
+	pattern,
+	report,
+	shardsOf,
+	testsFor,
+	wordingOf
+} from './tests-for-changes.mjs';
 
 // Node's own modules, past Vite: under Vite `node:fs`, `node:child_process` and `process`
 // are polyfilled away (vite.config.js), as scripts/carbon-fonts.spec.js finds too
@@ -64,7 +75,7 @@ describe('the tests a change needs', () => {
 		]);
 	});
 
-	it('i18n only: German alone runs the specs that switch to German, English runs every spec', () => {
+	it('i18n only: German alone runs the specs that switch to German, English without its diff every spec', () => {
 		const german = testsFor(['src/lib/i18n/de.js']);
 		expect(german).toMatchObject({
 			everything: false,
@@ -77,6 +88,49 @@ describe('the tests a change needs', () => {
 		expect(english).toMatchObject({ everything: true, unit: true, specs: every });
 		expect(english.because).toEqual([
 			'`src/lib/i18n/en.js`: the specs find buttons and texts by their English wording'
+		]);
+	});
+
+	it('English with its diff: added texts the unit tests, a changed one its specs and the tours', () => {
+		const english = (
+			/** @type {Partial<ReturnType<typeof englishChanges>>} */ changes,
+			readers = {}
+		) => ({
+			removed: [],
+			added: [],
+			unreadable: [],
+			readers,
+			...changes
+		});
+
+		const added = testsFor([ENGLISH], { english: english({ added: ['Run a relay'] }) });
+		expect(added).toMatchObject({ everything: false, unit: true, specs: [] });
+		expect(report(added)).toContain('the unit tests (texts added, none changed)');
+
+		const changed = testsFor([ENGLISH], {
+			english: english(
+				{ removed: ['Show my code', 'Not looked for'], added: ['Show the code'] },
+				{ 'VCard.spec.js': ['Show my code'], 'Gone.spec.js': ['Show my code'] }
+			)
+		});
+		expect(changed.everything).toBe(false);
+		expect(changed.unit).toBe(true);
+		expect(changed.specs).toEqual(
+			[...new Set([...specsOf('screens'), 'tests/VCard.spec.js'])].sort()
+		);
+		expect(changed.pulledIn['tests/VCard.spec.js']).toEqual([`“Show my code” ← \`${ENGLISH}\``]);
+		// a spec there is not (renamed since) is not run
+		expect(changed.specs).not.toContain('tests/Gone.spec.js');
+		expect(report(changed)).toContain(
+			'the unit tests, screens, 2 specs that look for the old wording (2 texts changed or taken away)'
+		);
+
+		const unreadable = testsFor([ENGLISH, 'docs/README.md'], {
+			english: english({ unreadable: ['text: `over', 'two lines`'] })
+		});
+		expect(unreadable).toMatchObject({ everything: true, specs: every });
+		expect(unreadable.because).toEqual([
+			`\`${ENGLISH}\`: a line of its diff holds more than keys and texts: \`text: \`over\``
 		]);
 	});
 
@@ -204,6 +258,134 @@ describe('the tests a change needs', () => {
 			'| `tests/Notes.spec.js` | card ← `src/lib/card/about.js`<br>card ← `src/lib/card/duplicates.js`<br>' +
 				'card ← `src/lib/card/recipients.js`<br>card ← `src/lib/card/save-vcard.js`<br>and 2 more |'
 		);
+	});
+});
+
+describe('the English texts, from the diff of en.js', () => {
+	const diff = (/** @type {string[]} */ ...lines) =>
+		[
+			'diff --git a/src/lib/i18n/en.js b/src/lib/i18n/en.js',
+			'--- a/src/lib/i18n/en.js',
+			'+++ b/src/lib/i18n/en.js',
+			'@@ -10,4 +10,4 @@ export default {',
+			...lines
+		].join('\n');
+
+	it('a text taken away or changed is removed; one added alone, or moved, is not', () => {
+		expect(
+			englishChanges(
+				diff(
+					"-\t\tsave: 'Save and share',",
+					"+\t\tsave: 'Save & share',",
+					"+\t\tstart: 'Start a relay',",
+					"-\t\tmoved: 'Moved without a change',",
+					"+\t\tmovedHere: 'Moved without a change',",
+					"-\t\tshown: { one: '{count} word', other: '{count} words' },",
+					'-\t\tdescription:',
+					"-\t\t\t'A long text on a line of its own, ' +",
+					'-\t\t\t"and “more” with an escaped \\" quote",',
+					"-\t\t'not-found': 'The collection was not found.',",
+					"-\t\t// a comment, with an apostrophe: the app's",
+					"-\t\tcount: 'Count', // the app's",
+					'-\t},',
+					'-\tpeers: {',
+					'-'
+				)
+			)
+		).toEqual({
+			removed: [
+				'Save and share',
+				'{count} word',
+				'{count} words',
+				'A long text on a line of its own, ',
+				'and “more” with an escaped " quote',
+				'The collection was not found.',
+				'Count'
+			],
+			added: ['Save & share', 'Start a relay'],
+			unreadable: []
+		});
+	});
+
+	it('a line with more than keys and texts is unreadable: a text over lines, code', () => {
+		expect(
+			englishChanges(
+				diff(
+					'-\t\ttext: `a text',
+					'-\tover two lines`,',
+					'+\t\tcount: (n) => `${n} words`,',
+					"+\t\tfine: 'Fine',"
+				)
+			)
+		).toEqual({
+			removed: [],
+			added: ['Fine'],
+			unreadable: ['text: `a text', 'over two lines`,', 'count: (n) => `${n} words`,']
+		});
+	});
+
+	it('what a spec looks for: strings and the text of its expressions, no code, no comment', () => {
+		const wording = wordingOf(
+			[
+				'// it clicks \'Not in a comment\' and "Card"',
+				'/** nor in "Details" */',
+				"await page.getByRole('button', { name: 'Save and share' }).click();",
+				"await page.getByTestId('peer-version').click();",
+				'await expect(page.getByText(/^Word \\d+ \\(“\\w+”\\) is not a recovery word\\.$/)).toBeVisible();',
+				'await expect(dialog).toContainText(/colou?r scheme/i);',
+				"const path = 'tests/helpers/x.js'; const a = 6 / 2 / 3;",
+				'const name = `Alice Wolkenfabrik`;'
+			].join('\n')
+		);
+		expect(wording).toEqual([
+			'save and share',
+			'alice wolkenfabrik',
+			'word ',
+			// plain quotes, and nothing shorter than three letters
+			'") is not a recovery word.',
+			'colo',
+			'r scheme'
+		]);
+	});
+
+	it('the specs that look for a text: by their own wording, through a helper, filled in', () => {
+		const sources = {
+			'tests/Exchange.spec.js': "import { share } from './helpers/share.js';\ntest('x', () => {});",
+			'tests/Words.spec.js':
+				"await expect(problem).toHaveText('Word 5 (“abcx”) is not a recovery word.');",
+			'tests/Details.spec.js': "await page.getByRole('tab', { name: 'Details' }).click();",
+			'tests/Other.spec.js': "await page.getByRole('button', { name: 'Something else' });",
+			'tests/helpers/share.js': "import { open } from './open.js';",
+			'tests/helpers/open.js':
+				"import { x } from '../../src/lib/x.js';\nawait page.getByRole('button', { name: 'Show my code' }).click();"
+		};
+		expect(
+			englishReaders(
+				[
+					'Show my code',
+					'Word {position} (“{word}”) is not a recovery word.',
+					'Your contact details, as much as you like, in a few short steps.',
+					'Details'
+				],
+				sources
+			)
+		).toEqual({
+			'Exchange.spec.js': ['Show my code'],
+			'Words.spec.js': ['Word {position} (“{word}”) is not a recovery word.'],
+			// a single word counts in a label, not in every sentence that has it
+			'Details.spec.js': ['Details']
+		});
+	});
+});
+
+describe('the runners a run goes over', () => {
+	it('every spec over all, a few specs over fewer, at least one', () => {
+		expect(SHARDS).toBe(3);
+		expect(shardsOf({ everything: true, specs: [] })).toEqual([1, 2, 3]);
+		expect(shardsOf({ everything: false, specs: [] })).toEqual([1]);
+		expect(shardsOf({ everything: false, specs: Array(6).fill('s') })).toEqual([1]);
+		expect(shardsOf({ everything: false, specs: Array(7).fill('s') })).toEqual([1, 2]);
+		expect(shardsOf({ everything: false, specs: Array(40).fill('s') })).toEqual([1, 2, 3]);
 	});
 });
 

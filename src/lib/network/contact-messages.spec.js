@@ -7,9 +7,12 @@ import { encryptionKeysFromSeed, openSeal, seal } from '../encryption/sealing.js
 import { createPairwise } from '../identity/pairwise.js';
 import {
 	MAX_CLOCK_SKEW_MS,
+	MAX_ANSWERS_PER_POST,
 	MAX_MAILBOXES,
 	ONBOARDING_TOKEN_TTL_MS,
+	POST_LINK_DAYS,
 	REQUEST_ADDRESS,
+	answerAgeOf,
 	codeChoiceOf,
 	createOnboardingToken,
 	createOnboardingTokenStore,
@@ -18,6 +21,7 @@ import {
 	openMessage,
 	parseOnboardingToken,
 	redeemOnboardingToken,
+	replyAgeOf,
 	sealMessage,
 	verifyOnboardingToken
 } from './contact-messages.js';
@@ -658,5 +662,139 @@ describe("the link's mailbox, for the inviter (#163)", () => {
 		expect(await openMessage(ahead, as(alice, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS }))).toMatchObject({ ok: false });
 		const old = await request(bob, alice, {}, { now: now - 25 * 60 * 60 * 1000 });
 		expect(await openMessage(old, as(alice, { maxAgeMs: ONBOARDING_TOKEN_TTL_MS }))).toMatchObject({ ok: false });
+	});
+});
+
+describe('a link for a post (#298)', () => {
+	const DAY = ONBOARDING_TOKEN_TTL_MS;
+	const key = 'k'.repeat(22);
+	/** a link for a post of Alice's, issued and offered at `at` */
+	const issuePost = async (store, { days = 7, at = now, twoWay = true, circle, businessCard } = {}) => {
+		const token = await createOnboardingToken(alice.signer, { now: at, twoWay, ttlMs: days * DAY });
+		store.issued({ ...token, key, post: true, days, circle, businessCard }, at);
+		store.offered(token.nonce, at);
+		return token;
+	};
+
+	it('works for days, and its token says nothing of it', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store, { days: 30 });
+		expect(token.expiresAt).toBe(now + 30 * DAY);
+		expect(Object.keys(parseOnboardingToken(token.text)).sort()).toEqual(['expiresAt', 'nonce', 'sig', 'twoWay']);
+		expect(await verifyOnboardingToken(token.text, { inviter: alice.did, now: now + 29 * DAY })).toMatchObject({ ok: true });
+		expect(await verifyOnboardingToken(token.text, { inviter: alice.did, now: now + 30 * DAY })).toMatchObject({ ok: false, reason: 'has expired' });
+		expect(POST_LINK_DAYS).toEqual([7, 30]);
+	});
+
+	it('takes nobody without asking: every answer is asked for, with the circle and the card chosen for it', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store, { circle: 'friends', businessCard: 'christmas' });
+		const redeem = (invitee, at = now + DAY) => redeemOnboardingToken(token.text, { inviter: alice.did, invitee, store, now: at });
+		const asked = { ok: false, reason: 'is for a post', circle: 'friends', businessCard: 'christmas' };
+		expect(await redeem(bob.did)).toEqual(asked);
+		expect(await redeem(carol.did)).toEqual(asked);
+		// Bob again: nothing was taken in his name
+		expect(await redeem(bob.did, now + 2 * DAY)).toEqual(asked);
+		expect(await redeem(bob.did, now + 7 * DAY)).toMatchObject({ ok: false, reason: 'has expired' });
+	});
+
+	it('is listed until it expires or is withdrawn, and then works no more', async () => {
+		const storage = memoryStorage();
+		const store = createOnboardingTokenStore(storage);
+		const week = await issuePost(store);
+		const month = await issuePost(store, { days: 30 });
+		// a one-time link is none, nor one that was on screen for a moment only
+		const once = await createOnboardingToken(alice.signer, { now });
+		store.issued({ ...once, key }, now);
+		store.offered(once.nonce, now);
+		const moment = await createOnboardingToken(alice.signer, { now, ttlMs: 7 * DAY });
+		store.issued({ ...moment, key, post: true, days: 7 }, now);
+		expect(store.posts(now).map((link) => link.nonce)).toEqual([week.nonce, month.nonce]);
+		expect(store.posts(now + 8 * DAY).map((link) => link.nonce)).toEqual([month.nonce]);
+		expect(createOnboardingTokenStore(storage).withdraw(month.nonce, now + DAY)).toEqual({ key, text: month.text });
+		expect(store.posts(now + DAY).map((link) => link.nonce)).toEqual([week.nonce]);
+		// once is enough, and only a link for a post is withdrawn so
+		expect(store.withdraw(month.nonce, now + DAY)).toBeUndefined();
+		expect(store.withdraw(once.nonce, now + DAY)).toBeUndefined();
+		expect(await redeemOnboardingToken(month.text, { inviter: alice.did, invitee: bob.did, store, now: now + 2 * DAY })).toMatchObject({ ok: false, reason: 'was withdrawn' });
+		// its mailbox is read no more
+		expect(store.mailboxes(now + DAY).map((link) => link.nonce)).not.toContain(month.nonce);
+	});
+
+	it('is shown again for the same choices, a new one for others', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store, { circle: 'friends' });
+		expect(store.postLink({ twoWay: true, circle: 'friends', days: 7 }, now + DAY)).toEqual({ nonce: token.nonce, text: token.text, key, expiresAt: token.expiresAt });
+		for (const other of [{ twoWay: false, circle: 'friends', days: 7 }, { twoWay: true, days: 7 }, { twoWay: true, circle: 'friends', days: 30 }, { twoWay: true, circle: 'friends', businessCard: 'christmas', days: 7 }]) {
+			expect(store.postLink(other, now + DAY), JSON.stringify(other)).toBeUndefined();
+		}
+		expect(store.postLink({ twoWay: true, circle: 'friends', days: 7 }, token.expiresAt)).toBeUndefined();
+		store.withdraw(token.nonce, now + DAY);
+		expect(store.postLink({ twoWay: true, circle: 'friends', days: 7 }, now + DAY)).toBeUndefined();
+	});
+
+	it('has its mailbox read with answers as old as the link, a month at most', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store, { days: 30 });
+		const [link] = store.mailboxes(now + 10 * DAY);
+		expect(link).toMatchObject({ nonce: token.nonce, post: true, issuedAt: now });
+		expect(answerAgeOf(link, now + 10 * DAY)).toBe(10 * DAY + MAX_CLOCK_SKEW_MS);
+		expect(answerAgeOf(link, now + 60_000)).toBe(DAY);
+		expect(answerAgeOf({ ...link, issuedAt: now - 90 * DAY }, now)).toBe(30 * DAY);
+		// a one-time link: a day, as before
+		expect(answerAgeOf({ nonce: 'x', key, text: 'x', expiresAt: now + DAY }, now)).toBe(DAY);
+		// and the invitee takes the inviter's late answer
+		expect(replyAgeOf({ post: true })).toBe(30 * DAY);
+		expect(replyAgeOf({})).toBe(DAY);
+		// a request Bob left nine days ago opens with it
+		const text = await request(bob, alice, {}, { now: now + DAY });
+		expect(await openMessage(text, as(alice, { now: now + 10 * DAY, maxAgeMs: answerAgeOf(link, now + 10 * DAY) }))).toMatchObject({ ok: true });
+	});
+
+	it('knows which mail of its mailbox was taken, without taking it', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store);
+		expect(store.tookMail(token.nonce, 'zdpuHash1', now)).toBe(false);
+		expect(store.tookMail(token.nonce, 'zdpuHash1', now)).toBe(false);
+		expect(store.takeMail(token.nonce, 'zdpuHash1', now)).toBe(true);
+		expect(store.tookMail(token.nonce, 'zdpuHash1', now)).toBe(true);
+		expect(store.tookMail('no-such-nonce', 'zdpuHash1', now)).toBe(false);
+	});
+
+	it('remembers what was decided on each answer, also after a reload, and counts who got the card', async () => {
+		const storage = memoryStorage();
+		const store = createOnboardingTokenStore(storage);
+		const token = await issuePost(store);
+		expect(store.answerOf(token.nonce, bob.did, now)).toBeUndefined();
+		expect(store.answered(token.nonce, bob.did, 'share', now)).toBe(true);
+		expect(store.answered(token.nonce, carol.did, 'decline', now)).toBe(true);
+		expect(store.answered(token.nonce, alice.did, 'only', now)).toBe(true);
+		const reloaded = createOnboardingTokenStore(storage);
+		expect(reloaded.answerOf(token.nonce, bob.did, now + DAY)).toBe('share');
+		expect(reloaded.answerOf(token.nonce, carol.did, now + DAY)).toBe('decline');
+		expect(reloaded.answerOf(token.nonce, alice.did, now + DAY)).toBe('only');
+		// our card went to Bob and to the one who took ours only
+		expect(reloaded.posts(now + DAY)).toMatchObject([{ nonce: token.nonce, shared: 2 }]);
+		// decided again: the newest counts
+		reloaded.answered(token.nonce, carol.did, 'share', now + DAY);
+		expect(reloaded.posts(now + DAY)[0].shared).toBe(3);
+		// nothing else is a decision, and nothing is noted for a one-time link or after the link expired
+		expect(store.answered(token.nonce, bob.did, 'maybe', now)).toBe(false);
+		expect(store.answered(token.nonce, bob.did, 'share', token.expiresAt)).toBe(false);
+		expect(store.answerOf(token.nonce, bob.did, token.expiresAt)).toBeUndefined();
+		const once = await createOnboardingToken(alice.signer, { now });
+		store.issued({ ...once, key }, now);
+		expect(store.answered(once.nonce, bob.did, 'share', now)).toBe(false);
+		expect(store.answerOf(once.nonce, bob.did, now)).toBeUndefined();
+	});
+
+	it('remembers at most so many decisions, the newest', async () => {
+		const store = createOnboardingTokenStore(memoryStorage());
+		const token = await issuePost(store);
+		for (let i = 0; i <= MAX_ANSWERS_PER_POST; i++) store.answered(token.nonce, `did:key:z${i}`, 'share', now);
+		expect(store.answerOf(token.nonce, 'did:key:z0', now)).toBeUndefined();
+		expect(store.answerOf(token.nonce, 'did:key:z1', now)).toBe('share');
+		expect(store.answerOf(token.nonce, `did:key:z${MAX_ANSWERS_PER_POST}`, now)).toBe('share');
+		expect(store.posts(now)[0].shared).toBe(MAX_ANSWERS_PER_POST);
 	});
 });

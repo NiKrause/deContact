@@ -150,7 +150,7 @@ export async function editMyCard(page) {
 	await page.getByRole('button', { name: 'Edit', exact: true }).click();
 }
 
-/** a part of our own card in the form, behind its tab: details, design, languages or cards (ContactForm.svelte) */
+/** a part of our own card in the form, behind its tab: details, design or cards (ContactForm.svelte) */
 export async function formTab(page, which) {
 	await page.getByTestId(`form-tab-${which}`).click();
 }

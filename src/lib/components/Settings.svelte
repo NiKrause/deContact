@@ -1,7 +1,7 @@
 <script>
     /**
      * @component Settings (#110): a list of sections, each at an address of its own
-     * (#/settings/appearance, …/security, …/circles, …/network, …/developer), as a phone's
+     * (#/settings/appearance, …/security, …/circles, …/apps, …/forms, …/network, …/developer), as a phone's
      * settings are. On a phone the list is the page, and a section opens instead of it, with a
      * way back; from the open Fold on (52.5rem, as Contacts) the list stays on the left and the
      * section shows beside it, Appearance until another is chosen. The browser's back button
@@ -20,6 +20,8 @@
     import SecureOffer from "./SecureOffer.svelte";
     import CircleSettings from "./CircleSettings.svelte";
     import NetworkSettings from "./NetworkSettings.svelte";
+    import ConnectedAppsSettings from "./ConnectedAppsSettings.svelte";
+    import FormsSettings from "./FormsSettings.svelte";
     import DeveloperSettings from "./DeveloperSettings.svelte";
     import InstallApp from "./InstallApp.svelte";
     import { session } from "#lib/identity/session.js";
@@ -88,6 +90,12 @@
                 {:else if id === "circles"}
                     <!-- which fields of our card each circle sees (#100) -->
                     <CircleSettings />
+                {:else if id === "apps"}
+                    <!-- other apps paired with this address book (lib/apps) -->
+                    <ConnectedAppsSettings />
+                {:else if id === "forms"}
+                    <!-- form templates and the form links made from them (lib/forms) -->
+                    <FormsSettings />
                 {:else if id === "network"}
                     <NetworkSettings />
                 {:else}

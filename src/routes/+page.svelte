@@ -197,6 +197,15 @@
             padding-top: 0;
             padding-bottom: var(--exchange-notices-space, 0px);
         }
+        /* Exchange: room for a large card (Exchange.svelte); its controls, and the offers
+           above it, stay a column of 40rem in the middle */
+        .place.start {
+            max-width: 64rem;
+        }
+        .place.start > :global(:not(.exchange)) {
+            max-width: 40rem;
+            margin-inline: auto;
+        }
     }
     .place :global(.app-info) {
         margin: 2rem 0 1rem;
@@ -210,6 +219,19 @@
     }
     .choose {
         color: var(--cds-text-secondary, #c6c6c6);
+    }
+    /* a desktop, beside the list: a frame where the business card will be, the words in its middle */
+    @media (min-width: 66rem) {
+        .choose {
+            display: grid;
+            place-items: center;
+            min-height: 16rem;
+            margin: 0;
+            padding: 2rem;
+            border: 1px dashed var(--cds-border-strong-01, #8d8d8d);
+            border-radius: 0.75rem;
+            text-align: center;
+        }
     }
     /* from the open Fold on (840 px, where Material's "expanded" width starts): the list on
        the left, kept in view while the page beside it scrolls (above the navigation at the

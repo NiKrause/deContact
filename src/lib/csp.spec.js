@@ -67,7 +67,7 @@ describe('the policy', () => {
 	it("requires Trusted Types, with Svelte's and SvelteKit's policies, the font worker's and no default one", () => {
 		expect(production['require-trusted-types-for']).toEqual(['script']);
 		expect(production['trusted-types']).toEqual(TRUSTED_TYPES_POLICIES);
-		expect(TRUSTED_TYPES_POLICIES).toEqual(['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker']);
+		expect(TRUSTED_TYPES_POLICIES).toEqual(['svelte-trusted-html', 'sveltekit-trusted-url', 'decontact-font-worker', 'decontact-pattern-worker']);
 	});
 
 	it('lets through inline styles only by their hashes', () => {

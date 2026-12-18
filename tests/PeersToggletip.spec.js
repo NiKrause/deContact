@@ -2,7 +2,7 @@ import { test, expect } from './helpers/policy.js';
 import { newPerson } from './helpers/passkeys.js';
 import { DEVICES, size } from './helpers/devices.js';
 import { checkEveryWidth } from './helpers/axe.js';
-import { shortId } from '../src/lib/network/peer-list.js';
+import { relayVersionOf, shortId } from '../src/lib/network/peer-list.js';
 import { openSettings } from './helpers/settings.js';
 
 // The header's network state opens a toggletip that names the connected peers and how each
@@ -13,6 +13,22 @@ import { openSettings } from './helpers/settings.js';
 // in Settings → Network. Last, the toggletip before there is an address book.
 
 const RELAY_GUIDE = 'https://github.com/NiKrause/deContact/blob/main/docs/run-a-relay.md';
+
+/**
+ * The agent version the connected relay reported on identify, as this browser's peer store
+ * holds it ('' until identify has run): the relay is the peer that offers the hop protocol.
+ * @param {import('@playwright/test').Page} page
+ */
+const relaysAgent = (page) =>
+	page.evaluate(async () => {
+		const libp2p = window.helia.libp2p;
+		for (const connection of libp2p.getConnections()) {
+			const peer = await libp2p.peerStore.get(connection.remotePeer).catch(() => null);
+			const bytes = peer?.metadata?.get('AgentVersion');
+			if (bytes && peer.protocols.includes('/libp2p/circuit/relay/0.2.0/hop')) return new TextDecoder().decode(bytes);
+		}
+		return '';
+	});
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -45,6 +61,12 @@ for (const webRTC of [true, false]) {
 			await expect(relay).toContainText('WebSocket, direct');
 			// a relay's DNS name would show on a line of its own; an IP address does not
 			await expect(relay.getByTestId('peer-host')).toHaveCount(0);
+			// the relay's version in brackets, when its identify names one: what this browser's
+			// peer store holds of it decides (orbitdb-relay before 0.12.1 names none)
+			await expect.poll(() => relaysAgent(page), { timeout: 30000 }).not.toBe('');
+			const relaysVersion = relayVersionOf(await relaysAgent(page));
+			if (relaysVersion) await expect(relay.getByTestId('peer-version')).toHaveText(`(${relaysVersion})`);
+			else await expect(relay.getByTestId('peer-version')).toHaveCount(0);
 
 			const other = tip.getByTestId('peer').filter({ hasText: shortId(bobsId) });
 			await expect(other).toHaveAttribute('data-kind', 'browser', { timeout: 90000 });
@@ -127,10 +149,12 @@ for (const webRTC of [true, false]) {
 			// where its address is entered, which closes the toggletip
 			await button.click();
 			const own = tip.getByTestId('peers-own-relay');
+			// deContact's own instance starts no relays (instances/decontact.json has no relayStart)
+			await expect(own.getByRole('button', { name: 'Start a relay' })).toHaveCount(0);
 			const guide = own.getByRole('link', { name: 'How to run a relay of your own' });
 			await expect(guide).toHaveAttribute('href', RELAY_GUIDE);
 			await expect(guide).toHaveAttribute('target', '_blank');
-			await own.getByRole('link', { name: 'Add your own relay' }).click();
+			await own.getByRole('link', { name: 'Add a relay' }).click();
 			await expect(tip).toBeHidden();
 			await expect(page).toHaveURL(/#\/settings\/network$/);
 			await expect(page.getByTestId('settings-network')).toBeVisible();

@@ -30,9 +30,10 @@
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
     import { tick, untrack } from "svelte";
     import QrScanner from "./QrScanner.svelte";
-    import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, qrCodeData, qrCodeOpen } from "../../stores.js";
+    import ContactPhoto from "./ContactPhoto.svelte";
+    import { circles, dbMyAddressBook, exchangesGiven, exchangesWaiting, myAddressBook, networkState, orbitdb, postAnswers, postLinks, qrCodeData, qrCodeOpen } from "../../stores.js";
     import { LATE_AFTER_MS, readinessOf } from "#lib/network/readiness.js";
-    import { requestAddress } from "#lib/network/p2p-operations.js";
+    import { answerPostAnswer, answerPostAnswers, requestAddress, withdrawPostLink } from "#lib/network/p2p-operations.js";
     import { parseContactAddress } from "#lib/network/contact-address.js";
     import { notify } from "../../utils/utils.js";
     import { SHORTCUTS } from "#lib/web-manifest.js";
@@ -48,7 +49,14 @@
     import { entriesOf } from "#lib/card/entries.js";
     import { templateOf } from "#lib/card/template.js";
     import { addDocumentFonts } from "#lib/fonts/document-fonts.js";
-    import { _ } from "#lib/i18n/index.js";
+    import { _, formatDate, language } from "#lib/i18n/index.js";
+
+    /** who answered our link for a post (#298): the name and city their request carries, as the request dialog says it */
+    const answerer = (answer) => {
+        if (!answer.name) return $_("request.nameless")
+        return answer.city ? $_("request.nameAndCity", { name: answer.name, city: answer.city }) : answer.name
+    }
+    const logFailure = (what) => (error) => console.log(`could not ${what}:`, error?.message)
 
     /** @type {any} */
     let scanner = $state();
@@ -160,7 +168,7 @@
     const rendered = $derived.by(() => {
         void fontsAdded;
         if (!shownCard) return undefined;
-        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, measure, still: lessMotion() });
+        return renderBusinessCard(shownCard, { orientation: view.shown === "square" ? undefined : view.shown, locale: $language, measure, still: lessMotion() });
     });
     const shownName = $derived(shownCard ? fullNameOf(entriesOf(shownCard)) : "");
 
@@ -278,18 +286,32 @@
         goingOut = undefined;
         if (slides()) cardImage.animate({ translate: [`${from * farSide()}px 0`, "0px 0"], opacity: [0, 1] }, { duration: SLIDE_IN_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
     }
-    /** the arrow keys show the business card before or after, unless something else takes them */
+    /** what uses the arrow keys itself: a field, a list to choose from, tabs, a slider, a menu */
+    const OWN_ARROWS = "input, textarea, select, [role=tablist], [role=tab], [role=radiogroup], [role=radio], [role=slider], [role=listbox], [role=option], [role=menu], [role=menubar], [role=menuitem], [role=combobox], [role=grid], [role=tree], [role=treeitem]";
+    /**
+     * The arrow keys show the business card before or after, wherever the focus is (the
+     * navigation link just clicked, the header, a button), unless it is in something that
+     * uses them itself or a dialog is open.
+     */
     function keyDown(event) {
         if (cardIds.length < 2 || !rendered || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
         const target = event.target;
-        const elsewhere = target instanceof Element && target !== document.body && !section?.contains(target);
-        const typing = target instanceof Element && target.closest("input, textarea, select, [contenteditable]");
-        if (elsewhere || typing || document.querySelector(".bx--modal.is-visible")) return;
+        const ownArrows = target instanceof HTMLElement && (target.isContentEditable || Boolean(target.closest(OWN_ARROWS)));
+        if (ownArrows || dialogOpen(event)) return;
         event.preventDefault();
         const from = event.key === "ArrowRight" ? 1 : -1;
         showCard(cardIndex + from, from);
         reveal();
+    }
+    /**
+     * A dialog is open: Show my code (Carbon's modal), the camera of <qr-scanner> (a <dialog>
+     * in its shadow root, where the key comes from) or any other. Its keys are its own.
+     */
+    function dialogOpen(event) {
+        const inDialog = event.composedPath().some((node) => node instanceof HTMLDialogElement || (node instanceof Element && node.getAttribute("role") === "dialog"));
+        const scannerOpen = Boolean(section?.querySelector("qr-scanner")?.shadowRoot?.querySelector("dialog[open]"));
+        return inDialog || scannerOpen || Boolean(document.querySelector(".bx--modal.is-visible, dialog[open]"));
     }
     function pointerLeave(event) {
         if (event.pointerType === "mouse") {
@@ -320,6 +342,14 @@
     });
     /** how tall the controls are: while they are in, the card stands above them */
     let controlsHeight = $state(0);
+    /**
+     * A desktop: the card is as wide as the column lets it be, so on a tall screen it needs
+     * less than the screen's height. The block is then only as tall as the card and the
+     * controls under it (--natural), and stands in the middle of the screen's height: no gap
+     * between the card and its controls.
+     */
+    let sectionWidth = $state(0);
+    const natural = $derived(rendered && sectionWidth && controlsHeight ? Math.ceil(sectionWidth * rendered.height / rendered.width + controlsHeight) : 0);
 
     function showCode() {
         $qrCodeData = $orbitdb?.identity?.id;
@@ -379,7 +409,7 @@
 
 <!-- the pointer and focus only bring the controls in; every control is a button of its own -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px" style:--top={top ? `${top}px` : undefined}
+<section class="exchange" class:with-card={rendered} bind:this={section} data-testid="exchange" style:--under="{rendered && controlsShown ? controlsHeight : 0}px" style:--top={top ? `${top}px` : undefined} style:--natural={natural ? `${natural}px` : undefined} bind:clientWidth={sectionWidth}
          onpointerdown={pointerDown} onpointerup={pointerUp} onpointercancel={pointerCancel} onpointermove={pointerMove} onpointerleave={pointerLeave}
          onfocusin={() => reveal(0)} onfocusout={() => reveal()}>
     <h2 class="bx--visually-hidden">{$_("nav.exchange")}</h2>
@@ -402,6 +432,43 @@
          back (link-outcomes.js), and the line goes once it has -->
     {#each $exchangesGiven as given (given.token)}
         <p class="waiting" role="status" data-testid="card-given">{given.name ? $_("home.given", { name: given.name }) : $_("home.givenNameless")}</p>
+    {/each}
+    <!-- our links for a post that still work (#298): until when, and Withdraw -->
+    {#each $postLinks as link (link.nonce)}
+        {@const answers = $postAnswers.filter((answer) => answer.nonce === link.nonce)}
+        <div class="waiting post" data-testid="post-link-block">
+            <p class="post-link" data-testid="post-link">
+                <span>{$_("home.postLink", { date: formatDate(link.expiresAt) })}</span>
+                <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" onclick={() => void withdrawPostLink(link.nonce).catch(logFailure("withdraw the link for a post"))} data-testid="post-link-withdraw">{$_("home.withdrawPostLink")}</button>
+            </p>
+            {#if link.shared > 0}<p class="post-count" data-testid="post-link-shared">{$_("home.postShared", { count: link.shared })}</p>{/if}
+            <!-- the answers that wait for our choice, one list instead of a dialog each -->
+            {#if answers.length > 0}
+                <div class="post-answers" role="group" aria-label={$_("home.postAnswersWaiting", { count: answers.length })} data-testid="post-answers">
+                    <div class="post-answers-head">
+                        <p class="post-count" data-testid="post-answers-count">{$_("home.postAnswersWaiting", { count: answers.length })}</p>
+                        {#if answers.length > 1}
+                            <button type="button" class="bx--btn bx--btn--primary bx--btn--sm" disabled={answers.some((answer) => answer.deciding)}
+                                    onclick={() => void answerPostAnswers(link.nonce, "share").catch(logFailure("share with all who answered the link for a post"))} data-testid="post-answers-share-all">{$_("home.shareWithAll")}</button>
+                        {/if}
+                    </div>
+                    <ul>
+                        {#each answers as answer (answer.did)}
+                            <li class="post-answer" data-testid="post-answer" data-did={answer.did}>
+                                <ContactPhoto photo={answer.photo} size={32} testid="post-answer-photo" />
+                                <span class="post-answer-who" data-testid="post-answer-who">{$_(answer.twoWay ? "home.postAnswerSwap" : "home.postAnswerOnlyYours", { who: answerer(answer) })}</span>
+                                <span class="post-answer-choices">
+                                    <button type="button" class="bx--btn bx--btn--secondary bx--btn--sm" disabled={answer.deciding} aria-label={$_("home.postAnswerShare", { who: answerer(answer) })}
+                                            onclick={() => void answerPostAnswer(answer.did, "share").catch(logFailure("share with one who answered the link for a post"))} data-testid="post-answer-share">{$_("request.share")}</button>
+                                    <button type="button" class="bx--btn bx--btn--ghost bx--btn--sm" disabled={answer.deciding} aria-label={$_("home.postAnswerDecline", { who: answerer(answer) })}
+                                            onclick={() => void answerPostAnswer(answer.did, "decline").catch(logFailure("decline one who answered the link for a post"))} data-testid="post-answer-decline">{$_("request.decline")}</button>
+                                </span>
+                            </li>
+                        {/each}
+                    </ul>
+                </div>
+            {/if}
+        </div>
     {/each}
 
     <div class="controls" class:shown={controlsShown} data-shown={controlsShown} data-testid="exchange-controls" bind:clientHeight={controlsHeight}>
@@ -494,6 +561,7 @@
         .exchange {
             min-height: calc(100dvh - 11rem);
             justify-content: center;
+            margin-inline: auto;
         }
         .spacer {
             display: none;
@@ -520,6 +588,58 @@
     }
     .waiting {
         overflow-wrap: anywhere;
+    }
+    .post-link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0 0.5rem;
+    }
+    /* the link's line, its count and its answers: one block, a pill of its own over a card */
+    .post {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    .post p {
+        margin: 0;
+    }
+    .post-count {
+        color: var(--cds-text-secondary, #525252);
+        font-size: 0.875rem;
+    }
+    .post-answers {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+    .post-answers-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+    }
+    .post-answers ul {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+    }
+    .post-answer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+    }
+    .post-answer-who {
+        flex: 1 1 12rem;
+        overflow-wrap: anywhere;
+    }
+    .post-answer-choices {
+        display: flex;
+        gap: 0.25rem;
     }
     .fill-card {
         align-self: flex-start;
@@ -583,9 +703,23 @@
         height: calc(100dvh - var(--top, 4rem) - 4.5rem - env(safe-area-inset-bottom));
         min-height: 16rem;
     }
+    /* a desktop: the room between the header and the bottom of the screen, or less where the
+       card, as wide as the column, needs less (--natural, measured); then in the middle of
+       the screen below the header (6rem: the header, and the column's margins above and below). The card is wider than the controls (+page.svelte): on a large screen it is
+       shown large, and the controls stay a column of 40rem, both in the middle */
     @media (min-width: 66rem) {
         .exchange.with-card {
-            height: calc(100dvh - 11rem);
+            max-width: none;
+            height: min(calc(100dvh - 11rem), var(--natural, 100dvh));
+            margin-top: max(0px, calc((100dvh - 6rem - var(--natural, 100dvh)) / 2));
+        }
+        .with-card .controls {
+            max-width: 40rem;
+            margin-inline: auto;
+        }
+        /* the card at the top of its room: where the controls fade out, it stays where it is */
+        .exchange .frame {
+            place-items: start center;
         }
     }
     /* the room under the waiting lines, if any: they do not cover the card */

@@ -11,12 +11,16 @@
     import { connectPasskeyStepDialog } from "@le-space/orbitdb-identity-provider-webauthn-did/elements";
     import { hash, query } from './router.js'
     import QRCodeModal from "#lib/components/QRCodeModal.svelte";
+    import PairingRequest from "#lib/components/PairingRequest.svelte";
+    import TemplateQuestion from "#lib/components/TemplateQuestion.svelte";
     import PasskeyGate from "#lib/components/PasskeyGate.svelte";
     import LegalPage from "#lib/components/LegalPage.svelte";
     import { documentOf } from "#lib/legal/legal.js";
     import { keepInstallPrompt } from "#lib/pwa/install.js";
     import AppInfo from "#lib/components/AppInfo.svelte";
     import PeersStatus from "#lib/components/PeersStatus.svelte";
+    import RelayStart from "#lib/components/RelayStart.svelte";
+    import { startsRelays } from "#lib/network/relay-start.js";
     import HeaderLanguage from "#lib/components/HeaderLanguage.svelte";
     import { qrCodeOpen, qrCodeData, helia, orbitdb, myAddressBook, unsavedCard } from "../stores.js";
 
@@ -39,6 +43,8 @@
     import OnBoarding from "#lib/components/OnBoarding.svelte";
     import DesignSet from "#lib/components/DesignSet.svelte";
     import DesignCollection from "#lib/components/DesignCollection.svelte";
+    import FormPage from "#lib/components/FormPage.svelte";
+    import { FORM_PLACE } from "#lib/forms/form-link.js";
     import { COLLECTION_PLACE, DESIGNS_PLACE, designKeyOf, waitingDesigns } from "#lib/card/design-link.js";
     import UpdateBanner from "#lib/components/UpdateBanner.svelte";
     import PasskeyMove from "#lib/components/PasskeyMove.svelte";
@@ -63,6 +69,12 @@
      */
     const temporary = get(hash) === '/onboarding' && !handedOver && !wantsSignIn(get(query)) && !keptHere()
     if (temporary) expectTemporary()
+
+    /**
+     * A form link (lib/forms): whoever opens it adds their card to the inviter's book, with no
+     * address book and no passkey of their own here. Its network keeps everything in memory.
+     */
+    const formPage = get(hash) === FORM_PLACE
 
     // a link to designs somebody made for us (#215): a new address book fills in its card
     // first, and My business card then says that they wait
@@ -119,6 +131,12 @@
         // language on screen (its lang attribute) and in deContact's words
         stepDialog.strings = passkeyStepStrings()
         connectPasskeyStepDialog(stepDialog)
+
+        // a form link: the network, in memory, and nothing else (FormPage.svelte)
+        if (formPage) {
+            await startNetwork({ memory: true }).catch((error) => console.error('the network did not start:', error))
+            return
+        }
 
         // the network starts while the person unlocks; the address book once both are done
         const network = startNetwork().then(
@@ -182,10 +200,18 @@
         onclose={ () => $qrCodeOpen = false }
         bind:qrCodeOpen={ $qrCodeOpen }
         qrCodeData={ $qrCodeData } />
+{#if startsRelays()}
+    <!-- starting a relay of one's own, in an instance that offers it (lib/network/relay-start.js) -->
+    <RelayStart />
+{/if}
 <!--<slot></slot>-->
 {#if legalDocument}
     <!-- the terms, the privacy policy, the imprint: readable before any identity (lib/legal/) -->
     <LegalPage id={ legalDocument } />
+    <AppInfo />
+{:else if formPage}
+    <!-- a form link: somebody without an address book here adds their card to the inviter's (lib/forms) -->
+    <FormPage />
     <AppInfo />
 {:else if $movedToOtherTab}
     <!-- the invitation goes on in another tab of this browser, under the same identity (tab-handover.js) -->
@@ -198,6 +224,10 @@
     <PasskeyMove />
     <!-- one branch for both: the form stays as it is while its temporary identity starts (OnBoarding.svelte, #97) -->
     <View />
+    <!-- an app asks to connect to this address book, on whatever screen is open (lib/apps) -->
+    <PairingRequest />
+    <!-- an app asks for a form link from a template not added yet (lib/apps/form-link-requests.js) -->
+    <TemplateQuestion />
     <!-- the four places show it in Settings only, in their own column (+page.svelte) -->
     {#if View !== Home}<AppInfo />{/if}
 {:else}

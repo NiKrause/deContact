@@ -157,16 +157,16 @@ normal, viewable design with sample text in it.
 <g id="dc-if-org">…</g>      <!-- shown only when the card has an organisation -->
 ```
 
-| Id                                        | Field                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `dc-fn`, `dc-n-given`, `dc-n-family`      | the name, whole (in the order of its language) or in parts                                             |
-| `dc-org`, `dc-title`                      | organisation, title                                                                                    |
-| `dc-tel-<label>`, `dc-email-<label>`      | the first phone or email with that label (`work`, `mobile`, …); without a label the first one          |
-| `dc-adr-<label>`, `dc-adr-<label>-<part>` | an address, formatted after its country, or one part (`street`, `postalCode`, `city`, `countryRegion`) |
-| `dc-social-<network>`                     | a profile (`linkedin`, `github`, `website`, …)                                                         |
-| `dc-photo`                                | the business card's or the person's photo                                                              |
-| `dc-if-<field>`                           | a group shown only when the field has a value                                                          |
-| `…@<lang>`                                | the same, in that language                                                                             |
+| Id                                        | Field                                                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `dc-fn`, `dc-n-given`, `dc-n-family`      | the name, whole (in the order of its language) or in parts                                                                 |
+| `dc-org`, `dc-title`                      | organisation, title                                                                                                        |
+| `dc-tel-<label>`, `dc-email-<label>`      | the first phone or email with that label (`work`, `mobile`, …); without a label the first one                              |
+| `dc-adr-<label>`, `dc-adr-<label>-<part>` | an address, formatted after its country, or one part (`street`, `postalCode`, `city`, `countryRegion`: the country's name) |
+| `dc-social-<network>`                     | a profile (`linkedin`, `github`, `website`, …)                                                                             |
+| `dc-photo`                                | the business card's or the person's photo                                                                                  |
+| `dc-if-<field>`                           | a group shown only when the field has a value                                                                              |
+| `…@<lang>`                                | the same, in that language                                                                                                 |
 
 The template as stored:
 
@@ -684,6 +684,27 @@ a design set (`DesignChoices.svelte`, shared): each design with one's own card, 
 new business card or for one one has. Taken, a design is **a design of one's own, inside the
 card**, as an imported one: its card's variants and fonts, **without cover and melody** for
 now. Below the designs the link and the CID, to pass on.
+Without a CID the page also says how a collection of one's own comes about, in three steps
+(each design on a business card of one's own, *Share designs* on *Everybody: a public
+collection*, the link to pass on by messenger or email), that a published one cannot be
+taken back or changed, and offers *Share designs*, opened on *Everybody*, and *Import a
+design* (the form of one's card on *Design*).
+
+**Two lists, so that no CID has to be kept elsewhere.** Without a CID the page lists, above
+the app's own collections:
+
+- **Your published collections**: the ones our card names (`card/published-collections.js`,
+  below), by the name they were published with (none for one published before the name was
+  kept: then a short CID), and the day.
+- **Opened lately** (`card/opened-collections.js`): a collection found is kept on our own card
+  as `openedCollections: [{ cid, name, at }]`, sealed like the rest of it, the latest first,
+  each once, at most 10; the same collection opened again within an hour is not written again.
+  Not the app's own collections (listed anyway), not one of our published ones. Each entry can
+  be taken off the list. On our card, so it shows on each of our devices, as the card syncs.
+  **For us alone**: `cardForContact` leaves it out of the card every contact gets (their book,
+  a QR code, a sent card), saving it writes our own book only (`rememberOpenedCollection`,
+  not `saveOwnCard`, so nothing goes into our contacts' books), it does not change the card's
+  `updatedAt` (`updated.js`), and the relays pin nothing for it.
 
 **Publishing.** *Share designs* has a third choice under *For*: *Everybody: a public
 collection*. The chosen designs (one's own, their fonts cut as for a set, and the app's own
@@ -696,7 +717,7 @@ The way of a card's sound and film (above, *The relays*): a relay pins the CIDs 
 the `mediaIds` of the records of the books it keeps, and serves them over bitswap.
 
 - **Our card names what we published** (`card/published-collections.js`): publishing adds
-  `collections: [{ cid, designs: [cid…], at }]` to our card, sealed like the rest of it, the
+  `collections: [{ cid, designs: [cid…], at, name }]` to our card, sealed like the rest of it, the
   latest first, each collection once, at most 10. `mediaIdsOf` (`encryption/cards.js`) puts
   each collection's CID and each of its designs' into the clear `mediaIds` beside the seal.
 - **The designs one by one**: a relay pins recursively (Helia `pins.add`), but a collection

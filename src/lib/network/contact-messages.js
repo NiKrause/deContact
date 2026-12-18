@@ -54,8 +54,32 @@ export const MAX_SEALED_LENGTH = 24 * 1024
 export const MAX_CLOCK_SKEW_MS = 10 * 60 * 1000
 /** how long an invitation link can be used */
 export const ONBOARDING_TOKEN_TTL_MS = 24 * 60 * 60 * 1000
+/** how many days a link for a post can be used (#298): the person chooses one of them */
+export const POST_LINK_DAYS = [7, 30]
+/**
+ * How old an answer that waited in a link's mailbox may be: as old as the link, which for a
+ * link for a post (#298) can be weeks, and never more than one of POST_LINK_DAYS.
+ *
+ * @param {{ post?: boolean, issuedAt?: number }} link an entry of the token store's mailboxes()
+ */
+export function answerAgeOf(link, now = Date.now()) {
+    if (link?.post !== true || !Number.isFinite(link.issuedAt)) return ONBOARDING_TOKEN_TTL_MS
+    const longest = Math.max(...POST_LINK_DAYS) * ONBOARDING_TOKEN_TTL_MS
+    return Math.min(Math.max(ONBOARDING_TOKEN_TTL_MS, now - link.issuedAt + MAX_CLOCK_SKEW_MS), longest)
+}
+/**
+ * How old the inviter's answer that waited in a link's mailbox may be, for the invitee: for a
+ * link for a post (#298) as old as the longest of them, as the inviter may answer late.
+ *
+ * @param {{ post?: boolean }} exchange an opened link (exchanges.js)
+ */
+export const replyAgeOf = (exchange) => exchange?.post === true ? Math.max(...POST_LINK_DAYS) * ONBOARDING_TOKEN_TTL_MS : ONBOARDING_TOKEN_TTL_MS
 /** how many mails of one link's mailbox a device remembers having taken (link-mail.js) */
 const MAX_MAIL_PER_LINK = 50
+/** how many answers to one link for a post a device remembers deciding on (#298): the oldest go first */
+export const MAX_ANSWERS_PER_POST = 200
+/** what was decided on an answer to a link for a post: our card and theirs back, ours only, or none */
+const POST_CHOICES = new Set(['share', 'only', 'decline'])
 /** how many mailboxes a device reads: those of the links shown last (each is a database kept open) */
 export const MAX_MAILBOXES = 12
 
@@ -291,7 +315,8 @@ const tokenBytes = (inviter, { nonce, expiresAt, twoWay }) =>
 
 /**
  * A token for the invitation link: whoever uses it first gets our contact data without
- * us confirming (once, until it expires).
+ * us confirming (once, until it expires). A link for a post (#298) has a longer `ttlMs` and
+ * no first person; which kind it is, only the issuing device knows (createOnboardingTokenStore).
  *
  * @param signer from createSigner; its DID is the inviter
  * @param {{ twoWay?: boolean, now?: number, ttlMs?: number }} options
@@ -374,10 +399,13 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
          * the business card (business-cards.js): on this device only, not in the link; circle '' is
          * the whole card, business card '' the default card
          */
-        issued({ nonce, expiresAt, circle, businessCard, text, key }, now = Date.now()) {
+        issued({ nonce, expiresAt, circle, businessCard, text, key, post, twoWay, days }, now = Date.now()) {
             const tokens = load()
             tokens[nonce] = {
                 expiresAt,
+                // a link for a post (#298): it lasts longer, and nobody is taken without being asked;
+                // what was chosen for it, to show it again (postLink)
+                ...(post === true ? { post: true, issuedAt: now, twoWay: twoWay === true, days } : {}),
                 ...(typeof circle === 'string' ? { circle } : {}),
                 ...(typeof businessCard === 'string' ? { businessCard } : {}),
                 // the link's key and the token as the link carries it: its mailbox is read with them (link-mail.js, #163)
@@ -411,13 +439,20 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
         },
         /**
          * The links of this device whose mailbox holds our card and that have not expired, the
-         * newest first, MAX_MAILBOXES at most: `[{ nonce, key, text, expiresAt }]`. A link that was
-         * withdrawn (withdrawFrom) is none of them: what lies in its mailbox is read no more.
+         * newest first, MAX_MAILBOXES at most: `[{ nonce, key, text, expiresAt, post?, issuedAt? }]`.
+         * A link that was withdrawn (withdrawFrom, withdraw) is none of them: what lies in its
+         * mailbox is read no more. post: a link for a post (#298), issued at issuedAt.
          */
         mailboxes(now = Date.now()) {
             return Object.entries(load())
                 .filter(([, entry]) => isObject(entry) && entry.expiresAt > now && entry.offered === true && entry.withdrawn !== true && typeof entry.key === 'string' && typeof entry.text === 'string')
-                .map(([nonce, entry]) => ({ nonce, key: entry.key, text: entry.text, expiresAt: entry.expiresAt }))
+                .map(([nonce, entry]) => ({
+                    nonce,
+                    key: entry.key,
+                    text: entry.text,
+                    expiresAt: entry.expiresAt,
+                    ...(entry.post === true ? { post: true, issuedAt: Number.isFinite(entry.issuedAt) ? entry.issuedAt : now } : {})
+                }))
                 .sort((a, b) => b.expiresAt - a.expiresAt)
                 .slice(0, MAX_MAILBOXES)
         },
@@ -436,6 +471,12 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             save(tokens, now)
             return true
         },
+        /** whether a mail of the link's mailbox was taken already (takeMail), without taking it */
+        tookMail(nonce, hash, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            return isObject(entry) && entry.expiresAt > now && Array.isArray(entry.mail) && entry.mail.includes(hash)
+        },
         /**
          * May `invitee` use this verified token? The first invitee owns it; the same
          * invitee may come back (their app resends the request until it is answered).
@@ -444,6 +485,17 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             const tokens = load()
             const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
             if (!isObject(entry) || !(entry.expiresAt > now)) return { ok: false, reason: 'was not issued on this device' }
+            // a link for a post (#298) has no first person: everybody who answers it is asked for,
+            // with the circle and the business card chosen for it
+            if (entry.post === true) {
+                if (entry.withdrawn === true) return { ok: false, reason: 'was withdrawn' }
+                return {
+                    ok: false,
+                    reason: 'is for a post',
+                    ...(typeof entry.circle === 'string' ? { circle: entry.circle } : {}),
+                    ...(typeof entry.businessCard === 'string' ? { businessCard: entry.businessCard } : {})
+                }
+            }
             // who used it, and the circle chosen for it: somebody under a second DID is offered to be merged (duplicates.js)
             if (entry.redeemedBy !== undefined && entry.redeemedBy !== invitee) {
                 return { ok: false, reason: 'was already used', usedBy: entry.redeemedBy, ...(typeof entry.circle === 'string' ? { circle: entry.circle } : {}) }
@@ -473,8 +525,93 @@ export function createOnboardingTokenStore(storage, key = 'onboardingTokens') {
             for (const entry of theirs) entry.withdrawn = true
             if (theirs.length > 0) save(tokens, now)
             return theirs.length
+        },
+        /**
+         * The links for a post (#298) of this device that still work, the one that runs out
+         * first first: `[{ nonce, expiresAt, shared, key?, text?, circle?, businessCard? }]`;
+         * shared, how many got our card through it (answered).
+         */
+        posts(now = Date.now()) {
+            return Object.entries(load())
+                .filter(([, entry]) => isObject(entry) && entry.post === true && entry.expiresAt > now && entry.withdrawn !== true && entry.offered === true)
+                .map(([nonce, entry]) => ({
+                    nonce,
+                    expiresAt: entry.expiresAt,
+                    // how many got our card through it (answered)
+                    shared: Object.values(answersOf(entry)).filter((choice) => choice !== 'decline').length,
+                    ...(typeof entry.key === 'string' ? { key: entry.key } : {}),
+                    ...(typeof entry.text === 'string' ? { text: entry.text } : {}),
+                    ...(typeof entry.circle === 'string' ? { circle: entry.circle } : {}),
+                    ...(typeof entry.businessCard === 'string' ? { businessCard: entry.businessCard } : {})
+                }))
+                .sort((a, b) => a.expiresAt - b.expiresAt)
+        },
+        /**
+         * Our link for a post (#298) with these choices that still works, the newest, to show it
+         * again instead of a new one: one link for one post, however often the dialog opens.
+         *
+         * @returns {{ nonce: string, text: string, key: string, expiresAt: number } | undefined}
+         */
+        postLink({ twoWay = true, circle, businessCard, days }, now = Date.now()) {
+            const same = (a, b) => (typeof a === 'string' ? a : undefined) === (typeof b === 'string' ? b : undefined)
+            const [found] = Object.entries(load())
+                .filter(([, entry]) => isObject(entry) && entry.post === true && entry.offered === true && entry.withdrawn !== true &&
+                    entry.expiresAt > now && entry.twoWay === Boolean(twoWay) && entry.days === days &&
+                    same(entry.circle, circle) && same(entry.businessCard, businessCard) &&
+                    typeof entry.key === 'string' && typeof entry.text === 'string')
+                .sort(([, a], [, b]) => b.expiresAt - a.expiresAt)
+            return found ? { nonce: found[0], text: found[1].text, key: found[1].key, expiresAt: found[1].expiresAt } : undefined
+        },
+        /**
+         * A link for a post works no more (#298): its mailbox is read no more, and a request
+         * with it gets nothing. It stays in the store until it expires, as withdrawFrom's do.
+         *
+         * @returns {{ key: string, text: string } | undefined} the link's key and token, for the
+         *   note in its mailbox; undefined when there was no such link
+         */
+        withdraw(nonce, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || entry.post !== true || !(entry.expiresAt > now) || entry.withdrawn === true) return undefined
+            entry.withdrawn = true
+            save(tokens, now)
+            return typeof entry.key === 'string' && typeof entry.text === 'string' ? { key: entry.key, text: entry.text } : undefined
+        },
+        /**
+         * What was decided on the answer of `did` to a link for a post (#298): 'share' (our card,
+         * and theirs back), 'only' (our card only) or 'decline'. Kept until the link expires, so
+         * that their app's resends and the answer they left in the mailbox ask nobody again,
+         * also after a reload. MAX_ANSWERS_PER_POST at most: the oldest go first.
+         *
+         * @returns {boolean} whether it was noted
+         */
+        answered(nonce, did, choice, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || entry.post !== true || !(entry.expiresAt > now) || typeof did !== 'string' || !POST_CHOICES.has(choice)) return false
+            const answers = answersOf(entry)
+            // the newest last: a decision made again moves to the end
+            delete answers[did]
+            answers[did] = choice
+            entry.answers = Object.fromEntries(Object.entries(answers).slice(-MAX_ANSWERS_PER_POST))
+            save(tokens, now)
+            return true
+        },
+        /** what was decided on the answer of `did` to a link for a post (answered), if anything */
+        answerOf(nonce, did, now = Date.now()) {
+            const tokens = load()
+            const entry = Object.hasOwn(tokens, nonce) ? tokens[nonce] : undefined
+            if (!isObject(entry) || entry.post !== true || !(entry.expiresAt > now) || typeof did !== 'string') return undefined
+            const answers = answersOf(entry)
+            return Object.hasOwn(answers, did) ? answers[did] : undefined
         }
     }
+}
+
+/** the decisions on a link for a post's answers (answered), as stored: only well-formed ones */
+function answersOf(entry) {
+    if (!isObject(entry.answers)) return {}
+    return Object.fromEntries(Object.entries(entry.answers).filter(([did, choice]) => typeof did === 'string' && POST_CHOICES.has(choice)))
 }
 
 /**

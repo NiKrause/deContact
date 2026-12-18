@@ -16,6 +16,9 @@
  *   one, so a browser reached through the relay and then upgraded to WebRTC shows as direct
  *   WebRTC while the relayed circuit is still open.
  *
+ * - version: for a relay that names it, the orbitdb-relay version it runs, from the agent
+ *   version identify reports (relayVersionOf).
+ *
  * Addresses stay out of what is shown: another browser's address may hold its IP. Only a
  * relay's DNS name is kept (host). The planned network log (#120) names transports and
  * shortens ids with the same functions.
@@ -93,6 +96,18 @@ export function shortHost(host) {
 }
 
 /**
+ * The orbitdb-relay version in the agent version a relay reports on identify:
+ * `orbitdb-relay/0.12.1 node/22.12.0` → `0.12.1`. Older relays report libp2p's own
+ * (`js-libp2p/3.3.6 …`) and other peers what they like: those name no version here. Only a
+ * plain version is taken, so a peer cannot put arbitrary text on the screen through it.
+ * @param {string | undefined} agentVersion
+ * @returns {string | undefined}
+ */
+export function relayVersionOf(agentVersion) {
+	return /^orbitdb-relay\/(\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[0-9A-Za-z.]{1,20})?)(?:\s|$)/.exec(String(agentVersion ?? ''))?.[1];
+}
+
+/**
  * The transport of an address without /p2p-circuit, from its parts.
  * @param {{ name: string }[]} parts
  * @returns {string} one of TRANSPORTS
@@ -155,12 +170,13 @@ function rank(connection) {
  * The peers of a set of connections, relays first.
  *
  * @param {{ remotePeer: string, remoteAddr: string, limits?: object | null, direction?: string }[]} connections
- * @param {{ relays?: Iterable<string> }} [known] relays: the peer ids that are relays
- * @returns {{ id: string, short: string, kind: 'relay' | 'browser', host?: string,
+ * @param {{ relays?: Iterable<string>, agents?: Map<string, string> }} [known] relays: the peer
+ *   ids that are relays; agents: the agent version each peer reported on identify, by peer id
+ * @returns {{ id: string, short: string, kind: 'relay' | 'browser', host?: string, version?: string,
  *   best: ReturnType<typeof connectionOf>, connections: ReturnType<typeof connectionOf>[] }[]}
  *   connections: each distinct way the peer is connected, best first
  */
-export function peerListOf(connections, { relays = [] } = {}) {
+export function peerListOf(connections, { relays = [], agents = new Map() } = {}) {
 	const relayIds = new Set([...relays].map(String));
 	/** @type {Map<string, ReturnType<typeof connectionOf>[]>} */
 	const byPeer = new Map();
@@ -177,6 +193,8 @@ export function peerListOf(connections, { relays = [] } = {}) {
 		const best = sorted[0];
 		// a relay's DNS name may show; another browser's address never does
 		const host = kind === 'relay' ? list.find((c) => c.host)?.host : undefined;
+		// a relay's version may show; what another browser calls itself does not
+		const version = kind === 'relay' ? relayVersionOf(agents.get(id)) : undefined;
 		/** @param {ReturnType<typeof connectionOf>} connection */
 		const strip = (connection) => {
 			const { host: _host, ...rest } = connection;
@@ -187,6 +205,7 @@ export function peerListOf(connections, { relays = [] } = {}) {
 			short: shortId(id),
 			kind,
 			...(host ? { host } : {}),
+			...(version ? { version } : {}),
 			best: strip(best),
 			connections: sorted.map(strip)
 		};

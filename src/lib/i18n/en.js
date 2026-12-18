@@ -87,10 +87,71 @@ export default {
 	},
 	// which peers, and how they are connected: the header's toggletip and Settings → Network
 	// (lib/network/peer-list.js, PeerList.svelte)
+	// starting a relay of one's own from the app (RelayStart.svelte, lib/network/relay-start.js)
+	relayStart: {
+		offer: 'You are using a built-in relay right now. One of your own belongs to you: it connects your devices and keeps your address book while they are off.',
+		offerEnter: 'You are using a built-in relay right now. If you run one yourself, enter its address.',
+		start: 'Start a relay',
+		enter: 'Enter an address',
+		running: 'Your relay is running',
+		notConnected: 'Your relay',
+		manage: 'Manage',
+		started: 'started from deContact',
+		days: { one: 'Credits last about {count} day', other: 'Credits last about {count} days' },
+		settingsEnter: 'Already running one? Enter its address below.',
+		dialog: {
+			eyebrow: 'Network',
+			title: 'Start a relay of your own',
+			intro: 'Your own relay node: a small virtual machine you rent. deContact sets it up and enters it for you.',
+			close: 'Close',
+			cancel: 'Cancel'
+		},
+		connect: {
+			title: 'Connect wallet',
+			text: 'The node runs on Aleph Cloud and is paid with Aleph credits from your wallet. MetaMask is supported.',
+			none: 'No wallet was found in this browser. On a computer it works with the MetaMask extension, on a phone in the browser of the MetaMask app.',
+			again: 'Search again',
+			connected: '{account} connected',
+			button: 'Connect wallet',
+			connecting: 'Connecting …'
+		},
+		costs: {
+			title: 'Check the costs',
+			server: 'Node',
+			serverSpec: '{vcpus} vCPU · {memory} GB RAM',
+			perDay: 'Costs',
+			perDayValue: '{credits} credits per day',
+			balance: 'Your credits',
+			balanceValue: '{credits} credits',
+			lasts: 'Lasts about',
+			lastsValue: { one: '{count} day', other: '{count} days' },
+			end: 'When the credits are used up, the relay ends. Your address book stays on your devices.',
+			short: 'Your credits do not last a whole day. Top them up on Aleph before you start the relay.',
+			loading: 'Reading the costs …',
+			summary: '{credits} credits per day · lasts about {days}',
+			back: 'Back'
+		},
+		run: {
+			title: 'Start',
+			parts: {
+				server: 'Creating the node',
+				relay: 'Starting the relay',
+				dial: 'deContact dials it',
+				books: 'The relay keeps your address book'
+			},
+			wait: 'This can take a few minutes. You can close the window: deContact enters the relay as soon as it answers.',
+			closeRunning: 'Close, it keeps going',
+			done: 'deContact dials it first from now on, and your business card names it: your other devices use it too.',
+			view: 'View relay',
+			failed: 'The relay could not be started.',
+			noAnswer: 'The virtual machine was created, but the relay node did not answer in time. Check later in Settings → Network whether it runs.',
+			again: 'Try again'
+		}
+	},
 	peers: {
 		title: 'Connected peers',
 		// to Settings → Network, where the address of a relay of one's own is entered
-		addRelay: 'Add your own relay',
+		addRelay: 'Add a relay',
 		none: 'No peer yet: deContact keeps looking for a relay.',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} peer', other: '{count} peers' },
@@ -106,6 +167,7 @@ export default {
 		relayedOver: 'relayed ({transport})',
 		also: 'also open: {ways}',
 		kind: { relay: 'Relay', browser: 'Browser' },
+		version: 'Runs orbitdb-relay {version}',
 		transport: {
 			webrtc: 'WebRTC',
 			webtransport: 'WebTransport',
@@ -338,7 +400,19 @@ export default {
 		waitingNameless: 'Waiting for the phone of the person who invited you…',
 		// the other side: somebody opened our code with a two-way exchange (link-outcomes.js)
 		given: '{name} has your business card and can send you theirs.',
-		givenNameless: 'Your business card was received. The person can send you theirs.'
+		givenNameless: 'Your business card was received. The person can send you theirs.',
+		// a link for a post of ours that still works (#298)
+		postLink: 'Your link for a post works until {date}.',
+		withdrawPostLink: 'Withdraw',
+		// how many got our card through it, and the answers that wait for our choice (#298)
+		postShared: 'Shared through it: {count}',
+		postAnswersWaiting: 'Answers waiting for you: {count}',
+		postAnswerSwap: '{who} would like to swap business cards.',
+		postAnswerOnlyYours: '{who} would like your business card.',
+		postAnswerShare: 'Share with {who}',
+		postAnswerDecline: 'Decline the answer of {who}',
+		shareWithAll: 'Share with all',
+		postAnswerFailed: 'That did not work just now. The answer stays in the list: try again in a moment.'
 	},
 	// what became of the code we showed (ExchangeNotices.svelte, link-outcomes.js)
 	exchangeDone: {
@@ -434,6 +508,9 @@ export default {
 		merge: 'Merge …',
 		invited: 'invited',
 		// when they changed their card (their clock) and when it reached this device (ContactPage.svelte)
+		// a card made from a form link of ours (lib/forms)
+		fromForm: 'Entered in the form “{template}”',
+		fromFormLink: 'Entered through the form link “{label}” ({template})',
 		changedAt: 'Changed on {time}',
 		arrivedAt: 'Arrived here on {time}',
 		canceled: 'request canceled',
@@ -462,7 +539,6 @@ export default {
 			label: 'Parts of your business card',
 			details: 'Details',
 			design: 'Design',
-			languages: 'Languages',
 			cards: 'Other cards'
 		},
 		// the bar at the lower edge of the form
@@ -553,14 +629,18 @@ export default {
 		addressIn: 'Address in {language}',
 		// a bilingual card (docs/business-card-templates.md, decision 4)
 		languages: {
-			legend: 'Your card in other languages',
-			help: 'For a bilingual business card. Contacts get it in their own language automatically if you add it here; everybody else sees what you entered above. On the card, anyone can switch by hand. A field left empty shows what you entered above.',
-			default: 'Language of what you entered above',
+			// the one line the part is folded behind (ContactForm.svelte)
+			ask: 'Name and job title in another language or script too?',
+			legend: 'Your card in another language or script',
+			help: 'For contacts who read another script. You type each field yourself: deContact translates nothing. Example: Wang Wei, Product manager, adds Chinese and types 王伟 and 产品经理. A contact whose phone or browser is set to Chinese then gets that version; everybody else gets the fields above. On the card, anyone can switch. A field left empty shows the one above.',
+			default: 'Language of the fields above',
 			// under that select: why it is worth choosing
-			defaultHelp: 'Choose it, so that the app knows who reads what you entered above.',
+			defaultHelp: 'So that a contact who reads it gets the fields above, not the other version.',
 			notSet: 'Not set',
 			another: 'Another language',
 			add: 'Add language',
+			// folds the part again while no language was added
+			fold: 'Not now',
 			remove: 'Remove {language}'
 		},
 		// other business cards: one per company or project (business-cards.js)
@@ -635,7 +715,18 @@ export default {
 		city: 'City',
 		cityPlaceholder: 'Enter city...',
 		country: 'Country',
-		countryPlaceholder: 'Enter country...',
+		countryPlaceholder: 'Choose a country...',
+		// a country typed as text before it was chosen from a list (card/countries.js): it stays until one is chosen
+		countryAsWritten: 'Typed as text before: choose the country from the list, or it stays as it is.',
+		// the list of countries (CountryPicker.svelte), for a screen reader
+		countryList: {
+			open: 'Open the list of countries',
+			close: 'Close the list of countries',
+			clear: 'Remove the country',
+			cleared: 'Country removed',
+			found: { one: '{count} country found', other: '{count} countries found' },
+			none: 'No country found'
+		},
 		update: 'Update',
 		delete: 'Delete',
 		save: 'Save',
@@ -648,6 +739,99 @@ export default {
 		deleteTitleNameless: 'Delete this business card?',
 		deleteText: 'The business card leaves your address book.'
 	},
+	// a form link (lib/forms, docs/form-links.md): the page whoever opens it sees, and Settings → Form links
+	formLink: {
+		invalid: {
+			title: 'This link is incomplete',
+			text: 'Part of the link is missing. Ask whoever sent it for the whole link.'
+		},
+		waiting: 'Looking for the form…',
+		waitingWhy: 'The form comes over the network from whoever sent the link. This can take a moment.',
+		kept: 'What you enter is kept in the address book of {name}, and nowhere else. Nothing of it stays in this browser.',
+		sending: 'Sending…',
+		failed: 'Your details could not be sent. Check the connection and try again.',
+		optional: '(optional)',
+		sent: { title: 'Thank you', text: '{name} receives your details.' },
+		used: { title: 'This link was used already', text: 'Each link works once. Ask {name} for a new one.' },
+		cancelled: { title: 'This link was cancelled', text: '{name} cancelled it. Ask for a new one.' },
+		expired: { title: 'This link has expired', text: 'Ask {name} for a new one.' },
+		broken: {
+			title: 'This form cannot be shown',
+			text: 'Its template does not check out. Ask {name} for a new link.'
+		},
+		// deContact's own template (lib/forms/neutral-template.js): a new text there makes a new template
+		template: {
+			name: 'Address',
+			title: 'Your contact details',
+			intro: '{inviter} asks for your contact details.',
+			button: 'Save'
+		},
+		// the fields a template may ask for (extensions/contacts.md of UCEP)
+		field: {
+			name: 'Name',
+			givenName: 'Given name',
+			familyName: 'Family name',
+			organization: 'Organization',
+			title: 'Title',
+			street: 'Street and number',
+			postalCode: 'Postal code',
+			city: 'City',
+			region: 'State or region',
+			country: 'Country',
+			email: 'Email',
+			phone: 'Phone'
+		},
+		// a value that does not fit the template, by the rule it breaks (lib/forms/form-template.js)
+		problem: {
+			'value-required': 'Please fill this in.',
+			'value-too-long': 'This is too long.',
+			'value-not-an-email': 'This is not an email address.',
+			'value-not-a-country': 'Pick a country from the list.',
+			'value-pattern-mismatch': 'This does not have the form asked for.',
+			'value-control-character': 'This contains characters that cannot be kept.',
+			'value-not-asked': 'This was not asked for.',
+			'wrong-type': 'This cannot be kept.'
+		},
+		// a connected app asks for a link from a template not added yet (TemplateQuestion.svelte)
+		question: {
+			title: '{app} wants to use a form template',
+			anApp: 'An app',
+			text: 'It asks for form links made from the template “{name}”. The form asks for:',
+			hint: 'Add it, and the app can make links from it. You can remove it in Settings → Form links at any time.',
+			add: 'Add template',
+			decline: 'Decline'
+		},
+		settings: {
+			intro: 'A form link asks somebody who does not use deContact for their contact details. What they enter becomes a contact in your address book. A template says which fields the form asks for and how it looks. Each link works once, for 14 days.',
+			notSecured: 'Secure your address book with a passkey first. Then you can make form links.',
+			templates: 'Templates',
+			builtin: 'deContact',
+			noTemplates: 'No template yet.',
+			makeLink: 'Make a link',
+			preview: 'Show the form',
+			hidePreview: 'Hide the form',
+			remove: 'Remove',
+			link: 'Link for one person',
+			copy: 'Copy link',
+			copied: 'Copied',
+			cid: 'Add a template by its CID',
+			cidHelp: 'A template is a small public file. Whoever made it gives you its CID.',
+			add: 'Add',
+			addFile: 'Add from a file',
+			unreachable: 'No peer has this template right now. Try again later, or add it from a file.',
+			notACid: 'That is not the CID of a form template.',
+			refused: 'This is not a form template deContact can use ({rule}).',
+			addFailed: 'The template could not be added.',
+			links: 'Links',
+			noLinks: 'No link yet.',
+			byApp: 'made by {app}',
+			openUntil: 'Open until {date}',
+			used: 'Used on {date}',
+			cancelled: 'Cancelled',
+			expired: 'Expired',
+			cancel: 'Cancel link'
+		}
+	},
 	qr: {
 		heading: 'Share your contact',
 		// what the code gives, chosen on the start screen: the business card and the circle
@@ -656,10 +840,14 @@ export default {
 		change: 'Change',
 		scan: 'Let the other person scan this code with their camera.',
 		scanAsk: 'Let the other person scan this code with “Scan a code” in their app.',
+		// a link for a post (#298): shared with many, e.g. on social media
+		scanPost: 'Share this link in a post, or let people scan the code.',
 		// the card waits on the relay, sealed to the code, for whoever opens it (#163)
 		summaryBoth:
 			'Anyone with this code can read this business card for 24 hours, also while your phone is offline. The first person can send you theirs right away; you are asked about anyone after that.',
 		summaryNow: 'Anyone with this code can read this business card for 24 hours, also while your phone is offline.',
+		summaryPost:
+			'Anyone with this link can read this business card until {date}, also while your phone is offline. Nobody becomes your contact without you: you decide on each person who sends you theirs. Opened again, this dialog shows the same link.',
 		summaryAsk:
 			'Only deContact can scan this code: the person sends you a request, and you decide whether to share your contact details.',
 		copyLink: 'Tap the code to copy the link',
@@ -668,6 +856,8 @@ export default {
 		shareLink: 'Tap the code to share the link',
 		shareLinkHint:
 			'Not in the same room? Tap the code to send the link with a picture of your card, by messenger, e-mail or social media. The link is copied too.',
+		// on a computer, under the code: the link and the card as a picture, through the share sheet
+		sharePicture: 'Share with a picture of the card',
 		// the words sent with the link through the share sheet (QRCodeModal.svelte)
 		shareMine: 'Here is my business card ({name}). Open the link to look at it.',
 		shareMineNameless: 'Here is my business card. Open the link to look at it.',
@@ -679,12 +869,17 @@ export default {
 		mode: 'Your contact details',
 		shareNow: 'Share right away',
 		letThemAsk: 'Let them ask first',
+		forPost: 'For a post, to many people',
+		postFor: 'The link works for',
+		postWeek: 'a week',
+		postMonth: 'a month',
 		twoWay: 'Also ask for their contact details',
 		twoWayHelp: 'They decide whether to send theirs.',
 		// the options, folded into one line that says what is chosen
 		options: 'Options',
 		optionsNow: 'share right away',
 		optionsAsk: 'let them ask first',
+		optionsPost: 'for a post, {duration}',
 		optionsTwoWay: 'two-way'
 	},
 	// the request dialog (AddressModal.svelte): somebody asks for our card
@@ -732,7 +927,7 @@ export default {
 		city: 'City',
 		cityPlaceholder: 'Enter city...',
 		country: 'Country',
-		countryPlaceholder: 'Enter country...',
+		countryPlaceholder: 'Choose a country...',
 		phone: 'Phone',
 		phonePlaceholder: 'Phone number',
 		saveAndShare: 'Save and share with {name}',
@@ -861,6 +1056,12 @@ export default {
 			again: 'Is it not there any more, or was it somebody else? Then continue here: {name} is asked whether to share.',
 			againNameless: 'Is it not there any more, or was it somebody else? Then continue here: the person who invited you is asked whether to share.',
 			continue: 'Continue here'
+		},
+		// a link for a post that its inviter withdrew (#298)
+		withdrawn: {
+			title: 'This link was withdrawn',
+			text: '{name} withdrew this link. Ask {name} for a new one.',
+			textNameless: 'The person who shared this link withdrew it. Ask them for a new one.'
 		}
 	},
 	// the terms of use, the privacy policy and the imprint (lib/legal/, LegalPage.svelte, AcceptTerms.svelte)
@@ -947,7 +1148,15 @@ export default {
 		linkHint:
 			'Open this link on the other device, then unlock there with one of the passkeys or the recovery words. The vault record holds no secret.',
 		deviceLink: 'Device link',
-		deviceLinkQr: 'QR code of the device link'
+		deviceLinkQr: 'QR code of the device link',
+		// whether a relay holds the address book and the vault record (PasskeySettings.svelte)
+		onRelay: {
+			asking: 'Asking the relays whether they hold your address book and vault …',
+			held: 'A relay holds your address book and your vault, for every passkey and the recovery words: an empty device finds them.',
+			notHeld:
+				'No relay holds your address book and your vault at the moment, so an empty device would not find them with a passkey or the recovery words. Keep the app open and connected for a moment, or download the vault file.',
+			again: 'Ask the relays again'
+		}
 	},
 	// the passkey after the exchange (#97): a temporary identity until it is secured
 	secure: {
@@ -964,7 +1173,7 @@ export default {
 		settingsTitle: 'Not secured yet',
 		settingsText: 'This address book lives in this tab only. Secure it with a passkey to open it again later.',
 		installTitle: 'One more step: install deContact',
-		installWhy: 'Installed, your contacts stay on this phone, and their new addresses and numbers reach you by themselves, without a server.',
+		installWhy: 'Installed, your contacts stay on this phone, and their new addresses and numbers reach you by themselves, without a server that owns them.',
 		words: 'Write down recovery words',
 		signIn: 'Already have a deContact passkey? Sign in',
 		// an iPhone: the installed app keeps its address book apart from Safari's
@@ -1011,6 +1220,16 @@ export default {
 		menu: 'Or use this app\'s menu (⋯ or the compass): "Open in browser".',
 		continue: 'Continue here'
 	},
+	wordsProblem: {
+		count: { one: 'That is 1 word; it takes exactly 24.', other: 'These are {count} words; it takes exactly 24.' },
+		unknown: 'Word {position} (“{word}”) is not a recovery word.',
+		quoted: '“{word}”',
+		or: ' or ',
+		meant: 'Did you mean {words}?',
+		more: { one: '1 more word is not a recovery word.', other: '{count} more words are not recovery words.' },
+		checksum: 'All 24 are recovery words, but they do not fit together: one was probably copied wrong, or two are swapped.'
+	},
+	wordsCount: { one: '1 of 24 words', other: '{count} of 24 words' },
 	passkeyProblem: {
 		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',
 		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)
@@ -1028,7 +1247,10 @@ export default {
 		slotExists: 'This passkey already opens an address book here.',
 		slotInUse:
 			'What opened the vault in this session cannot be removed or replaced now. Open the vault with another passkey first.',
-		storeUnreadable: 'The vault kept in this browser cannot be read; it was left as it is.'
+		storeUnreadable: 'The vault kept in this browser cannot be read; it was left as it is.',
+		// the words are right, but nothing they open is here, in a file or with a relay (session.js unlockWithWords)
+		wordsNoVault:
+			'No address book was found for these recovery words: not in this browser, and no relay has it at the moment. On a device where your address book is open, download the vault file or open a device link (Settings → Passkeys and recovery), open it here, then the words again. Or these are older words, replaced since.'
 	},
 	// what <passkey-step-dialog> says before the passkey prompts deContact asks for
 	passkeyStep: {
@@ -1039,6 +1261,54 @@ export default {
 		prf: {
 			title: 'Now the key for your data',
 			why: 'Your passkey gives the app a secret, and the key for your data comes from it.'
+		}
+	},
+	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
+	apps: {
+		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, read a contact's card in full, and make form links from templates you added. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
+		notSecured: 'Secure your address book with a passkey first. Then you can connect apps.',
+		connectWithLink: 'Connect with a link',
+		connectWithCode: 'Connect with a code',
+		link: {
+			title: 'A link for one app',
+			help: 'Open the link in the app, or scan the code with it. Then type here the six digits the app shows.',
+			label: 'Link for the app',
+			qr: 'QR code of the link for the app',
+			until: 'Works once, until {time}.',
+			copy: 'Copy link',
+			copied: 'Copied',
+			close: 'Close'
+		},
+		window: {
+			title: 'Apps may ask for two minutes',
+			help: 'In the app, add this address book by the address below and connect. Then type here the six digits the app shows.',
+			address: 'Address of this address book',
+			until: 'Open until {time}.',
+			close: 'Close now'
+		},
+		list: 'Connected apps',
+		none: 'No app is connected yet.',
+		usedBy: 'Used by {who}',
+		you: 'you',
+		connected: 'Connected {date}',
+		lastUsed: 'Last used {date}',
+		neverUsed: 'Not used yet',
+		disconnect: 'Disconnect',
+		scopes: {
+			'contacts:card:search': 'Search all your contacts by name, organization or city',
+			'contacts:card:read': "Read a contact's card in full",
+			'contacts:form-link:create': 'Make form links from templates you added, through which someone adds their card to your address book'
+		},
+		request: {
+			title: '{app} wants to connect',
+			who: 'Used by {who}',
+			device: 'Device {peer}',
+			asks: 'It asks to:',
+			code: 'Code the app shows',
+			codeHelp: 'Six digits. Connect only if they are the ones the app shows.',
+			wrongCode: 'That is not the code the app shows. Look again, or decline.',
+			connect: 'Connect',
+			decline: 'Decline'
 		}
 	},
 	settings: {
@@ -1096,6 +1366,8 @@ export default {
 			appearance: 'Appearance',
 			security: 'Passkeys and recovery',
 			circles: 'Circles',
+			apps: 'Connected apps',
+			forms: 'Form links',
 			network: 'Network',
 			// what only a developer needs
 			developer: 'Developer'
@@ -1119,6 +1391,12 @@ export default {
 			circles: '{circles} · new codes: {newCodes}',
 			circleCount: { one: '{count} circle', other: '{count} circles' },
 			wholeCard: 'your whole card',
+			apps: { one: '{count} app connected', other: '{count} apps connected' },
+			noApps: 'No app connected',
+			forms: '{templates} · {open}',
+			formTemplates: { one: '{count} form template', other: '{count} form templates' },
+			openLinks: { one: '{count} link open', other: '{count} links open' },
+			noOpenLinks: 'no link open',
 			network: '{peers} · {webrtc}',
 			webrtcOn: 'WebRTC on',
 			webrtcOff: 'WebRTC off',
@@ -1173,6 +1451,7 @@ export default {
 		designsOffered: '{name} made business card designs for you. They wait on My business card.',
 		designsOfferedNameless: 'A contact made business card designs for you. They wait on My business card.',
 		requestDeclined: 'Declined. They do not get your business card.',
+		postAnswers: 'Somebody answered your link for a post. The answers wait on Exchange.',
 		openedWithWords: 'Opened with your recovery words. Add a passkey for this device in Settings.',
 		passkeyAdded: 'Passkey added. It opens the same address book.',
 		slotRemoved: 'Removed: it no longer opens your address book.',
@@ -1309,8 +1588,21 @@ export default {
 		notACid: 'This is not the CID of a collection, nor a link with one.',
 		open: 'Show',
 		noGateway: 'The collection comes from the relays and devices your app is connected to, checked against its CID. No web server is asked for it.',
+		mine: 'Your published collections',
+		publishedAt: 'published on {date}',
+		opened: 'Opened lately',
+		openedAt: 'last on {date}',
+		forget: 'Take “{name}” off the list',
+		openedPrivate: 'This list is for you alone: it lies sealed on your card and shows on each of your devices, but no contact gets it.',
 		appCollections: 'The app’s own collections',
 		christmas: 'Christmas: seven designs from seven regions',
+		// a collection of one's own: how it comes about, and how it is passed on (DesignCollection.svelte)
+		publishTitle: 'Publish a collection of your own',
+		publishStep1: 'Put each design on a business card of yours: My business card → Edit → Design, “{where}”. One design per business card; under Other cards you add more.',
+		publishStep2: 'Then “{share}”, and under For “{to}”. Tick the designs, name the collection, publish.',
+		publishStep3: 'You get a link and the CID. Send the link, by messenger or email: whoever opens it sees each design with their own card. The CID is for the field above.',
+		publishFinal: 'A published collection cannot be taken back or changed: a changed one is a new collection, with a new CID.',
+		toImport: 'Import a design',
 		looking: 'Looking for the collection…',
 		incomplete: '{count} designs of this collection were not found. The device that holds them may be offline: try again later.',
 		empty: 'This collection has no designs.',

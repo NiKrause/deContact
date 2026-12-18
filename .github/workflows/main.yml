@@ -7,80 +7,100 @@ on:
     # labeled: the label full-tests, put on later, starts a run of every test
     types: [ opened, synchronize, reopened, labeled ]
 jobs:
-  test:
+  # Which tests the change needs, once for every runner below: a pull request runs the
+  # end-to-end specs of the areas it touches (tests/areas.js, docs/development.md "Tests by
+  # area"). A push to main or develop runs every test, as does a pull request with the label
+  # full-tests. The job summary says which and why. The script needs Node's own modules only,
+  # so the runner's Node does, before any setup: a change no test reads (docs) ends here.
+  plan:
     # any other label put on a pull request starts nothing
     if: github.event.action != 'labeled' || github.event.label.name == 'full-tests'
-    # a run of every test takes about 26 minutes; the download of Chromium's system packages
-    # took up to 24 more on a slow day, and the run was cancelled before a test started
-    timeout-minutes: 45
+    timeout-minutes: 5
     runs-on: ubuntu-latest
+    outputs:
+      unit: ${{ steps.tests.outputs.unit }}
+      e2e: ${{ steps.tests.outputs.e2e }}
+      specs: ${{ steps.tests.outputs.specs }}
+      shards: ${{ steps.tests.outputs.shards }}
     steps:
     - uses: actions/checkout@v4
       with:
         # a pull request is checked out as its merge into the base branch: the commit before
         # it is the base, and the difference between the two is what the pull request changes
         fetch-depth: 2
-    # A pull request runs the end-to-end specs of the areas it touches (tests/areas.js,
-    # docs/development.md "Tests by area"). A push to main or develop runs every test, as
-    # does a pull request with the label full-tests. The job summary says which and why.
-    # The script needs Node's own modules only, so the runner's Node does, before any setup:
-    # a change no test reads (docs) ends here.
     - name: Which tests this change needs
       id: tests
       env:
         EVENT: ${{ github.event_name }}
         BRANCH: ${{ github.ref_name }}
         FULL_TESTS: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
+      # --base: the English texts are read line by line from the diff against it
       run: |
         if [ "$EVENT" != pull_request ]; then
           node scripts/tests-for-changes.mjs --github --everything "a push to \`$BRANCH\`, where every test always runs"
         elif [ "$FULL_TESTS" = true ]; then
           node scripts/tests-for-changes.mjs --github --everything 'the label `full-tests` on the pull request'
         else
-          git diff --name-only --no-renames HEAD^1 HEAD | node scripts/tests-for-changes.mjs --github --stdin
+          git diff --name-only --no-renames HEAD^1 HEAD | node scripts/tests-for-changes.mjs --github --stdin --base HEAD^1
         fi
+
+  # The unit tests and the end-to-end specs the plan chose, the specs shared out over up to
+  # three runners (playwright test --shard): every spec one after the other took about 35
+  # minutes on one. Each runner starts its own relays and build; the unit tests run on the first.
+  test:
+    needs: plan
+    if: needs.plan.outputs.unit == 'true' || needs.plan.outputs.e2e != 'none'
+    name: test (${{ matrix.shard }} of ${{ strategy.job-total }})
+    # a third of every test takes about 12 minutes; the download of Chromium's system packages
+    # took up to 24 more on a slow day, and the run was cancelled before a test started
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+    strategy:
+      # the other runners go on: a failure in one shard says nothing of the others
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+    - uses: actions/checkout@v4
     - uses: pnpm/action-setup@v4
-      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
     - uses: actions/setup-node@v4
-      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       with:
         node-version: 22
         cache: pnpm
     - name: Install dependencies
-      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm install --frozen-lockfile
     # Firefox for the one spec whose invitee opens the link in it (tests/FirefoxInvitee.spec.js)
     - name: Install Playwright's Chromium and Firefox
-      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm exec playwright install --with-deps chromium firefox
     # the build users get has no test hook (#81); the end-to-end tests build their own
     - name: Production build without test hook
-      if: steps.tests.outputs.unit == 'true' || steps.tests.outputs.e2e != 'none'
       run: pnpm run check:production-build
     # Vitest, then the unit tests that need a browser
     - name: Unit tests
-      if: steps.tests.outputs.unit == 'true'
+      if: needs.plan.outputs.unit == 'true' && matrix.shard == 1
       run: pnpm run test:unit
-    # the end-to-end tests against their own relay and build: all of them …
+    # the end-to-end tests against their own relay and build: this runner's share of all of
+    # them …
     - name: End-to-end tests
-      if: steps.tests.outputs.e2e == 'all'
-      run: pnpm run test:e2e
-    # … or the specs of the areas the pull request touches
+      if: needs.plan.outputs.e2e == 'all'
+      run: pnpm exec playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+    # … or of the specs of the areas the pull request touches
     - name: End-to-end tests of the areas this change touches
-      if: steps.tests.outputs.e2e == 'some'
+      if: needs.plan.outputs.e2e == 'some'
       env:
-        SPECS: ${{ steps.tests.outputs.specs }}
-      run: pnpm exec playwright test $SPECS
+        SPECS: ${{ needs.plan.outputs.specs }}
+      run: pnpm exec playwright test $SPECS --shard=${{ matrix.shard }}/${{ strategy.job-total }}
     - uses: actions/upload-artifact@v4
       if: failure()
       with:
-        name: playwright-report
+        name: playwright-report-${{ matrix.shard }}
         path: |
           playwright-report
           test-results/relay.log
         retention-days: 7
     # every screen at every reference width (tests/Screens.spec.js, #110), to compare a
-    # change to the UI before and after: open index.html in the artifact
+    # change to the UI before and after: open index.html in the artifact. One spec writes
+    # them, so one runner has them
     - uses: actions/upload-artifact@v4
       if: always()
       with:
@@ -94,7 +114,8 @@ jobs:
   # change needs end-to-end tests at all. The runner is Windows Server, and the Firefox is
   # Playwright's build of it: the engine people have, not their Windows 10 or their profile.
   firefox-on-windows:
-    if: github.event.action != 'labeled' || github.event.label.name == 'full-tests'
+    needs: plan
+    if: needs.plan.outputs.e2e != 'none'
     timeout-minutes: 30
     runs-on: windows-latest
     defaults:
@@ -104,38 +125,17 @@ jobs:
     # the files as they are in the repository, not with Windows line endings
     - run: git config --global core.autocrlf false
     - uses: actions/checkout@v4
-      with:
-        fetch-depth: 2
-    - name: Whether this change needs end-to-end tests
-      id: tests
-      env:
-        EVENT: ${{ github.event_name }}
-        BRANCH: ${{ github.ref_name }}
-        FULL_TESTS: ${{ contains(github.event.pull_request.labels.*.name, 'full-tests') }}
-      run: |
-        if [ "$EVENT" != pull_request ]; then
-          node scripts/tests-for-changes.mjs --github --everything "a push to \`$BRANCH\`, where every test always runs"
-        elif [ "$FULL_TESTS" = true ]; then
-          node scripts/tests-for-changes.mjs --github --everything 'the label `full-tests` on the pull request'
-        else
-          git diff --name-only --no-renames HEAD^1 HEAD | node scripts/tests-for-changes.mjs --github --stdin
-        fi
     - uses: pnpm/action-setup@v4
-      if: steps.tests.outputs.e2e != 'none'
     - uses: actions/setup-node@v4
-      if: steps.tests.outputs.e2e != 'none'
       with:
         node-version: 22
         cache: pnpm
     - name: Install dependencies
-      if: steps.tests.outputs.e2e != 'none'
       run: pnpm install --frozen-lockfile
     - name: Install Playwright's Chromium and Firefox
-      if: steps.tests.outputs.e2e != 'none'
       run: pnpm exec playwright install chromium firefox
     # the reporter "github" puts what failed on the pull request, beside the list in the log
     - name: The invitation in Firefox
-      if: steps.tests.outputs.e2e != 'none'
       run: pnpm exec playwright test tests/FirefoxInvitee.spec.js --reporter=github,list
     - uses: actions/upload-artifact@v4
       if: failure()

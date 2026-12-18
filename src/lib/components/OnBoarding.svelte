@@ -14,7 +14,8 @@
      *    them) and "What is this?", a few sentences in place of the buttons. The same stands on
      *    the page once the card is closed.
      * 3. Their own card, in steps of at most four fields: email and name; a phone and profiles
-     *    (#183); an address (#109); then what the inviter will get, the terms, and the choice:
+     *    (#183); an address (#109), its country picked from a list (CountryPicker.svelte);
+     *    then what the inviter will get, the terms, and the choice:
      *    "Save and share with Alice" or "Save only"; a link without a two-way exchange offers
      *    only "Save". Every step can be skipped, and "That's enough" goes straight to saving.
      *    A request of the inviter waits for that choice, and no request dialog appears here
@@ -50,7 +51,7 @@
      */
     import { onDestroy, tick } from 'svelte'
     import { did, query } from '../../routes/router.js'
-    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, invitersKnown, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
+    import { connectedPeers, dbMyAddressBook, invitationDelivery, invitationTaken, invitationWithdrawn, invitersKnown, myAddressBook, networkState, orbitdb, selectedRowIds } from '../../stores.js'
     import {
         askEvenIfTaken,
         chooseExchange,
@@ -80,6 +81,7 @@
     import { STALL_AFTER_MS, onboardingSteps } from '#lib/network/onboarding-steps.js'
     import { saysPairwise } from '#lib/network/contact-address.js'
     import AcceptTerms from './AcceptTerms.svelte'
+    import CountryPicker from './CountryPicker.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
     import { _, t, language, readerLanguages } from '#lib/i18n/index.js'
     import { languageFor } from '#lib/card/languages.js'
@@ -243,6 +245,8 @@
      * person is at it already. The inviter is asked once they go on here.
      */
     const taken = $derived(Boolean($invitationTaken[inviter]) && !earlier && !touched)
+    /** a link for a post that its inviter withdrew (#298): said before the form, which leads nowhere */
+    const withdrawn = $derived(Boolean($invitationWithdrawn[inviter]) && !earlier)
     /** out of an app's own browser, with this link: where the address book of whoever took it may be */
     const takenElsewhere = inApp ? browserLink(window.location.href, inApp) : undefined
     function goOnHere() {
@@ -493,7 +497,13 @@
         <CardArriving steps={steps.steps} {stuck} problem={steps.problem} {stalled} {stuckSince} {reach} />
     {/if}
 
-    {#if taken}
+    {#if withdrawn}
+        <!-- a link for a post its inviter withdrew (#298): nothing goes to them from here -->
+        <div class="done" data-testid="onboarding-withdrawn">
+            <h4>{$_('onboarding.withdrawn.title')}</h4>
+            <p>{inviterName ? $_('onboarding.withdrawn.text', { name: inviterName }) : $_('onboarding.withdrawn.textNameless')}</p>
+        </div>
+    {:else if taken}
         <!-- the link taken under another identity, or by somebody else: where that address book is, or go on here -->
         <div class="done" data-testid="onboarding-taken">
             <h4>{$_('onboarding.taken.title')}</h4>
@@ -622,8 +632,8 @@
                     <input id="onboarding-city" class="bx--text-input" autocomplete="address-level2" placeholder={$_('onboarding.cityPlaceholder')} bind:value={card.city} />
                 </div>
                 <div>
-                    <label class="bx--label" for="onboarding-country">{$_('onboarding.country')}</label>
-                    <input id="onboarding-country" class="bx--text-input" autocomplete="country-name" placeholder={$_('onboarding.countryPlaceholder')} bind:value={card.countryRegion} />
+                    <!-- picked from a list: the card keeps its code (card/countries.js) -->
+                    <CountryPicker id="onboarding-country" labelText={$_('onboarding.country')} autocomplete="country-name" placeholder={$_('onboarding.countryPlaceholder')} bind:value={card.countryRegion} />
                 </div>
             </div>
         {:else}

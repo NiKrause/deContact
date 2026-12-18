@@ -43,11 +43,12 @@ const shareSheet = (context) =>
 			value: async (data) => {
 				// a share sheet that does not open (the test sets __refuses)
 				if (window.__refuses) throw new DOMException('Permission denied', 'NotAllowedError');
-				window.__shared.push({
-					text: data.text,
-					title: data.title,
-					files: (data.files ?? []).map((file) => ({ name: file.name, type: file.type, size: file.size }))
-				});
+				const files = [];
+				for (const file of data.files ?? []) {
+					const { width, height } = await createImageBitmap(file);
+					files.push({ name: file.name, type: file.type, size: file.size, width, height });
+				}
+				window.__shared.push({ text: data.text, title: data.title, files });
 			}
 		});
 	});
@@ -131,14 +132,24 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			for (const label of await labels.all()) expect((await label.boundingBox()).height, await label.textContent()).toBeLessThan(20);
 		});
 
-		await test.step('Show my code: the link goes out with a picture of the card', async () => {
+		await test.step('Show my code on a computer: a click copies the link, a button shares it with a picture of the card', async () => {
 			await page.setViewportSize(DESKTOP);
+			await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 			await page.getByRole('link', { name: 'Exchange' }).click();
 			await page.getByRole('button', { name: 'Show my code' }).click();
-			// a tap on the code: the phone's share sheet, where it takes pictures
-			const code = page.getByRole('button', { name: 'Tap the code to share the link' });
-			await expect(page.getByText('Not in the same room? Tap the code to send the link with a picture of your card', { exact: false })).toBeVisible();
+			// the share sheet of a Mac takes the picture too, but its "Copy" drops the sentence and
+			// the link: a click on the code copies the link, the share sheet is a button of its own
+			const code = page.getByRole('button', { name: 'Tap the code to copy the link' });
+			const withPicture = page.getByRole('button', { name: 'Share with a picture of the card' });
+			await expect(page.getByText('Not in the same room? Tap the code to copy the link, and send it by messenger or e-mail.')).toBeVisible();
+			await expect(withPicture).toBeVisible();
 			await code.click();
+			await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('invite/#/onboarding/did:key:');
+			const copied = await page.evaluate(() => navigator.clipboard.readText());
+			expect(await page.evaluate(() => window.__shared.length)).toBe(0);
+			await expect(page.getByRole('dialog', { name: 'Share your contact' })).toBeHidden();
+			await page.getByRole('button', { name: 'Show my code' }).click();
+			await withPicture.click();
 			await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
 			const [shared] = await page.evaluate(() => window.__shared);
 			// a sentence that says whose card it is, then the link, over the page of an invitation:
@@ -153,30 +164,61 @@ test('Contacts: the head of the list on a phone, a search that finds nobody, and
 			expect(shared.files[0].type).toBe('image/png');
 			expect(shared.files[0].name).toMatch(/\.png$/);
 			expect(shared.files[0].size).toBeGreaterThan(2000);
-			// the share sheet does not open: a tap that did nothing would leave the person guessing,
+			// sharp in a chat, and not a whole mail at its actual size: the longer side 1080 pixels
+			expect(Math.max(shared.files[0].width, shared.files[0].height)).toBe(1080);
+			// the link copied first is the link of a fresh code, as the click's was
+			expect(new URL(link).hash.split('?')[0]).toBe(new URL(copied).hash.split('?')[0]);
+			// the share sheet does not open: a click that did nothing would leave the person guessing,
 			// and the link they paste goes without the picture. The app says both
-			await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 			await page.evaluate(() => (window.__refuses = true));
-			await code.click();
+			await withPicture.click();
 			// under the code: the dialog covers the app's notices
 			const problem = page.getByTestId('qr-share-problem');
 			await expect(problem).toHaveText('The share sheet did not open. The link is copied: paste it into your messenger. It goes without the picture of your card.');
 			await expect(problem).toBeInViewport();
 			expect(await page.evaluate(() => window.__shared.length)).toBe(1);
 			expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
-			await expect(code).toBeEnabled();
-			// the next tap that goes through takes the words away
+			await expect(withPicture).toBeEnabled();
+			// the next one that goes through takes the words away
 			await page.evaluate(() => (window.__refuses = false));
-			await code.click();
+			await withPicture.click();
 			await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(2);
 			await expect(problem).toHaveCount(0);
 			// a contact address is no link to share with a picture: a tap copies it
 			await openCodeOptions(page);
 			await page.getByText('Let them ask first', { exact: true }).click();
-			await expect(code).toHaveCount(0);
+			await expect(withPicture).toHaveCount(0);
 			await expect(page.getByRole('button', { name: 'Tap the code to copy it as text, e.g. for a messenger' })).toBeVisible();
 		});
 	} finally {
 		await alice.close();
+	}
+});
+
+test('Show my code on a phone: a tap on the code opens the share sheet with a picture of the card', async ({ browser }) => {
+	test.setTimeout(180000);
+	const bob = await newPerson(
+		browser,
+		{ first: 'Bob', last: 'Zahnrad', city: 'Musterstadt' },
+		{ setup: shareSheet, contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } }
+	);
+	const { page } = bob;
+	try {
+		await page.getByRole('link', { name: 'Exchange' }).tap();
+		// on a phone the start screen's buttons come in with a touch
+		await page.getByTestId('exchange').tap({ position: { x: 8, y: 8 } });
+		await expect(page.getByTestId('exchange-controls')).toHaveAttribute('data-shown', 'true');
+		await page.getByRole('button', { name: 'Show my code' }).tap();
+		await expect(page.getByText('Not in the same room? Tap the code to send the link with a picture of your card', { exact: false })).toBeVisible();
+		// on a phone the tap is the share sheet: no second button for it
+		await expect(page.getByRole('button', { name: 'Share with a picture of the card' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Tap the code to share the link' }).tap();
+		await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
+		const [shared] = await page.evaluate(() => window.__shared);
+		expect(shared.text).toContain('Here is my business card (Bob Zahnrad).');
+		expect(shared.files).toHaveLength(1);
+		expect(Math.max(shared.files[0].width, shared.files[0].height)).toBe(1080);
+	} finally {
+		await bob.close();
 	}
 });
