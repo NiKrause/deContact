@@ -30,6 +30,7 @@ export const AREAS = {
 /** every spec in tests/, by file name, with the areas it exercises */
 export const SPEC_AREAS = {
 	'Accessibility.spec.js': ['screens'],
+	'ActionsInSight.spec.js': ['card', 'screens'],
 	'ConnectedApps.spec.js': ['apps'],
 	'AddressArrives.spec.js': ['exchange', 'network'],
 	'BasicAddressExchange.spec.js': ['exchange', 'card'],

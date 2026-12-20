@@ -19,12 +19,20 @@
      * a link to designs was opened before there was a card to show them with, a line says that
      * they wait. So does a line for each contact who offered us designs we have not looked at
      * (card/design-offer.js).
+     *
+     * The actions (#322) stay in sight: Edit, Share designs and Design collections are a bar at
+     * the lower edge of the screen, above the navigation where that is at the bottom, as the
+     * form's Update bar is (ContactForm.svelte). The bar is the last part of the card, so the
+     * keyboard and a screen reader reach it after what it acts on, where it is seen. On a narrow
+     * phone the two lesser actions are their icons; their names stay for a screen reader. The
+     * further business cards are one row to swipe through, so that the page stays short.
      */
     import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
     import { makeMainBusinessCard } from "#lib/network/p2p-operations.js";
     import Camera from "carbon-icons-svelte/lib/Camera.svelte";
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
     import ColorPalette from "carbon-icons-svelte/lib/ColorPalette.svelte";
+    import Catalog from "carbon-icons-svelte/lib/Catalog.svelte";
     import ShareDesigns from "./ShareDesigns.svelte";
     import { COLLECTION_PLACE, designLink, waitingDesigns } from "#lib/card/design-link.js";
     import CardEntries from "./CardEntries.svelte";
@@ -151,9 +159,10 @@
         </button>
         {#if others.length}
             <p class="hint" data-testid="my-other-cards">{$_("card.otherCards", { names: others.join(", ") })}</p>
-            <div class="other-cards">
+            <!-- one row to swipe through (#322): a grid made the page long, and the actions far -->
+            <div class="other-cards" data-testid="my-other-cards-row">
                 {#each businessCardsOf(card) as businessCard, i (businessCard.id)}
-                    <div class="other-card">
+                    <div class="other-card" class:asking={makingMain === businessCard.id}>
                         <BusinessCard card={cardWithBusinessCard(card, businessCard)} size="small" testid="my-other-business-card" />
                         {#if makingMain === businessCard.id}
                             <div class="make-main" role="group" data-testid="make-main-confirm">
@@ -200,18 +209,17 @@
         {#if photoProblem}<p class="problem" role="alert">{$_(photoProblem)}</p>{/if}
         <CardEntries {card} testid="my-card-details" />
         {/if}
-        <div class="actions">
-            <Button kind="primary" icon={Edit} on:click={editMyCard}>{$_("card.edit")}</Button>
-            {#if card}
-                <Button kind="tertiary" icon={ColorPalette} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open">{$_("designs.share")}</Button>
-                <!-- collections of designs on IPFS (#240): a CID typed in, or the app's own -->
-                <Button kind="ghost" href="#{COLLECTION_PLACE}" data-testid="design-collections-open">{$_("collection.openPage")}</Button>
-            {/if}
-        </div>
         {#if $cardView !== "card"}
             <!-- for somebody without deContact: our card as a vCard, and as a picture and a vCard to share -->
             <div class="export"><VCardButton {card} share label={$_("vcard.export")} help={$_("vcard.helpMine")} testid="my-card-vcard" /></div>
         {/if}
+        <!-- in sight at the lower edge (#322); the last part, so it is reached after the card -->
+        <div class="actions" data-testid="my-card-actions">
+            <Button kind="primary" size="field" icon={Edit} on:click={editMyCard} data-testid="my-card-edit">{$_("card.edit")}</Button>
+            <Button kind="tertiary" size="field" icon={ColorPalette} class="lesser" title={$_("designs.share")} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open"><span class="label">{$_("designs.share")}</span></Button>
+            <!-- collections of designs on IPFS (#240): a CID typed in, or the app's own -->
+            <Button kind="ghost" size="field" icon={Catalog} class="lesser" title={$_("collection.openPage")} href="#{COLLECTION_PLACE}" data-testid="design-collections-open"><span class="label">{$_("collection.openPage")}</span></Button>
+        </div>
     </article>
     <!-- who has this card without being in our contacts, and the way to stop sharing with them -->
     <CardRecipients />
@@ -278,19 +286,31 @@
         justify-content: space-between;
         gap: 1rem;
     }
+    /* one row, swiped or scrolled sideways, each card snapping to the row's start; the row
+       reaches to the screen's edge on a phone, so that the next card shows that there is more */
     .other-cards {
         display: flex;
-        flex-wrap: wrap;
         gap: 1rem;
         align-items: flex-start;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scroll-padding-inline: 0;
+        padding-bottom: 0.5rem;
     }
     /* a smaller business card, and what makes it the main one under it */
     .other-card {
         display: flex;
+        flex: none;
         flex-direction: column;
         align-items: flex-start;
         gap: 0.25rem;
-        max-width: 22rem;
+        width: 10rem;
+        scroll-snap-align: start;
+    }
+    /* the question whether it becomes the main one needs more room than the card */
+    .other-card.asking {
+        width: 16rem;
     }
     .make-main {
         display: flex;
@@ -395,15 +415,52 @@
         font-size: 1.75rem;
         overflow-wrap: anywhere;
     }
+    /* the actions stay in reach: at the lower edge of the screen, above the navigation where
+       that is at the bottom (MainNav.svelte says how high it is), as the form's bar does */
     .actions {
+        position: sticky;
+        bottom: var(--main-nav-height, calc(3.5rem + 1px + env(safe-area-inset-bottom)));
+        z-index: 2;
         display: flex;
         flex-wrap: wrap;
-        gap: 0.75rem;
+        gap: 0.5rem;
+        margin-top: -0.75rem;
+        padding: 0.75rem 0;
+        background: var(--cds-background, #ffffff);
+        border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
     }
+    @media (min-width: 66rem) {
+        .actions {
+            bottom: 0;
+        }
+    }
+    /* as high as a thumb needs (44 px); Carbon's room for an icon at the end */
     .actions :global(.bx--btn) {
+        min-height: 2.75rem;
         margin: 0;
+        padding-inline-start: 1rem;
+        align-items: center;
     }
-    .export {
-        margin-top: 1rem;
+    /* a narrow phone: the two lesser actions are their icons; their names stay for a screen reader */
+    @media (max-width: 29.98rem) {
+        .actions :global(.bx--btn.lesser) {
+            flex: none;
+            justify-content: center;
+            width: 2.75rem;
+            padding: 0;
+        }
+        .actions :global(.bx--btn.lesser .bx--btn__icon) {
+            position: static;
+            width: 1.25rem;
+            height: 1.25rem;
+        }
+        .actions :global(.bx--btn.lesser .label) {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
     }
 </style>
