@@ -59,6 +59,10 @@ function requests({ blocks = new Map(), wait = 50 } = {}) {
 				};
 			made++;
 			const key = `key-${made}`;
+			// one clock reading: the link kept and the link answered expire at the same moment,
+			// else a millisecond between two readings made the same request answer another time
+			const now = Date.now();
+			const expiresAt = now + 14 * 86400000;
 			links().add({
 				id: key,
 				key,
@@ -68,14 +72,11 @@ function requests({ blocks = new Map(), wait = 50 } = {}) {
 				app: request.app,
 				grantId: request.grantId,
 				...(request.requestId ? { requestId: request.requestId } : {}),
-				createdAt: Date.now(),
-				expiresAt: Date.now() + 14 * 86400000,
+				createdAt: now,
+				expiresAt,
 				state: 'open'
 			});
-			return {
-				link: `https://contacts.example.org/#/form/x?k=${key}`,
-				expiresAt: Date.now() + 14 * 86400000
-			};
+			return { link: `https://contacts.example.org/#/form/x?k=${key}`, expiresAt };
 		},
 		ask: (question) => questions.push(question),
 		lapse: (id) => lapsed.push(id),
