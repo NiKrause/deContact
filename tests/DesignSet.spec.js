@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, importOwnDesign } from './helpers/passkeys.js';
+import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, importOwnDesign, useDesign } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 
 // Business card designs made for somebody else, handed over by a link (#215,
@@ -197,8 +197,7 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 		await test.step('she takes it; looked at, the line on My business card is gone, his page keeps its own', async () => {
 			const { page } = anna;
 			const design = page.getByTestId('design-set-design').nth(0);
-			await design.getByTestId('design-set-where').selectOption({ label: 'My main business card' });
-			await design.getByTestId('design-set-take').click();
+			await useDesign(design, 'design-set', { where: 'My main business card' });
 			await expect(design.getByTestId('design-set-taken')).toContainText(
 				'Your main business card has this design now.'
 			);
@@ -327,10 +326,17 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 		await test.step('she takes one as a new business card, under a name of her choice', async () => {
 			const { page } = anna;
 			const design = page.getByTestId('design-set-design').nth(0);
-			await expect(design.getByTestId('design-set-where')).toHaveValue('+');
-			await expect(design.getByTestId('design-set-name')).toHaveValue('Strings');
-			await design.getByTestId('design-set-name').fill('Harp, strings');
+			// one button; where it goes is asked after the tap, a new business card first, its name filled in
+			await expect(design.getByTestId('design-set-name')).toHaveCount(0);
 			await design.getByTestId('design-set-take').click();
+			const dialog = page.getByTestId('design-set-take-dialog');
+			await expect(dialog.getByRole('heading', { name: 'Use “Strings”' })).toBeVisible();
+			await expect(dialog.getByRole('radio', { name: 'A new business card' })).toBeChecked();
+			await expect(dialog.getByTestId('design-set-name')).toHaveValue('Strings');
+			expect(await svgOf(dialog.getByTestId('design-set-preview'))).toContain('Anna Saite');
+			await dialog.getByTestId('design-set-name').fill('Harp, strings');
+			await dialog.getByRole('button', { name: 'Use it', exact: true }).click();
+			await expect(dialog).toBeHidden();
 			await expect(design.getByTestId('design-set-taken')).toContainText(
 				'Added as the business card “Harp, strings”.'
 			);
@@ -354,9 +360,15 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 		await test.step('and the other for her main business card', async () => {
 			const { page } = anna;
 			const design = page.getByTestId('design-set-design').nth(1);
-			await design.getByTestId('design-set-where').selectOption({ label: 'My main business card' });
-			await expect(design.getByTestId('design-set-name')).toHaveCount(0);
 			await design.getByTestId('design-set-take').click();
+			const dialog = page.getByTestId('design-set-take-dialog');
+			// the business card she has is offered too
+			await expect(dialog.getByRole('radio')).toHaveCount(3);
+			await expect(dialog.getByRole('radio', { name: 'Harp, strings' })).toBeVisible();
+			await dialog.getByText('My main business card', { exact: true }).click();
+			await expect(dialog.getByTestId('design-set-name')).toHaveCount(0);
+			await dialog.getByRole('button', { name: 'Use it', exact: true }).click();
+			await expect(dialog).toBeHidden();
 			await expect(design.getByTestId('design-set-taken')).toContainText(
 				'Your main business card has this design now.'
 			);
@@ -448,8 +460,7 @@ test('a design from a contact, taken as a new business card: asked at once, give
 			await page.getByTestId('contact-designs').getByRole('link', { name: 'Look at them' }).click();
 			const design = page.getByTestId('design-set-design');
 			await expect(design).toHaveCount(1, { timeout: DESIGNS_WAIT });
-			await expect(design.getByTestId('design-set-where')).toHaveValue('+');
-			await design.getByTestId('design-set-take').click();
+			await useDesign(design, 'design-set');
 			await expect(design.getByTestId('design-set-taken')).toContainText('Added as the business card “Strings”.');
 			const ask = design.getByTestId('design-set-ask-main');
 			await expect(ask).toContainText(
@@ -548,8 +559,7 @@ test("one of the app's designs, recommended by a link: only its id goes along, s
 			expect(svg).toContain('Anna Saite');
 			expect(svg).not.toContain('Macher');
 			await page.screenshot({ path: test.info().outputPath('received.png') });
-			await expect(design.getByTestId('design-set-where')).toHaveValue('+');
-			await design.getByTestId('design-set-take').click();
+			await useDesign(design, 'design-set');
 			await expect(design.getByTestId('design-set-taken')).toContainText('Added as the business card “Christmas robin”.');
 			// asked at once: Nico is no contact of hers, so the main card or kept
 			const ask = design.getByTestId('design-set-ask-main');

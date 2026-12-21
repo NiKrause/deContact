@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, importOwnDesign } from './helpers/passkeys.js';
+import { editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, importOwnDesign, useDesign } from './helpers/passkeys.js';
 
 // Business card designs as a collection on IPFS (#240, src/lib/card/design-collection.js).
 // 1. Alice imports a design of her own and publishes it as a public collection: "Share designs",
@@ -162,11 +162,7 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			await expect(view.getByTestId('design-collection-link')).toHaveValue(link);
 			// nothing on his card until he takes it
 			expect((await ownCard(bob)).template?.variants).toBeUndefined();
-			await designs
-				.nth(0)
-				.getByTestId('design-collection-where')
-				.selectOption({ label: 'My main business card' });
-			await designs.nth(0).getByTestId('design-collection-take').click();
+			await useDesign(designs.nth(0), 'design-collection', { where: 'My main business card' });
 			await expect(designs.nth(0).getByTestId('design-collection-taken')).toContainText(
 				'Your main business card has this design now.'
 			);
@@ -315,8 +311,7 @@ test('the app’s Christmas collection: every app holds it, seven designs with o
 			'Bob Nimmt'
 		);
 		const robin = designs.nth(2);
-		await robin.getByTestId('design-collection-name').fill('Christmas');
-		await robin.getByTestId('design-collection-take').click();
+		await useDesign(robin, 'design-collection', { name: 'Christmas' });
 		await expect(robin.getByTestId('design-collection-taken')).toContainText(
 			'Added as the business card “Christmas”.'
 		);

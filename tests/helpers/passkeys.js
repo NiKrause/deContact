@@ -167,6 +167,22 @@ export async function openDesigns(page) {
 }
 
 /**
+ * Take a design offered in a collection (DesignChoices.svelte, #324 step 4): one button, then
+ * the dialog asks where it goes. `where` is the label of the choice ('A new business card', 'My
+ * main business card' or a business card's name); left out, the choice the dialog starts with.
+ * `name` is typed over the new business card's filled-in name.
+ */
+export async function useDesign(design, testid, { where, name } = {}) {
+	await design.getByTestId(`${testid}-take`).click();
+	const dialog = design.page().getByTestId(`${testid}-take-dialog`);
+	await expect(dialog).toBeVisible();
+	if (where) await dialog.getByText(where, { exact: true }).click();
+	if (name !== undefined) await dialog.getByTestId(`${testid}-name`).fill(name);
+	await dialog.getByRole('button', { name: 'Use it', exact: true }).click();
+	await expect(dialog).toBeHidden();
+}
+
+/**
  * A design of one's own imported into "Meine Designs" (#321) in the form's picker `testid`
  * ("card-design", "business-card-0-design"), then chosen for that card: importing alone
  * does not change the card's design. The tile is named after the file ("harp-saiten.svg" →

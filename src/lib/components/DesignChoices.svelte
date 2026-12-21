@@ -5,6 +5,9 @@
      * have. A design set's (#215, DesignSet.svelte) and a collection's on IPFS (#240,
      * DesignCollection.svelte). Nothing is on our card until we take a design.
      *
+     * One button per design (#324 step 4): where it goes, a new business card (its name filled in)
+     * or one we have, is asked after the tap, in a dialog that shows the card it would be.
+     *
      * The picture shows the card it would be: a business card puts its work entries first.
      *
      * A design taken as a new business card changes nothing anybody gets: so we are asked at
@@ -13,7 +16,7 @@
      * or another business card, kept for later. Never made the main card without asking: that
      * changes what most of our contacts get.
      */
-    import { Button, Select, SelectItem, TextInput } from "carbon-components-svelte";
+    import { Button, Modal, RadioButton, RadioButtonGroup, TextInput } from "carbon-components-svelte";
     import BusinessCard from "./BusinessCard.svelte";
     import { makeMainBusinessCard, setBusinessCard, takeDesign } from "#lib/network/p2p-operations.js";
     import { entriesOf } from "#lib/card/entries.js";
@@ -33,9 +36,8 @@
     const businessCards = $derived(businessCardsOf(card));
     const room = $derived(card ? roomFor(card) : 0);
 
-    /** what we chose for each design, by its key: where it goes, and the new card's name */
-    let where = $state({});
-    let names = $state({});
+    /** the design being taken, while the dialog asks where it goes: `{ design, into, name }` */
+    let asking = $state();
     /** what became of each design, by its key: `{ into, name }`, `{ added, id }`, or a problem */
     let taken = $state({});
     /** what a new business card is for, by the design's key: 'main', 'contact' or 'kept'; a problem */
@@ -43,16 +45,14 @@
     let busy = $state();
     const text = (value) => (typeof value === "string" ? value.trim() : "");
     const nameOfDesign = (design) => design.name || $_("designs.untitled", { n: designs.indexOf(design) + 1 });
-    const whereOf = (design) => where[design.key] ?? (room > 0 ? NEW : "");
-    const nameFor = (design) => names[design.key] ?? nameOfDesign(design);
+    const firstPlace = () => (room > 0 ? NEW : "");
     const nameOfCard = (id) => {
         const i = businessCards.findIndex((it) => it.id === id);
         return businessCards[i]?.name || businessCards[i]?.organization || $_("form.businessCards.untitled", { n: i + 1 });
     };
 
-    /** our card as it would be with this design, where we chose to use it */
-    function shownWith(design) {
-        const into = whereOf(design);
+    /** our card as it would be with this design, used where `into` says */
+    function shownWith(design, into = firstPlace()) {
         const changed = into === NEW ? withDesignAsBusinessCard(card, design)?.card : withDesignFor(card, into, design);
         if (!changed) return { ...card, template: design.template };
         if (into === "") return changed;
@@ -60,18 +60,26 @@
         return cardWithBusinessCard(changed, into === NEW ? all[all.length - 1] : all.find((it) => it.id === into));
     }
 
-    async function take(design) {
-        const into = whereOf(design);
+    /** the tap: ask where the design goes, a new business card first while there is room */
+    function ask(design) {
+        asking = { design, into: firstPlace(), name: nameOfDesign(design) };
+    }
+
+    async function take() {
+        if (!asking || busy !== undefined) return;
+        const { design, into } = asking;
+        const name = text(asking.name);
         busy = design.key;
         try {
-            const id = await takeDesign({ name: text(nameFor(design)), template: design.template }, into === NEW ? {} : { into });
+            const id = await takeDesign({ name, template: design.template }, into === NEW ? {} : { into });
             if (id === undefined) throw new Error("not taken");
-            taken = { ...taken, [design.key]: into === NEW ? { added: text(nameFor(design)) || nameOfDesign(design), id } : { into, name: into ? nameOfCard(into) : "" } };
+            taken = { ...taken, [design.key]: into === NEW ? { added: name || nameOfDesign(design), id } : { into, name: into ? nameOfCard(into) : "" } };
         } catch (error) {
             console.log("could not take the design:", error?.message);
             taken = { ...taken, [design.key]: { problem: true } };
         } finally {
             busy = undefined;
+            asking = undefined;
         }
     }
 
@@ -137,26 +145,40 @@
                     {/if}
                 {/if}
             {:else}
-                <div class="take">
-                    <Select labelText={$_("designs.where")} selected={whereOf(design)} on:update={(event) => (where = { ...where, [design.key]: event.detail })} data-testid="{testid}-where">
-                        {#if room > 0}<SelectItem value={NEW} text={$_("designs.newCard")} />{/if}
-                        <SelectItem value="" text={$_("designs.mainCard")} />
-                        {#each businessCards as businessCard (businessCard.id)}
-                            <SelectItem value={businessCard.id} text={nameOfCard(businessCard.id)} />
-                        {/each}
-                    </Select>
-                    {#if whereOf(design) === NEW}
-                        <TextInput labelText={$_("designs.name")} maxlength={MAX_DESIGN_NAME} value={nameFor(design)}
-                                   on:input={(event) => (names = { ...names, [design.key]: event.detail ?? "" })} data-testid="{testid}-name" />
-                    {/if}
-                    <Button size="field" disabled={busy !== undefined} on:click={() => take(design)} data-testid="{testid}-take">{$_("designs.take")}</Button>
-                </div>
+                <Button size="field" disabled={busy !== undefined} on:click={() => ask(design)} data-testid="{testid}-take">{$_("designs.take")}</Button>
                 {#if done?.problem}<p class="problem" role="alert">{$_("designs.problem")}</p>{/if}
             {/if}
         </li>
     {/each}
 </ul>
 <p class="hint" data-testid="{testid}-room">{room > 0 ? $_("designs.room", { count: room }) : $_("designs.noRoom")}</p>
+
+<Modal open={Boolean(asking)} modalHeading={asking ? $_("designs.takeTitle", { name: nameOfDesign(asking.design) }) : ""}
+       primaryButtonText={$_("designs.takeConfirm")} primaryButtonDisabled={busy !== undefined} secondaryButtonText={$_("common.cancel")}
+       on:click:button--secondary={() => (asking = undefined)} on:close={() => (asking = undefined)} on:submit={take}
+       data-testid="{testid}-take-dialog">
+    {#if asking}
+        {@const shown = shownWith(asking.design, asking.into)}
+        <div class="asking">
+            <RadioButtonGroup legendText={$_("designs.where")} name="{testid}-where" orientation="vertical" selected={asking.into}
+                              on:change={(event) => (asking = { ...asking, into: event.detail })} data-testid="{testid}-where">
+                {#if room > 0}<RadioButton value={NEW} labelText={$_("designs.newCard")} />{/if}
+                <RadioButton value="" labelText={$_("designs.mainCard")} />
+                {#each businessCards as businessCard (businessCard.id)}
+                    <RadioButton value={businessCard.id} labelText={nameOfCard(businessCard.id)} />
+                {/each}
+            </RadioButtonGroup>
+            {#if room === 0}<p class="hint">{$_("designs.noRoom")}</p>{/if}
+            {#if asking.into === NEW}
+                <TextInput labelText={$_("designs.name")} maxlength={MAX_DESIGN_NAME} value={asking.name}
+                           on:input={(event) => (asking = { ...asking, name: event.detail ?? "" })} data-testid="{testid}-name" />
+            {/if}
+            <figure class="preview {formatsOf(shown)[0]}">
+                <BusinessCard card={shown} orientation={formatsOf(shown)[0]} testid="{testid}-preview" />
+            </figure>
+        </div>
+    {/if}
+</Modal>
 
 <style>
     h3 {
@@ -205,30 +227,19 @@
     figure :global(img) {
         width: 100%;
     }
-    .take {
+    .design > :global(.bx--btn) {
+        align-self: flex-start;
+    }
+    .asking {
         display: flex;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 1rem;
+        flex-direction: column;
+        gap: 1.25rem;
     }
-    .take :global(.bx--form-item) {
-        flex: 1 1 14rem;
+    figure.preview {
+        max-width: 20rem;
     }
-    .take :global(.bx--select),
-    .take :global(.bx--select-input__wrapper),
-    .take :global(.bx--select-input) {
-        width: 100%;
-        max-width: none;
-    }
-    /* beside the fields, under their labels' line */
-    .take :global(.bx--btn) {
-        flex: none;
-        margin-top: 1.5rem;
-    }
-    @media (max-width: 41.98rem) {
-        .take :global(.bx--btn) {
-            margin-top: 0;
-        }
+    figure.preview.portrait {
+        max-width: 11rem;
     }
     .ask {
         display: flex;

@@ -575,7 +575,9 @@ kind in the code (`design-set.js`) and in this guide.
   licence has to allow it.
 - **The receiver** opens the link in her app (a new address book: the passkey and her card
   first; My business card then says that designs wait). Each design is shown as her card
-  would be with it. She takes one as **a new business card**, named as she likes: like her
+  would be with it, and one button: *Use this design* (#324 step 4). Where it goes is asked
+  after the tap, in a dialog that shows her card as it would be there. She takes it as **a new
+  business card** (first while there is room), its name filled in and hers to change: like her
   main card, in this design (its organisation, title and work entries are copied, as a
   business card replaces those; a business card puts its work entries first). Or she uses it
   **for a business card she has**, the main one included. Or nothing: closing the page takes
