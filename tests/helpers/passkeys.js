@@ -166,6 +166,22 @@ export async function openDesigns(page) {
 	await expect(page.getByTestId('design-collection').getByRole('heading', { level: 2 })).toHaveText('Designs');
 }
 
+/**
+ * Take a design offered in a collection (DesignChoices.svelte, #324 step 4): one button, then
+ * the dialog asks where it goes. `where` is the label of the choice ('A new business card', 'My
+ * main business card' or a business card's name); left out, the choice the dialog starts with.
+ * `name` is typed over the new business card's filled-in name.
+ */
+export async function useDesign(design, testid, { where, name } = {}) {
+	await design.getByTestId(`${testid}-take`).click();
+	const dialog = design.page().getByTestId(`${testid}-take-dialog`);
+	await expect(dialog).toBeVisible();
+	if (where) await dialog.getByText(where, { exact: true }).click();
+	if (name !== undefined) await dialog.getByTestId(`${testid}-name`).fill(name);
+	await dialog.getByRole('button', { name: 'Use it', exact: true }).click();
+	await expect(dialog).toBeHidden();
+}
+
 /** our own contact card */
 export async function addCard(page, { first, last, city = 'Example City' }) {
 	await page.getByRole('link', { name: 'My business card' }).click();
