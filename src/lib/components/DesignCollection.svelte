@@ -83,6 +83,20 @@
         if (found) location.hash = `${COLLECTION_PLACE}?cid=${found}`;
     }
 
+    /**
+     * A link to a collection, or its CID, pasted anywhere on the page but into a field: its
+     * collection opens. A field keeps what is pasted into it.
+     * @param {ClipboardEvent} event
+     */
+    function pasted(event) {
+        const target = /** @type {HTMLElement | null} */ (event.target);
+        if (target?.closest?.("input, textarea, [contenteditable]")) return;
+        const found = cidIn(event.clipboardData?.getData("text") ?? "");
+        if (!found || found === cid) return;
+        event.preventDefault();
+        location.hash = `${COLLECTION_PLACE}?cid=${found}`;
+    }
+
     const link = $derived(cid ? collectionLink(appUrlIn($language), cid) : "");
     let copied = $state(false);
     /** Share designs, opened from here on Everybody: a public collection */
@@ -92,6 +106,8 @@
         copied = true;
     }
 </script>
+
+<svelte:window onpaste={pasted} />
 
 <section class="design-collection" data-testid="design-collection">
     <!-- the page has no navigation of its own: back to the card (what the form held waits
@@ -125,13 +141,18 @@
                 </ul>
                 <p class="hint">{$_("collection.openedPrivate")}</p>
             {/if}
-            <h4>{$_("collection.openByLink")}</h4>
-            <form class="open" onsubmit={open}>
-                <TextInput labelText={$_("collection.cid")} placeholder="bagaaiera…" bind:value={typed} invalid={typedWrong} invalidText={$_("collection.notACid")}
-                           on:input={() => (typedWrong = false)} data-testid="design-collection-cid" />
-                <Button type="submit" size="field" disabled={!typed.trim()} data-testid="design-collection-open">{$_("collection.open")}</Button>
-            </form>
-            <p class="hint">{$_("collection.noGateway")}</p>
+            <!-- a link pasted anywhere on the page opens its collection (pasted below); the CID
+                 field and how a collection travels are folded (#324 step 5) -->
+            <p class="hint" data-testid="designs-paste-hint">{$_("collection.pasteHint")}</p>
+            <details class="details" data-testid="designs-details">
+                <summary>{$_("collection.cidDetails")}</summary>
+                <form class="open" onsubmit={open}>
+                    <TextInput labelText={$_("collection.cid")} placeholder="bagaaiera…" bind:value={typed} invalid={typedWrong} invalidText={$_("collection.notACid")}
+                               on:input={() => (typedWrong = false)} data-testid="design-collection-cid" />
+                    <Button type="submit" size="field" disabled={!typed.trim()} data-testid="design-collection-open">{$_("collection.open")}</Button>
+                </form>
+                <p class="hint">{$_("collection.noGateway")}</p>
+            </details>
         </section>
 
         <section class="part" aria-labelledby="designs-mine" data-testid="designs-mine">
@@ -206,7 +227,11 @@
         <div class="pass-on">
             <TextInput labelText={$_("collection.link")} value={link} readonly data-testid="design-collection-link" />
             <Button kind="tertiary" size="small" icon={Copy} on:click={copy}>{$_(copied ? "designs.copied" : "designs.copy")}</Button>
-            <p class="hint cid">{$_("collection.cidIs", { cid })}</p>
+            <details class="details" data-testid="design-collection-details">
+                <summary>{$_("collection.details")}</summary>
+                <p class="hint cid">{$_("collection.cidIs", { cid })}</p>
+                <p class="hint">{$_("collection.noGateway")}</p>
+            </details>
         </div>
         <p><a href="#{COLLECTION_PLACE}">{$_("collection.another")}</a></p>
     {/if}
@@ -228,6 +253,17 @@
     h3 {
         margin: 1.5rem 0 0.5rem;
         font-size: 1.25rem;
+    }
+    /* what a designer needs and others need not: folded */
+    .details {
+        margin-top: 0.75rem;
+    }
+    .details summary {
+        min-height: 2.75rem;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        color: var(--cds-link-primary, #0f62fe);
     }
     .back {
         display: inline-flex;
