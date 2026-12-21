@@ -14,27 +14,23 @@
      * contact sees it: with its cover first and its melody, where its template has them.
      * The details have the card as a vCard and to share (VCardButton.svelte).
      *
-     * Designs (#215, card/design-set.js): "Share designs" hands our own designs, and the app's
-     * own recommended, to somebody by a link (ShareDesigns.svelte). And where
-     * a link to designs was opened before there was a card to show them with, a line says that
-     * they wait. So does a line for each contact who offered us designs we have not looked at
+     * Designs (#215, card/design-set.js): where a link to designs was opened before there was a
+     * card to show them with, a line says that they wait. So does a line for each contact who offered us designs we have not looked at
      * (card/design-offer.js).
      *
-     * The actions (#322) stay in sight: Edit, Share designs and Design collections are a bar at
-     * the lower edge of the screen, above the navigation where that is at the bottom, as the
-     * form's Update bar is (ContactForm.svelte). The bar is the last part of the card, so the
-     * keyboard and a screen reader reach it after what it acts on, where it is seen. On a narrow
-     * phone the two lesser actions are their icons; their names stay for a screen reader. The
-     * further business cards are one row to swipe through, so that the page stays short.
+     * Edit (#322) stays in sight: a bar at the lower edge of the screen, above the navigation
+     * where that is at the bottom, as the form's Update bar is (ContactForm.svelte). The bar is
+     * the last part of the card, so the keyboard and a screen reader reach it after what it acts
+     * on, where it is seen. Sharing designs and their collections are on the page "Designs"
+     * (#324, DesignCollection.svelte), reached from the form's Design tab: somebody who only
+     * wants a card sees one way in. The further business cards are one row to swipe through,
+     * so that the page stays short.
      */
     import { Button, OverflowMenu, OverflowMenuItem } from "carbon-components-svelte";
     import { makeMainBusinessCard } from "#lib/network/p2p-operations.js";
     import Camera from "carbon-icons-svelte/lib/Camera.svelte";
     import Edit from "carbon-icons-svelte/lib/Edit.svelte";
-    import ColorPalette from "carbon-icons-svelte/lib/ColorPalette.svelte";
-    import Catalog from "carbon-icons-svelte/lib/Catalog.svelte";
-    import ShareDesigns from "./ShareDesigns.svelte";
-    import { COLLECTION_PLACE, designLink, waitingDesigns } from "#lib/card/design-link.js";
+    import { designLink, waitingDesigns } from "#lib/card/design-link.js";
     import CardEntries from "./CardEntries.svelte";
     import ContactForm from "./ContactForm.svelte";
     import CardRecipients from "./CardRecipients.svelte";
@@ -74,8 +70,6 @@
     /** our other business cards (business-cards.js), by the names we gave them */
     const others = $derived(businessCardsOf(card).map((businessCard, i) => businessCard.name || businessCard.organization || $_("form.businessCards.untitled", { n: i + 1 })));
 
-    /** whether a business card of ours has a design of our own: those can be handed to somebody */
-    let sharingDesigns = $state(false);
     /** designs our contacts offer us and we have not looked at (design-offer.js) */
     const offered = $derived(offersFor($myAddressBook, $aboutContact, me).filter((it) => !it.seen));
 
@@ -213,12 +207,10 @@
             <!-- for somebody without deContact: our card as a vCard, and as a picture and a vCard to share -->
             <div class="export"><VCardButton {card} share label={$_("vcard.export")} help={$_("vcard.helpMine")} testid="my-card-vcard" /></div>
         {/if}
-        <!-- in sight at the lower edge (#322); the last part, so it is reached after the card -->
+        <!-- in sight at the lower edge (#322); the last part, so it is reached after the card.
+             Sharing designs and collections are on the page "Designs" (#324), from the Design tab -->
         <div class="actions" data-testid="my-card-actions">
             <Button kind="primary" size="field" icon={Edit} on:click={editMyCard} data-testid="my-card-edit">{$_("card.edit")}</Button>
-            <Button kind="tertiary" size="field" icon={ColorPalette} class="lesser" title={$_("designs.share")} on:click={() => (sharingDesigns = true)} data-testid="share-designs-open"><span class="label">{$_("designs.share")}</span></Button>
-            <!-- collections of designs on IPFS (#240): a CID typed in, or the app's own -->
-            <Button kind="ghost" size="field" icon={Catalog} class="lesser" title={$_("collection.openPage")} href="#{COLLECTION_PLACE}" data-testid="design-collections-open"><span class="label">{$_("collection.openPage")}</span></Button>
         </div>
     </article>
     <!-- who has this card without being in our contacts, and the way to stop sharing with them -->
@@ -226,10 +218,6 @@
     {#if cropping}
         <PhotoCrop file={cropping} onapply={usePhoto} oncancel={() => (cropping = undefined)} onproblem={photoFailed} />
     {/if}
-{/if}
-
-{#if card}
-    <ShareDesigns bind:open={sharingDesigns} {card} />
 {/if}
 
 {#if viewing && card}
@@ -440,27 +428,5 @@
         margin: 0;
         padding-inline-start: 1rem;
         align-items: center;
-    }
-    /* a narrow phone: the two lesser actions are their icons; their names stay for a screen reader */
-    @media (max-width: 29.98rem) {
-        .actions :global(.bx--btn.lesser) {
-            flex: none;
-            justify-content: center;
-            width: 2.75rem;
-            padding: 0;
-        }
-        .actions :global(.bx--btn.lesser .bx--btn__icon) {
-            position: static;
-            width: 1.25rem;
-            height: 1.25rem;
-        }
-        .actions :global(.bx--btn.lesser .label) {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip-path: inset(50%);
-            white-space: nowrap;
-        }
     }
 </style>

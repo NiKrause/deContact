@@ -155,6 +155,17 @@ export async function formTab(page, which) {
 	await page.getByTestId(`form-tab-${which}`).click();
 }
 
+/**
+ * The page Designs (#324): discover, yours, share. My business card leads there no more; the
+ * form's Design tab does, as its last entry. What the form holds waits meanwhile.
+ */
+export async function openDesigns(page) {
+	await editMyCard(page);
+	await formTab(page, 'design');
+	await page.getByTestId('form-designs-page').click();
+	await expect(page.getByTestId('design-collection').getByRole('heading', { level: 2 })).toHaveText('Designs');
+}
+
 /** our own contact card */
 export async function addCard(page, { first, last, city = 'Example City' }) {
 	await page.getByRole('link', { name: 'My business card' }).click();

@@ -548,7 +548,7 @@ them there. A **design set** hands them over: one link, each design shown with t
 receiver's own card, and a tap to take one.
 
 - **The maker** has the designs on business cards of his own, each text bound and looked at
-  with his own details. *Share designs* on My business card: which designs go along, a name
+  with his own details. *Share designs* on the page *Designs*: which designs go along, a name
   for the set and for each design, and a link, `<app>#/designs?k=<key>`.
 - **The app's own designs, recommended** (built in December 2026): under his own designs the
   dialog lists the app's, the Christmas ones first, none ticked; without a design of his own it says so and opens
@@ -676,7 +676,7 @@ not come is asked for again in tries of 8 s, each given up so that the next is a
   `CHRISTMAS_COLLECTION` is its CID, and a unit test says that the bundle still makes it. A
   changed design changes the CID, and the constant with it.
 
-**In the app.** *My business card → Design collections* (`#/collection`): a field for a CID
+**In the app.** The page *Designs* (`#/collection`, [#324](https://github.com/NiKrause/deContact/issues/324)) is the last entry of the form's *Design* tab, *All designs: discover, share your own*; My business card offers *Edit* alone. The page has no navigation of its own: *Back to my business card* leads to the form again, with what it held. It has three parts: *Discover* (the app's own collections, those opened lately, and a collection opened by its link), *Your designs* (the collections one published, and *Import a design*), and *Share and publish*. *Discover* holds a field for a CID
 or a link (`<app>#/collection?cid=<cid>`; an `ipfs://` address or a path with `/ipfs/<cid>`
 works too, only the CID is taken from it, nothing is fetched from a host it names), and the
 app's own Christmas collection. A link opens the collection directly. The view is the one of
@@ -684,12 +684,11 @@ a design set (`DesignChoices.svelte`, shared): each design with one's own card, 
 new business card or for one one has. Taken, a design is **a design of one's own, inside the
 card**, as an imported one: its card's variants and fonts, **without cover and melody** for
 now. Below the designs the link and the CID, to pass on.
-Without a CID the page also says how a collection of one's own comes about, in three steps
+Under *Share and publish* the page says how a collection of one's own comes about, in three steps
 (*Share designs* with *Add SVG files*, several at once and none of them on a business card;
 *Everybody: a public collection*; the link to pass on by messenger or email), that a
 published one cannot be
-taken back or changed, and offers *Share designs*, opened on *Everybody*, and *Import a
-design* (the form of one's card on *Design*).
+taken back or changed, and offers *Share designs*, which asks for whom (one person, anybody with the link, or everybody); *Import a design* (the form of one's card on *Design*) is under *Your designs*.
 
 **Two lists, so that no CID has to be kept elsewhere.** Without a CID the page lists, above
 the app's own collections:

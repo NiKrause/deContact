@@ -12,10 +12,17 @@
      * - A design taken is a design of our own, inside our card, without its cover and melody
      *   for now (#240 step 2).
      * - The app's own collection of Christmas designs is one tap away: every app holds it.
+     *
+     * Without a CID this is the page "Designs" (#324), reached from the form's Design tab:
+     * Discover (the app's collections, those opened lately, one opened by its link), Yours
+     * (the collections we published, and importing a design of our own), and Share (Share
+     * designs, which asks for whom: one person, a link, or everybody). My business card no
+     * longer leads here; somebody who only wants a card meets none of it on the way.
      */
     import { Button, InlineLoading, TextInput } from "carbon-components-svelte";
     import Copy from "carbon-icons-svelte/lib/Copy.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
+    import ArrowLeft from "carbon-icons-svelte/lib/ArrowLeft.svelte";
     import DesignChoices from "./DesignChoices.svelte";
     import ShareDesigns from "./ShareDesigns.svelte";
     import { editMyDesign } from "../../operations.js";
@@ -87,59 +94,84 @@
 </script>
 
 <section class="design-collection" data-testid="design-collection">
-    <h2>{state?.collection?.name ? $_("collection.titleNamed", { name: state.collection.name }) : $_("collection.title")}</h2>
+    <!-- the page has no navigation of its own: back to the card (what the form held waits
+         there, operations.js backToMyCard), or from a collection to the page Designs -->
     {#if !cid}
-        <p class="lead">{$_("collection.lead")}</p>
-        <form class="open" onsubmit={open}>
-            <TextInput labelText={$_("collection.cid")} placeholder="bagaaiera…" bind:value={typed} invalid={typedWrong} invalidText={$_("collection.notACid")}
-                       on:input={() => (typedWrong = false)} data-testid="design-collection-cid" />
-            <Button type="submit" size="field" disabled={!typed.trim()} data-testid="design-collection-open">{$_("collection.open")}</Button>
-        </form>
-        <p class="hint">{$_("collection.noGateway")}</p>
-        {#if published.length}
-            <h3>{$_("collection.mine")}</h3>
-            <ul class="collections" data-testid="design-collection-mine">
-                {#each published as entry (entry.cid)}
-                    <li>
-                        <a href="#{COLLECTION_PLACE}?cid={entry.cid}">{entry.name || shortCid(entry.cid)}</a>
-                        {#if entry.at}<span class="when">{$_("collection.publishedAt", { date: formatDate(entry.at) })}</span>{/if}
-                    </li>
-                {/each}
-            </ul>
-        {/if}
-        {#if opened.length}
-            <h3>{$_("collection.opened")}</h3>
-            <ul class="collections" data-testid="design-collection-opened">
-                {#each opened as entry (entry.cid)}
-                    <li>
-                        <a href="#{COLLECTION_PLACE}?cid={entry.cid}">{entry.name || shortCid(entry.cid)}</a>
-                        {#if entry.at}<span class="when">{$_("collection.openedAt", { date: formatDate(entry.at) })}</span>{/if}
-                        <Button kind="ghost" size="small" icon={Close} hasIconOnly tooltipPosition="left"
-                                iconDescription={$_("collection.forget", { name: entry.name || shortCid(entry.cid) })}
-                                on:click={() => void forgetOpenedCollection(entry.cid)} data-testid="design-collection-forget" />
-                    </li>
-                {/each}
-            </ul>
-            <p class="hint">{$_("collection.openedPrivate")}</p>
-        {/if}
-        <h3>{$_("collection.appCollections")}</h3>
-        <p><a href="#{COLLECTION_PLACE}?cid={CHRISTMAS_COLLECTION}" data-testid="design-collection-christmas">{$_("collection.christmas")}</a></p>
+        <a class="back" href="#/card" data-testid="designs-back"><ArrowLeft size={16} />{$_("collection.backToCard")}</a>
+    {:else}
+        <a class="back" href="#{COLLECTION_PLACE}" data-testid="designs-back"><ArrowLeft size={16} />{$_("collection.backToDesigns")}</a>
+    {/if}
+    <h2>{!cid ? $_("collection.designsTitle") : state?.collection?.name ? $_("collection.titleNamed", { name: state.collection.name }) : $_("collection.title")}</h2>
+    {#if !cid}
+        <!-- the page "Designs" (#324): discover, yours, share. Reached from the form's Design tab -->
+        <p class="lead">{$_("collection.designsLead")}</p>
 
-        <!-- how a collection of one's own comes about, and how it is passed on -->
-        <section class="publish" aria-labelledby="collection-publish" data-testid="design-collection-publish">
-            <h3 id="collection-publish">{$_("collection.publishTitle")}</h3>
+        <section class="part" aria-labelledby="designs-discover" data-testid="designs-discover">
+            <h3 id="designs-discover">{$_("collection.discover")}</h3>
+            <h4>{$_("collection.appCollections")}</h4>
+            <p><a href="#{COLLECTION_PLACE}?cid={CHRISTMAS_COLLECTION}" data-testid="design-collection-christmas">{$_("collection.christmas")}</a></p>
+            {#if opened.length}
+                <h4>{$_("collection.opened")}</h4>
+                <ul class="collections" data-testid="design-collection-opened">
+                    {#each opened as entry (entry.cid)}
+                        <li>
+                            <a href="#{COLLECTION_PLACE}?cid={entry.cid}">{entry.name || shortCid(entry.cid)}</a>
+                            {#if entry.at}<span class="when">{$_("collection.openedAt", { date: formatDate(entry.at) })}</span>{/if}
+                            <Button kind="ghost" size="small" icon={Close} hasIconOnly tooltipPosition="left"
+                                    iconDescription={$_("collection.forget", { name: entry.name || shortCid(entry.cid) })}
+                                    on:click={() => void forgetOpenedCollection(entry.cid)} data-testid="design-collection-forget" />
+                        </li>
+                    {/each}
+                </ul>
+                <p class="hint">{$_("collection.openedPrivate")}</p>
+            {/if}
+            <h4>{$_("collection.openByLink")}</h4>
+            <form class="open" onsubmit={open}>
+                <TextInput labelText={$_("collection.cid")} placeholder="bagaaiera…" bind:value={typed} invalid={typedWrong} invalidText={$_("collection.notACid")}
+                           on:input={() => (typedWrong = false)} data-testid="design-collection-cid" />
+                <Button type="submit" size="field" disabled={!typed.trim()} data-testid="design-collection-open">{$_("collection.open")}</Button>
+            </form>
+            <p class="hint">{$_("collection.noGateway")}</p>
+        </section>
+
+        <section class="part" aria-labelledby="designs-mine" data-testid="designs-mine">
+            <h3 id="designs-mine">{$_("collection.yours")}</h3>
+            {#if published.length}
+                <h4>{$_("collection.mine")}</h4>
+                <ul class="collections" data-testid="design-collection-mine">
+                    {#each published as entry (entry.cid)}
+                        <li>
+                            <a href="#{COLLECTION_PLACE}?cid={entry.cid}">{entry.name || shortCid(entry.cid)}</a>
+                            {#if entry.at}<span class="when">{$_("collection.publishedAt", { date: formatDate(entry.at) })}</span>{/if}
+                        </li>
+                    {/each}
+                </ul>
+            {:else}
+                <p class="hint" data-testid="designs-mine-none">{$_("collection.yoursNone")}</p>
+            {/if}
+            {#if card}
+                <div class="actions">
+                    <Button kind="tertiary" on:click={editMyDesign} data-testid="design-collection-import">{$_("collection.toImport")}</Button>
+                </div>
+            {/if}
+        </section>
+
+        <!-- sharing: with one person, by a link, or a collection for everybody; the dialog asks for whom -->
+        <section class="part publish" aria-labelledby="designs-share" data-testid="design-collection-publish">
+            <h3 id="designs-share">{$_("collection.shareTitle")}</h3>
+            <p>{$_("collection.shareLead")}</p>
+            {#if card}
+                <div class="actions">
+                    <Button on:click={() => (sharing = true)} data-testid="design-collection-share">{$_("designs.share")}</Button>
+                </div>
+            {/if}
+            <h4>{$_("collection.publishTitle")}</h4>
             <ol>
                 <li>{$_("collection.publishStep1", { share: $_("designs.share"), add: $_("designs.addFiles"), where: $_("form.design.import") })}</li>
                 <li>{$_("collection.publishStep2", { share: $_("designs.share"), to: $_("designs.toPublic") })}</li>
                 <li>{$_("collection.publishStep3")}</li>
             </ol>
             <p class="hint">{$_("collection.publishFinal")}</p>
-            {#if card}
-                <div class="actions">
-                    <Button on:click={() => (sharing = true)} data-testid="design-collection-share">{$_("designs.share")}</Button>
-                    <Button kind="ghost" on:click={editMyDesign} data-testid="design-collection-import">{$_("collection.toImport")}</Button>
-                </div>
-            {/if}
         </section>
     {:else if !card && me && $myAddressBook}
         <p class="note" data-testid="design-collection-no-card">{$_("designs.noCard")}</p>
@@ -180,7 +212,7 @@
     {/if}
 </section>
 
-{#if card}<ShareDesigns bind:open={sharing} {card} audience="public" />{/if}
+{#if card}<ShareDesigns bind:open={sharing} {card} />{/if}
 
 <style>
     .design-collection {
@@ -196,6 +228,30 @@
     h3 {
         margin: 1.5rem 0 0.5rem;
         font-size: 1.25rem;
+    }
+    .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.75rem;
+        margin-bottom: 0.5rem;
+    }
+    .back :global(svg) {
+        fill: currentColor;
+    }
+    h4 {
+        margin: 1rem 0 0.5rem;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+    /* the three parts of the page Designs, each under a line */
+    .part {
+        margin-top: 2rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--cds-border-subtle, #e0e0e0);
+    }
+    .part > h3 {
+        margin-top: 0.5rem;
     }
     .lead,
     .note {

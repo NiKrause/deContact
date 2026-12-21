@@ -3,9 +3,10 @@ import { formTab, newPerson } from './helpers/passkeys.js';
 import { DEVICES, size } from './helpers/devices.js';
 
 // #322: the main action is in sight without scrolling, on My business card and in the form,
-// at every reference width (helpers/devices.js), with one business card and with six. The
-// actions are a bar at the lower edge, above the navigation where that is at the bottom; the
-// further business cards are one row to swipe through.
+// at every reference width (helpers/devices.js), with one business card and with six. Edit is
+// a bar at the lower edge, above the navigation where that is at the bottom; the further
+// business cards are one row to swipe through. #324: Edit is all My business card offers;
+// the page Designs is the Design tab's last entry.
 
 /** whether a box lies inside the screen, above the navigation where that is at the bottom */
 async function inSight(page, box, device) {
@@ -24,10 +25,6 @@ async function everyWidth(page, what) {
 		const edit = page.getByTestId('my-card-edit');
 		await expect(edit).toBeVisible();
 		expect(await inSight(page, await edit.boundingBox(), device), `${where}: Edit in sight`).toBe(true);
-		for (const id of ['share-designs-open', 'design-collections-open']) {
-			const box = await page.getByTestId(id).boundingBox();
-			expect(await inSight(page, box, device), `${where}: ${id} in sight`).toBe(true);
-		}
 		const width = await page.evaluate(() => document.documentElement.scrollWidth);
 		expect(width, `${where}: nothing reaches past the screen`).toBeLessThanOrEqual(device.width);
 
@@ -79,7 +76,7 @@ test('Edit and Update are in sight at every width, with one business card and wi
 	}
 });
 
-test('a narrow phone: the lesser actions are their icons, and keep their names', async ({ browser }) => {
+test('My business card offers Edit alone; the Design tab leads to the page Designs and back', async ({ browser }) => {
 	test.setTimeout(120000);
 	const alice = await newPerson(
 		browser,
@@ -89,23 +86,27 @@ test('a narrow phone: the lesser actions are their icons, and keep their names',
 	const { page } = alice;
 	try {
 		await page.getByRole('link', { name: 'My business card' }).click();
-		const share = page.getByRole('button', { name: 'Share designs' });
-		const collections = page.getByRole('link', { name: 'Design collections' });
-		await expect(share).toBeVisible();
-		await expect(collections).toBeVisible();
-		const edit = await page.getByTestId('my-card-edit').boundingBox();
-		const shareBox = await share.boundingBox();
-		const collectionsBox = await collections.boundingBox();
-		expect(Math.round(shareBox.width), 'an icon, as wide as a thumb').toBe(44);
-		expect(Math.round(collectionsBox.width)).toBe(44);
-		expect(Math.abs(shareBox.y - edit.y), 'on one line with Edit').toBeLessThan(2);
-		expect(Math.abs(collectionsBox.y - edit.y)).toBeLessThan(2);
-		// the keyboard reaches them in the order they are seen
-		await page.getByTestId('my-card-edit').focus();
-		await page.keyboard.press('Tab');
-		await expect(share).toBeFocused();
-		await page.keyboard.press('Tab');
-		await expect(collections).toBeFocused();
+		const bar = page.getByTestId('my-card-actions');
+		await expect(bar.getByRole('button')).toHaveText(['Edit']);
+		await expect(bar.getByRole('link')).toHaveCount(0);
+
+		// something typed waits while the page Designs is open
+		await page.getByTestId('my-card-edit').click();
+		await page.getByLabel('Organization (optional)').fill('Wolkenfabrik GmbH');
+		await formTab(page, 'design');
+		const way = page.getByTestId('form-designs-page');
+		await expect(way).toHaveText('All designs: discover, share your own');
+		await way.click();
+		const view = page.getByTestId('design-collection');
+		await expect(view.getByRole('heading', { level: 2 })).toHaveText('Designs');
+		await expect(view.getByRole('heading', { level: 3 })).toHaveText(['Discover', 'Your designs', 'Share and publish']);
+		await expect(view.getByTestId('design-collection-christmas')).toBeVisible();
+		await expect(view.getByTestId('designs-mine-none')).toBeVisible();
+		await expect(view.getByTestId('design-collection-share')).toBeVisible();
+
+		// the page has no navigation: its way back leads to the form, with what was typed
+		await view.getByTestId('designs-back').click();
+		await expect(page.getByLabel('Organization (optional)')).toHaveValue('Wolkenfabrik GmbH');
 	} finally {
 		await alice.close();
 	}

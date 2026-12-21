@@ -588,6 +588,8 @@ export default {
 			addLandscape: 'Add a landscape version',
 			removeOwn: 'Remove your own design',
 			// folded below the templates
+			// the Design tab's last entry: the page Designs (#324)
+			allDesigns: 'All designs: discover, share your own',
 			more: 'Your own design and font',
 			problem: 'This file is no SVG design deContact can show.',
 			bound: '{count} texts of your design show your card now. Check below what each text shows.',
@@ -1597,10 +1599,19 @@ export default {
 	},
 	// a collection of designs on IPFS (#240, card/design-collection.js, DesignCollection.svelte)
 	collection: {
-		openPage: 'Design collections',
+		// the page Designs (#324): discover, yours, share
+		backToCard: 'Back to my business card',
+		backToDesigns: 'All designs',
+		designsTitle: 'Designs',
+		designsLead: 'Designs for your business card: discover more, find your own, and pass them on.',
+		discover: 'Discover',
+		openByLink: 'Open a collection by its link',
+		yours: 'Your designs',
+		yoursNone: 'You have not published a collection yet. A design of your own goes onto a business card with “Import a design”.',
+		shareTitle: 'Share and publish',
+		shareLead: 'Hand your designs to one person, pass them on by a link, or publish them as a collection for everybody. The dialog asks for whom.',
 		title: 'A collection of designs',
 		titleNamed: 'Designs: {name}',
-		lead: 'A collection of business card designs on IPFS: enter its CID, or the link somebody gave you. Each design is then shown with your own card, and you take what you like.',
 		cid: 'CID or link of a collection',
 		notACid: 'This is not the CID of a collection, nor a link with one.',
 		open: 'Show',

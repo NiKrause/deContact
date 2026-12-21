@@ -35,6 +35,8 @@
     import { Button, ConfirmModal, Select, SelectItem, TextInput } from "carbon-components-svelte";
     import Add from "carbon-icons-svelte/lib/Add.svelte";
     import ArrowLeft from "carbon-icons-svelte/lib/ArrowLeft.svelte";
+    import ArrowRight from "carbon-icons-svelte/lib/ArrowRight.svelte";
+    import { COLLECTION_PLACE } from "#lib/card/design-link.js";
     import ChevronRight from "carbon-icons-svelte/lib/ChevronRight.svelte";
     import Close from "carbon-icons-svelte/lib/Close.svelte";
     import Translate from "carbon-icons-svelte/lib/Translate.svelte";
@@ -444,6 +446,9 @@
             <!-- the design of the business card (card/template.js), previewed with what the form holds -->
             <DesignPicker card={$selectedAddr} template={$selectedAddr.template} name="design-card" testid="card-design"
                           onchange={(template) => ($selectedAddr = { ...$selectedAddr, template })} />
+            <!-- the last entry (#324): the page "Designs", to discover more and share one's own.
+                 What is typed here waits while it is open (operations.js leaveMyCard) -->
+            <p class="all-designs"><a href="#{COLLECTION_PLACE}" data-testid="form-designs-page">{$_("form.design.allDesigns")}<ArrowRight size={16} /></a></p>
         </div>
 
         <!-- other business cards, one per company or project (business-cards.js): the list of
@@ -823,6 +828,21 @@
         overflow: hidden;
         clip-path: inset(50%);
         white-space: nowrap;
+    }
+    /* the way to the page Designs: the Design tab's last entry, under a line */
+    .all-designs {
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid var(--cds-border-subtle, #393939);
+    }
+    .all-designs a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.75rem;
+    }
+    .all-designs :global(svg) {
+        fill: currentColor;
     }
     /* Delete and Remove: at the end, under a line */
     .danger {
