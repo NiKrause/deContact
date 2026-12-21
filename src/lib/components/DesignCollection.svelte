@@ -188,7 +188,7 @@
             {/if}
             <h4>{$_("collection.publishTitle")}</h4>
             <ol>
-                <li>{$_("collection.publishStep1", { share: $_("designs.share"), add: $_("designs.addFiles"), where: $_("form.design.import") })}</li>
+                <li>{$_("collection.publishStep1", { share: $_("designs.share"), where: $_("form.design.import") })}</li>
                 <li>{$_("collection.publishStep2", { share: $_("designs.share"), to: $_("designs.toPublic") })}</li>
                 <li>{$_("collection.publishStep3")}</li>
             </ol>

@@ -7,7 +7,8 @@ import {
 	openContact,
 	showBusinessCard,
 	showCard,
-	showProfile
+	showProfile,
+	importOwnDesign
 } from './helpers/passkeys.js';
 import { fillOnboardingCard, invitationLink, openLink } from './helpers/onboarding.js';
 import { openSettings } from './helpers/settings.js';
@@ -331,17 +332,12 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 			await expect(page.getByTestId('card-design-import-note')).toHaveText(
 				'This file is no SVG design deContact can show.'
 			);
-			await page
-				.getByTestId('card-design-import-file')
-				.setInputFiles('docs/templates/le-space-business-card.svg');
-			await expect(page.getByTestId('card-design-import-note')).toHaveText(
-				'6 texts of your design show your card now. Check below what each text shows.'
-			);
+			await importOwnDesign(page, 'card-design', 'docs/templates/le-space-business-card.svg', 'Le Space Business Card');
 			const bindings = page.getByTestId('card-design-bindings');
 			await expect(bindings.getByLabel('Nico Krause')).toHaveValue('fn');
 			await expect(bindings.getByLabel('tel', { exact: true })).toHaveValue('');
 			await expect(
-				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
+				page.getByTestId('card-design').getByRole('radio', { name: /Le Space Business Card/ })
 			).toBeChecked();
 			await page.getByRole('button', { name: 'Update' }).click();
 			const card = page.getByTestId('my-business-card');

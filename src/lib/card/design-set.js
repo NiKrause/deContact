@@ -115,6 +115,32 @@ export function designsOfCard(card) {
 }
 
 /**
+ * The designs of "Meine Designs" (#321, my-designs.js) to choose from for a set, as a set
+ * carries them; then those of our card that are not among them (a design removed from "Meine
+ * Designs" that a business card still uses). Each drawing once.
+ *
+ * @param {{ _id: string, name: string, template: object }[]} mine the entries
+ * @param {any} card our card, as saved
+ * @returns {{ of: string, name: string, template: object }[]} of: the entry's key, or as
+ *   designsOfCard says
+ */
+export function designsToShare(mine, card) {
+    const designs = []
+    for (const entry of Array.isArray(mine) ? mine : []) {
+        const template = ownTemplateForSet(entry?.template)
+        if (!template) continue
+        const same = JSON.stringify(template.variants)
+        if (designs.some((it) => JSON.stringify(it.template.variants) === same)) continue
+        designs.push({ of: entry._id, name: cut(entry.name, MAX_DESIGN_NAME), template })
+    }
+    for (const design of designsOfCard(card)) {
+        const same = JSON.stringify(design.template.variants)
+        if (!designs.some((it) => JSON.stringify(it.template.variants) === same)) designs.push(design)
+    }
+    return designs
+}
+
+/**
  * What one mail of a set says (link-mail.js sealDesign): the set's name, how many designs it
  * has, which of them this is, and the design.
  *

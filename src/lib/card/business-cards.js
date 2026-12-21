@@ -24,7 +24,7 @@ import { altOf, withAlt } from './languages.js'
 import { clean, cut, lengthOf } from './text.js'
 import { cardForCircle } from './circles.js'
 import { isPhoto } from '../photo/photo.js'
-import { templateOf, withTemplate } from './template.js'
+import { templateOf, withTemplate, withoutDesignId } from './template.js'
 import { DEFAULT_TEMPLATE } from '../card-template/builtins.js'
 import { templateWithoutValues } from '../card-template/neutral.js'
 import { withoutAnyOpened } from './opened-collections.js'
@@ -225,6 +225,8 @@ export function cardForContact(card, { fields, businessCard, chosenAt } = {}) {
     // a design made from a file says our own values where the fields go: they get what
     // their circle shows, not what the design was drawn with (card-template/neutral.js)
     if (out.template) out.template = templateWithoutValues(out.template)
+    // which entry of "Meine Designs" it came from is ours alone (my-designs.js)
+    if (out.template) out.template = withoutDesignId(out.template)
     if (Number.isSafeInteger(chosenAt) && chosenAt > (typeof out.updatedAt === 'number' ? out.updatedAt : 0)) out.updatedAt = chosenAt
     return out
 }

@@ -18,6 +18,11 @@
  *   own, each named by its CID beside the SVG, never by a web address, and never inside it.
  *   The app fetches one with its own Helia only after a tap and plays it, nothing else.
  *
+ * - `design: 'design:<key>'` (#321, card/my-designs.js): on our own card only, which entry of
+ *   "Meine Designs" a design of our own came from, so that the form shows it chosen and a change
+ *   made on the card reaches that entry. A contact never gets it (business-cards.js
+ *   cardForContact), nor does a set or a collection (design-set.js).
+ *
  * A template carries no personal data: it is filled on the reader's device with what the
  * card shows them. So it goes with the card to every contact, whatever their circle.
  */
@@ -38,6 +43,8 @@ const ID = /^[a-z0-9-]{1,40}$/
 const FAMILY = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u
 const FONT_DATA = /^data:font\/(?:ttf|otf);base64,[A-Za-z0-9+/]+={0,2}$/
 const SOURCE = /^[0-9a-f]{64}$/
+/** the key of an entry of "Meine Designs" (my-designs.js), as a template names it */
+export const DESIGN_ID = /^design:[A-Za-z0-9_-]{1,64}$/
 const bytesOf = (data) => Math.floor(((data.length - data.indexOf(',') - 1) * 3) / 4)
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -70,7 +77,7 @@ export const isFamily = (family) => typeof family === 'string' && FAMILY.test(fa
  * A card's template, checked; undefined when it has none or none of a known form.
  *
  * @param {unknown} value the card's or a business card's `template`
- * @returns {({ v: 1, builtin: string } | { v: 1, variants: string[] }) & { fonts?: { family: string, data: string, source?: string }[], media?: ReturnType<typeof mediaOf> } | undefined}
+ * @returns {({ v: 1, builtin: string } | { v: 1, variants: string[], design?: string }) & { fonts?: { family: string, data: string, source?: string }[], media?: ReturnType<typeof mediaOf> } | undefined}
  */
 export function templateOf(value) {
     if (!isRecord(value) || value.v !== 1) return undefined
@@ -81,7 +88,16 @@ export function templateOf(value) {
     if (!Array.isArray(value.variants)) return undefined
     const variants = value.variants.filter((it) => typeof it === 'string' && it.length > 0 && it.length <= MAX_VARIANT_LENGTH)
     if (variants.length === 0 || variants.length > MAX_VARIANTS || variants.length !== value.variants.length) return undefined
-    return withFonts({ v: 1, variants })
+    const design = typeof value.design === 'string' && DESIGN_ID.test(value.design) ? { design: value.design } : {}
+    return withFonts({ v: 1, variants, ...design })
+}
+
+/** a template without the entry of "Meine Designs" it came from: what leaves our own card */
+export function withoutDesignId(template) {
+    if (!isRecord(template) || !('design' in template)) return template
+    // eslint-disable-next-line no-unused-vars
+    const { design: _design, ...rest } = template
+    return rest
 }
 
 /** a record with its template checked: kept when it has one, the key gone otherwise */
