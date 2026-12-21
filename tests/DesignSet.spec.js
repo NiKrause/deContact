@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard } from './helpers/passkeys.js';
+import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 
 // Business card designs made for somebody else, handed over by a link (#215,
@@ -247,9 +247,10 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 		let link;
 		await test.step('Nico has two designs of his own: on his main card and on another business card', async () => {
 			const { page } = nico;
-			// before: nothing of his own to share, only the app's designs to recommend
+			// My business card offers Edit alone (#324): sharing is on the page Designs
 			await page.getByRole('link', { name: 'My business card' }).click();
-			await expect(page.getByTestId('share-designs-open')).toBeVisible();
+			await expect(page.getByTestId('my-card-edit')).toBeVisible();
+			await expect(page.getByTestId('share-designs-open')).toHaveCount(0);
 			await editMyCard(page);
 			await formTab(page, 'design');
 			await page
@@ -273,7 +274,8 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 
 		await test.step('Share designs: a name for the set and for each design, and a link', async () => {
 			const { page } = nico;
-			await page.getByTestId('share-designs-open').click();
+			await openDesigns(page);
+			await page.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(2);
 			await dialog.getByLabel('Name of the set (optional)').fill('Harp cards');
@@ -379,9 +381,10 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 				'Other business cards: Harp, strings'
 			);
 			expect(await svgOf(page.getByTestId('my-other-business-card'))).toContain(STRINGS);
-			// designs taken from somebody are hers now: she can hand them on
-			await expect(page.getByTestId('share-designs-open')).toBeVisible();
 			await expect(page.getByTestId('designs-waiting')).toHaveCount(0);
+			// designs taken from somebody are hers now: she can hand them on, from the page Designs
+			await openDesigns(page);
+			await expect(page.getByTestId('design-collection-share')).toBeVisible();
 		});
 
 		await test.step('somebody without an address book: the passkey and the card first, then the designs wait', async () => {
@@ -523,8 +526,8 @@ test("one of the app's designs, recommended by a link: only its id goes along, s
 		let link;
 		await test.step('Nico, without a design of his own, ticks the Christmas robin and gets a link', async () => {
 			const { page } = nico;
-			await page.getByRole('link', { name: 'My business card' }).click();
-			await page.getByTestId('share-designs-open').click();
+			await openDesigns(page);
+			await page.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			const app = dialog.getByTestId('share-designs-app');
 			await expect(app).toHaveAttribute('open', '');

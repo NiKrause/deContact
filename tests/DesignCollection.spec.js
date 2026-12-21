@@ -1,21 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { test, expect } from './helpers/policy.js';
-import {
-	editMyCard,
-	exchangeCards,
-	formTab,
-	newPerson,
-	openContact,
-	showCard
-} from './helpers/passkeys.js';
+import { editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns } from './helpers/passkeys.js';
 
 // Business card designs as a collection on IPFS (#240, src/lib/card/design-collection.js).
 // 1. Alice imports a design of her own and publishes it as a public collection: "Share designs",
 //    For "Everybody: a public collection". She gets a link with the collection's CID; the files
 //    lie in her browser's blockstore, from where bitswap hands them out.
 //    The page of collections lists it then, by its name, under her published ones.
-// 2. Bob enters the CID under My business card → Design collections. His app fetches the
+// 2. Bob enters the CID on the page Designs (the form's Design tab, its last entry). His app fetches the
 //    collection and the design with its own Helia, from Alice's browser over bitswap: no HTTP
 //    gateway, no request with /ipfs/ in it. He sees the design with his own card, nothing of
 //    Alice's, and takes it for his main card. The collection is kept as opened on his own card
@@ -96,9 +89,9 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 
-			// the page of collections says how one of one's own comes about, and opens Share
-			// designs on Everybody
-			await page.getByTestId('design-collections-open').click();
+			// the page Designs says how a collection of one's own comes about, and opens Share
+			// designs, which asks for whom
+			await openDesigns(page);
 			const publish = page.getByTestId('design-collection-publish');
 			await expect(
 				publish.getByRole('heading', { name: 'Publish a collection of your own' })
@@ -113,7 +106,7 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 				'Anybody with the link',
 				'Everybody: a public collection'
 			]);
-			await expect(to).toHaveValue('public');
+			await to.selectOption('public');
 			await expect(dialog).toContainText(
 				'A collection on IPFS: anybody who has its link or CID sees the designs, and it cannot be taken back.'
 			);
@@ -145,10 +138,8 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 
 		await test.step('Bob enters the CID: the design with his own card, from Alice over bitswap', async () => {
 			const { page } = bob;
-			await page.getByRole('link', { name: 'My business card' }).click();
-			await page.getByTestId('design-collections-open').click();
+			await openDesigns(page);
 			const view = page.getByTestId('design-collection');
-			await expect(view.getByRole('heading', { level: 2 })).toHaveText('A collection of designs');
 			await view.getByTestId('design-collection-cid').fill('not a cid');
 			await view.getByTestId('design-collection-open').click();
 			await expect(view).toContainText('This is not the CID of a collection, nor a link with one.');
@@ -300,8 +291,7 @@ test('the app’s Christmas collection: every app holds it, seven designs with o
 	const bob = await newPerson(browser, people.bob);
 	try {
 		const { page } = bob;
-		await page.getByRole('link', { name: 'My business card' }).click();
-		await page.getByTestId('design-collections-open').click();
+		await openDesigns(page);
 		await page.getByTestId('design-collection-christmas').click();
 		const view = page.getByTestId('design-collection');
 		await expect(view.getByRole('heading', { level: 2 })).toHaveText('Designs: Christmas', {
@@ -361,7 +351,8 @@ test('the relay keeps a collection: named on the card, pinned by the mediaIds, o
 				.setInputFiles('docs/templates/harp-saiten.svg');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
-			await page.getByTestId('share-designs-open').click();
+			await openDesigns(page);
+			await page.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			await dialog
 				.getByTestId('share-designs-to')
@@ -461,13 +452,12 @@ test('a collection from files: seven SVG files at once, none of them on a busine
 		let cid;
 
 		await test.step('she adds the files in the dialog: seven designs, the file that is none named', async () => {
-			await page.getByRole('link', { name: 'My business card' }).click();
-			await page.getByTestId('design-collections-open').click();
+			await openDesigns(page);
 			const publish = page.getByTestId('design-collection-publish');
 			await expect(publish).toContainText('Add SVG files');
 			await publish.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
-			await expect(dialog.getByTestId('share-designs-to')).toHaveValue('public');
+			await dialog.getByTestId('share-designs-to').selectOption('public');
 			// nothing of her own yet: the dialog says so until files are there
 			await expect(dialog.getByTestId('share-designs-none')).toBeVisible();
 			await dialog.getByTestId('share-designs-files').setInputFiles([

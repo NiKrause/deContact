@@ -547,6 +547,8 @@ export default {
 			addPortrait: 'Hochformat-Version hinzufügen',
 			addLandscape: 'Querformat-Version hinzufügen',
 			removeOwn: 'Eigenes Design entfernen',
+			// the Design tab's last entry: the page Designs (#324)
+			allDesigns: 'Alle Designs: entdecken, eigene teilen',
 			more: 'Eigenes Design und eigene Schrift',
 			problem: 'Diese Datei ist kein SVG-Design, das deContact zeigen kann.',
 			bound: '{count} Texte deines Designs zeigen jetzt deine Karte. Prüfe unten, was jeder Text zeigt.',
@@ -1503,10 +1505,19 @@ export default {
 	},
 	// eine Sammlung von Designs auf IPFS (#240)
 	collection: {
-		openPage: 'Design-Sammlungen',
+		// the page Designs (#324): discover, yours, share
+		backToCard: 'Zurück zu meiner Visitenkarte',
+		backToDesigns: 'Alle Designs',
+		designsTitle: 'Designs',
+		designsLead: 'Designs für deine Visitenkarte: weitere entdecken, deine eigenen finden und sie weitergeben.',
+		discover: 'Entdecken',
+		openByLink: 'Eine Sammlung über ihren Link öffnen',
+		yours: 'Deine Designs',
+		yoursNone: 'Du hast noch keine Sammlung veröffentlicht. Ein eigenes Design kommt mit „Design importieren“ auf eine Visitenkarte.',
+		shareTitle: 'Teilen und veröffentlichen',
+		shareLead: 'Gib deine Designs einer Person, reiche sie per Link weiter oder veröffentliche sie als Sammlung für alle. Der Dialog fragt, für wen.',
 		title: 'Eine Sammlung von Designs',
 		titleNamed: 'Designs: {name}',
-		lead: 'Eine Sammlung von Visitenkarten-Designs auf IPFS: Gib ihre CID ein oder den Link, den du bekommen hast. Jedes Design wird dann mit deiner eigenen Karte gezeigt, und du nimmst, was dir gefällt.',
 		cid: 'CID oder Link einer Sammlung',
 		notACid: 'Das ist weder die CID einer Sammlung noch ein Link mit einer.',
 		open: 'Anzeigen',
