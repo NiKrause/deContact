@@ -140,7 +140,7 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 			await expect(dialog).toContainText(
 				'No link to pass on: the designs show on their business card page, on every device of theirs.'
 			);
-			await dialog.getByLabel('Name of the set (optional)').fill('Harp cards');
+			await dialog.getByLabel('Name of the collection (optional)').fill('Harp cards');
 			await dialog.getByLabel('Name of this design').fill('Strings');
 			await dialog.getByRole('button', { name: 'Send to Anna Saite' }).click();
 			await expect(dialog.getByTestId('share-designs-sent')).toHaveText(
@@ -278,7 +278,7 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 			await page.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(2);
-			await dialog.getByLabel('Name of the set (optional)').fill('Harp cards');
+			await dialog.getByLabel('Name of the collection (optional)').fill('Harp cards');
 			const names = dialog.getByLabel('Name of this design');
 			await expect(names.nth(1)).toHaveValue('Concert');
 			await names.nth(0).fill('Strings');
@@ -536,7 +536,7 @@ test("one of the app's designs, recommended by a link: only its id goes along, s
 			expect(await svgOf(app.getByTestId('share-designs-app-card-christmas-robin'))).toContain('Nico Macher');
 			await app.getByText('Recommend “Christmas robin”', { exact: true }).click();
 			await expect(app.getByLabel('Name of this design')).toHaveValue('Christmas robin');
-			await dialog.getByLabel('Name of the set (optional)').fill('Christmas');
+			await dialog.getByLabel('Name of the collection (optional)').fill('Christmas');
 			await page.screenshot({ path: test.info().outputPath('recommend.png') });
 			await dialog.getByTestId('share-designs-create').click();
 			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(/#\/designs\?k=[A-Za-z0-9_-]{22}$/, { timeout: 60000 });

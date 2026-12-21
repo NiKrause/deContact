@@ -110,7 +110,7 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			await expect(dialog).toContainText(
 				'A collection on IPFS: anybody who has its link or CID sees the designs, and it cannot be taken back.'
 			);
-			await dialog.getByLabel('Name of the set (optional)').fill('Harp cards');
+			await dialog.getByLabel('Name of the collection (optional)').fill('Harp cards');
 			await dialog.getByLabel('Name of this design').fill('Strings');
 			await dialog.getByRole('button', { name: 'Publish collection' }).click();
 			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(
@@ -140,12 +140,20 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			const { page } = bob;
 			await openDesigns(page);
 			const view = page.getByTestId('design-collection');
+			// the CID field is folded under Details (#324 step 5)
+			await expect(view.getByTestId('design-collection-cid')).toBeHidden();
+			await view.getByTestId('designs-details').locator('summary').click();
 			await view.getByTestId('design-collection-cid').fill('not a cid');
 			await view.getByTestId('design-collection-open').click();
 			await expect(view).toContainText('This is not the CID of a collection, nor a link with one.');
-			// a link works as well as the CID
-			await view.getByTestId('design-collection-cid').fill(link);
-			await view.getByTestId('design-collection-open').click();
+			// a link pasted anywhere on the page, but into a field, opens its collection
+			await view.getByTestId('design-collection-cid').fill('');
+			await view.getByRole('heading', { level: 2 }).click();
+			await page.evaluate((text) => {
+				const data = new DataTransfer();
+				data.setData('text/plain', text);
+				document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+			}, link);
 			await expect(view.getByRole('heading', { level: 2 })).toHaveText('Designs: Harp cards', {
 				timeout: WAIT
 			});
@@ -357,7 +365,7 @@ test('the relay keeps a collection: named on the card, pinned by the mediaIds, o
 			await dialog
 				.getByTestId('share-designs-to')
 				.selectOption({ label: 'Everybody: a public collection' });
-			await dialog.getByLabel('Name of the set (optional)').fill('Kept cards');
+			await dialog.getByLabel('Name of the collection (optional)').fill('Kept cards');
 			await dialog.getByRole('button', { name: 'Publish collection' }).click();
 			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(
 				/#\/collection\?cid=bagaaiera[a-z2-7]+$/,
@@ -473,14 +481,14 @@ test('a collection from files: seven SVG files at once, none of them on a busine
 			// the same files again add nothing
 			await dialog.getByTestId('share-designs-files').setInputFiles(files.slice(0, 2));
 			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(7);
-			// seven are more than a set takes, and fine for a collection
+			// seven are more than a collection for one person or a link takes, and fine for a public one
 			await expect(dialog.getByTestId('share-designs-too-many')).toHaveCount(0);
 			await dialog.getByTestId('share-designs-to').selectOption({ label: 'Anybody with the link' });
 			await expect(dialog.getByTestId('share-designs-too-many')).toContainText('6');
 			await dialog
 				.getByTestId('share-designs-to')
 				.selectOption({ label: 'Everybody: a public collection' });
-			await dialog.getByLabel('Name of the set (optional)').fill('Seven from files');
+			await dialog.getByLabel('Name of the collection (optional)').fill('Seven from files');
 			await dialog.getByRole('button', { name: 'Publish collection' }).click();
 			await expect(dialog.getByTestId('share-designs-link')).toHaveValue(
 				/#\/collection\?cid=bagaaiera[a-z2-7]+$/,
@@ -504,6 +512,7 @@ test('a collection from files: seven SVG files at once, none of them on a busine
 
 		await test.step('the collection opens with its seven designs, the first by the name she gave it', async () => {
 			const view = page.getByTestId('design-collection');
+			await view.getByTestId('designs-details').locator('summary').click();
 			await view.getByTestId('design-collection-cid').fill(cid);
 			await view.getByTestId('design-collection-open').click();
 			await expect(view.getByRole('heading', { name: 'Designs: Seven from files' })).toBeVisible({

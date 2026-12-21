@@ -547,9 +547,14 @@ friend, a designer for a client. Nobody but the owner writes a card, so the make
 them there. A **design set** hands them over: one link, each design shown with the
 receiver's own card, and a tap to take one.
 
+*The word.* The app calls every bundle of designs a **collection** (*Sammlung*), whether it
+goes to one contact, by a link, or to everybody ([#324](https://github.com/NiKrause/deContact/issues/324));
+the share dialog's question *For* tells them apart. "Design set" stays the name of the private
+kind in the code (`design-set.js`) and in this guide.
+
 - **The maker** has the designs on business cards of his own, each text bound and looked at
   with his own details. *Share designs* on the page *Designs*: which designs go along, a name
-  for the set and for each design, and a link, `<app>#/designs?k=<key>`.
+  for the collection and for each design, and a link, `<app>#/designs?k=<key>`.
 - **The app's own designs, recommended** (built in December 2026): under his own designs the
   dialog lists the app's, the Christmas ones first, none ticked; without a design of his own it says so and opens
   that list. One of them goes by its id alone (`{ v: 1, builtin: 'christmas-robin' }`,
@@ -676,10 +681,11 @@ not come is asked for again in tries of 8 s, each given up so that the next is a
   `CHRISTMAS_COLLECTION` is its CID, and a unit test says that the bundle still makes it. A
   changed design changes the CID, and the constant with it.
 
-**In the app.** The page *Designs* (`#/collection`, [#324](https://github.com/NiKrause/deContact/issues/324)) is the last entry of the form's *Design* tab, *All designs: discover, share your own*; My business card offers *Edit* alone. The page has no navigation of its own: *Back to my business card* leads to the form again, with what it held. It has three parts: *Discover* (the app's own collections, those opened lately, and a collection opened by its link), *Your designs* (the collections one published, and *Import a design*), and *Share and publish*. *Discover* holds a field for a CID
+**In the app.** The page *Designs* (`#/collection`, [#324](https://github.com/NiKrause/deContact/issues/324)) is the last entry of the form's *Design* tab, *All designs: discover, share your own*; My business card offers *Edit* alone. The page has no navigation of its own: *Back to my business card* leads to the form again, with what it held. It has three parts: *Discover* (the app's own collections, those opened lately, and a collection opened by its link), *Your designs* (the collections one published, and *Import a design*), and *Share and publish*. *Discover* says that a link to a collection opens when it is pasted anywhere on the page but into a field, and folds under *Details* a field for a CID
 or a link (`<app>#/collection?cid=<cid>`; an `ipfs://` address or a path with `/ipfs/<cid>`
-works too, only the CID is taken from it, nothing is fetched from a host it names), and the
-app's own Christmas collection. A link opens the collection directly. The view is the one of
+works too, only the CID is taken from it, nothing is fetched from a host it names), with the
+note that no web server is asked. A link opens the collection directly. On a collection's
+page the link to pass it on is shown, and its CID is folded under *Details*. The view is the one of
 a design set (`DesignChoices.svelte`, shared): each design with one's own card, taken as a
 new business card or for one one has. Taken, a design is **a design of one's own, inside the
 card**, as an imported one: its card's variants and fonts, **without cover and melody** for
