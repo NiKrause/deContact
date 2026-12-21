@@ -354,6 +354,24 @@ invitation and from a contact's page.
 imported SVG, or one made from a photo (later, see below). A live preview with her own
 data in both orientations and every language warns when a text does not fit.
 
+The tab is short (#324 step 3, `DesignPicker.svelte`):
+
+- **Tiles.** The app's designs of all year first (Classic, Bold, Minimal), then "My designs"
+  (#321). The Christmas designs are tiles in their season only, from the 1st to the 26th of
+  December every year (`card-template/seasons.js`). Out of it they are in the app's Christmas
+  collection, which *More designs* opens, right under the tiles. A card whose design is one of
+  them keeps its tile; so does the one the card had when the form opened, so that a tile does
+  not go away under the finger.
+- **Import in sight.** *Import your own designs (SVG)* and the links to designs and the guide
+  stand under the tiles, not folded.
+- **What each text shows** is open when a text of the design shows nothing of the card, so
+  that it can be given a field; when every text was recognised it is folded.
+- **Font, sound and film** are folded until the card has one of them.
+
+A build for the end-to-end tests can be given another day (`decontact.e2e.today` in
+localStorage), so that the Christmas tests run all year; a production build has no such key
+(`scripts/test-hooks.js`).
+
 ## Two sides and a melody
 
 A sample, built in December 2026: the design **Christmas pyramid**
@@ -487,7 +505,7 @@ IPFS address only, never by a web address.** `card/media.js`, `network/media-blo
 
 How it is built:
 
-- **The form** (`DesignPicker.svelte`, folded under the designs with the font): *Add a sound*
+- **The form** (`DesignPicker.svelte`, folded under *Font, sound and film*): *Add a sound*
   and *Add a film*, for any design, the app's own or one's own. The file is read only up to
   the limit, its type taken from its first bytes (`typeFor`; never from its name or what the
   browser says), and refused when it is no sound or film the app plays. It goes into this

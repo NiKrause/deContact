@@ -563,7 +563,9 @@ export default {
 			removed: '„{name}“ ist nicht mehr in „Meine Designs“.',
 			// the Design tab's last entry: the page Designs (#324)
 			allDesigns: 'Alle Designs: entdecken, eigene teilen',
-			more: 'Eigenes Design und eigene Schrift',
+			more: 'Schrift, Klang und Film',
+			// nach den Kacheln: die Sammlung der App, wo ihre Designs einer Jahreszeit das ganze Jahr sind (#324)
+			moreDesigns: 'Weitere Designs',
 			problem: 'Diese Datei ist kein SVG-Design, das deContact zeigen kann.',
 			bound: '{count} Texte deines Designs zeigen jetzt deine Karte. Prüfe unten, was jeder Text zeigt.',
 			noneBound: 'Wähle unten, was jeder Text deines Designs zeigt.',
@@ -1475,7 +1477,7 @@ export default {
 		share: 'Designs teilen',
 		shareTitle: 'Deine Designs teilen',
 		shareLead: 'Deine Designs als Sammlung: Wer sie bekommt, sieht jedes Design mit der eigenen Karte und nimmt, was gefällt. Nur die Designs gehen mit, nichts von deiner Karte.',
-		noDesigns: 'Du hast noch kein eigenes Design: Eines, das du selbst gemacht hast, importierst du unter „{where}“ als SVG. Unten kannst du eines der Designs der App empfehlen.',
+		noDesigns: 'Du hast noch kein eigenes Design: Eines, das du selbst gemacht hast, importierst du im Design-Tab mit „{where}“. Unten kannst du eines der Designs der App empfehlen.',
 		toDesign: 'Zum Design meiner Karte',
 		shareLeadApp: 'Die Person bekommt einen Link, sieht jedes Design mit ihrer eigenen Karte und nimmt, was ihr gefällt. Nur die Designs gehen mit, nichts von deiner Karte.',
 		appDesigns: 'Eines der Designs der App empfehlen',

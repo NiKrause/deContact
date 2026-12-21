@@ -27,6 +27,15 @@ import { invitationLink, openLink } from './helpers/onboarding.js';
 const people = { alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Seiffen' } };
 const PHONE = { width: 412, height: 915 };
 
+/**
+ * The day the app takes for today (card-template/seasons.js, a build for the tests only): the
+ * Christmas designs are tiles in the form from the 1st to the 26th of December, else only in
+ * the app's collection.
+ */
+const dayOfYear = (page, day) => page.evaluate((day) => localStorage.setItem('decontact.e2e.today', day), day);
+const CHRISTMAS_DAY = '2026-12-20';
+const AFTER_CHRISTMAS = '2027-01-10';
+
 /** the SVG an image shows */
 const svgOf = (image) => image.evaluate((element) => decodeURIComponent(element.getAttribute('src') ?? ''));
 /** whether the side of the viewer faces the reader: turned less than a quarter */
@@ -40,6 +49,7 @@ const facing = (image) =>
 test('a Christmas card: the cover first, turned over to the card, with a melody', async ({ browser }) => {
 	test.setTimeout(600000);
 	const alice = await newPerson(browser, people.alice);
+	await dayOfYear(alice.page, CHRISTMAS_DAY);
 	let bob;
 	try {
 		const { page } = alice;
@@ -187,6 +197,7 @@ test('the nativity scene: its own cover and melody, a long name fits, a phone on
 	const organization = 'Holzschnitzerei & Krippenbau Oberammergau GmbH';
 	// a phone: a screen one turns in the hand
 	const maxi = await newPerson(browser, person, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
+	await dayOfYear(maxi.page, CHRISTMAS_DAY);
 	try {
 		const { page } = maxi;
 		// A phone whose browser cannot lock the screen to the card's format (an iPhone): the view
@@ -279,6 +290,7 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 		['christmas-koliada', 'Koliada: Russian Christmas (two sides, melody)', 'С Рождеством Христовым!', 'spin']
 	];
 	const anna = await newPerson(browser, { first: 'Anna', last: 'Wolkenfabrik', city: 'Seiffen' }, { contextOptions: { hasTouch: true, isMobile: true, viewport: PHONE } });
+	await dayOfYear(anna.page, CHRISTMAS_DAY);
 	try {
 		const { page } = anna;
 		const viewer = page.getByTestId('my-card-viewer');
@@ -329,5 +341,50 @@ test('the Christmas designs of the regions: each offered, moving, with its own g
 		}
 	} finally {
 		await anna.close();
+	}
+});
+
+test('out of season: the Christmas tiles go from the form, the one the card has stays, More designs opens them', async ({ browser }) => {
+	test.setTimeout(300000);
+	const carl = await newPerson(browser, { first: 'Carl', last: 'Kalender', city: 'Seiffen' });
+	try {
+		const { page } = carl;
+		const picker = page.getByTestId('card-design');
+		const tiles = picker.locator('.choice');
+
+		await test.step('in December the Christmas designs are tiles; he takes the pyramid', async () => {
+			await dayOfYear(page, CHRISTMAS_DAY);
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await expect(tiles).toHaveCount(10);
+			await picker.getByText('Christmas pyramid (two sides, melody)', { exact: true }).click();
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect(page.getByTestId('my-business-card')).toBeVisible();
+		});
+
+		await test.step('in January: the designs of all year, and his pyramid; More designs opens the collection', async () => {
+			await dayOfYear(page, AFTER_CHRISTMAS);
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await expect(tiles).toHaveCount(4);
+			await expect(picker.getByRole('radio', { name: /Christmas pyramid/ })).toBeChecked();
+			await expect(picker.getByText('Christmas nativity scene (two sides, melody)', { exact: true })).toHaveCount(0);
+			// he takes Classic: the pyramid stays a tile until the form is opened again
+			await picker.getByText('Classic', { exact: true }).click();
+			await expect(tiles).toHaveCount(4);
+			await page.getByRole('button', { name: 'Update' }).click();
+			await expect(page.getByTestId('my-business-card')).toBeVisible();
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await expect(tiles).toHaveCount(3);
+			// font, sound and film folded: the card has none of them
+			await expect(page.getByTestId('card-design-more')).not.toHaveAttribute('open', '');
+			await page.getByTestId('card-design-more-designs').click();
+			const view = page.getByTestId('design-collection');
+			await expect(view.getByRole('heading', { level: 2 })).toHaveText('Designs: Christmas', { timeout: 30000 });
+			await expect(view.getByTestId('design-collection-design')).toHaveCount(7, { timeout: 30000 });
+		});
+	} finally {
+		await carl.close();
 	}
 });

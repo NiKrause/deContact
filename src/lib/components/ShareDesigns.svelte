@@ -155,7 +155,7 @@
         {#if !done}
             {#if mine.length === 0}
                 <!-- nothing of our own yet: what is missing, the way there, and the app's designs below -->
-                <p class="lead" data-testid="share-designs-none">{$_("designs.noDesigns", { where: $_("form.design.more") })}</p>
+                <p class="lead" data-testid="share-designs-none">{$_("designs.noDesigns", { where: $_("form.design.import") })}</p>
                 <Button kind="ghost" size="small" on:click={toDesign} data-testid="share-designs-to-design">{$_("designs.toDesign")}</Button>
             {/if}
             <p class="lead">{toContact ? $_("designs.shareLeadContact", { name: toName }) : $_(mine.length ? "designs.shareLead" : "designs.shareLeadApp")}</p>
