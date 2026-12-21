@@ -579,7 +579,7 @@ export default {
 			},
 			own: 'Your own design',
 			// a design of one's own (card-template/import.js)
-			import: 'Import your own design (SVG)',
+			import: 'Import your own designs (SVG)',
 			// where designs are, and how one is built: links to the app's repository on GitHub
 			where: 'No design yet? On GitHub:',
 			whereDesigns: 'designs to import',
@@ -587,6 +587,20 @@ export default {
 			addPortrait: 'Add a portrait version',
 			addLandscape: 'Add a landscape version',
 			removeOwn: 'Remove your own design',
+			// "Meine Designs" (#321): all designs of one's own, kept in the address book
+			mineUntitled: 'Your design {n}',
+			added: { one: 'One design is in “My designs” now.', other: '{count} designs are in “My designs” now.' },
+			addedNone: 'No new design.',
+			addedKnown: { one: 'One was there already.', other: '{count} were there already.' },
+			addedFull: { one: 'One found no room: “My designs” holds {most}.', other: '{count} found no room: “My designs” holds {most}.' },
+			addedUse: 'Tap a design above to use it.',
+			notDesigns: 'No design deContact can show: {problems}.',
+			notKept: 'The designs could not be kept. Is your address book open?',
+			removeMine: 'Remove from “My designs”',
+			removeMineTitle: 'Remove the design?',
+			removeMineText: '“{name}” goes from “My designs”, on your other devices too. Business cards that use it keep it until you choose another design.',
+			removeMineConfirm: 'Remove',
+			removed: '“{name}” is no longer in “My designs”.',
 			// folded below the templates
 			// the Design tab's last entry: the page Designs (#324)
 			allDesigns: 'All designs: discover, share your own',
@@ -1562,9 +1576,6 @@ export default {
 		appLead: 'Every deContact has them: only which one goes along. Someone with an older app may not see a new one.',
 		recommend: 'Recommend “{name}”',
 		tooMany: 'At most {count} designs go into a collection for one person or a link.',
-		addFiles: 'Add SVG files',
-		addFilesHelp: 'Several at once: each file becomes a design, named after it. They live in this dialog only, your business cards stay as they are. Two files that differ only in “-portrait” and “-landscape” at the end are the two formats of one design.',
-		fileProblems: 'Not a business card design, and left out: {names}',
 		tooManyPublic: 'A collection takes at most {count} designs.',
 		shareLeadContact: 'For {name}: they see each design with their own card, and take what they like. Only the designs go along, nothing of your card.',
 		to: 'For',
@@ -1631,7 +1642,7 @@ export default {
 		christmas: 'Christmas: seven designs from seven regions',
 		// a collection of one's own: how it comes about, and how it is passed on (DesignCollection.svelte)
 		publishTitle: 'Publish a collection of your own',
-		publishStep1: 'Open “{share}” and add your designs there as SVG files with “{add}”, several at once. Your business cards stay as they are. A design that already lies on one of your business cards (“{where}”) is there to choose as well.',
+		publishStep1: 'Import your designs as SVG files under “{where}” on the Design tab of your business card, several at once. They go into “My designs”, your business cards stay as they are. Then open “{share}”: all your designs are there to choose.',
 		publishStep2: 'Under For choose “{to}”. Tick the designs, name the collection, publish.',
 		publishStep3: 'You get a link and the CID. Send the link, by messenger or email: whoever opens it sees each design with their own card. The CID opens the collection too, under “Details” on this page.',
 		publishFinal: 'A published collection cannot be taken back or changed: a changed one is a new collection, with a new CID.',

@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, useDesign } from './helpers/passkeys.js';
+import { addCard, createAddressBook, editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, importOwnDesign, useDesign } from './helpers/passkeys.js';
 import { newBrowser } from './helpers/onboarding.js';
 
 // Business card designs made for somebody else, handed over by a link (#215,
@@ -114,12 +114,7 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 			// My business card, its form open on Design
 			await expect(page.getByTestId('card-heading')).toHaveText('Edit business card');
 			await expect(page.getByTestId('form-tab-design')).toHaveAttribute('aria-selected', 'true');
-			await page
-				.getByTestId('card-design-import-file')
-				.setInputFiles('docs/templates/harp-saiten.svg');
-			await expect(
-				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
-			).toBeChecked();
+			await importOwnDesign(page, 'card-design', 'docs/templates/harp-saiten.svg', 'Harp Saiten');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 		});
@@ -252,21 +247,11 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 			await expect(page.getByTestId('share-designs-open')).toHaveCount(0);
 			await editMyCard(page);
 			await formTab(page, 'design');
-			await page
-				.getByTestId('card-design-import-file')
-				.setInputFiles('docs/templates/harp-saiten.svg');
-			await expect(
-				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
-			).toBeChecked();
+			await importOwnDesign(page, 'card-design', 'docs/templates/harp-saiten.svg', 'Harp Saiten');
 			await formTab(page, 'cards');
 			await page.getByTestId('add-business-card').click();
 			await page.locator('#business-card-0-name').fill('Concert');
-			await page
-				.getByTestId('business-card-0-design-import-file')
-				.setInputFiles('docs/templates/harp-konzertsaal.svg');
-			await expect(
-				page.getByTestId('business-card-0-design').getByRole('radio', { name: /Your own design/ })
-			).toBeChecked();
+			await importOwnDesign(page, 'business-card-0-design', 'docs/templates/harp-konzertsaal.svg', 'Harp Konzertsaal');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 		});
@@ -279,7 +264,7 @@ test('designs for somebody else: shared by a link, shown with her own card, take
 			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(2);
 			await dialog.getByLabel('Name of the collection (optional)').fill('Harp cards');
 			const names = dialog.getByLabel('Name of this design');
-			await expect(names.nth(1)).toHaveValue('Concert');
+			await expect(names.nth(1)).toHaveValue('Harp Konzertsaal');
 			await names.nth(0).fill('Strings');
 			await names.nth(1).fill('Concert hall');
 			await dialog.getByTestId('share-designs-create').click();
@@ -453,7 +438,7 @@ test('a design from a contact, taken as a new business card: asked at once, give
 			const { page } = alice;
 			await editMyCard(page);
 			await formTab(page, 'design');
-			await page.getByTestId('card-design-import-file').setInputFiles('docs/templates/harp-saiten.svg');
+			await importOwnDesign(page, 'card-design', 'docs/templates/harp-saiten.svg', 'Harp Saiten');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 			await openContact(page, people.bob.last);

@@ -29,6 +29,7 @@ import {
     cardArrivedAt,
     cardRecipients,
     circles,
+    myDesigns,
     dbMyAddressBook,
     subscription,
     connectedPeers,
@@ -60,6 +61,7 @@ import { createPairwise } from "../identity/pairwise.js";
 import { createOrbitDBFor, identityFor } from "../identity/vault-directory.js";
 import { DocumentsWithWriter, writeAs } from "./book-writer.js";
 import { contactsBefore, createMovesOffered, moveStep, offersIn, withoutMoved } from "./moves.js";
+import { designChangedOn, designsToAdd, isMyDesign, myDesignsOf, placesUsing, sameDrawing, takeOverOf, withDesignEntries } from "#lib/card/my-designs.js";
 import { aboutContacts, circleOnly, isAbout, isWithheld, withCircle, withNote, withBusinessCard, withOffer, withOfferSeen, withWithheld } from "#lib/card/about.js";
 import { newOffer, offerOf, offersFor } from "#lib/card/design-offer.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
@@ -1661,6 +1663,7 @@ async function readAddressRecords() {
         aboutContact.set(aboutContacts(addressRecords))
         cardRecipients.set(recipientsNotListed(addressRecords.map((record) => record.value), _orbitdb?.identity?.id))
         circles.set(circlesOf(addressRecords.find((record) => record.key === CIRCLES_KEY)?.value))
+        myDesigns.set(myDesignsOf(addressRecords))
         _theyHaveOurCard = new Map()
         for (const { value } of addressRecords) {
             // a card under their DID for our book, or what we noted with their book (#273)
@@ -1671,7 +1674,7 @@ async function readAddressRecords() {
         }
         showInvitersKnown()
         transformedRecords = transformedRecords.filter((addr)=> {
-            return addr.id !==undefined && addr.subscriber===undefined && !isAbout(addr) && addr.id !== CIRCLES_KEY
+            return addr.id !==undefined && addr.subscriber===undefined && !isAbout(addr) && !isMyDesign(addr) && addr.id !== CIRCLES_KEY
         })
         // one card is our own (own.js): another marked so before #123 is a contact added by hand
         myAddressBook.set(withOneOwnCard(transformedRecords, _orbitdb?.identity?.id));
@@ -1689,6 +1692,8 @@ async function readAddressRecords() {
         await readMoves(addressRecords)
         // a merge chosen in the request dialog whose card arrived now
         void settlePendingMerges()
+        // "Meine Designs": what our card changed, what it had from before (#321)
+        void settleMyDesigns(addressRecords)
         // how many, never what: the console is no place for the address book in clear
         console.log(`read ${addressRecords.length} record(s) of our address book`)
         return addressRecords
@@ -2241,6 +2246,120 @@ async function leaveOffer({ token, nonce, key, circle, businessCard, post = fals
     if (post) showPostLinks()
     console.log(`left our card for the invitation link in its mailbox ${mailbox.address}`)
     handBookToRelay()
+}
+
+/* ---------------------------------------------------------------------------------------
+ * "Meine Designs" (#321, lib/card/my-designs.js): the designs of our own, each a document of
+ * our book, apart from the business cards that use them. Import adds, a design taken from a
+ * set or a collection adds, and the designs our card had from before are taken over once.
+ * ------------------------------------------------------------------------------------- */
+
+/** the device's note that the designs of our card were taken over, per identity */
+const takenOverKey = (me) => `decontact.my-designs.taken.${me}`
+let _settlingDesigns = false
+
+/**
+ * Adds designs to "Meine Designs": each drawing once, as long as there is room.
+ *
+ * @param {{ name?: string, template: object }[]} designs
+ * @returns {Promise<{ entries: string[], added: number, full: number }>} entries: the key of
+ *   each design's entry ('' where there was no room)
+ */
+export async function addMyDesigns(designs) {
+    if (typeof _dbMyAddressBook?.put !== 'function') throw new Error('no address book is open')
+    const { added, entries, full } = designsToAdd(myDesignsOf(await countingRecords()), designs)
+    for (const document of added) await _dbMyAddressBook.put(document)
+    if (added.length > 0) await getAddressRecords()
+    return { entries, added: added.length, full }
+}
+
+/**
+ * Removes a design from "Meine Designs". A business card that uses it keeps its copy until
+ * another design is chosen for it.
+ *
+ * @param {string} key
+ */
+export async function removeMyDesign(key) {
+    if (typeof key !== 'string' || !isMyDesign({ _id: key }) || typeof _dbMyAddressBook?.del !== 'function') return
+    await _dbMyAddressBook.del(key)
+    await getAddressRecords()
+}
+
+/**
+ * After our card was saved from the form: a design it changed (a text given a field, the
+ * other format, a font) reaches the entry it names. Only what this save changed.
+ *
+ * @param {any} card our card, as saved now
+ * @param {any} previous as it was before
+ */
+export async function myDesignsAfterSave(card, previous) {
+    if (typeof _dbMyAddressBook?.put !== 'function') return
+    try {
+        const changed = designChangedOn(card, previous, myDesignsOf(await countingRecords()))
+        for (const entry of changed) await _dbMyAddressBook.put(entry)
+        if (changed.length > 0) await getAddressRecords()
+    } catch (error) {
+        console.log('could not keep the changed design in "Meine Designs":', error?.message)
+    }
+}
+
+/** the places of our saved card that use an entry ('' the main card, else a business card's id) */
+export const placesUsingMyDesign = (key) => placesUsing(ownCard(), key)
+
+/**
+ * What our book holds settled with our card, after every read of it:
+ * 1. once per device and identity, the designs of our own the card had from before become
+ *    entries, and the card names them;
+ * 2. the same drawing kept twice (two devices took it over before they synced) is one entry:
+ *    the later goes, and the card names the earlier.
+ * A change made on the card reaches its entry when the form saves it (myDesignsAfterSave).
+ *
+ * @param {Array<{ key: string, value: any }>} records our book's
+ */
+async function settleMyDesigns(records) {
+    const me = _orbitdb?.identity?.id
+    if (_settlingDesigns || !me || typeof _dbMyAddressBook?.put !== 'function') return
+    const card = ownCardOf(records.map((record) => record.value), me)
+    if (!card) return
+    _settlingDesigns = true
+    try {
+        let designs = myDesignsOf(records)
+        let wrote = false
+        // a drawing kept twice: the later entry goes
+        const kept = new Set(designs.map((it) => it._id))
+        for (const { value } of records) {
+            if (!isMyDesign(value) || kept.has(value._id)) continue
+            if (!designs.some((it) => sameDrawing(it.template, value.template))) continue
+            await _dbMyAddressBook.del(value._id)
+            wrote = true
+        }
+        const taken = deviceStorage.getItem(takenOverKey(me)) === '1'
+        const named = new Map()
+        // a card naming an entry that went as a double: it names the one kept
+        for (const place of takeOverOf(card, designs)) {
+            const twin = designs.find((it) => sameDrawing(it.template, place.template))
+            if (twin) named.set(place.of, twin._id)
+        }
+        if (!taken) {
+            const left = takeOverOf(card, designs).filter((place) => !named.has(place.of))
+            const { added, entries } = designsToAdd(designs, left)
+            for (const document of added) await _dbMyAddressBook.put(document)
+            left.forEach((place, i) => entries[i] && named.set(place.of, entries[i]))
+            designs = [...designs, ...added]
+            wrote ||= added.length > 0
+            deviceStorage.setItem(takenOverKey(me), '1')
+        }
+        if (named.size > 0) {
+            // into our own book alone: what a contact gets does not change (template.js)
+            await _dbMyAddressBook.put(withDesignEntries(card, named))
+            wrote = true
+        }
+        if (wrote) await getAddressRecords()
+    } catch (error) {
+        console.log('could not settle "Meine Designs":', error?.message)
+    } finally {
+        _settlingDesigns = false
+    }
 }
 
 /* ---------------------------------------------------------------------------------------
@@ -2847,15 +2966,19 @@ export async function takeDesign(design, { into } = {}) {
     const card = ownCard()
     const checked = designOf(design)
     if (!card || !checked) return undefined
+    // one of our own goes into "Meine Designs" too (#321), and the card names its entry
+    let entry = ''
+    if ('variants' in checked.template) entry = (await addMyDesigns([checked]).catch(() => ({ entries: [''] }))).entries[0]
+    const named = (next, place) => (entry ? withDesignEntries(next, new Map([[place, entry]])) : next)
     if (into === undefined) {
         const added = withDesignAsBusinessCard(card, checked)
         if (!added) return undefined
-        await saveOwnCard(added.card)
+        await saveOwnCard(named(added.card, added.id))
         return added.id
     }
     const changed = withDesignFor(card, into, checked)
     if (!changed) return undefined
-    await saveOwnCard(changed)
+    await saveOwnCard(named(changed, into))
     return into
 }
 

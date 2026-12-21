@@ -691,9 +691,9 @@ page the link to pass it on is shown, and its CID is folded under *Details*. The
 a design set (`DesignChoices.svelte`, shared): each design with one's own card, taken as a
 new business card or for one one has. Taken, a design is **a design of one's own, inside the
 card**, as an imported one: its card's variants and fonts, **without cover and melody** for
-now. Below the designs the link and the CID, to pass on.
+now. It goes into *My designs* too (below), and the card names its entry. Below the designs the link and the CID, to pass on.
 Under *Share and publish* the page says how a collection of one's own comes about, in three steps
-(*Share designs* with *Add SVG files*, several at once and none of them on a business card;
+(*Import your own designs* in the form's *Design* tab, several at once, into *My designs* and none of them on a business card; then *Share designs*;
 *Everybody: a public collection*; the link to pass on by messenger or email), that a
 published one cannot be
 taken back or changed, and offers *Share designs*, which asks for whom (one person, anybody with the link, or everybody); *Import a design* (the form of one's card on *Design*) is under *Your designs*.
@@ -720,20 +720,26 @@ with their cover and melody) become a collection in one's blockstore; the dialog
 link and the CID, and says that one's devices hand it out while they are online, and that
 the relays keep it too. A collection cannot be taken back.
 
-**Designs from files** (`card/design-files.js`, `designsFromFiles`). *Add SVG files* in
-*Share designs* takes several files at once. Each goes the way of an import (`importDesign`,
-then `bindByValue` with one's own card) and becomes a design **in the dialog only**: no
-business card is made or changed, and closing the dialog drops them. So a collection needs no
-business card per design, and is not held to the five business cards one may have.
+**My designs** ([#321](https://github.com/NiKrause/deContact/issues/321), `card/my-designs.js`). Every design of one's own is kept in the address book, apart from the business cards that use it. Before, a card had room for one design of its own: a second import replaced the first, and choosing one of the app's designs and saving lost it for good.
 
-- **Name**: from the file, `golden-strings.svg` → *Golden Strings*; it can be changed in the
-  dialog as any design's.
+- **Where**: each design is a document of its own in one's own book, `{ _id: 'design:<16 random bytes>', name, template, addedAt, changedAt? }`, sealed to its owner like every document there (`encryption/cards.js`). One's other devices replicate the book, so a design imported on one reaches the others. The key says nothing of the design; whoever keeps the book (a relay, a contact's backup) sees that such documents exist and how big they are. The relays pin a design's sound and film, as they do a card's (`mediaIdsOf` reads `template`).
+- **In the form**: each entry is a tile after the app's designs, named after its file. *Import your own designs (SVG)* takes several files at once and **does not change the card's design**; a note says how many came in, how many were there already, which file was no design, and to tap one to use it. Choosing a tile puts the design on the card; the card's font, sound and film stay unless the design brings its own.
+- **A card uses a design by carrying a copy** (a contact gets the copy), with `template.design` naming the entry it came from (`template.js`). A change made on the card in the form (a text given a field, the other format, a font) reaches that entry when the form saves the card, from what that save changed only, so two business cards that use one design differently do not hand it back and forth (`designChangedOn`, `myDesignsAfterSave`). `cardForContact` leaves `design` out, and so does a set or a collection.
+- **Removing** (*Remove from “My designs”*) asks first: the design goes from every device, and a business card that uses it keeps its copy until another design is chosen.
+- **Every way ends here**: an import in the form, a design taken from a set or a collection (`takeDesign`), and, once per device and identity, the designs of one's own a card had from before (`takeOverOf`, `settleMyDesigns` in `p2p-operations.js`). The same drawing twice is one entry: two devices that took the same card's design over before they synced each made one; the earlier stays, the later goes, and the card names the earlier.
+- **How many**: at most 50 (`MAX_MY_DESIGNS`), as many as a public collection. Each design keeps its own limits (two formats of at most 128 KB each, fonts up to 96 KB, sound and film as blocks of their own); a file beyond 50 is named as finding no room.
+- **Share designs** offers the designs of *My designs*, then any design a business card still has after it left them; the button for files that was there before is gone.
+
+**Designs from files** (`card/design-files.js`, `designsFromFiles`), the way the import takes several files:
+
+- **Name**: from the file, `golden-strings.svg` → *Golden Strings*; it can be changed in
+  *Share designs* as any design's.
 - **Two formats of one design**: two files that differ only in the format at the end of the
   name (`-portrait` / `-landscape`, `-hoch` / `-quer`, `-hochformat` / `-querformat`) and
   really are one portrait and one landscape become one design with two variants.
 - **Left out and named**: a file that is not a business card design. The same drawing twice
   is taken once.
-- **How many**: a public collection takes 50 designs (`MAX_COLLECTION_DESIGNS`), a set for
+- **How many go along**: a public collection takes 50 designs (`MAX_COLLECTION_DESIGNS`), a set for
   one person stays at six (`MAX_SET_DESIGNS`); the dialog says which limit is passed.
 - **Shared neutral**, as every design of one's own: `withoutValues` takes one's own values
   out before anything leaves the device.

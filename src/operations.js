@@ -1,5 +1,5 @@
 import {notify, sha256} from "./utils/utils.js";
-import { ensureOwnDevice, removeContact, writeMyCardIntoFollowedBooks } from "./lib/network/p2p-operations.js";
+import { ensureOwnDevice, myDesignsAfterSave, removeContact, writeMyCardIntoFollowedBooks } from "./lib/network/p2p-operations.js";
 import { t } from "#lib/i18n/index.js";
 import { entriesOf } from "#lib/card/entries.js";
 import { MAX_BUSINESS_CARDS, cardToStore, editableCard, problemsOfCard } from "#lib/card/business-cards.js";
@@ -235,9 +235,12 @@ export async function updateContact() {
     if (!typed) return
     typed.owner = _orbitdb?.identity?.id
     // our own card says when it was last changed (card/updated.js); one we keep by hand does not
-    const card = typed.own ? stamped(typed, _myAddressBook.find((el) => el._id === typed._id)) : typed
+    const previous = _myAddressBook.find((el) => el._id === typed._id)
+    const card = typed.own ? stamped(typed, previous) : typed
     const newAddrBook = _myAddressBook.filter( el => el._id !== card._id )
     await _dbMyAddressBook.put(card)
+    // a design changed in the form reaches its entry of "Meine Designs" (#321)
+    if (card.own) void myDesignsAfterSave(card, previous)
     newAddrBook.push(card)
     myAddressBook.set(newAddrBook)
     // saved: the form says so at once, also while the card is still on its way to the contacts

@@ -25,6 +25,12 @@
      *
      * A design and a font of one's own are folded below the templates: few people bring
      * them, and those who did find them open.
+     *
+     * "Meine Designs" (#321, card/my-designs.js): every design of one's own imported here is
+     * kept in the address book, as a tile after the app's designs. Importing adds, several
+     * files at once (card/design-files.js: two formats of one design by their names), and
+     * does not change which design the card has; choosing a tile does. A design removed from
+     * "Meine Designs" stays on the business cards that use it until another one is chosen.
      */
     import { BINDABLE_FIELDS, bindByValue, bindText, importDesign, textsOf } from "#lib/card-template/import.js";
     import { EMAIL_LABELS, PHONE_LABELS, ADDRESS_LABELS } from "#lib/card/entries.js";
@@ -42,7 +48,10 @@
     import { templateOf } from "#lib/card/template.js";
     import { MAX_MEDIA_BYTES, mediaOf, mediaProblem, sizeInWords, typeFor } from "#lib/card/media.js";
     import { keepMedium } from "#lib/network/media-blocks.js";
-    import { helia } from "../../stores.js";
+    import { helia, myDesigns } from "../../stores.js";
+    import { addMyDesigns, removeMyDesign } from "#lib/network/p2p-operations.js";
+    import { designsFromFiles } from "#lib/card/design-files.js";
+    import { MAX_MY_DESIGNS, sameDrawing } from "#lib/card/my-designs.js";
     import { _, language } from "#lib/i18n/index.js";
 
     /** designs to import, and how a design is built: in the app's repository */
@@ -56,7 +65,13 @@
      */
     let { card, template, onchange, name, testid = "design" } = $props();
 
-    const chosen = $derived(builtinOf(template) ?? "own");
+    /** the entry of "Meine Designs" the card's design is: by the key it names, else by its drawing */
+    const entry = $derived.by(() => {
+        if (!own) return undefined;
+        return $myDesigns.find((it) => it._id === own.design) ?? $myDesigns.find((it) => sameDrawing(it.template, own));
+    });
+    const chosen = $derived(builtinOf(template) ?? entry?._id ?? "own");
+    const entryName = (design, i) => design.name || $_("form.design.mineUntitled", { n: i + 1 });
     /** the template without its design: its fonts, its sound and its film, kept when another design is chosen */
     const fontsPart = $derived({
         ...(Array.isArray(template?.fonts) && template.fonts.length ? { fonts: template.fonts } : {}),
@@ -120,7 +135,7 @@
 
     /** the base of the template: the design chosen now, or the default's */
     const design = () => ({
-        ...(template?.variants ? { v: 1, variants: template.variants } : { v: 1, builtin: builtinOf(template) ?? "classic" }),
+        ...(template?.variants ? { v: 1, variants: template.variants, ...(own?.design ? { design: own.design } : {}) } : { v: 1, builtin: builtinOf(template) ?? "classic" }),
         ...(media.length ? { media } : {})
     });
 
@@ -188,25 +203,61 @@
     }
     async function importFile(event) {
         const input = event.currentTarget;
-        const file = input.files?.[0];
+        const files = [...(input.files ?? [])];
         input.value = "";
         designNote = undefined;
-        if (!file) return;
+        if (files.length === 0) return;
         showMore();
-        let design;
+        if (addingFormat && own) return importFormat(files[0]);
+        const read = await Promise.all(files.map(async (file) => ({ name: file.name, text: await file.text() })));
+        const { designs, problems } = designsFromFiles(read, card);
+        if (designs.length === 0) return (designNote = { key: "form.design.problem" });
         try {
-            design = importDesign(await file.text());
+            const { added, full } = await addMyDesigns(designs.map(({ name, template }) => ({ name, template })));
+            const known = designs.length - added - full;
+            designNote = {
+                parts: [
+                    added > 0 ? ["form.design.added", { count: added }] : ["form.design.addedNone"],
+                    ...(known > 0 ? [["form.design.addedKnown", { count: known }]] : []),
+                    ...(full > 0 ? [["form.design.addedFull", { count: full, most: MAX_MY_DESIGNS }]] : []),
+                    ...(problems.length > 0 ? [["form.design.notDesigns", { problems: problems.join(", ") }]] : []),
+                    ...(added > 0 ? [["form.design.addedUse"]] : [])
+                ]
+            };
+        } catch (error) {
+            console.log("could not keep the designs:", error?.message);
+            designNote = { key: "form.design.notKept" };
+        }
+    }
+    /** the other format of the card's design, from a file: onto the card, and so into its entry when saved */
+    async function importFormat(file) {
+        let imported;
+        try {
+            imported = importDesign(await file.text());
         } catch (error) {
             console.log("could not import the design:", error?.message);
             designNote = { key: "form.design.problem" };
             return;
         }
-        const { svg } = bindByValue(design.svg, card);
-        // every text bound, by its id or by its value
+        const { svg } = bindByValue(imported.svg, card);
         const bound = textsOf(svg).filter((text) => text.field);
-        const kept = addingFormat && own ? own.variants.filter((variant) => formatOf([variant]) !== design.orientation) : [];
-        onchange({ v: 1, variants: [...kept, svg], ...fontsPart });
+        const kept = own.variants.filter((variant) => formatOf([variant]) !== imported.orientation);
+        onchange({ v: 1, variants: [...kept, svg], ...(own.design ? { design: own.design } : {}), ...fontsPart });
         designNote = bound.length ? { key: "form.design.bound", values: { count: bound.length } } : { key: "form.design.noneBound" };
+    }
+    /** an entry of "Meine Designs" chosen: its design on the card, naming the entry; the card's font and sound stay unless it brings its own */
+    function chooseEntry(design) {
+        designNote = undefined;
+        onchange({ ...fontsPart, ...design.template, design: design._id });
+    }
+    /** the entry asked about before it is removed */
+    let removing = $state();
+    async function removeEntry() {
+        const design = removing;
+        removing = undefined;
+        if (!design) return;
+        await removeMyDesign(design._id);
+        designNote = { key: "form.design.removed", values: { name: design.name || "" } };
     }
     function bind(variant, index, field) {
         const variants = own.variants.map((svg, i) => (i === variant ? bindText(svg, index, field) : svg));
@@ -260,7 +311,18 @@
                 </span>
             </label>
         {/each}
-        {#if own}
+        <!-- "Meine Designs" (#321): the designs of one's own the address book keeps -->
+        {#each $myDesigns as design, i (design._id)}
+            <label class="choice mine" class:chosen={chosen === design._id}>
+                <input type="radio" {name} value={design._id} checked={chosen === design._id} onchange={() => chooseEntry(design)} />
+                <span class="thumb"><BusinessCard {card} variants={design.template.variants} size="small" testid="{testid}-mine-{i}" /></span>
+                <span class="text">
+                    <span class="name">{entryName(design, i)}</span>
+                    <span class="format">{$_(`form.design.${formatOf(design.template.variants)}`)}</span>
+                </span>
+            </label>
+        {/each}
+        {#if own && !entry}
             <label class="choice" class:chosen={chosen === "own"}>
                 <input type="radio" {name} value="own" checked={chosen === "own"} onchange={() => onchange({ ...own, ...fontsPart })} />
                 <span class="thumb"><BusinessCard {card} variants={own.variants} size="small" testid="{testid}-own" /></span>
@@ -275,12 +337,16 @@
     <summary>{$_("form.design.more")}</summary>
     <!-- a design of one's own (card-template/import.js) -->
     <div class="own-design">
-        <input bind:this={designInput} type="file" accept=".svg,image/svg+xml" hidden onchange={importFile} data-testid="{testid}-import-file" />
+        <input bind:this={designInput} type="file" accept=".svg,image/svg+xml" multiple hidden onchange={importFile} data-testid="{testid}-import-file" />
         <Button kind="tertiary" size="field" on:click={() => pickDesign(false)}>{$_("form.design.import")}</Button>
         {#if own && own.variants.length === 1}
             <Button kind="ghost" size="field" on:click={() => pickDesign(true)}>{$_(formatOf(own.variants) === "portrait" ? "form.design.addLandscape" : "form.design.addPortrait")}</Button>
         {/if}
-        {#if own}<Button kind="ghost" size="field" on:click={removeOwn}>{$_("form.design.removeOwn")}</Button>{/if}
+        {#if entry}
+            <Button kind="ghost" size="field" on:click={() => (removing = entry)} data-testid="{testid}-remove-mine">{$_("form.design.removeMine")}</Button>
+        {:else if own}
+            <Button kind="ghost" size="field" on:click={removeOwn}>{$_("form.design.removeOwn")}</Button>
+        {/if}
     </div>
     <p class="where" data-testid="{testid}-where">
         {$_("form.design.where")}
@@ -288,8 +354,12 @@
         ·
         <a href={GUIDE} target="_blank" rel="noopener noreferrer" data-testid="{testid}-guide-link">{$_("form.design.whereGuide")}</a>
     </p>
-    {#if designNote}<p class:problem={designNote.key === "form.design.problem"} role="status" data-testid="{testid}-import-note">{$_(designNote.key, designNote.values)}</p>{/if}
-    {#if own && chosen === "own"}
+    {#if designNote}
+        <p class:problem={designNote.key === "form.design.problem" || designNote.key === "form.design.notKept"} role="status" data-testid="{testid}-import-note">
+            {#if designNote.parts}{designNote.parts.map(([key, values]) => $_(key, values)).join(" ")}{:else}{$_(designNote.key, designNote.values)}{/if}
+        </p>
+    {/if}
+    {#if own && !builtinOf(template)}
         <fieldset class="bindings" data-testid="{testid}-bindings">
             <legend class="bx--label">{$_("form.design.bindings")}</legend>
             {#each own.variants as variant, v (v)}
@@ -333,6 +403,12 @@
     </fieldset>
     </details>
 </fieldset>
+
+<Modal open={Boolean(removing)} danger modalHeading={$_("form.design.removeMineTitle")} primaryButtonText={$_("form.design.removeMineConfirm")}
+       secondaryButtonText={$_("common.cancel")} on:click:button--secondary={() => (removing = undefined)} on:close={() => (removing = undefined)}
+       on:submit={removeEntry} data-testid="{testid}-remove-mine-dialog">
+    <p>{$_("form.design.removeMineText", { name: removing ? removing.name || $_("form.design.own") : "" })}</p>
+</Modal>
 
 <Modal open={Boolean(pending)} modalHeading={$_("form.font.licenceTitle")} primaryButtonText={$_("form.font.addFont")} primaryButtonDisabled={!allowed}
        secondaryButtonText={$_("common.cancel")} on:click:button--secondary={() => (pending = undefined)} on:close={() => (pending = undefined)}

@@ -182,6 +182,20 @@ export async function useDesign(design, testid, { where, name } = {}) {
 	await expect(dialog).toBeHidden();
 }
 
+/**
+ * A design of one's own imported into "Meine Designs" (#321) in the form's picker `testid`
+ * ("card-design", "business-card-0-design"), then chosen for that card: importing alone
+ * does not change the card's design. The tile is named after the file ("harp-saiten.svg" →
+ * "Harp Saiten").
+ */
+export async function importOwnDesign(page, testid, file, name) {
+	await page.getByTestId(`${testid}-import-file`).setInputFiles(file);
+	await expect(page.getByTestId(`${testid}-import-note`)).toContainText(/My designs/);
+	const tile = page.getByTestId(testid).getByRole('radio', { name: new RegExp(name) });
+	await tile.check();
+	await expect(tile).toBeChecked();
+}
+
 /** our own contact card */
 export async function addCard(page, { first, last, city = 'Example City' }) {
 	await page.getByRole('link', { name: 'My business card' }).click();
