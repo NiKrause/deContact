@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { test, expect } from './helpers/policy.js';
-import { editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns } from './helpers/passkeys.js';
+import { editMyCard, exchangeCards, formTab, newPerson, openContact, showCard, openDesigns, importOwnDesign } from './helpers/passkeys.js';
 
 // Business card designs as a collection on IPFS (#240, src/lib/card/design-collection.js).
 // 1. Alice imports a design of her own and publishes it as a public collection: "Share designs",
@@ -80,12 +80,7 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 			await page.getByRole('link', { name: 'My business card' }).click();
 			await editMyCard(page);
 			await formTab(page, 'design');
-			await page
-				.getByTestId('card-design-import-file')
-				.setInputFiles('docs/templates/harp-saiten.svg');
-			await expect(
-				page.getByTestId('card-design').getByRole('radio', { name: /Your own design/ })
-			).toBeChecked();
+			await importOwnDesign(page, 'card-design', 'docs/templates/harp-saiten.svg', 'Harp Saiten');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 
@@ -97,7 +92,7 @@ test('a collection on IPFS: Alice publishes it, Bob enters its CID and takes a d
 				publish.getByRole('heading', { name: 'Publish a collection of your own' })
 			).toBeVisible();
 			await expect(publish.locator('li')).toHaveCount(3);
-			await expect(publish).toContainText('“Import your own design (SVG)”');
+			await expect(publish).toContainText('“Import your own designs (SVG)”');
 			await expect(publish).toContainText('Send the link, by messenger or email');
 			await publish.getByTestId('design-collection-share').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
@@ -354,9 +349,7 @@ test('the relay keeps a collection: named on the card, pinned by the mediaIds, o
 			await page.getByRole('link', { name: 'My business card' }).click();
 			await editMyCard(page);
 			await formTab(page, 'design');
-			await page
-				.getByTestId('card-design-import-file')
-				.setInputFiles('docs/templates/harp-saiten.svg');
+			await importOwnDesign(page, 'card-design', 'docs/templates/harp-saiten.svg', 'Harp Saiten');
 			await page.getByRole('button', { name: 'Update' }).click();
 			await expect.poll(async () => svgOf(page.getByTestId('my-business-card'))).toContain(STRINGS);
 			await openDesigns(page);
@@ -437,7 +430,7 @@ test('the relay keeps a collection: named on the card, pinned by the mediaIds, o
 	}
 });
 
-test('a collection from files: seven SVG files at once, none of them on a business card', async ({
+test('a collection from files: seven SVG files at once into “My designs”, none of them on a business card', async ({
 	browser
 }) => {
 	test.setTimeout(300000);
@@ -459,28 +452,39 @@ test('a collection from files: seven SVG files at once, none of them on a busine
 		const before = (await ownCard(erin))?.template;
 		let cid;
 
-		await test.step('she adds the files in the dialog: seven designs, the file that is none named', async () => {
-			await openDesigns(page);
-			const publish = page.getByTestId('design-collection-publish');
-			await expect(publish).toContainText('Add SVG files');
-			await publish.getByTestId('design-collection-share').click();
-			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
-			await dialog.getByTestId('share-designs-to').selectOption('public');
-			// nothing of her own yet: the dialog says so until files are there
-			await expect(dialog.getByTestId('share-designs-none')).toBeVisible();
-			await dialog.getByTestId('share-designs-files').setInputFiles([
+		await test.step('she imports the files into “My designs”: seven designs, the file that is none named, her card as it was', async () => {
+			await editMyCard(page);
+			await formTab(page, 'design');
+			await page.getByTestId('card-design-more').locator('summary').click();
+			await page.getByTestId('card-design-import-file').setInputFiles([
 				...files,
 				{ name: 'notes.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('no design') }
 			]);
-			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(7);
+			const note = page.getByTestId('card-design-import-note');
+			await expect(note).toContainText('7 designs are in “My designs” now.');
+			await expect(note).toContainText('No design deContact can show: notes.svg.');
+			// each a tile after the app's designs, named after its file; none chosen
+			const picker = page.getByTestId('card-design');
+			await expect(picker.locator('.choice.mine')).toHaveCount(7);
+			await expect(picker.getByRole('radio', { name: /Harp Bogen/ })).not.toBeChecked();
+			// the same files again add nothing
+			await page.getByTestId('card-design-import-file').setInputFiles(files.slice(0, 2));
+			await expect(note).toHaveText('No new design. 2 were there already.');
+			await expect(picker.locator('.choice.mine')).toHaveCount(7);
+		});
+
+		await test.step('Share designs offers the seven: named after their files, hers to change', async () => {
+			await page.getByTestId('form-designs-page').click();
+			const publish = page.getByTestId('design-collection-publish');
+			await expect(publish).toContainText('Import your own designs (SVG)');
+			await publish.getByTestId('design-collection-share').click();
+			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
+			await dialog.getByTestId('share-designs-to').selectOption('public');
 			await expect(dialog.getByTestId('share-designs-none')).toHaveCount(0);
-			await expect(dialog.getByTestId('share-designs-file-problems')).toContainText('notes.svg');
-			// named after its file, and hers to change
+			await expect(dialog.getByTestId('share-designs-add-files')).toHaveCount(0);
+			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(7);
 			await expect(dialog.getByTestId('share-designs-name').nth(0)).toHaveValue('Harp Bogen');
 			await dialog.getByTestId('share-designs-name').nth(0).fill('Bow');
-			// the same files again add nothing
-			await dialog.getByTestId('share-designs-files').setInputFiles(files.slice(0, 2));
-			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(7);
 			// seven are more than a collection for one person or a link takes, and fine for a public one
 			await expect(dialog.getByTestId('share-designs-too-many')).toHaveCount(0);
 			await dialog.getByTestId('share-designs-to').selectOption({ label: 'Anybody with the link' });

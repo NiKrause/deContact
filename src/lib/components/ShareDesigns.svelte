@@ -8,9 +8,9 @@
      * go by their id alone (card/design-set.js builtinDesigns). Without a design of our own
      * it says so, leads to the form of our card on Design, and offers the app's.
      *
-     * Designs from SVG files go along too, without a business card of ours to lie on
-     * (#321, card/design-files.js): several files at once, each a design, named after its
-     * file. They live in this dialog only and are gone when it closes. A public collection
+     * Our designs are those of "Meine Designs" (#321, card/my-designs.js), where every design
+     * of ours ends, imported in the form of our card or taken from a set or a collection; and
+     * a design a business card still has after it left "Meine Designs". A public collection
      * takes up to MAX_COLLECTION_DESIGNS designs, a set as many as a card has business cards.
      *
      * Everybody: a public collection on IPFS (#240, card/design-collection.js), by its CID and a
@@ -22,16 +22,14 @@
      */
     import { tick } from "svelte";
     import { Button, Checkbox, ComposedModal, InlineLoading, ModalBody, ModalFooter, ModalHeader, Select, SelectItem, TextInput } from "carbon-components-svelte";
-    import Add from "carbon-icons-svelte/lib/Add.svelte";
     import Copy from "carbon-icons-svelte/lib/Copy.svelte";
     import Share from "carbon-icons-svelte/lib/Share.svelte";
     import BusinessCard from "./BusinessCard.svelte";
     import { offerDesignsTo, publishDesignCollection, shareDesignSet } from "#lib/network/p2p-operations.js";
-    import { MAX_DESIGN_NAME, MAX_SET_DESIGNS, MAX_SET_NAME, builtinDesigns, designsOfCard } from "#lib/card/design-set.js";
-    import { designsFromFiles } from "#lib/card/design-files.js";
+    import { MAX_DESIGN_NAME, MAX_SET_DESIGNS, MAX_SET_NAME, builtinDesigns, designsToShare } from "#lib/card/design-set.js";
     import { MAX_COLLECTION_DESIGNS } from "#lib/card/design-collection.js";
     import { contactsToOffer } from "#lib/card/design-offer.js";
-    import { aboutContact, myAddressBook, orbitdb } from "../../stores.js";
+    import { aboutContact, myAddressBook, myDesigns, orbitdb } from "../../stores.js";
     import { editMyDesign } from "../../operations.js";
     import { collectionLink, designLink } from "#lib/card/design-link.js";
     import { templateForSet } from "#lib/fonts/embed.js";
@@ -45,20 +43,13 @@
      */
     let { open = $bindable(false), card, contact, audience, onclose } = $props();
 
-    /** our own designs, each going along unless left out */
-    const own = $derived(designsOfCard(card));
+    /** our own designs, "Meine Designs" first, each going along unless left out */
+    const mine = $derived(designsToShare($myDesigns, card));
     /** the app's own, each going along only once ticked; named as the app names it, without what the picker adds in brackets */
     const app = builtinDesigns();
     const appName = (design) => $_(`form.design.templates.${design.id}`).replace(/\s*\([^)]*\)$/, "");
-    /** designs from files, added here: they lie on no business card (card/design-files.js) */
-    let fromFiles = $state([]);
-    /** the names of the files that were no design */
-    let fileProblems = $state([]);
-    let filesInput = $state();
-    /** our own and the ones from files: what the list above the app's designs shows */
-    const mine = $derived([...own, ...fromFiles]);
     const designs = $derived([...mine, ...app]);
-    const withFonts = $derived(own.some((design) => design.template.fonts?.length));
+    const withFonts = $derived(mine.some((design) => design.template.fonts?.length));
     let setName = $state("");
     /** by the business card a design is of (`app:<id>` for the app's): whether it goes along, and its name in the set */
     let along = $state({});
@@ -106,8 +97,6 @@
             problem = undefined;
             narrow = false;
             copied = false;
-            fromFiles = [];
-            fileProblems = [];
         }
         wasOpen = open;
     });
@@ -144,19 +133,6 @@
             busy = false;
         }
     }
-    /** SVG files chosen: each a design in the list, the ones that are none named */
-    async function addFiles(event) {
-        const input = event.currentTarget;
-        const files = [...(input.files ?? [])];
-        input.value = "";
-        if (files.length === 0) return;
-        const read = await Promise.all(files.map(async (file) => ({ name: file.name, text: await file.text().catch(() => "") })));
-        const { designs: added, problems } = designsFromFiles(read, card, { taken: fromFiles.map((design) => design.of) });
-        // a drawing that is in the list already is not added again
-        const have = new Set(mine.map((design) => JSON.stringify(design.template.variants)));
-        fromFiles = [...fromFiles, ...added.filter((design) => !have.has(JSON.stringify(design.template.variants)))];
-        fileProblems = problems;
-    }
     async function copy() {
         await navigator.clipboard?.writeText(link).catch(() => {});
         copied = true;
@@ -192,12 +168,6 @@
                 </Select>
             </div>
             <TextInput labelText={$_("designs.setName")} placeholder={$_("designs.setNamePlaceholder")} maxlength={MAX_SET_NAME} bind:value={setName} data-testid="share-designs-set-name" />
-            <div class="files">
-                <input bind:this={filesInput} type="file" accept=".svg,image/svg+xml" multiple hidden onchange={addFiles} data-testid="share-designs-files" />
-                <Button kind="tertiary" size="small" icon={Add} on:click={() => filesInput?.click()} data-testid="share-designs-add-files">{$_("designs.addFiles")}</Button>
-                <p class="hint">{$_("designs.addFilesHelp")}</p>
-                {#if fileProblems.length}<p class="problem" role="alert" data-testid="share-designs-file-problems">{$_("designs.fileProblems", { names: fileProblems.join(", ") })}</p>{/if}
-            </div>
             {#if mine.length}
                 <ul class="designs">
                     {#each mine as design, i (design.of)}
@@ -295,12 +265,6 @@
         flex: 1 1 12rem;
         flex-direction: column;
         gap: 0.5rem;
-    }
-    .files {
-        margin: 1rem 0;
-    }
-    .files .hint {
-        margin-top: 0.5rem;
     }
     .actions {
         display: flex;

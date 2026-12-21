@@ -43,6 +43,8 @@ export const cardArrivedAt = writable(new Map())
 export const onRelay = writable(false)
 /** who has our card without being in our contacts (lib/card/recipients.js): `{ did, name }` each */
 export const cardRecipients = writable([])
+/** "Meine Designs" (#321, lib/card/my-designs.js): the designs of our own, as our book keeps them */
+export const myDesigns = writable([])
 /** our circles (#100, lib/card/circles.js): the defaults until our book has its own */
 export const circles = writable(circlesOf(undefined))
 /** an orbitdb which will replace the myAddressBook store based on localstorage //TODO */
