@@ -23,8 +23,11 @@
      * (network/media-blocks.js), and named on the template by its CID; a contact's app fetches
      * it from there, or from a relay that keeps it, only when they tap.
      *
-     * A design and a font of one's own are folded below the templates: few people bring
-     * them, and those who did find them open.
+     * A shorter tab (#324 step 3): the app's designs of all year first; its Christmas designs
+     * are tiles in their season only (card-template/seasons.js), and "More designs" opens the
+     * app's collection, where they are all year. The import of a design of one's own is in
+     * sight. What each text shows is open when a text of it shows nothing of the card, else
+     * folded. Font, sound and film are folded until the card has one of them.
      *
      * "Meine Designs" (#321, card/my-designs.js): every design of one's own imported here is
      * kept in the address book, as a tile after the app's designs. Importing adds, several
@@ -34,16 +37,20 @@
      */
     import { BINDABLE_FIELDS, bindByValue, bindText, importDesign, textsOf } from "#lib/card-template/import.js";
     import { EMAIL_LABELS, PHONE_LABELS, ADDRESS_LABELS } from "#lib/card/entries.js";
-    import { onMount } from "svelte";
+    import { onMount, untrack } from "svelte";
     import { Button, Checkbox, Modal, Select, SelectItem } from "carbon-components-svelte";
     import Add from "carbon-icons-svelte/lib/Add.svelte";
+    import ArrowRight from "carbon-icons-svelte/lib/ArrowRight.svelte";
     import { fontsOnDevice, keepFont, refreshFonts } from "#lib/fonts/store.js";
     import { fontKindOf } from "#lib/fonts/harfbuzz.js";
     import { codePointsOf } from "#lib/fonts/characters.js";
     import { templateWithFonts } from "#lib/fonts/embed.js";
     import { isFamily } from "#lib/card/template.js";
     import BusinessCard from "./BusinessCard.svelte";
-    import { BUILTINS, BUILTIN_IDS, builtinOf } from "#lib/card-template/builtins.js";
+    import { BUILTINS, builtinOf } from "#lib/card-template/builtins.js";
+    import { offeredBuiltins } from "#lib/card-template/seasons.js";
+    import { CHRISTMAS_COLLECTION } from "#lib/card-template/collections.js";
+    import { COLLECTION_PLACE } from "#lib/card/design-link.js";
     import { variantFor } from "#lib/card-template/render.js";
     import { templateOf } from "#lib/card/template.js";
     import { MAX_MEDIA_BYTES, mediaOf, mediaProblem, sizeInWords, typeFor } from "#lib/card/media.js";
@@ -71,6 +78,9 @@
         return $myDesigns.find((it) => it._id === own.design) ?? $myDesigns.find((it) => sameDrawing(it.template, own));
     });
     const chosen = $derived(builtinOf(template) ?? entry?._id ?? "own");
+    /** the app's designs as tiles: of all year, in their season, and the one the card had when the form opened */
+    const firstBuiltin = untrack(() => builtinOf(template));
+    const offered = $derived(offeredBuiltins([firstBuiltin, builtinOf(template)]));
     const entryName = (design, i) => design.name || $_("form.design.mineUntitled", { n: i + 1 });
     /** the template without its design: its fonts, its sound and its film, kept when another design is chosen */
     const fontsPart = $derived({
@@ -186,10 +196,17 @@
     }
     /** what the import did or why it did not: a key of the catalogue and its values */
     let designNote = $state();
-    /** a design and a font of one's own: folded until there is one, or the person opens it @type {HTMLDetailsElement | undefined} */
+    /** font, sound and film: folded until the card has one, or the person opens it @type {HTMLDetailsElement | undefined} */
     let more = $state();
+    /** opens a folded part when `there` is or becomes true; the person can fold it again */
     const openIfThere = (node, there) => {
         if (there) node.open = true;
+        return {
+            update(now) {
+                if (now && !there) node.open = true;
+                there = now;
+            }
+        };
     };
     const showMore = () => more && (more.open = true);
     /** @type {HTMLInputElement | undefined} */
@@ -207,7 +224,6 @@
         input.value = "";
         designNote = undefined;
         if (files.length === 0) return;
-        showMore();
         if (addingFormat && own) return importFormat(files[0]);
         const read = await Promise.all(files.map(async (file) => ({ name: file.name, text: await file.text() })));
         const { designs, problems } = designsFromFiles(read, card);
@@ -294,6 +310,8 @@
         const checked = templateOf(template);
         return checked && "variants" in checked ? checked : undefined;
     });
+    /** whether a text of the design of one's own shows nothing of the card: then what each shows is asked */
+    const unbound = $derived(Boolean(own?.variants.some((variant) => textsOf(variant).some((text) => !text.field))));
     /** how a design is shown: in its one format, or turning with the phone */
     const formatOf = (variants) => (variants.length > 1 ? "turns" : variantFor(variants).orientation === "portrait" ? "portrait" : "landscape");
 </script>
@@ -301,7 +319,7 @@
 <fieldset class="design" data-testid={testid}>
     <legend class="bx--label">{$_("form.design.legend")}</legend>
     <div class="choices">
-        {#each BUILTIN_IDS as id (id)}
+        {#each offered as id (id)}
             <label class="choice" class:chosen={chosen === id}>
                 <input type="radio" {name} value={id} checked={chosen === id} onchange={() => onchange({ v: 1, builtin: id, ...fontsPart })} />
                 <span class="thumb"><BusinessCard {card} variants={BUILTINS[id]} size="small" testid="{testid}-{id}" /></span>
@@ -333,9 +351,9 @@
             </label>
         {/if}
     </div>
-    <details class="more" bind:this={more} use:openIfThere={Boolean(own || font || media.length)} data-testid="{testid}-more">
-    <summary>{$_("form.design.more")}</summary>
-    <!-- a design of one's own (card-template/import.js) -->
+    <!-- more of the app's designs: its collection, where the seasonal ones are all year -->
+    <p class="more-designs"><a href="#{COLLECTION_PLACE}?cid={CHRISTMAS_COLLECTION}" data-testid="{testid}-more-designs">{$_("form.design.moreDesigns")}<ArrowRight size={16} /></a></p>
+    <!-- a design of one's own (card-template/import.js), into "Meine Designs" -->
     <div class="own-design">
         <input bind:this={designInput} type="file" accept=".svg,image/svg+xml" multiple hidden onchange={importFile} data-testid="{testid}-import-file" />
         <Button kind="tertiary" size="field" on:click={() => pickDesign(false)}>{$_("form.design.import")}</Button>
@@ -360,18 +378,23 @@
         </p>
     {/if}
     {#if own && !builtinOf(template)}
-        <fieldset class="bindings" data-testid="{testid}-bindings">
-            <legend class="bx--label">{$_("form.design.bindings")}</legend>
-            {#each own.variants as variant, v (v)}
-                {#each textsOf(variant) as text (text.index)}
-                    <Select size="sm" labelText={text.text || "…"} selected={text.field} on:change={(event) => bind(v, text.index, event.currentTarget.value)}>
-                        <SelectItem value="" text={$_("form.design.fixedText")} />
-                        {#each BINDABLE_FIELDS as field (field)}<SelectItem value={field} text={fieldName($_, field)} />{/each}
-                    </Select>
+        <details class="fold" use:openIfThere={unbound} data-testid="{testid}-bindings-fold">
+            <summary>{$_("form.design.bindings")}</summary>
+            <fieldset class="bindings" data-testid="{testid}-bindings">
+                <legend class="bx--assistive-text">{$_("form.design.bindings")}</legend>
+                {#each own.variants as variant, v (v)}
+                    {#each textsOf(variant) as text (text.index)}
+                        <Select size="sm" labelText={text.text || "…"} selected={text.field} on:change={(event) => bind(v, text.index, event.currentTarget.value)}>
+                            <SelectItem value="" text={$_("form.design.fixedText")} />
+                            {#each BINDABLE_FIELDS as field (field)}<SelectItem value={field} text={fieldName($_, field)} />{/each}
+                        </Select>
+                    {/each}
                 {/each}
-            {/each}
-        </fieldset>
+            </fieldset>
+        </details>
     {/if}
+    <details class="more" bind:this={more} use:openIfThere={Boolean(font || media.length)} data-testid="{testid}-more">
+    <summary>{$_("form.design.more")}</summary>
     <div class="font">
         <Select labelText={$_("form.font.label")} helperText={$_("form.font.help")} selected={fontChoice} disabled={cutting} on:change={chooseFont} data-testid="{testid}-font">
             <SelectItem value="" text={$_("form.font.system")} />
@@ -473,17 +496,29 @@
         flex-direction: column;
         font-size: 0.875rem;
     }
-    .more {
+    .more,
+    .fold {
         margin-top: 1rem;
     }
-    .more summary {
+    .more-designs {
+        margin: 1rem 0;
+    }
+    .more-designs a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: var(--cds-link-primary, #78a9ff);
+    }
+    .more summary,
+    .fold summary {
         min-height: 2.5rem;
         padding: 0.625rem 0;
         color: var(--cds-link-primary, #78a9ff);
         font-size: 0.875rem;
         cursor: pointer;
     }
-    .more summary:focus-visible {
+    .more summary:focus-visible,
+    .fold summary:focus-visible {
         outline: 2px solid var(--cds-focus, #fff);
         outline-offset: 2px;
     }
@@ -507,7 +542,7 @@
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
         gap: 0.75rem 1rem;
-        margin: 1rem 0 0;
+        margin: 0.5rem 0 0;
         padding: 0;
         border: 0;
         min-width: 0;

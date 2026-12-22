@@ -84,8 +84,6 @@ test('My designs: imports add, an app design saved keeps them, several at once, 
 
 		await test.step('removing asks; a card that uses it keeps it', async () => {
 			// the card uses Harp Saiten: removed from "My designs", it stays on the card
-			// open already: the card has a design of its own
-			await expect(page.getByTestId('card-design-more')).toHaveAttribute('open', '');
 			await page.getByTestId('card-design-remove-mine').click();
 			const dialog = page.getByTestId('card-design-remove-mine-dialog');
 			await expect(dialog).toContainText('“Harp Saiten” goes from “My designs”, on your other devices too.');

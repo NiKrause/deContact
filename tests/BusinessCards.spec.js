@@ -313,7 +313,6 @@ test('a design of her own, imported as SVG, in two languages', async ({ browser 
 				.fill('Managing director');
 			await formTab(page, 'design');
 			// where designs to import are, and how one is built: the app's repository
-			await page.getByTestId('card-design-more').locator('summary').click();
 			const designs = page.getByTestId('card-design-designs-link');
 			await expect(designs).toHaveText('designs to import');
 			await expect(designs).toHaveAttribute('href', 'https://github.com/NiKrause/deContact/tree/main/docs/templates#readme');

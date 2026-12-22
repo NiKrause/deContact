@@ -103,7 +103,7 @@ test('designs for a contact: sent without a link while her app is closed, shown 
 			await page.getByTestId('contact-send-designs').click();
 			const dialog = page.getByRole('dialog', { name: 'Share your designs' });
 			await expect(dialog.getByTestId('share-designs-none')).toHaveText(
-				'You have no design of your own yet: one you made yourself is imported as an SVG under “Your own design and font”. You can recommend one of the app’s designs below.'
+				'You have no design of your own yet: import one you made yourself with “Import your own designs (SVG)” on the Design tab. You can recommend one of the app’s designs below.'
 			);
 			// the app's designs, none of them chosen: nothing to send yet
 			await expect(dialog.getByTestId('share-designs-design')).toHaveCount(0);

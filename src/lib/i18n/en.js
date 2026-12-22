@@ -601,10 +601,11 @@ export default {
 			removeMineText: '“{name}” goes from “My designs”, on your other devices too. Business cards that use it keep it until you choose another design.',
 			removeMineConfirm: 'Remove',
 			removed: '“{name}” is no longer in “My designs”.',
-			// folded below the templates
 			// the Design tab's last entry: the page Designs (#324)
 			allDesigns: 'All designs: discover, share your own',
-			more: 'Your own design and font',
+			more: 'Font, sound and film',
+			// after the tiles: the app's collection, where its seasonal designs are all year (#324)
+			moreDesigns: 'More designs',
 			problem: 'This file is no SVG design deContact can show.',
 			bound: '{count} texts of your design show your card now. Check below what each text shows.',
 			noneBound: 'Choose below what each text of your design shows.',
@@ -1568,7 +1569,7 @@ export default {
 		share: 'Share designs',
 		shareTitle: 'Share your designs',
 		shareLead: 'Your designs as a collection: whoever gets it sees each design with their own card and takes what they like. Only the designs go along, nothing of your card.',
-		noDesigns: 'You have no design of your own yet: one you made yourself is imported as an SVG under “{where}”. You can recommend one of the app’s designs below.',
+		noDesigns: 'You have no design of your own yet: import one you made yourself with “{where}” on the Design tab. You can recommend one of the app’s designs below.',
 		toDesign: 'To the design of my card',
 		shareLeadApp: 'They get a link, see each design with their own card, and take what they like. Only the designs go along, nothing of your card.',
 		// the app's own designs, recommended (card/design-set.js builtinDesigns)

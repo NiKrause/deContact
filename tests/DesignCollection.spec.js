@@ -450,7 +450,6 @@ test('a collection from files: seven SVG files at once into “My designs”, no
 		await test.step('she imports the files into “My designs”: seven designs, the file that is none named, her card as it was', async () => {
 			await editMyCard(page);
 			await formTab(page, 'design');
-			await page.getByTestId('card-design-more').locator('summary').click();
 			await page.getByTestId('card-design-import-file').setInputFiles([
 				...files,
 				{ name: 'notes.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('no design') }
