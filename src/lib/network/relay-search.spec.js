@@ -9,6 +9,8 @@ const PROFILE = 'orbitdb-relay';
 const REGISTRATION = 'relay:orbitdb-relay:orbitdb-relay';
 const RELAY_A = '12D3KooWRelayExampleOrgAaaaaaaaaaaaaaaaaaaaaaaaR1ay';
 const RELAY_B = '12D3KooWRelayExampleOrgBbbbbbbbbbbbbbbbbbbbbbbbR2ay';
+const HOST = 'api.aleph.im';
+const SECOND_HOST = 'api2.aleph.im';
 const NOW = Date.UTC(2026, 10, 29, 18, 0, 0);
 const HOUR = 60 * 60 * 1000;
 
@@ -51,24 +53,41 @@ describe('messageOf', () => {
 describe('searchAfter', () => {
 	it('remembers what was remembered, and one lookup on Aleph across its pages', () => {
 		let state = searchAfter(NOTHING_YET, { kind: 'remembered', count: 2 });
-		state = searchAfter(state, { kind: 'aleph-asking', at: 1, page: 1 });
-		expect(state.aleph).toEqual({ state: 'asking', at: 1 });
+		state = searchAfter(state, { kind: 'aleph-asking', at: 1, host: HOST, page: 1 });
+		expect(state.aleph).toEqual({ state: 'asking', at: 1, host: HOST });
 		const funnel = { posts: 50, current: 3, ours: 0, trusted: 0, newestAt: 5 };
-		state = searchAfter(state, { kind: 'aleph-answered', at: 2, page: 1, funnel });
-		state = searchAfter(state, { kind: 'aleph-asking', at: 3, page: 2 });
-		state = searchAfter(state, { kind: 'aleph-answered', at: 4, page: 2, funnel: { posts: 4, current: 2, ours: 2, trusted: 2, newestAt: 9 } });
+		state = searchAfter(state, { kind: 'aleph-answered', at: 2, host: HOST, page: 1, funnel });
+		state = searchAfter(state, { kind: 'aleph-asking', at: 3, host: HOST, page: 2 });
+		state = searchAfter(state, { kind: 'aleph-answered', at: 4, host: HOST, page: 2, funnel: { posts: 4, current: 2, ours: 2, trusted: 2, newestAt: 9 } });
 		state = searchAfter(state, { kind: 'aleph-found', count: 2 });
 		expect(state).toEqual({
 			remembered: 2,
 			relays: {},
-			aleph: { state: 'answered', at: 4, funnel: { posts: 54, current: 5, ours: 2, trusted: 2, newestAt: 9 }, found: 2 }
+			aleph: { state: 'answered', at: 4, host: HOST, funnel: { posts: 54, current: 5, ours: 2, trusted: 2, newestAt: 9 }, found: 2 }
 		});
 		// a new lookup starts afresh
-		state = searchAfter(state, { kind: 'aleph-asking', at: 5, page: 1 });
-		state = searchAfter(state, { kind: 'aleph-failed', at: 6, error: 'TypeError: Failed to fetch' });
-		expect(state.aleph).toEqual({ state: 'failed', at: 6, error: 'TypeError: Failed to fetch' });
-		state = searchAfter(state, { kind: 'aleph-failed', at: 7, status: 503 });
-		expect(state.aleph).toMatchObject({ state: 'failed', at: 7, status: 503 });
+		state = searchAfter(state, { kind: 'aleph-asking', at: 5, host: HOST, page: 1 });
+		expect(state.aleph).toEqual({ state: 'asking', at: 5, host: HOST });
+	});
+
+	it('one lookup across the hosts: those that did not answer are kept, and the next lookup starts afresh', () => {
+		const first = { host: HOST, error: 'TypeError: Load failed' };
+		const second = { host: SECOND_HOST, status: 503 };
+		let state = searchAfter(NOTHING_YET, { kind: 'aleph-asking', at: 1, host: HOST, page: 1 });
+		state = searchAfter(state, { kind: 'aleph-failed', at: 2, ...first });
+		expect(state.aleph).toEqual({ state: 'failed', at: 2, host: HOST, failures: [first] });
+		state = searchAfter(state, { kind: 'aleph-asking', at: 3, host: SECOND_HOST, page: 1 });
+		expect(state.aleph).toEqual({ state: 'asking', at: 3, host: SECOND_HOST, failures: [first] });
+
+		const funnel = { posts: 1, current: 1, ours: 1, trusted: 1 };
+		const answered = searchAfter(state, { kind: 'aleph-answered', at: 4, host: SECOND_HOST, page: 1, funnel });
+		expect(answered.aleph).toEqual({ state: 'answered', at: 4, host: SECOND_HOST, failures: [first], funnel });
+
+		state = searchAfter(state, { kind: 'aleph-failed', at: 4, ...second });
+		expect(state.aleph).toEqual({ state: 'failed', at: 4, host: SECOND_HOST, failures: [first, second] });
+		// asked again later, from the first host on
+		state = searchAfter(state, { kind: 'aleph-asking', at: 5, host: HOST, page: 1 });
+		expect(state.aleph).toEqual({ state: 'asking', at: 5, host: HOST });
 	});
 
 	it('keeps the last word on each relay, the newest first, and no more than MAX_RELAYS', () => {
@@ -144,15 +163,31 @@ describe('observeAleph', () => {
 		});
 		await expect(hooks.fetch(URL_PAGE_1)).rejects.toThrow('Failed to fetch');
 		expect(events).toEqual([
-			{ kind: 'aleph-asking', at: NOW, page: 1 },
-			{ kind: 'aleph-failed', at: NOW + 1, error: 'TypeError: Failed to fetch' }
+			{ kind: 'aleph-asking', at: NOW, host: HOST, page: 1 },
+			{ kind: 'aleph-failed', at: NOW + 1, host: HOST, error: 'TypeError: Failed to fetch' }
 		]);
 	});
 
 	it('Aleph answers with an error: its status', async () => {
 		const { events, hooks } = observed(async () => new Response('busy', { status: 503 }));
 		expect((await hooks.fetch(URL_PAGE_1)).status).toBe(503);
-		expect(events.at(-1)).toEqual({ kind: 'aleph-failed', at: NOW + 1, status: 503 });
+		expect(events.at(-1)).toEqual({ kind: 'aleph-failed', at: NOW + 1, host: HOST, status: 503 });
+	});
+
+	it('a request ended because another host answered first is no failure; one that took too long is', async () => {
+		const hanging = (_, init) => new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)));
+		const { events, hooks } = observed(hanging);
+		const superseded = new AbortController();
+		const asked = hooks.fetch(URL_PAGE_1, { signal: superseded.signal });
+		superseded.abort();
+		await expect(asked).rejects.toThrow();
+		expect(events.map(({ kind }) => kind)).toEqual(['aleph-asking']);
+
+		const slow = new AbortController();
+		const late = hooks.fetch(URL_PAGE_1, { signal: slow.signal });
+		slow.abort(new Error('no answer within 30 s'));
+		await expect(late).rejects.toThrow('no answer within 30 s');
+		expect(events.at(-1)).toMatchObject({ kind: 'aleph-failed', host: HOST, error: 'no answer within 30 s' });
 	});
 
 	it('Aleph answers: the package reads the answer unchanged, and the funnel comes from a copy', async () => {

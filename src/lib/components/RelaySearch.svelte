@@ -5,7 +5,7 @@
      * no relay, it says where it stopped:
      *
      * - how many relays were remembered from an earlier start;
-     * - whether Aleph was asked, and whether it was reached, answered with an error, or
+     * - whether Aleph was asked, which of its hosts did not answer and why, and whether it was reached, answered with an error, or
      *   answered. With an answer, what it held, as the app sorts it out: its registrations,
      *   the current ones, deContact's own and the ones that passed the check; then how many
      *   relays were taken. A newest registration older than a day by this device's clock asks
@@ -34,14 +34,16 @@
     const relays = $derived(Object.entries($relaySearch.relays))
     const searched = $derived(remembered !== undefined || aleph !== undefined || relays.length > 0)
 
+    /** each host of Aleph that did not answer, and why */
+    const failures = $derived((aleph?.failures ?? []).map(({ host, status, error }) => `${host}: ${status ? `HTTP ${status}` : (error ?? '')}`).join('; '))
+
     /** the line on Aleph */
     const alephLine = $derived.by(() => {
         if (!aleph) return remembered !== undefined ? $_('relaySearch.alephNotAsked') : undefined
         const time = formatTime(aleph.at)
         if (aleph.state === 'asking') return $_('relaySearch.alephAsking', { time })
-        if (aleph.state === 'failed' && aleph.status) return $_('relaySearch.alephStatus', { status: aleph.status, time })
-        if (aleph.state === 'failed') return $_('relaySearch.alephFailed', { error: aleph.error ?? '', time })
-        return funnel ? $_('relaySearch.alephAnswered', { ...funnel, time }) : undefined
+        if (aleph.state === 'failed') return $_('relaySearch.alephFailed', { error: failures, time })
+        return funnel ? $_('relaySearch.alephAnswered', { ...funnel, host: aleph.host, time }) : undefined
     })
 </script>
 
@@ -54,6 +56,9 @@
             {/if}
             {#if alephLine}
                 <li data-testid="relay-search-aleph" data-state={aleph?.state ?? 'not-asked'} class:problem={aleph?.state === 'failed'}>{alephLine}</li>
+            {/if}
+            {#if failures && aleph?.state !== 'failed'}
+                <li data-testid="relay-search-skipped">{$_('relaySearch.alephSkipped', { error: failures })}</li>
             {/if}
             {#if funnel?.checkError}
                 <li class="problem" data-testid="relay-search-check">{$_('relaySearch.checkFailed', { error: funnel.checkError })}</li>

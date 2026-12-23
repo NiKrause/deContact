@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { multiaddr } from '@multiformats/multiaddr';
-import { MAX_RELAY_RESERVATIONS, isBrowserDialable, isTaggedRelay, relaysToReserve, reserveBackoffMs, reservedRelays, startPeerConnectivity } from './peer-connectivity.js';
+import { MAX_RELAY_RESERVATIONS, isBrowserDialable, isTaggedRelay, relaysToReserve, relayDialTimeoutMs, reserveBackoffMs, reservedRelays, startPeerConnectivity } from './peer-connectivity.js';
 
 const relay = '12D3KooWQmMRcN42peG5wDCpEp4DyDfygxaArF3fN7CgzCra9sHf';
 const peer = '12D3KooWAekFAw4rmF3vpu6gXvdtF76JVoqba84xJAXGNXqoXi6V';
@@ -169,5 +169,18 @@ describe('startPeerConnectivity: a connected peer without the relay service', ()
 	it('says so of a relay the person entered', async () => {
 		const libp2p = fakeLibp2p(relay, `/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`);
 		expect(await notesOf(libp2p, { ownRelays: () => new Set([relay]) })).toEqual([{ peer: relay, state: 'no-hop' }]);
+	});
+});
+
+describe('relayDialTimeoutMs', () => {
+	const ma = (text) => ({ toString: () => text });
+
+	it('gives a relay time for each address a browser can dial, and never less than 10 s', () => {
+		const wss = ma('/dns4/relay.example.com/tcp/443/tls/ws');
+		const wss6 = ma('/ip6/2001:db8::7/tcp/9092/tls/sni/relay.example.com/ws');
+		const tcp = ma('/ip4/203.0.113.7/tcp/9091');
+		expect(relayDialTimeoutMs([])).toBe(10_000);
+		expect(relayDialTimeoutMs([wss, tcp])).toBe(10_000);
+		expect(relayDialTimeoutMs([wss, wss, wss, wss6, tcp])).toBe(28_000);
 	});
 });

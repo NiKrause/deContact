@@ -219,7 +219,7 @@ const de = (i) => {
 				{
 					heading: '6. Suche nach Relays',
 					body: [
-						'Beim Start fragt die App die öffentliche Schnittstelle von Aleph (api.aleph.im) nach den Adressen der Relays. Dabei sieht Aleph deine IP-Adresse; Inhalte werden nicht übertragen.'
+						'Beim Start fragt die App die öffentliche Schnittstelle von Aleph (api.aleph.im, ersatzweise api2.aleph.im und api3.aleph.im) nach den Adressen der Relays, bei einem Fehlschlag auch später noch einmal. Dabei sieht Aleph deine IP-Adresse; Inhalte werden nicht übertragen.'
 					]
 				},
 				{
@@ -444,7 +444,7 @@ const en = (i) => {
 				{
 					heading: '6. Finding the relays',
 					body: [
-						"At start the app asks Aleph's public interface (api.aleph.im) for the relays' addresses. Aleph sees your IP address; no content is sent."
+						"At start the app asks Aleph's public interface (api.aleph.im, or api2.aleph.im and api3.aleph.im in its place) for the relays' addresses, and again later when that fails. Aleph sees your IP address; no content is sent."
 					]
 				},
 				{

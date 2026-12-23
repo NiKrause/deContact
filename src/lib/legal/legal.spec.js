@@ -70,6 +70,6 @@ describe('the legal texts', () => {
 
     it('name every outside service the app talks to', () => {
         const privacy = JSON.stringify(documentText('privacy', 'de'))
-        for (const host of ['GitHub', 'api.aleph.im', 'stun.l.google.com', 'global.stun.twilio.com', 'Le Space UG']) expect(privacy).toContain(host)
+        for (const host of ['GitHub', 'api.aleph.im', 'api2.aleph.im', 'api3.aleph.im', 'stun.l.google.com', 'global.stun.twilio.com', 'Le Space UG']) expect(privacy).toContain(host)
     })
 })

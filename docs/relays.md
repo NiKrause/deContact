@@ -16,6 +16,8 @@ The app finds Le Space's relays with the libp2p discovery service of [`@le-space
 
 - **First start.** The app asks Aleph (`api.aleph.im`) and dials the relays it lists. The app does not wait for the answer: it starts at once, and the relays connect when Aleph has answered.
 - **Every later start.** The app dials the relays it found last time at once. It asks Aleph again only when that list is older than six hours, or when none of those relays answers within 10 s. New relays are dialled as soon as Aleph names them.
+- **When Aleph does not answer.** The app asks `api2.aleph.im`, then `api3.aleph.im`. If none answers, it asks again after 2 s, 5 s, 15 s, 30 s, 60 s and then every 5 minutes, and at once when the device comes online or the app is shown again. The connected peers in the header and **Settings → Network** name each host that did not answer, and why.
+- **Every address of a relay.** libp2p tries a relay's addresses one after the other. A dial to a relay gets 7 s for each of them, at least 10 s, so that addresses that hang do not keep the others from being tried.
 - **What is kept.** The browser keeps the relays' signed registrations in `localStorage`, under a key starting with `le-space:aleph-bootstrap:relays:v1:`. Each one is verified again when it is loaded. A registration older than 24 h is not dialled, and neither is a relay that failed three dials in a row.
 - **Redeployed relays.** A deployed relay registers as `relay:orbitdb-relay:orbitdb-relay:<instance hash>`. The app matches the name, so it still finds the relay after a redeploy brings a new instance. Smoke-test and E2E relays in the same channel have other names and are left out.
 

@@ -17,8 +17,8 @@ import {
  * - **Aleph.** @le-space/aleph-bootstrap asks Aleph for the relays' signed registrations and
  *   remembers what it found (localStorage). It reports none of that, so deContact hands it a
  *   `fetch` and a `cache` that tell (observeAleph): how many relays were remembered from an
- *   earlier start; when Aleph was asked; whether it was reached, answered with an error or
- *   answered; what its answer held, step by step as the package sorts it out (all
+ *   earlier start; when Aleph was asked, and which of its hosts; whether it was reached,
+ *   answered with an error or answered; what its answer held, step by step as the package sorts it out (all
  *   registrations, the current ones by this device's clock, deContact's own, the ones that
  *   pass the check); and how many relays it kept. The answer is read a second time from a
  *   copy, with the package's own functions; the package's way through it is unchanged.
@@ -37,14 +37,16 @@ const MAX_ERROR = 300;
 
 /**
  * @typedef {{ posts: number, current: number, ours: number, trusted: number, newestAt?: number, checkError?: string }} Funnel
- * @typedef {{ state: 'asking' | 'answered' | 'failed', at: number, error?: string, status?: number, funnel?: Funnel, found?: number }} AlephLookup
+ * @typedef {{ host: string, error?: string, status?: number }} HostFailure
+ * @typedef {{ state: 'asking' | 'answered' | 'failed', at: number, host: string, failures?: HostFailure[], funnel?: Funnel, found?: number }} AlephLookup
+ *   `host`: asked or heard from last. `failures`: the hosts that did not answer this lookup
  * @typedef {'unreachable' | 'connected' | 'reserved' | 'refused' | 'no-hop' | 'closed'} RelayState
  * @typedef {{ state: RelayState, at: number, error?: string }} RelayNote
  * @typedef {{ remembered?: number, aleph?: AlephLookup, relays: Record<string, RelayNote> }} RelaySearch
  * @typedef {{ kind: 'remembered', count: number }
- *   | { kind: 'aleph-asking', at: number, page: number }
- *   | { kind: 'aleph-failed', at: number, error?: string, status?: number }
- *   | { kind: 'aleph-answered', at: number, page: number, funnel: Funnel }
+ *   | { kind: 'aleph-asking', at: number, host: string, page: number }
+ *   | { kind: 'aleph-failed', at: number, host: string, error?: string, status?: number }
+ *   | { kind: 'aleph-answered', at: number, host: string, page: number, funnel: Funnel }
  *   | { kind: 'aleph-found', count: number }
  *   | { kind: 'relay', peer: string, state: RelayState, at: number, error?: string }} SearchEvent
  */
@@ -90,26 +92,23 @@ export function searchAfter(state, event) {
 	switch (event.kind) {
 		case 'remembered':
 			return { ...state, remembered: event.count };
-		case 'aleph-asking':
-			// a further page belongs to the same lookup
+		case 'aleph-asking': {
+			const { aleph } = state;
+			// a further page belongs to the same lookup, and so does the next host; the package
+			// asks each host once in a lookup, so one that failed before starts a new one
+			const same = aleph && (event.page > 1 || (aleph.state !== 'answered' && !aleph.failures?.some(({ host }) => host === event.host)));
+			return { ...state, aleph: { ...(same ? aleph : {}), state: 'asking', at: event.at, host: event.host } };
+		}
+		case 'aleph-failed': {
+			const failure = { host: event.host, ...(event.error ? { error: event.error } : {}), ...(event.status ? { status: event.status } : {}) };
 			return {
 				...state,
-				aleph: event.page > 1 && state.aleph ? { ...state.aleph, state: 'asking', at: event.at } : { state: 'asking', at: event.at }
+				aleph: { ...state.aleph, state: 'failed', at: event.at, host: event.host, failures: [...(state.aleph?.failures ?? []), failure] }
 			};
-		case 'aleph-failed':
-			return {
-				...state,
-				aleph: {
-					...state.aleph,
-					state: 'failed',
-					at: event.at,
-					...(event.error ? { error: event.error } : {}),
-					...(event.status ? { status: event.status } : {})
-				}
-			};
+		}
 		case 'aleph-answered': {
 			const before = event.page > 1 ? state.aleph?.funnel : undefined;
-			return { ...state, aleph: { ...state.aleph, state: 'answered', at: event.at, funnel: before ? sum(before, event.funnel) : event.funnel } };
+			return { ...state, aleph: { ...state.aleph, state: 'answered', at: event.at, host: event.host, funnel: before ? sum(before, event.funnel) : event.funnel } };
 		}
 		case 'aleph-found':
 			return state.aleph ? { ...state, aleph: { ...state.aleph, found: event.count } } : state;
@@ -197,17 +196,20 @@ export function observeAleph({ profile, registrationId, fetch: fetchImpl, cache,
 
 	/** @type {typeof fetch} */
 	async function tracedFetch(input, init) {
-		const page = Number(new URL(String(input)).searchParams.get('page') ?? 1) || 1;
-		record({ kind: 'aleph-asking', at: now(), page });
+		const { hostname: host, searchParams } = new URL(String(input));
+		const page = Number(searchParams.get('page') ?? 1) || 1;
+		// another host answered first and the package ended this request: not a failure
+		const superseded = () => init?.signal?.aborted === true && init.signal.reason?.name === 'AbortError';
+		record({ kind: 'aleph-asking', at: now(), host, page });
 		let response;
 		try {
 			response = await doFetch(input, init);
 		} catch (error) {
-			record({ kind: 'aleph-failed', at: now(), error: messageOf(error) });
+			if (!superseded()) record({ kind: 'aleph-failed', at: now(), host, error: messageOf(error) });
 			throw error;
 		}
 		if (!response.ok) {
-			record({ kind: 'aleph-failed', at: now(), status: response.status });
+			record({ kind: 'aleph-failed', at: now(), host, status: response.status });
 			return response;
 		}
 		// read from a copy: the package reads the answer itself
@@ -216,8 +218,8 @@ export function observeAleph({ profile, registrationId, fetch: fetchImpl, cache,
 			.text()
 			.then((body) => funnelOf(body, { profile, registrationId, now: now() }))
 			.then(
-				(funnel) => record({ kind: 'aleph-answered', at: now(), page, funnel }),
-				(error) => record({ kind: 'aleph-failed', at: now(), error: messageOf(error) })
+				(funnel) => superseded() || record({ kind: 'aleph-answered', at: now(), host, page, funnel }),
+				(error) => superseded() || record({ kind: 'aleph-failed', at: now(), host, error: messageOf(error) })
 			);
 		return response;
 	}
