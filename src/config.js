@@ -131,7 +131,8 @@ export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seed
             // Le Space's relays on Aleph: the ones found on an earlier start are dialled at once
             // (kept in localStorage as the signed registrations, verified again on load); Aleph
             // is asked behind them when that list is empty or six hours old, or when none of
-            // them answers within 10 s. A service, not a peerDiscovery entry, so the app can
+            // them answers within 10 s; again later, and at its other hosts, when it does not
+            // answer. A service, not a peerDiscovery entry, so the app can
             // listen to what it finds. Its fetch and its cache tell the header's toggletip what
             // Aleph answered and what was remembered (relay-search.js).
             ...(alephRelays

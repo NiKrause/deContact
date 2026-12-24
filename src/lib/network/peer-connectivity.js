@@ -25,6 +25,12 @@ const RETRY_INTERVAL_MS = 2_000
 const RETRY_COOLDOWN_MS = 5_000
 const WEBRTC_UPGRADE_COOLDOWN_MS = 30_000
 const DIAL_TIMEOUT_MS = 10_000
+/**
+ * libp2p dials a relay's addresses one after the other and gives each 6 s: with 10 s in all,
+ * two that hang keep the ones behind them, the relay's own IPv6 address among them, from
+ * being tried. So a relay gets this long for each address a browser can dial.
+ */
+const RELAY_DIAL_MS_PER_ADDRESS = 7_000
 const FORGET_AFTER_MS = 60_000
 const HOP_WAIT_MS = 5_000
 /** the relays we keep a reservation on; one is enough to be reachable */
@@ -49,6 +55,11 @@ export function isBrowserDialable(ma) {
     const address = ma.toString()
     const [toRelay] = address.split('/p2p-circuit')
     return /\/(wss?|tls\/ws|webrtc-direct)(\/|$)/.test(toRelay)
+}
+
+/** how long a dial to a relay with these addresses may take: long enough to try each */
+export function relayDialTimeoutMs(addresses) {
+    return Math.max(DIAL_TIMEOUT_MS, addresses.filter(isBrowserDialable).length * RELAY_DIAL_MS_PER_ADDRESS)
 }
 
 /** best first: WebRTC via a relay, relayed circuit, WebRTC-direct, direct WebSocket */
@@ -227,6 +238,8 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
     const failures = new Map()
     /** relay -> when we may dial it again, while we lack reservations */
     const redialAt = new Map()
+    /** the relays being dialled again right now: a dial may outlast the wait before the next */
+    const redialling = new Set()
 
     /** @returns {Promise<'reserved' | 'no-hop' | 'refused'>} */
     async function reserve(connection) {
@@ -313,10 +326,11 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
         const keptFirst = [...relays].sort(([a], [b]) => Number(kept(b)) - Number(kept(a)))
         for (const [relayId, peerId] of keptFirst) {
             if (dials <= 0 && !kept(relayId)) break
-            if (reserved.has(relayId) || reservations.has(relayId)) continue
+            if (reserved.has(relayId) || reservations.has(relayId) || redialling.has(relayId)) continue
             if (libp2p.getConnections().some((c) => c.remotePeer.toString() === relayId) || (redialAt.get(relayId) ?? 0) > now) continue
             const count = (failures.get(relayId) ?? 0) + 1
             redialAt.set(relayId, now + reserveBackoffMs(count))
+            redialling.add(relayId)
             if (!kept(relayId)) dials -= 1
             // its record made new first when the peer store no longer gives all the addresses we
             // were told (relay-book.js), then dialled by its peer id, as bootstrap and Aleph
@@ -324,7 +338,9 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
             // new address book (tests/Passkeys.spec.js)
             Promise.resolve(relayBook?.keepDialable(relayId))
                 .catch(() => false)
-                .then(() => libp2p.dial(peerId, { signal: AbortSignal.timeout(DIAL_TIMEOUT_MS) }))
+                .then(() => libp2p.peerStore.get(peerId))
+                .then((peer) => peer.addresses.map(({ multiaddr }) => multiaddr), () => [])
+                .then((addresses) => libp2p.dial(peerId, { signal: AbortSignal.timeout(relayDialTimeoutMs(addresses)) }))
                 .then(() => {
                     console.log(`dialled relay ${relayId} again`)
                     // no reservation follows on a contact's relay to say that it answers again
@@ -335,6 +351,7 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
                     console.log(`relay ${relayId} is not reachable:`, e?.message)
                     note(relayId, 'unreachable', e)
                 })
+                .finally(() => redialling.delete(relayId))
         }
     }
 

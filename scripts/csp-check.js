@@ -5,7 +5,7 @@
 // production build in scripts/check-production-build.mjs and the end-to-end tests' build in
 // tests/Csp.spec.js.
 import { createHash } from 'node:crypto';
-import { ALEPH_API, TRUSTED_TYPES_POLICIES, cspDirectives } from '../src/lib/csp.js';
+import { ALEPH_APIS, TRUSTED_TYPES_POLICIES, cspDirectives } from '../src/lib/csp.js';
 
 /** the built pages that carry a policy: each language's page, and the fallback of any other path */
 export const PAGES = ['index.html', 'de/index.html', '404.html'];
@@ -130,7 +130,7 @@ export function policyProblems(html, { localRelay = false, startsRelays = false 
 		problems.push(`script-src allows another origin: ${policy['script-src'].join(' ')}`);
 	}
 	const hosts = new Set([
-		ALEPH_API,
+		...ALEPH_APIS,
 		...(localRelay ? ['ws://127.0.0.1:*', 'ws://localhost:*'] : [])
 	]);
 	for (const [directive, sources] of Object.entries(policy)) {

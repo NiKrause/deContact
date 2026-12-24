@@ -22,7 +22,7 @@ deContact is a prototype. Weaknesses in deContact itself are reported privately 
 | A relay you entered as your own             | the same, and the DIDs of your contacts, signed by you                                |
 | A relay a contact's card or code names      | your IP address and peer id, because your app dials it                                |
 | Whoever serves the app (GitHub Pages today) | that you loaded it; the code your browser runs                                        |
-| Aleph (`api.aleph.im`)                      | that your app asked for the relays                                                    |
+| Aleph (`api.aleph.im`, `api2`, `api3`)      | that your app asked for the relays                                                    |
 | STUN servers (Google, Twilio)               | your IP address, when WebRTC is on                                                    |
 | Somebody who saw your code or link          | your DID, your device's peer id, and for a link its token and mailbox key             |
 | An app you connected                        | every contact's card in your book, while deContact is open; it never sees your own    |

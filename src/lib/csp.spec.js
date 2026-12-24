@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_ALEPH_API_HOSTS } from '@le-space/aleph-bootstrap';
 // the code that writes the inline styles the policy lets through, as text (node:fs is
 // polyfilled away under Vite)
 import sveltekitRoot from '../../node_modules/@sveltejs/kit/src/runtime/components/root.svelte?raw';
@@ -6,7 +7,7 @@ import qrScannerSource from '../../node_modules/@le-space/libp2p-webrtc-qr/src/e
 import qrElementsBundle from '../../node_modules/@le-space/libp2p-webrtc-qr/dist/elements.js?raw';
 import qrPackage from '../../node_modules/@le-space/libp2p-webrtc-qr/package.json';
 import {
-	ALEPH_API,
+	ALEPH_APIS,
 	INLINE_STYLES,
 	INLINE_STYLE_ATTRIBUTES,
 	TRUSTED_TYPES_POLICIES,
@@ -31,7 +32,9 @@ describe('the policy', () => {
 	});
 
 	it("talks to the app's origin, Aleph and relays over TLS, and nothing in the clear", () => {
-		expect(production['connect-src']).toEqual(['self', ALEPH_API, 'wss:']);
+		expect(production['connect-src']).toEqual(['self', ...ALEPH_APIS, 'wss:']);
+		// every host the package asks: without it here, the browser refuses the request
+		expect(ALEPH_APIS).toEqual([...DEFAULT_ALEPH_API_HOSTS]);
 		expect(sources.join(' ')).not.toMatch(/\bws:|127\.0\.0\.1|localhost/);
 	});
 
@@ -39,7 +42,7 @@ describe('the policy', () => {
 		const local = cspDirectives({ localRelay: true });
 		expect(local['connect-src']).toEqual([
 			'self',
-			ALEPH_API,
+			...ALEPH_APIS,
 			'wss:',
 			'ws://127.0.0.1:*',
 			'ws://localhost:*'

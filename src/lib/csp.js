@@ -8,8 +8,14 @@
 // Written without the quotes: SvelteKit adds them to the keywords (`'self'`, `'none'`,
 // `'script'`, …) and the hashes. Follows Le-Space/belege's app/csp.js.
 
-/** where @le-space/aleph-bootstrap asks for the relays' registrations (its DEFAULT_ALEPH_API_HOST) */
-export const ALEPH_API = 'https://api.aleph.im';
+/**
+ * Where @le-space/aleph-bootstrap asks for the relays' registrations (its
+ * DEFAULT_ALEPH_API_HOSTS, which csp.spec.js compares): the first, and the next ones when
+ * that one does not answer.
+ */
+export const ALEPH_APIS = ['https://api.aleph.im', 'https://api2.aleph.im', 'https://api3.aleph.im'];
+/** the first of them, for the app's own questions */
+export const ALEPH_API = ALEPH_APIS[0];
 
 /**
  * The Trusted Types policies the page may create, each by the code that needs it:
@@ -88,7 +94,7 @@ export function cspDirectives({ localRelay = false, startsRelays = false } = {})
 		'connect-src': [
 			'self',
 			// the relays' registrations on Aleph
-			ALEPH_API,
+			...ALEPH_APIS,
 			// The relays. Their addresses are signed registrations found on Aleph at run time
 			// (`*.2n6.me` and `*.libp2p.direct` today), so: any host over TLS. No `ws:` in a
 			// production build: an https page dials no WebSocket in the clear anyway

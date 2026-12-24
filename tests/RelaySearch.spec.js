@@ -13,13 +13,15 @@ import { openSettings } from './helpers/settings.js';
 // 1. Aleph cannot be reached, and one of the two relays this browser knows does not answer:
 //    the toggletip says both, with the browser's and libp2p's reasons, while the suite's relay
 //    holds a slot. axe finds nothing in it at any width.
-// 2. Aleph answers with one registration of deContact's relays, 30 hours old by this device's
+// 2. Aleph's first host cannot be reached, and the next answers with one registration of deContact's relays, 30 hours old by this device's
 //    clock: none is current, so none is taken, and the toggletip asks whether the clock is
 //    right. Settings → Network says the same.
 
 const alice = { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' };
 const bob = { first: 'Bob', last: 'Stromwerk', city: 'Beispielort' };
-const ALEPH = 'https://api.aleph.im/**';
+/** every host of Aleph the app asks */
+const ALEPH = /^https:\/\/api[23]?\.aleph\.im\//;
+const FIRST_HOST = 'https://api.aleph.im/**';
 /** made-up relays: one that nobody runs, one that registered long ago */
 const DEAD_RELAY = '12D3KooWAGvgEDEXb9hpiXaA3Gmzynekg1dSbg8YggE3VyDDSmdi';
 const OLD_RELAY = '12D3KooWFHrtddjmB3YWT7kJBVccZ9pMsum3rUQVj97dkQUrEgzp';
@@ -58,7 +60,8 @@ test('Aleph not reachable and a relay that does not answer: the toggletip says w
 		const aleph = search.getByTestId('relay-search-aleph');
 		await expect(aleph).toHaveAttribute('data-state', 'failed', { timeout: 30000 });
 		await expect(aleph).toContainText('Aleph not reachable');
-		await expect(aleph).toContainText('TypeError: Failed to fetch');
+		// each host was asked, and each is named with the browser's reason
+		for (const host of ['api.aleph.im', 'api2.aleph.im', 'api3.aleph.im']) await expect(aleph).toContainText(`${host}: TypeError: Failed to fetch`);
 
 		const ours = search.getByTestId('relay-search-relay').filter({ hasText: shortId(relay.id) });
 		await expect(ours).toHaveAttribute('data-state', 'reserved', { timeout: 90000 });
@@ -102,9 +105,12 @@ test('Aleph answers with a registration from yesterday: none current, and is the
 	const person = await newPerson(browser, bob, {
 		relays: { use: [relay.address], aleph: true },
 		setup: (context) =>
-			context.route(ALEPH, (route) =>
-				route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) })
-			)
+			context
+				.route(ALEPH, (route) =>
+					route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) })
+				)
+				// the route added last is asked first
+				.then(() => context.route(FIRST_HOST, (route) => route.abort('internetdisconnected')))
 	});
 	try {
 		const { page } = person;
@@ -112,6 +118,8 @@ test('Aleph answers with a registration from yesterday: none current, and is the
 		const aleph = tip.getByTestId('relay-search-aleph');
 		await expect(aleph).toHaveAttribute('data-state', 'answered', { timeout: 30000 });
 		await expect(aleph).toContainText('Registrations: 1; current: 0; for deContact: 0; passed the check: 0');
+		await expect(aleph).toContainText('api2.aleph.im');
+		await expect(tip.getByTestId('relay-search-skipped')).toContainText('api.aleph.im: TypeError: Failed to fetch');
 		await expect(tip.getByTestId('relay-search-clock')).toContainText('30 h old');
 		// nothing was taken from that answer
 		await expect(tip.getByTestId('relay-search-found')).toHaveCount(0);
