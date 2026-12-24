@@ -1,5 +1,8 @@
 <!doctype html>
-<html lang="en">
+<!-- not for the browser's translator: it puts text nodes of its own in the place of ours, and
+     what changes afterwards (the number of peers, a message) is then written into nodes no longer
+     on the page. The app brings its languages itself (src/lib/i18n) -->
+<html lang="en" translate="no" class="notranslate">
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,6 +14,8 @@
 		<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
 		<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#262626" />
 		<meta name="color-scheme" content="light dark" />
+		<!-- the same to Chrome's translator, which asks for it here -->
+		<meta name="google" content="notranslate" />
 		<!-- light or dark, and the accent colour, before the first paint: a file, since the
 		     policy runs no inline script -->
 		<script src="%sveltekit.assets%/theme.js"></script>
