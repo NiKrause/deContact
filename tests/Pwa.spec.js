@@ -160,7 +160,9 @@ for (const { locale, page, of, title, image, ogLocale } of pages) {
 		const html = await response.text();
 		const tag = (attribute, name) => html.match(new RegExp(`<meta ${attribute}="${name}" content="([^"]*)"`))?.[1];
 
-		expect(html).toContain(`<html lang="${locale}">`);
+		// in its language, and not for the browser's translator (src/app.html)
+		expect(html).toContain(`<html lang="${locale}" translate="no" class="notranslate">`);
+		expect(html).toContain('<meta name="google" content="notranslate" />');
 		expect(html).toContain(`<title>${title}</title>`);
 		expect(html).not.toMatch(/%sveltekit|decontact:meta|decontact:noscript/);
 		expect(tag('name', 'description')).toBeTruthy();

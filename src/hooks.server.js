@@ -17,7 +17,7 @@ export function handle({ event, resolve }) {
 	return resolve(event, {
 		transformPageChunk: ({ html }) =>
 			html
-				.replace('<html lang="en">', `<html lang="${locale}">`)
+				.replace('<html lang="en"', `<html lang="${locale}"`)
 				.replace('<!--decontact:meta-->', metaTags({ locale, siteUrl: SITE_URL, manifest: resolvePath(`/${MANIFEST_PATHS[locale]}`), invitation: isInvitationRoute(event.route.id) }))
 				.replace('<!--decontact:noscript-->', noscript({ locale }))
 				// the name under the icon on an iPhone's Home Screen (instance.js)
