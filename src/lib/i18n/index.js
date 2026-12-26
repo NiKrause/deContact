@@ -1,9 +1,10 @@
 // The app's words, from one place (#89), the way Le-Space/belege does it.
 //
-// Every text the interface shows comes from a catalogue: `en.js`, and `de.js` of the same
-// shape. The language is state (locale.svelte.js), so a switch re-renders what is on
-// screen; both catalogues are in the bundle, so the app works offline in either language.
-// English is the base: a key German does not have shows in English, never as a blank.
+// Every text the interface shows comes from a catalogue: `en.js`, and one file of the same
+// shape for each other language (`de.js`, `es.js`, `fr.js`, `it.js`; docs/add-a-language.md).
+// The language is state (locale.svelte.js), so a switch re-renders what is on screen; every
+// catalogue is in the bundle, so the app works offline in each language. English is the
+// base: a key another language does not have shows in English, never as a blank.
 //
 // Components write `$_('key')`, scripts `t('key')`. Most components here are not in runes
 // mode, and there Svelte 5 reads `t()` in markup untracked: it would never re-render. The
@@ -16,13 +17,16 @@ import { locale } from './locale.svelte.js';
 /** @typedef {string | { [key: string]: Catalogue }} Catalogue */
 /** @typedef {import('./locale.svelte.js').Locale} Locale */
 
-export const LOCALES = /** @type {const} */ (['en', 'de']);
+export const LOCALES = /** @type {const} */ (['en', 'de', 'es', 'fr', 'it']);
 /** where this browser keeps the choice; it is not secret */
 export const LOCALE_KEY = 'decontact.locale';
 /** @type {Record<Locale, Catalogue>} */
 const catalogues = {
 	en: /** @type {Catalogue} */ (CATALOGUES_BRANDED.en),
-	de: /** @type {Catalogue} */ (CATALOGUES_BRANDED.de)
+	de: /** @type {Catalogue} */ (CATALOGUES_BRANDED.de),
+	es: /** @type {Catalogue} */ (CATALOGUES_BRANDED.es),
+	fr: /** @type {Catalogue} */ (CATALOGUES_BRANDED.fr),
+	it: /** @type {Catalogue} */ (CATALOGUES_BRANDED.it)
 };
 /** every catalogue by its language; for tests, which compare each with English (i18n.spec.js) */
 export const CATALOGUES = catalogues;
@@ -74,7 +78,7 @@ export function t(key, values) {
 
 /**
  * A text in a given language, whatever is on screen (the passkey step dialog takes its
- * wording for both languages at once).
+ * wording for every language at once).
  *
  * A key that holds `one` and `other` is a text that depends on a number: `values.count`
  * picks the form by the plural rules of the language.

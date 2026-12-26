@@ -42,10 +42,13 @@ export default {
 		label: 'Language',
 		en: 'English',
 		de: 'Deutsch',
+		es: 'Español',
+		fr: 'Français',
+		it: 'Italiano',
 		// the list's last entry, and the dialog it opens (LanguageMissing.svelte)
 		missing: {
 			ask: 'Your language is missing?',
-			text: 'deContact speaks English and German so far. One more language is one file of texts to translate, without any programming. Send it to us as a pull request or by email.',
+			text: 'deContact speaks English, German, Spanish, French and Italian so far. One more language is one file of texts to translate, without any programming. Send it to us as a pull request or by email.',
 			guide: 'How to add a language',
 			mail: 'Write an email',
 			subject: 'deContact in one more language'
@@ -1257,7 +1260,8 @@ export default {
 		more: { one: '1 more word is not a recovery word.', other: '{count} more words are not recovery words.' },
 		checksum: 'All 24 are recovery words, but they do not fit together: one was probably copied wrong, or two are swapped.'
 	},
-	wordsCount: { one: '1 of 24 words', other: '{count} of 24 words' },
+	// how many of the 24 words are typed. `one` takes the number too: French counts none as one
+	wordsCount: { one: '{count} of 24 words', other: '{count} of 24 words' },
 	passkeyProblem: {
 		cancelledOrTimedOut: 'The passkey prompt was cancelled or timed out.',
 		// added on an iPhone or iPad, and on Android (identity/passkeys.js passkeyProblem)

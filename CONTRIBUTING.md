@@ -4,7 +4,7 @@ Issues and pull requests are welcome. There are four ways to take part, and only
 
 | What | How |
 |---|---|
-| **A language** | The app speaks English and German. One more language is one file of texts to translate; send it as a pull request or by email. [Add a language](docs/add-a-language.md) |
+| **A language** | The app speaks English, German, Spanish, French and Italian. One more language is one file of texts to translate; send it as a pull request or by email. [Add a language](docs/add-a-language.md) |
 | **A business card design** | An SVG from any design tool, filled with the owner's data. [Contributing a business card design](docs/templates/CONTRIBUTING.md) |
 | **A relay** | deContact has no central server; relays connect devices and keep address books while devices are off. Run one for yourself, your family or your company, and the people on it no longer depend on anybody else's. [Run a relay of your own](docs/run-a-relay.md), [How deContact grows with its relays](docs/relays.md#how-decontact-grows-with-its-relays) |
 | **Code** | Fixes and features, see below. For anything larger than a fix, open an issue first, so that nobody builds what does not fit. |

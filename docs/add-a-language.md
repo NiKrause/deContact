@@ -1,6 +1,6 @@
 # Add a language
 
-deContact speaks English and German. Every text it shows comes from one file per language, so one more language is one more file. This page has two parts: translating that file, which needs no programming, and wiring it into the app.
+deContact speaks English, German, Spanish, French and Italian. Every text it shows comes from one file per language, so one more language is one more file. This page has two parts: translating that file, which needs no programming, and wiring it into the app.
 
 If you translate and send us the file, we do the wiring.
 
@@ -49,39 +49,44 @@ What is not translated: the terms of use, the privacy policy and the imprint exi
 
 Either way is fine:
 
-- **A pull request** that adds your file as `src/lib/i18n/<code>.js`, where `<code>` is the two-letter code of the language (`es`, `fr`, `tr`). You may stop there, or go on with the next part.
+- **A pull request** that adds your file as `src/lib/i18n/<code>.js`, where `<code>` is the two-letter code of the language (`pt`, `tr`, `pl`). You may stop there, or go on with the next part.
 - **An email** with the file attached, to the address in the app's imprint (in the app: the last entry of the language list, *Your language is missing?*, or the link *Imprint* at the bottom of Settings and of the start screen). An [issue](https://github.com/NiKrause/deContact/issues) with the file attached works as well.
 
 Say which language it is and how you would like to be credited, if at all.
 
 ## Wire it into the app
 
-For whoever adds the file to the code, with French (`fr`) as the example. Setup and tests are in [Development](development.md).
+For whoever adds the file to the code, with Portuguese (`pt`) as the example. Setup and tests are in [Development](development.md).
 
-1. **The catalogue**: `src/lib/i18n/fr.js`, a default export of the same shape as `en.js`. A text that is not translated yet keeps its English wording in the file: the test below wants every key, and the next translator finds what is left.
+1. **The catalogue**: `src/lib/i18n/pt.js`, a default export of the same shape as `en.js`. A text that is not translated yet keeps its English wording in the file: the test below wants every key, and the next translator finds what is left.
 
-2. **The list of languages**, in [`src/lib/i18n/index.js`](../src/lib/i18n/index.js): import the catalogue, and add the code to `LOCALES` and to `catalogues`. English stays first.
+2. **The list of languages**: import the catalogue in [`src/lib/i18n/catalogues.js`](../src/lib/i18n/catalogues.js) and add it to `CATALOGUES_BRANDED`; in [`src/lib/i18n/index.js`](../src/lib/i18n/index.js) add the code to `LOCALES` and to `catalogues`. English stays first.
 
    ```js
-   import fr from './fr.js';
+   // catalogues.js
+   import pt from './pt.js';
+   export const CATALOGUES_BRANDED = { en: …, de: …, pt: branded(pt, APP_NAME) };
 
-   export const LOCALES = /** @type {const} */ (['en', 'de', 'fr']);
-   const catalogues = { en: …, de: …, fr: /** @type {Catalogue} */ (fr) };
+   // index.js
+   export const LOCALES = /** @type {const} */ (['en', 'de', 'es', 'fr', 'it', 'pt']);
+   const catalogues = { en: …, de: …, pt: /** @type {Catalogue} */ (CATALOGUES_BRANDED.pt) };
    ```
 
-3. **The type**, in [`src/lib/i18n/locale.svelte.js`](../src/lib/i18n/locale.svelte.js): `@typedef {'en' | 'de' | 'fr'} Locale`.
+3. **The type**, in [`src/lib/i18n/locale.svelte.js`](../src/lib/i18n/locale.svelte.js): `@typedef {'en' | 'de' | 'es' | 'fr' | 'it' | 'pt'} Locale`.
 
-4. **Its name**, in every catalogue: `language.fr: 'Français'`, the language's own name, the same in each file. The list in the header shows it.
+4. **Its name**, in every catalogue: `language.pt: 'Português'`, the language's own name, the same in each file. The list in the header shows it.
 
-5. **The test**: `pnpm exec vitest --run src/lib/i18n`. *Every language is in the list, has the keys and placeholders of English, and its name in each catalogue* fails until the steps above are done, and names the key that is missing or whose placeholders differ.
+5. **The countries**, in [`src/lib/card/countries.js`](../src/lib/card/countries.js): the code in `NAME_LANGUAGES`, so that a country written by its name in the language is recognised (the names come from the browser). Names people write besides go into `ALIASES`, and a name two countries share into `AMBIGUOUS`.
+
+6. **The tests**: a line for the file in [`tests/areas.js`](../tests/areas.js), as `es.js` has one (without it a change to the file runs every end-to-end test), and the language in the list of `tests/Language.spec.js` that starts the app in each of them. Then `pnpm exec vitest --run src/lib/i18n src/lib/card/countries.spec.js`. *Every language is in the list, has the keys and placeholders of English, and its name in each catalogue* fails until the steps above are done, and names the key that is missing or whose placeholders differ.
 
 That is all the app needs to speak the language. The list in the header reads `LOCALES`; a browser set to the language starts in it (`initialLocale`); dates, times and the choice between `one` and `other` come from the browser's `Intl`; the passkey step dialog gets the app's wording for its purposes (`passkeyStepStrings`).
 
-Then start the app (`pnpm dev`), choose the language in the header and go through it at a phone's width first: a text that is much longer than the English one may wrap or push a button out of its row. The automated tests read the app in English and German only.
+Then start the app (`pnpm dev`), choose the language in the header and go through it at a phone's width first: a text that is much longer than the English one may wrap or push a button out of its row. The automated tests read the app in English and German; `tests/Language.spec.js` starts it once in each other language and switches to it.
 
 ### What stays English until more is done
 
-- **Link previews, search results and the installed app's name and description.** Each of the two languages has a page of its own, written at build time: the app's address for English, `de/` below it for German ([How it works](how-it-works.md#pwa-and-link-previews)). A language without such a page works: an invitation link from it points to the English page, so its preview in a messenger is English, and the app still opens in the reader's language. A page of its own takes: `LOCALE_PAGES`, `CATALOGUES`, `OG_LOCALES`, `IMAGES` and `localeOfRoute` in [`src/lib/seo.js`](../src/lib/seo.js), where `og:locale:alternate` still assumes two languages; `CATALOGUES`, `MANIFEST_PATHS` and the way up from the manifest in [`src/lib/web-manifest.js`](../src/lib/web-manifest.js); a copy of `src/routes/de/` as `src/routes/fr/`, with the page an invitation leads over below it (`INVITATION_PAGES`, `INVITATION_IMAGES`; without one, a link sent from that language leads over the English `invite/`); and the preview pictures `static/og-image-fr.png` and `static/og-image-invitation-fr.png`, drawn from `scripts/brand/og-image.html` by `pnpm run brand`.
+- **Link previews, search results and the installed app's name and description.** English and German each have a page of their own, written at build time: the app's address for English, `de/` below it for German ([How it works](how-it-works.md#pwa-and-link-previews)). A language without such a page works: an invitation link from it points to the English page, so its preview in a messenger is English, and the app still opens in the reader's language. A page of its own takes: `LOCALE_PAGES`, `CATALOGUES`, `OG_LOCALES`, `IMAGES` and `localeOfRoute` in [`src/lib/seo.js`](../src/lib/seo.js), where `og:locale:alternate` still assumes two languages; `CATALOGUES`, `MANIFEST_PATHS` and the way up from the manifest in [`src/lib/web-manifest.js`](../src/lib/web-manifest.js); a copy of `src/routes/de/` as `src/routes/pt/`, with the page an invitation leads over below it (`INVITATION_PAGES`, `INVITATION_IMAGES`; without one, a link sent from that language leads over the English `invite/`); and the preview pictures `static/og-image-pt.png` and `static/og-image-invitation-pt.png`, drawn from `scripts/brand/og-image.html` by `pnpm run brand`.
 - **The frame of the passkey step dialog** (its buttons and the line that counts the steps) comes from the passkey library, which has English and German built in.
 - **The terms, the privacy policy and the imprint** ([`src/lib/legal/texts.js`](../src/lib/legal/texts.js)): German for German, English for everybody else.
 

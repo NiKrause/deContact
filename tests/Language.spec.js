@@ -1,10 +1,14 @@
 import { test, expect } from './helpers/policy.js';
-import { addVirtualAuthenticator, contactAddressOf, didOf, newPerson, names, recordCeremonies, takeCeremonies, askByAddress } from './helpers/passkeys.js';
+import { addVirtualAuthenticator, contactAddressOf, continuePasskeyStep, didOf, newPerson, names, recordCeremonies, takeCeremonies, askByAddress } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 import { onboardingStep, openCodeOptions } from './helpers/onboarding.js';
+import { DEVICES, size } from './helpers/devices.js';
 import { OPERATOR } from '../src/lib/legal/legal.js';
+import es from '../src/lib/i18n/es.js';
+import fr from '../src/lib/i18n/fr.js';
+import it from '../src/lib/i18n/it.js';
 
-// The app in English and German (#89). The suite runs its browsers in en-US
+// The app in its languages (#89). The suite runs its browsers in en-US
 // (playwright.config.js); here the language comes from the browser and from the list in the
 // header, which is on every screen: the start screen and an invitation have no buttons of
 // their own for it.
@@ -16,6 +20,12 @@ import { OPERATOR } from '../src/lib/legal/legal.js';
 //    steps of securing it afterwards.
 // 4. The list's last entry is not a language: "Your language is missing?" opens a dialog
 //    with the guide to adding one and a link that starts an email; the language stays.
+// 5. Spanish, French and Italian: a browser in the language starts in it, and the list in the
+//    header switches to it and keeps it. The words are read from the catalogue, so a better
+//    wording there needs no change here; the other specs read the app in English and German.
+// 6. A new address book made in each of the three: the passkey step says what it is for in the
+//    language, in the frame of the passkey library, which speaks English and German; behind
+//    it, every label of the navigation fits and no screen scrolls sideways, at every width.
 
 const people = {
 	alice: { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' },
@@ -23,6 +33,13 @@ const people = {
 	carol: { first: 'Carol', last: 'Beispiel', email: 'carol@example.com' }
 };
 const fullName = (person) => `${person.first} ${person.last}`;
+
+/** the languages besides English and German: the code, a browser's setting for it, its catalogue */
+const OTHERS = /** @type {const} */ ([
+	['es', 'es-MX', es],
+	['fr', 'fr-FR', fr],
+	['it', 'it-IT', it]
+]);
 
 /** the language on <html lang> */
 const htmlLang = (page) => page.evaluate(() => document.documentElement.lang);
@@ -71,11 +88,99 @@ test('a browser in German starts in German: the text of the start screen and the
 	}
 });
 
+for (const [code, locale, catalogue] of OTHERS) {
+	test(`${catalogue.language[code]}: a browser in the language starts in it, and the list in the header switches to it`, async ({ browser, page }) => {
+		const context = await browser.newContext({ locale });
+		try {
+			const start = await context.newPage();
+			await start.goto(process.env.PAGE_URL);
+			await expect(start.getByRole('heading', { name: catalogue.gate.title })).toBeVisible();
+			await expect(start.getByTestId('passkey-gate')).toContainText(catalogue.gate.tagline);
+			await expect(start.getByTestId('gate-lead')).toContainText(catalogue.gate.useful);
+			await expect(start.getByRole('button', { name: catalogue.gate.create })).toBeVisible();
+			await expect(start.getByTestId('header-language')).toHaveValue(code);
+			expect(await htmlLang(start)).toBe(code);
+			// nothing was chosen: the browser's language, not a stored one
+			expect(await start.evaluate(() => localStorage.getItem('decontact.locale'))).toBe(null);
+		} finally {
+			await context.close();
+		}
+
+		// from English, with the list in the header: at once, and kept after a reload
+		await page.goto(process.env.PAGE_URL);
+		await expect(page.getByRole('heading', { name: 'Your deContact address book' })).toBeVisible();
+		const list = page.getByTestId('header-language');
+		await list.selectOption({ label: catalogue.language[code] });
+		await expect(page.getByRole('heading', { name: catalogue.gate.title })).toBeVisible();
+		await expect(page.getByTestId('header-language-switch')).toContainText(code.toUpperCase());
+		await expect(list.locator('option').last()).toHaveText(catalogue.language.missing.ask);
+		expect(await htmlLang(page)).toBe(code);
+		expect(await page.evaluate(() => localStorage.getItem('decontact.locale'))).toBe(code);
+		await page.reload();
+		await expect(page.getByRole('heading', { name: catalogue.gate.title })).toBeVisible();
+		await expect(page.getByRole('button', { name: catalogue.gate.create })).toBeVisible();
+		// the dialog that says how to add a language, in this one
+		await list.selectOption({ label: catalogue.language.missing.ask });
+		const dialog = page.getByRole('dialog', { name: catalogue.language.missing.ask });
+		await expect(dialog).toContainText(catalogue.language.missing.text);
+		await expect(dialog.getByRole('link', { name: catalogue.language.missing.mail })).toBeVisible();
+		await expect(list).toHaveValue(code);
+	});
+}
+
+for (const [code, locale, catalogue] of OTHERS) {
+	test(`${catalogue.language[code]}: a new address book made in the language, its passkey step, and every screen at every width`, async ({ browser }, testInfo) => {
+		test.setTimeout(240000);
+		const context = await browser.newContext({ locale });
+		try {
+			const page = await context.newPage();
+			await addVirtualAuthenticator(page);
+			await page.goto(process.env.PAGE_URL);
+			await page.getByLabel(catalogue.gate.passkeyName).fill('E2E');
+			await page.getByRole('button', { name: catalogue.gate.create }).click();
+			// the purpose is the app's, in the language; the button is the library's, in English
+			const step = page.locator('passkey-step-dialog');
+			await expect(step).toContainText(catalogue.passkeyStep.prf.title);
+			await expect(step).toContainText(catalogue.passkeyStep.prf.why);
+			await continuePasskeyStep(page);
+			expect(await didOf(page)).toMatch(/^did:key:/);
+			expect(await htmlLang(page)).toBe(code);
+
+			// a text longer than the English one must not spill out of its place in the navigation
+			// or push a screen sideways (docs/add-a-language.md): the four screens of the navigation,
+			// at the width of each device. Soft, so every screen that does not fit is named.
+			const nav = page.getByTestId('main-nav');
+			for (const device of DEVICES) {
+				await page.setViewportSize(size(device));
+				for (const entry of ['exchange', 'contacts', 'card', 'settings']) {
+					await nav.getByRole('link', { name: catalogue.nav[entry] }).click();
+					await expect(nav.getByRole('link', { name: catalogue.nav[entry] })).toHaveAttribute('aria-current', 'page');
+					// some parts lay out again after a resize (the navigation moves to the bottom on a phone)
+					await page.waitForTimeout(400);
+					const spilling = await nav
+						.locator('a')
+						.evaluateAll((links) =>
+							links.filter((link) => link.scrollWidth > link.clientWidth || link.scrollHeight > link.clientHeight).map((link) => link.textContent.trim())
+						);
+					expect.soft(spilling, `${code}: labels of the navigation at ${device.width} px`).toEqual([]);
+					const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+					expect.soft(wide, `${code}: ${entry} at ${device.width} px scrolls sideways`).toBeLessThanOrEqual(device.width);
+					// the narrowest phone, for whoever looks the language over: in the report of the run
+					if (device === DEVICES[0])
+						await testInfo.attach(`${code}-${entry}-${device.width}.png`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+				}
+			}
+		} finally {
+			await context.close();
+		}
+	});
+}
+
 test('the last entry of the list is not a language: it says how to add one, by pull request or email', async ({ page }) => {
 	await page.goto(process.env.PAGE_URL);
 	await expect(page.getByTestId('passkey-gate')).toBeVisible();
 	const list = page.getByTestId('header-language');
-	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Your language is missing?']);
+	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Español', 'Français', 'Italiano', 'Your language is missing?']);
 
 	await list.selectOption({ label: 'Your language is missing?' });
 	const dialog = page.getByRole('dialog', { name: 'Your language is missing?' });
@@ -99,7 +204,7 @@ test('the last entry of the list is not a language: it says how to add one, by p
 
 	// in German, from German: the language stays German
 	await list.selectOption('de');
-	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Deine Sprache fehlt?']);
+	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Español', 'Français', 'Italiano', 'Deine Sprache fehlt?']);
 	await list.selectOption({ label: 'Deine Sprache fehlt?' });
 	const german = page.getByRole('dialog', { name: 'Deine Sprache fehlt?' });
 	await expect(german).toBeVisible();

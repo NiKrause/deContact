@@ -373,6 +373,10 @@ export const SOURCE_AREAS = [
 	// --- shell
 	// the German texts: the specs that switch to German are in these two
 	['src/lib/i18n/de.js', ['shell', 'screens']],
+	// the Spanish, French and Italian texts: Language.spec.js starts the app in each of them
+	['src/lib/i18n/es.js', ['shell']],
+	['src/lib/i18n/fr.js', ['shell']],
+	['src/lib/i18n/it.js', ['shell']],
 	['src/lib/theme.js', ['shell', 'screens']],
 	['static/theme.js', ['shell', 'screens']],
 	['src/lib/accent.css', ['shell', 'screens']],
