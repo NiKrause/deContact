@@ -6,8 +6,6 @@ COPY packages ./packages
 # pnpm.patchedDependencies: the install needs the patches, and the relay runs two of them
 # (OrbitDB's sync, the delegated routing client's aborted requests)
 COPY patches ./patches
-# a package installed from a file (vendor/README.md)
-COPY vendor ./vendor
 RUN pnpm install --prod --frozen-lockfile
 COPY src ./src
 

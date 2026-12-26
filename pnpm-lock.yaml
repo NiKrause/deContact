@@ -63,8 +63,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
       '@le-space/aleph-bootstrap':
-        specifier: file:vendor/le-space-aleph-bootstrap-0.13.4.tgz
-        version: file:vendor/le-space-aleph-bootstrap-0.13.4.tgz(typescript@6.0.3)
+        specifier: 0.13.4
+        version: 0.13.4(typescript@6.0.3)
       '@le-space/libp2p-webrtc-qr':
         specifier: 0.14.4
         version: 0.14.4(@multiformats/multiaddr@13.0.3)(libp2p@3.5.2)
@@ -534,9 +534,8 @@ packages:
   '@le-space/aleph-bootstrap@0.13.2':
     resolution: {integrity: sha512-ZKu1O7xyMnMstZ4h9rek+Htqlg5MIrzfjud8N1J6/NFDOV1QDN7EkzbN9HergpP3xJLlXqfRgrVkFqvrYZnHmw==}
 
-  '@le-space/aleph-bootstrap@file:vendor/le-space-aleph-bootstrap-0.13.4.tgz':
-    resolution: {integrity: sha512-YEOFIn7vDJ9CTsPO8GpUCtW9NZyYfLkJhFNWUdtOIPP9mDFz3PNIq9MKw2sPAOR7YGm6kktQ4zDD33mp4TUXZg==, tarball: file:vendor/le-space-aleph-bootstrap-0.13.4.tgz}
-    version: 0.13.4
+  '@le-space/aleph-bootstrap@0.13.4':
+    resolution: {integrity: sha512-YEOFIn7vDJ9CTsPO8GpUCtW9NZyYfLkJhFNWUdtOIPP9mDFz3PNIq9MKw2sPAOR7YGm6kktQ4zDD33mp4TUXZg==}
 
   '@le-space/browser@0.13.2':
     resolution: {integrity: sha512-so3xo/FhMTromEUmipsOI3X31LybjbK1QGwB/erkEpMXwVwas6Jm7h2nJEbQBZIWcKzXmjlvDsk+GugCDh4zjg==}
@@ -4004,7 +4003,7 @@ snapshots:
       - utf-8-validate
       - zod
 
-  '@le-space/aleph-bootstrap@file:vendor/le-space-aleph-bootstrap-0.13.4.tgz(typescript@6.0.3)':
+  '@le-space/aleph-bootstrap@0.13.4(typescript@6.0.3)':
     dependencies:
       '@libp2p/bootstrap': 11.0.47
       '@libp2p/peer-id': 6.0.18
@@ -6907,7 +6906,7 @@ snapshots:
       '@ipld/dag-cbor': 10.0.2
       '@ipld/dag-json': 11.0.1
       '@ipshipyard/libp2p-auto-tls': 2.0.2
-      '@le-space/aleph-bootstrap': 0.13.2(typescript@6.0.3)
+      '@le-space/aleph-bootstrap': 0.13.4(typescript@6.0.3)
       '@le-space/orbitdb-access-controller-decontact': 0.1.2(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))
       '@le-space/orbitdb-identity-provider-webauthn-did': 0.14.0(patch_hash=7b78c8df609b18c43367da975244387b902dedd67ca30a8b328becd1e531ff9e)(@orbitdb/core@4.0.4(patch_hash=3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13))
       '@libp2p/autonat': 3.0.33
