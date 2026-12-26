@@ -139,7 +139,6 @@ export const SOURCE_AREAS = [
 	['pnpm-workspace.yaml', EVERYTHING, 'the dependencies'],
 	['.npmrc', EVERYTHING, 'the dependencies'],
 	['patches/**', EVERYTHING, 'a patched dependency'],
-	['vendor/**', EVERYTHING, 'a dependency installed from a file'],
 	['vite.config.js', EVERYTHING, 'the build of the app and the unit tests'],
 	['playwright.config.js', EVERYTHING, 'how every spec runs'],
 	['playwright.unit.config.js', EVERYTHING, 'how the browser unit tests run'],
