@@ -60,7 +60,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 🧾 **Recovery words.** Optionally 24 words on paper open the vault when no passkey is at hand.
 - 🔍 **Contact list with search.** A Progressive Web App built with SvelteKit and Carbon.
 - 🔌 **Connected apps.** Another app, such as an invoicing app, can look up your contacts' addresses, peer to peer. It connects only once you typed the six digits it shows, must name the person who uses it, and reaches your book only while deContact is open; **Settings → Connected apps** disconnects it ([how](docs/connected-apps.md)).
-- 🗣️ **English and German.** The app follows your browser's language and can be switched in the header, on every screen; both work offline. A business card in more than one language reaches a contact in theirs.
+- 🗣️ **English, German, Spanish, French and Italian.** The app follows your browser's language and can be switched in the header, on every screen; each works offline. A business card in more than one language reaches a contact in theirs.
 - 🌗 **Light and dark, and your colour.** The app follows your system's setting; **Settings → Appearance** picks *Light* or *Dark* instead, and an accent colour: *Blue*, *Teal* or *Purple*.
 - 🏷️ **Under a name of your own.** Serve the app as your own, at your own address, with your name, colours and imprint: one JSON file and `INSTANCE=<name> pnpm run build`. Instances understand each other, so people exchange cards across them, and an invitation opened in the wrong one offers to open it in their own ([how](docs/run-your-own-instance.md)).
 

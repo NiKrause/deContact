@@ -31,7 +31,7 @@ export const COUNTRIES = Object.freeze(
 const CODES = new Set(COUNTRIES);
 
 /** the languages a country's name is recognised in: those the app speaks (i18n LOCALES) */
-export const NAME_LANGUAGES = Object.freeze(['en', 'de']);
+export const NAME_LANGUAGES = Object.freeze(['en', 'de', 'es', 'fr', 'it']);
 
 /**
  * Names people write for a country besides those the browser gives, each for one country
@@ -58,7 +58,24 @@ const ALIASES = Object.freeze([
 	['MM', 'Burma'],
 	['SZ', 'Swaziland'],
 	['TL', 'East Timor'],
-	['RU', 'Russian Federation']
+	['RU', 'Russian Federation'],
+	// the same names as people write them in Spanish, French and Italian
+	['US', 'EE.UU.'],
+	['US', 'Estados Unidos de América'],
+	['US', 'États-Unis d’Amérique'],
+	['US', 'Stati Uniti d’America'],
+	['GB', 'Gran Bretaña'],
+	['GB', 'Grande-Bretagne'],
+	['GB', 'Gran Bretagna'],
+	['CZ', 'República Checa'],
+	['CZ', 'République tchèque'],
+	['CZ', 'Repubblica Ceca'],
+	['NL', 'Holanda'],
+	['NL', 'Hollande'],
+	['NL', 'Olanda'],
+	['CI', 'Costa de Marfil'],
+	['MM', 'Birmania'],
+	['MM', 'Birmanie']
 ]);
 
 /**
@@ -72,7 +89,12 @@ const AMBIGUOUS = Object.freeze([
 	['Kongo', ['CD', 'CG']],
 	['Korea', ['KR', 'KP']],
 	['Virgin Islands', ['VG', 'VI']],
-	['Jungferninseln', ['VG', 'VI']]
+	['Jungferninseln', ['VG', 'VI']],
+	['Corea', ['KR', 'KP']],
+	['Corée', ['KR', 'KP']],
+	['Islas Vírgenes', ['VG', 'VI']],
+	['Îles Vierges', ['VG', 'VI']],
+	['Isole Vergini', ['VG', 'VI']]
 ]);
 
 /**

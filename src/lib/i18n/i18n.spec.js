@@ -3,6 +3,10 @@ import { get } from 'svelte/store';
 
 import de from './de.js';
 import en from './en.js';
+// not `it`: that is the test function
+import spanish from './es.js';
+import french from './fr.js';
+import italian from './it.js';
 import {
 	CATALOGUES,
 	LOCALES,
@@ -68,7 +72,7 @@ describe('the catalogues (#89)', () => {
 
 	it('the notices are sentences: no hash, DID or command name in them (#110)', () => {
 		for (const key of keysOf(/** @type {any} */ (en)).filter((key) => key.startsWith('notify.'))) {
-			for (const catalogue of [en, de]) {
+			for (const catalogue of [en, de, spanish, french, italian]) {
 				const text = at(catalogue, key);
 				// a name or a reason may be filled in; nothing technical
 				expect(placeholders(text).filter((name) => name !== 'name'), key).toEqual([]);
@@ -153,6 +157,13 @@ describe('the catalogues (#89)', () => {
 		expect(t('contacts.pageRange', { count: 2, total: 2 })).toBe('von 2 Seiten');
 		// without a count it is no text
 		expect(t('contacts.pageRange')).toBe('contacts.pageRange');
+		// French counts none as one, Spanish and Italian as many: the browser's rules, not English's
+		const pages = (/** @type {any} */ catalogue, /** @type {'one' | 'other'} */ form, /** @type {number} */ total) =>
+			at(catalogue, `contacts.pageRange.${form}`).replace('{total}', String(total));
+		expect(textIn('fr', 'contacts.pageRange', { count: 0, total: 0 })).toBe(pages(french, 'one', 0));
+		expect(textIn('fr', 'contacts.pageRange', { count: 2, total: 2 })).toBe(pages(french, 'other', 2));
+		expect(textIn('es', 'contacts.pageRange', { count: 0, total: 0 })).toBe(pages(spanish, 'other', 0));
+		expect(textIn('it', 'contacts.pageRange', { count: 1, total: 1 })).toBe(pages(italian, 'one', 1));
 	});
 
 	it('components get the same words through the store $_, which changes with each switch', () => {
@@ -182,6 +193,28 @@ describe('the catalogues (#89)', () => {
 		expect(initialLocale({ stored: 'en', languages: ['de-DE'] })).toBe('en');
 		expect(initialLocale({ stored: 'de', languages: ['en-US'] })).toBe('de');
 		expect(initialLocale({ stored: 'xx', languages: ['en-US'] })).toBe('en');
+		// Spanish, French and Italian, whatever the region
+		expect(initialLocale({ stored: null, languages: ['es-MX', 'en'] })).toBe('es');
+		expect(initialLocale({ stored: null, languages: ['fr-CA'] })).toBe('fr');
+		expect(initialLocale({ stored: null, languages: ['it-CH', 'de-CH'] })).toBe('it');
+		expect(initialLocale({ stored: 'fr', languages: ['de-DE'] })).toBe('fr');
+	});
+
+	it('Spanish, French and Italian: each shows its own words, and names every language as the others do', () => {
+		for (const [code, catalogue] of /** @type {const} */ ([['es', spanish], ['fr', french], ['it', italian]])) {
+			setLocale(code);
+			expect(currentLocale()).toBe(code);
+			for (const key of ['nav.settings', 'gate.title', 'onboarding.saveOnly', 'language.label']) {
+				expect(t(key), `${code}: ${key}`).toBe(at(catalogue, key));
+				expect(t(key), `${code}: ${key}`).not.toBe(at(en, key));
+			}
+			// a language's own name is the same in every list
+			for (const other of LOCALES) expect(t(`language.${other}`)).toBe(at(en, `language.${other}`));
+			expect(t('onboarding.saveAndShare', { name: 'Alice' })).toBe(at(catalogue, 'onboarding.saveAndShare').replace('{name}', 'Alice'));
+			// as in English, the page's title carries the tagline of the start screen
+			expect(at(catalogue, 'meta.title').toLowerCase()).toContain(at(catalogue, 'gate.tagline').toLowerCase());
+		}
+		expect(at(en, 'language')).toMatchObject({ es: 'Español', fr: 'Français', it: 'Italiano' });
 	});
 
 	it('lists what a reader reads: a language chosen in the app, then the browser’s, then the one on screen', () => {
@@ -214,8 +247,10 @@ describe('the catalogues (#89)', () => {
 		expect(formatDateTime(when.getTime(), ['en-US'])).toMatch(/^27\.11\.2026, \d{2}:\d{2}:\d{2}$/);
 	});
 
-	it('the passkey step dialog gets deContact’s wording in both languages', () => {
+	it('the passkey step dialog gets deContact’s wording in every language', () => {
 		const strings = passkeyStepStrings();
+		expect(Object.keys(strings)).toEqual([...LOCALES]);
+		expect(strings.it.purposes.create.why).toBe(at(italian, 'passkeyStep.create.why'));
 		expect(strings.en.purposes.create.title).toBe(at(en, 'passkeyStep.create.title'));
 		expect(strings.de.purposes.prf.why).toBe(at(de, 'passkeyStep.prf.why'));
 		expect(Object.keys(strings.de.purposes)).toEqual(['create', 'prf']);

@@ -84,6 +84,13 @@ describe('the tests a change needs', () => {
 		});
 		expect(german.specs).toContain('tests/Language.spec.js');
 
+		// another language: the spec that starts the app in it, not the tours
+		for (const code of ['es', 'fr', 'it']) {
+			const other = testsFor([`src/lib/i18n/${code}.js`]);
+			expect(other, code).toMatchObject({ everything: false, unit: true, specs: specsOf('shell') });
+			expect(other.specs).toContain('tests/Language.spec.js');
+		}
+
 		const english = testsFor(['src/lib/i18n/en.js', 'src/lib/i18n/de.js']);
 		expect(english).toMatchObject({ everything: true, unit: true, specs: every });
 		expect(english.because).toEqual([
@@ -163,7 +170,8 @@ describe('the tests a change needs', () => {
 		for (const file of [
 			'src/lib/sync/new-module.js',
 			'src/lib/components/NewDialog.svelte',
-			'src/lib/i18n/fr.js',
+			// a language that is not there yet
+			'src/lib/i18n/pt.js',
 			'tests/fixtures/card.json',
 			'.github/workflows/new.yml',
 			'new-thing.txt'

@@ -35,6 +35,7 @@ describe('a country by its name', () => {
 	it('in English and in German, from the browser', () => {
 		expect(countryName('DE', 'en')).toBe('Germany');
 		expect(countryName('DE', 'de')).toBe('Deutschland');
+		expect(['es', 'fr', 'it'].map((language) => countryName('DE', language))).toEqual(['Alemania', 'Allemagne', 'Germania']);
 		expect(countryName('CH', 'de')).toBe('Schweiz');
 		expect(countryName('XK', 'en')).toBe('Kosovo');
 		expect(countryName('SA', 'ar')).toBe('المملكة العربية السعودية');
@@ -90,14 +91,30 @@ describe('the code of a country as it is kept or was written', () => {
 		expect(countryCodeOf('Türkei')).toBe('TR');
 	});
 
+	it('a name in Spanish, French or Italian, and the names people write besides in them', () => {
+		for (const name of ['Alemania', 'Allemagne', 'Germania']) expect(countryCodeOf(name), name).toBe('DE');
+		for (const name of ['Suiza', 'Suisse', 'Svizzera']) expect(countryCodeOf(name), name).toBe('CH');
+		for (const name of ['España', 'Espana', 'Espagne', 'Spagna']) expect(countryCodeOf(name), name).toBe('ES');
+		for (const name of ['Estados Unidos', 'EE. UU.', 'EE.UU.', 'EEUU', 'États-Unis', 'Etats-Unis', 'Stati Uniti', "Stati Uniti d'America"])
+			expect(countryCodeOf(name), name).toBe('US');
+		for (const name of ['Reino Unido', 'Gran Bretaña', 'Royaume-Uni', 'Grande-Bretagne', 'Regno Unito', 'Gran Bretagna'])
+			expect(countryCodeOf(name), name).toBe('GB');
+		for (const name of ['Países Bajos', 'Holanda', 'Pays-Bas', 'Hollande', 'Paesi Bassi', 'Olanda']) expect(countryCodeOf(name), name).toBe('NL');
+		for (const name of ['Costa de Marfil', "Costa d'Avorio"]) expect(countryCodeOf(name), name).toBe('CI');
+		// two letters are a code first: RU is Russia, though Spanish shortens Reino Unido so
+		expect(countryCodeOf('RU')).toBe('RU');
+		expect(countryCodeOf('Corea del Sur')).toBe('KR');
+		expect(countryCodeOf('Corée du Nord')).toBe('KP');
+	});
+
 	it('never a guess: a name more than one country goes by, or none, is no code', () => {
-		for (const name of ['Congo', 'Kongo', 'Korea', 'Virgin Islands', 'Jungferninseln'])
+		for (const name of ['Congo', 'Kongo', 'Korea', 'Corea', 'Corée', 'Virgin Islands', 'Jungferninseln', 'Islas Vírgenes', 'Îles Vierges', 'Isole Vergini'])
 			expect(countryCodeOf(name), name).toBeUndefined();
 		// the one meant, said in full
 		expect(countryCodeOf('South Korea')).toBe('KR');
 		expect(countryCodeOf('Südkorea')).toBe('KR');
 		expect(countryCodeOf('Congo - Kinshasa')).toBe('CD');
-		for (const text of ['Musterland', 'Allemagne', 'EU', 'Europe', 'Bavaria', 'Germ'])
+		for (const text of ['Musterland', 'Niemcy', 'EU', 'Europe', 'Bavaria', 'Germ'])
 			expect(countryCodeOf(text), text).toBeUndefined();
 	});
 
