@@ -1,5 +1,5 @@
 /**
- * The cards another app sees through the extension `contacts` 0.2.0 (Le-Space/ucep-spec,
+ * The cards another app sees through the extension `contacts` 0.3.0 (Le-Space/ucep-spec,
  * extensions/contacts.md): which cards, in which form, how a search finds them, the `ref`
  * that names one, and the card an app adds (`add`). Pure: the cards and the key come in,
  * nothing is read or written here.
@@ -25,9 +25,9 @@ import { graphemesOf } from '#lib/card/text.js';
 import { isContactCard } from '#lib/identity/temporary.js';
 
 export const EXTENSION_ID = 'contacts';
-export const EXTENSION_VERSION = '0.2.0';
+export const EXTENSION_VERSION = '0.3.0';
 
-/** the scopes of contacts 0.2.0 */
+/** the scopes of contacts 0.3.0 */
 export const SCOPES = Object.freeze({
 	search: 'contacts:card:search',
 	read: 'contacts:card:read',

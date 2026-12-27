@@ -22,7 +22,20 @@ export const mailboxName = (id) => `decontact/link/${id}`
  *   kept, if not in IndexedDB: the form page keeps them in memory (lib/forms)
  */
 export function openMailbox(orbitdb, id, storage = {}) {
-    return orbitdb.open(mailboxName(id), { type: 'events', AccessController: IPFSAccessController({ write: ['*'] }), sync: true, ...storage })
+    return openNamedMailbox(orbitdb, mailboxName(id), storage)
+}
+
+/**
+ * Opens a mailbox by its name, as every peer opens it: an `events` log with the `ipfs` access
+ * controller and `write: ['*']`, so the name gives the same address everywhere. The mailboxes
+ * of the apps paired with this address book are opened so too (lib/apps/contacts-mailbox.js).
+ *
+ * @param {any} orbitdb
+ * @param {string} name
+ * @param {{ headsStorage?: any, indexStorage?: any }} [storage]
+ */
+export function openNamedMailbox(orbitdb, name, storage = {}) {
+    return orbitdb.open(name, { type: 'events', AccessController: IPFSAccessController({ write: ['*'] }), sync: true, ...storage })
 }
 
 /** every entry of a mailbox, oldest first: `[{ hash, value }]` */

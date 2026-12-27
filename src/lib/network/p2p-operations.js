@@ -88,7 +88,7 @@ import {
 } from "./contact-messages.js";
 import { EXCHANGE_RETRY_MS, createExchangeStore, exchangeNeeds } from "./exchanges.js";
 import { isLinkKey, mailboxIdOf, newLinkKey, openAnswer, openDesign, openFormClosed, openFormOffer, openFormValues, openOffer, openReply, openTaken, openWithdrawn, sealAnswer, sealDesign, sealFormClosed, sealFormOffer, sealFormValues, sealOffer, sealReply, sealTaken, sealWithdrawn, takenMark } from "./link-mail.js";
-import { mailOf, openMailbox } from "./link-mailbox.js";
+import { mailOf, openMailbox, openNamedMailbox } from "./link-mailbox.js";
 import { createLinkOutcomes, isCardOf, nameOf } from "./link-outcomes.js";
 import { createArrivals } from "./arrivals.js";
 import { createCardTimes } from "#lib/contacts/card-times.js";
@@ -468,7 +468,7 @@ export async function startAddressBook(signer, keys) {
     // our links for a post that still work, for the start screen (#298)
     showPostLinks()
     // the apps paired with this address book reach its cards while it is open (lib/apps)
-    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage, forms: formsForApps(_orbitdb.identity.id), addCard: addCardFromApp })
+    startConnectedApps({ libp2p: _libp2p, name: APP_NAME, signer, cards: () => _myAddressBook ?? [], storage: deviceStorage, forms: formsForApps(_orbitdb.identity.id), addCard: addCardFromApp, mailboxes: mailboxesForApps() })
         .catch((error) => console.log('connected apps did not start:', error?.message))
     // the form templates of this identity, deContact's own among them, and its form links (lib/forms)
     addOwnTemplate(_orbitdb.identity.id)
@@ -2526,6 +2526,18 @@ async function addCardFromApp(entries, app) {
     console.log(`a connected app added the card ${key}`)
     await getAddressRecords()
     return key
+}
+
+/**
+ * What the mailboxes of the paired apps need (lib/apps/contacts-mailbox.js, #317): a mailbox
+ * opened by its name, as the app opens it, and what a relay holds of it taken before it is read.
+ */
+function mailboxesForApps() {
+    const orbitdb = _orbitdb
+    return {
+        open: (name) => openNamedMailbox(orbitdb, name),
+        fresh: (db) => catchUp(db, { libp2p: _libp2p, helia: _helia, relays: relayPeerIds })
+    }
 }
 
 /**

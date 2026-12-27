@@ -1,15 +1,17 @@
 import { test, expect } from './helpers/policy.js';
-import { newPerson, openContact } from './helpers/passkeys.js';
+import { names, newPerson, openContact } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 import { checkEveryWidth } from './helpers/axe.js';
-import { newApp, settled } from './helpers/ucep-app.js';
+import { newApp, relayAddress, settled } from './helpers/ucep-app.js';
+import { leaveInMailbox } from './helpers/ucep-mailbox.js';
 
 // Other apps connected to the address book (docs/connected-apps.md): an app in Node.js pairs
 // through the suite's relay, as a UCEP consumer, searches and reads the person's cards, adds
 // contacts, and asks for form links (docs/form-links.md). It gets nothing before the person
 // typed the code it shows, nothing without a user of its own (a DID it proves), nothing the
 // person unticked, no link from a template the person did not add, and nothing more once it is
-// disconnected. Connecting again replaces its grant.
+// disconnected. Connecting again replaces its grant. While the address book is closed, the app
+// leaves contacts sealed in its mailbox on the relay, and they are added when it opens (#317).
 
 /** a contact in the person's book, written as the app writes one; a made-up person */
 const ERIKA = {
@@ -395,6 +397,60 @@ test.describe('Connected apps', () => {
 			await expect(listed.filter({ hasText: 'Shop (test)' })).toContainText(ADD_CONTACTS);
 		} finally {
 			await shop.stop();
+			await app.stop();
+			await person.close();
+		}
+	});
+
+	test('an app leaves a contact in its mailbox while the address book is closed; it is added, marked, when it opens', async ({
+		browser
+	}) => {
+		test.setTimeout(300000);
+		const person = await alice(browser);
+		const { page } = person;
+		const app = await newApp({ label: 'Invoices (test)' });
+		try {
+			const { peer } = await pair(page, app);
+			const answer = await app.consumer.call(peer, 'contacts', 'mailbox', {});
+			expect(answer.name).toMatch(/^ucep\/contacts\/mailbox\/[A-Za-z0-9_-]{20}$/);
+			expect(answer.address).toMatch(/^\/orbitdb\/zdpu/);
+			expect(answer.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+			expect(answer.recipient).toHaveLength(1622);
+			// the relay the address book keeps a place on, where it reads its mailboxes
+			const relayId = relayAddress().slice(relayAddress().lastIndexOf('/p2p/') + 5);
+			expect(answer.relays.some((relay) => relay.endsWith(`/p2p/${relayId}`))).toBe(true);
+			// the same mailbox on every call of the grant
+			expect(await app.consumer.call(peer, 'contacts', 'mailbox', {})).toEqual(answer);
+
+			// the address book closes; the app leaves a customer typed in meanwhile
+			await page.goto('about:blank');
+			const NORA = {
+				id: 'customer-21',
+				card: {
+					givenName: 'Nora',
+					familyName: 'Musterfrau',
+					organization: 'Beispiel KG',
+					emails: [{ label: 'work', value: 'nora.musterfrau@example.org' }]
+				}
+			};
+			expect(await leaveInMailbox(answer, NORA)).toBe(true);
+
+			// it opens again: the card that waited is added, marked with the app, once
+			await page.goto(process.env.PAGE_URL);
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await expect
+				.poll(() => names(page), { timeout: 90000, message: 'the card from the mailbox added' })
+				.toContain('Nora Musterfrau');
+			await openContact(page, 'Musterfrau');
+			await expect(page.getByTestId('contact-from-app')).toHaveText('Added by Invoices (test)');
+			await expect(page.getByTestId('contact-page')).toContainText('nora.musterfrau@example.org');
+			// read once: opened again, the mailbox adds nothing a second time
+			await page.reload();
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await expect.poll(() => names(page), { timeout: 60000 }).toContain('Nora Musterfrau');
+			await page.waitForTimeout(5000);
+			expect((await names(page)).filter((name) => name === 'Nora Musterfrau')).toHaveLength(1);
+		} finally {
 			await app.stop();
 			await person.close();
 		}
