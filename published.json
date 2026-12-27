@@ -2,6 +2,14 @@
 	{
 		"app": "p2p-kontakt",
 		"domain": "kontakt.nicokrause.com",
+		"cid": "bafybeidmlusvcovrsrj76le5xomnfrrie5bxnqa7j6ucaqq3ecskkczape",
+		"commit": "d938914c016b279d0cf476de21d15bcd72d5ec9f",
+		"run": "https://github.com/NiKrause/deContact/actions/runs/52141661784",
+		"at": "2026-12-27T17:07:33Z"
+	},
+	{
+		"app": "p2p-kontakt",
+		"domain": "kontakt.nicokrause.com",
 		"cid": "bafybeihkz7z6wy5lyzi2y5t4kxlegtfrci3q5rnyxehi4iaozyoxrz7kze",
 		"commit": "242ba6e3eb1234714cca5c1f89a9c96be653600b",
 		"run": "https://github.com/NiKrause/deContact/actions/runs/52129758230",
