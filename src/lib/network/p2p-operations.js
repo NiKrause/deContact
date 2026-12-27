@@ -67,6 +67,7 @@ import { newOffer, offerOf, offersFor } from "#lib/card/design-offer.js";
 import { recipientsNotListed } from "#lib/card/recipients.js";
 import { mergedAbout } from "#lib/card/duplicates.js";
 import { CIRCLES_KEY, businessCardOfContact, circlesOf, fieldsOf, movedMembers } from "#lib/card/circles.js";
+import { appsFor } from "#lib/card/card-apps.js";
 import { cardForContact, withMainBusinessCard } from "#lib/card/business-cards.js";
 import { MAX_SET_DESIGNS, designOf, setOf, setPart, withDesignAsBusinessCard, withDesignFor } from "#lib/card/design-set.js";
 import { ownCardOf, withOneOwnCard } from "#lib/card/own.js";
@@ -4320,9 +4321,26 @@ export async function saveCircles(next, { moves = {} } = {}) {
     for (const { did, about, circle } of movedMembers(_aboutContact, moves)) {
         await _dbMyAddressBook.put(withCircle(about, did, circle))
     }
-    await _dbMyAddressBook.put({ _id: CIRCLES_KEY, ...circlesOf(next), changedAt: Date.now() })
+    // the apps we show (#341) are saved on their own (saveCardApps): what Settings edited of
+    // the circles never replaces them
+    await _dbMyAddressBook.put({ _id: CIRCLES_KEY, ...circlesOf({ ...next, apps: _circles?.apps }), changedAt: Date.now() })
     await getAddressRecords()
     notify(t('notify.circlesSaved'))
+    const card = ownCard()
+    if (card) await writeMyCardIntoFollowedBooks(card)
+}
+
+/**
+ * The apps we show on our card (#341, card-apps.js), each with the circles that see it: saved
+ * with our circles, sealed to us, for all our devices. Then our card goes into every
+ * contact's book again, with the apps their circle sees now.
+ *
+ * @param {{ link: string, label: string, to: string[] }[]} apps
+ */
+export async function saveCardApps(apps) {
+    await _dbMyAddressBook.put({ _id: CIRCLES_KEY, ...circlesOf({ ..._circles, apps }), changedAt: Date.now() })
+    await getAddressRecords()
+    notify(t('notify.cardAppsSaved'))
     const card = ownCard()
     if (card) await writeMyCardIntoFollowedBooks(card)
 }
@@ -4396,7 +4414,7 @@ export async function makeMainBusinessCard(id, { name } = {}) {
 
 /**
  * Our card as we write it into the book of `bookOwner`: what their circle shows (#100), the
- * whole card without one.
+ * whole card without one, and the apps we show them (#341).
  */
 function cardFor(ownCard, invitation, bookOwner) {
     const me = _orbitdb?.identity?.id
@@ -4412,7 +4430,12 @@ function cardFor(ownCard, invitation, bookOwner) {
     // their card lies in our book under their own DID, from before #273: our invitation for
     // the DID they have in our book alone, for their app to move it (moves.js)
     const invites = _before.has(bookOwner) ? _ourOffers.get(bookOwner) : undefined
-    return { ...card, ...(designs ? { designs } : {}), ...(invites ? { invites } : {}), _id: contactKey(as), owner: as, ...(as !== me ? { person: me } : {}), invitation }
+    // the apps we chose to show their circle (card-apps.js). They are no field of our own
+    // card: one it carried by mistake never goes out
+    const shown = { ...card }
+    delete shown.apps
+    const apps = appsFor(_circles, about?.circle)
+    return { ...shown, ...(apps.length > 0 ? { apps } : {}), ...(designs ? { designs } : {}), ...(invites ? { invites } : {}), _id: contactKey(as), owner: as, ...(as !== me ? { person: me } : {}), invitation }
 }
 
 /**

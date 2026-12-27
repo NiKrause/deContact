@@ -524,6 +524,26 @@
       "reason": "card-invalid"
     },
     {
+      "name": "card-apps",
+      "description": "The card carries apps, which only its owner sets.",
+      "args": {
+        "id": "c-1",
+        "card": {
+          "name": "Erika Mustermann",
+          "apps": [
+            {
+              "link": "web+ucep:peer?v=1&peer=12D3KooWNwxuvbxdgRfVHKgGBXjfEc6VMVT2pKZoKzsqAvNT5jie&ext=invoice",
+              "label": "Invoices"
+            }
+          ]
+        }
+      },
+      "expected": "refused",
+      "rule": "unknown-member",
+      "at": "/card/apps",
+      "reason": "card-invalid"
+    },
+    {
       "name": "card-unknown-member",
       "description": "A member The card does not list.",
       "args": {

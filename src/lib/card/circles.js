@@ -17,8 +17,13 @@
  *   Without one they see the whole card, as before circles.
  * - A circle may name one of our other business cards (business-cards.js, `businessCard`): its
  *   members get that one, unless one was chosen for them (businessCardOfContact).
+ * - The document also keeps the apps we show on our card (#341, card-apps.js): `apps: [{ link,
+ *   label, to }]`, where `to` names the circles that see an app. They are here and not on our
+ *   card, because an older version of the app passes on what it does not know of our card to
+ *   every contact; this document it never sends.
  */
 import { cut } from './text.js'
+import { ownAppsOf } from './card-apps.js'
 import { ADDRESS_LABELS, EMAIL_LABELS, NETWORKS, PHONE_LABELS, entriesOf, withEntries } from './entries.js'
 
 export const CIRCLES_KEY = 'settings:circles'
@@ -77,7 +82,8 @@ const ID = /^[a-z0-9-]{1,40}$/
  * check out, the defaults.
  *
  * @param {any} doc the document `settings:circles`
- * @returns {{ circles: { id: string, name?: string, fields: string[] }[], defaultCircle: string }}
+ * @returns {{ circles: { id: string, name?: string, fields: string[] }[], defaultCircle: string, apps?: { link: string, label: string, to: string[] }[] }}
+ *   apps: the apps we show on our card, only when there are any
  */
 export function circlesOf(doc) {
     const circles = []
@@ -91,7 +97,9 @@ export function circlesOf(doc) {
     if (circles.length < MIN_CIRCLES || circles.length > MAX_CIRCLES) return structuredClone(DEFAULT_CIRCLES)
     // '' is the whole card; so is a default that is gone (Settings moves the default along with the members)
     const defaultCircle = circles.some((it) => it.id === doc.defaultCircle) ? doc.defaultCircle : ''
-    return { circles, defaultCircle }
+    // the apps we show (card-apps.js), each for circles we still have
+    const apps = ownAppsOf(doc.apps, circles.map((it) => it.id))
+    return { circles, defaultCircle, ...(apps.length > 0 ? { apps } : {}) }
 }
 
 /** what a contact in a circle we do not have gets: the name, nothing else */

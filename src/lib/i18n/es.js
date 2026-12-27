@@ -1310,7 +1310,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: 'Las apps que conectas, como una app de facturación, pueden buscar en todos tus contactos, también familia y amigos, leer la tarjeta completa de un contacto, añadir contactos nuevos y crear enlaces a formularios con las plantillas que hayas añadido. Solo acceden a tu libreta de direcciones mientras deContact está abierto en este dispositivo, y solo después de que confirmes quién las usa.',
+		intro: 'Las apps que conectas, como una app de facturación, pueden buscar en todos tus contactos, también familia y amigos, leer la tarjeta completa de un contacto, añadir contactos nuevos, crear enlaces a formularios con las plantillas que hayas añadido y ver qué apps te muestran tus contactos. Solo acceden a tu libreta de direcciones mientras deContact está abierto en este dispositivo, y solo después de que confirmes quién las usa.',
 		notSecured: 'Primero protege tu libreta de direcciones con una llave de acceso. Después podrás conectar apps.',
 		connectWithLink: 'Conectar con un enlace',
 		connectWithCode: 'Conectar con un código',
@@ -1343,7 +1343,8 @@ export default {
 			'contacts:card:search': 'Buscar en todos tus contactos por nombre, organización o ciudad',
 			'contacts:card:read': 'Leer la tarjeta completa de un contacto',
 			'contacts:card:create': 'Añadir contactos nuevos a tu libreta de direcciones, marcados con el nombre de la app, también mientras está cerrada (esperan sellados en un relay); nunca cambiar ni quitar ninguno',
-			'contacts:form-link:create': 'Crear enlaces a formularios con las plantillas que hayas añadido, con los que alguien añade su tarjeta a tu libreta de direcciones'
+			'contacts:form-link:create': 'Crear enlaces a formularios con las plantillas que hayas añadido, con los que alguien añade su tarjeta a tu libreta de direcciones',
+			'contacts:app:read': 'Ver qué apps te muestran tus contactos, con los nombres de tus contactos'
 		},
 		request: {
 			title: '{app} quiere conectarse',
@@ -1356,6 +1357,42 @@ export default {
 			wrongCode: 'Ese no es el código que muestra la app. Míralo de nuevo, o rechaza.',
 			connect: 'Conectar',
 			decline: 'Rechazar'
+		}
+	},
+	// the apps we show on our card, and those a contact shows us (#341, lib/card/card-apps.js)
+	cardApps: {
+		title: 'Apps en tu tarjeta de visita',
+		intro: 'Muestra a tus contactos qué apps usas, como una app de facturación. Así sus apps pueden ofrecer trabajar con las tuyas. Nadie ve una app hasta que marques quién la ve.',
+		online: 'Quien ve aquí una app también puede averiguar si está abierta en ese momento.',
+		none: 'Aún no hay ninguna app en tu tarjeta de visita.',
+		offers: 'Ofrece: {extensions}',
+		shownTo: 'Quién ve {name}',
+		noCircle: 'Contactos sin círculo',
+		remove: 'Quitar',
+		removeNamed: 'Quitar {name}',
+		add: {
+			title: 'Añadir una app',
+			help: 'Busca en la app el enlace para compartirla (a menudo en “Compartir” o “Conectar”), cópialo y pégalo aquí. El enlace dice dónde está la app y qué ofrece. No contiene ningún secreto.',
+			link: 'Enlace de la app',
+			label: 'Nombre que ven tus contactos',
+			labelPlaceholder: 'Facturas',
+			button: 'Añadir'
+		},
+		problem: {
+			invitation: 'Esto es una invitación para conectar. Quien lea tu tarjeta podría conectarse con ella. Pega en su lugar el enlace que la app muestra para compartir.',
+			link: 'Esto no es el enlace de una app. Un enlace así empieza por web+ucep:peer, o es una dirección web que contiene uno.',
+			extension: 'Este enlace no dice qué ofrece la app. Copia el enlace que la app muestra para compartir.',
+			label: 'Ponle a la app un nombre de 1 a 60 caracteres.',
+			known: 'Esta app ya está en tu tarjeta de visita.',
+			full: 'En tu tarjeta de visita caben 8 apps como máximo. Quita una primero.',
+			save: 'No se pudo guardar. Inténtalo de nuevo.'
+		},
+		theirs: {
+			title: 'Apps que usa {name}',
+			titleNameless: 'Apps que usa este contacto',
+			help: 'Tu contacto te muestra estas apps para que tus apps puedan ofrecer trabajar con ellas. Nada se conecta por sí solo.',
+			copy: 'Copiar enlace',
+			copied: 'Copiado'
 		}
 	},
 	settings: {
@@ -1485,6 +1522,7 @@ export default {
 		fontProblem: 'No se ha guardado: no se ha podido usar una fuente de tu tarjeta.',
 		businessCardChanged: 'Guardado. A partir de ahora recibe esta tarjeta de visita.',
 		circlesSaved: 'Círculos guardados. Tus contactos reciben lo que muestra su círculo.',
+		cardAppsSaved: 'Guardado. Tus contactos reciben las apps que ve su círculo.',
 		mainBusinessCard: 'Guardado. Quien recibía tu tarjeta de visita principal recibe esta a partir de ahora.',
 		requestSent: 'Solicitud enviada. Su tarjeta de visita llega en cuanto responda.',
 		// the code of somebody we have, scanned or pasted again (#263)

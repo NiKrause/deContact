@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { names, newPerson, openContact } from './helpers/passkeys.js';
+import { exchangeCards, names, newPerson, openContact } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 import { checkEveryWidth } from './helpers/axe.js';
 import { newApp, relayAddress, settled } from './helpers/ucep-app.js';
@@ -12,6 +12,10 @@ import { leaveInMailbox } from './helpers/ucep-mailbox.js';
 // person unticked, no link from a template the person did not add, and nothing more once it is
 // disconnected. Connecting again replaces its grant. While the address book is closed, the app
 // leaves contacts sealed in its mailbox on the relay, and they are added when it opens (#317).
+//
+// Apps on a card (#341): a person shows each app to the circles they tick; a contact sees the
+// apps of their circle on that person's page, and an app the contact connected lists them, with
+// the right for it alone.
 
 /** a contact in the person's book, written as the app writes one; a made-up person */
 const ERIKA = {
@@ -85,6 +89,31 @@ async function pair(page, app, { untick = [], axe = false } = {}) {
 
 const ADD_CONTACTS =
 	'Add new contacts to your address book, marked with its name, also while it is closed (they wait sealed on a relay); never change or remove one';
+const SEE_APPS = "See which apps your contacts show you, with your contacts' names";
+
+// two apps a person shows on their card: made-up peers, as the spec's examples have them
+const INVOICES = {
+	link: 'web+ucep:peer?v=1&peer=12D3KooWNwxuvbxdgRfVHKgGBXjfEc6VMVT2pKZoKzsqAvNT5jie&ext=invoice',
+	label: 'Invoices'
+};
+const CALENDAR = {
+	link: 'web+ucep:peer?v=1&peer=12D3KooWRRTABGpNfhK6AsTtgKunE3UDqZD4wTt7S7kheKr3kXtL&ext=calendar',
+	label: 'Calendar'
+};
+
+/** the person adds `app` to the apps on their card (Settings → Connected apps), shown to nobody yet */
+async function addCardApp(page, app) {
+	const settings = page.getByTestId('card-apps');
+	await settings.getByTestId('card-app-link').fill(app.link);
+	await settings.getByTestId('card-app-label').fill(app.label);
+	await settings.getByTestId('card-app-add').click();
+	const listed = settings.getByTestId('card-app').filter({ hasText: app.label });
+	await expect(listed).toHaveCount(1);
+	// the form is free for the next app
+	await expect(settings.getByTestId('card-app-link')).toHaveValue('');
+	await expect(settings.getByTestId('card-app-label')).toHaveValue('');
+	return listed;
+}
 
 /** a template of a shop: the form asks for a name, an e-mail address and a branch code */
 const SHOP_TEMPLATE = {
@@ -169,6 +198,7 @@ test.describe('Connected apps', () => {
 			const paired = await pairing;
 			expect(paired.error).toBeUndefined();
 			expect(paired.value.scopes.sort()).toEqual([
+				'contacts:app:read',
 				'contacts:card:create',
 				'contacts:card:read',
 				'contacts:card:search',
@@ -369,6 +399,7 @@ test.describe('Connected apps', () => {
 			// another app, connected without adding: it may search, not add
 			const first = await pair(page, shop, { untick: [ADD_CONTACTS], axe: true });
 			expect(first.scopes).toEqual([
+				'contacts:app:read',
 				'contacts:card:read',
 				'contacts:card:search',
 				'contacts:form-link:create'
@@ -519,6 +550,139 @@ test.describe('Connected apps', () => {
 		} finally {
 			await app.stop();
 			await person.close();
+		}
+	});
+	test('apps on a card: a contact sees the apps their circle is shown, and an app they connected lists them with the right alone', async ({
+		browser
+	}) => {
+		test.setTimeout(480000);
+		const alice = await newPerson(browser, { first: 'Alice', last: 'Example' });
+		const bob = await newPerson(browser, { first: 'Bob', last: 'Sample' });
+		const app = await newApp({ label: 'Planner (test)' });
+		const reader = await newApp({ label: 'Reader (test)' });
+		/** the apps on Alice's page in Bob's address book, by name */
+		const theirs = bob.page.getByTestId('contact-app-name');
+		/** Bob's address book, as his app reaches it */
+		let peer = '';
+		try {
+			await exchangeCards(alice, bob);
+
+			await test.step('Alice adds two apps by their links: nobody sees one yet', async () => {
+				await openSettings(alice.page, 'apps');
+				const settings = alice.page.getByTestId('card-apps');
+				await expect(settings.getByTestId('card-apps-none')).toBeVisible();
+				// where she adds one, the screen says that an app shown can be seen to be open
+				await expect(settings.getByTestId('card-apps-online')).toHaveText(
+					'Whoever sees an app here can also find out whether it is open at the moment.'
+				);
+				// an invitation to connect is refused: it would let a reader of her card connect
+				await settings
+					.getByTestId('card-app-link')
+					.fill(INVOICES.link.replace('web+ucep:peer?', 'web+ucep:pair?') + '&secret=example');
+				await settings.getByTestId('card-app-label').fill('Invoices');
+				await settings.getByTestId('card-app-add').click();
+				await expect(settings.getByTestId('card-app-problem')).toContainText(
+					'This is an invitation to connect'
+				);
+				await expect(settings.getByTestId('card-app')).toHaveCount(0);
+
+				const invoices = await addCardApp(alice.page, INVOICES);
+				await expect(invoices).toContainText('Offers: invoice');
+				for (const box of await invoices.getByTestId('card-app-audience').all())
+					await expect(box).not.toBeChecked();
+				const calendar = await addCardApp(alice.page, CALENDAR);
+				// the same link twice is one app
+				await settings.getByTestId('card-app-link').fill(CALENDAR.link);
+				await settings.getByTestId('card-app-label').fill('Calendar again');
+				await settings.getByTestId('card-app-add').click();
+				await expect(settings.getByTestId('card-app-problem')).toContainText(
+					'already on your business card'
+				);
+				await expect(settings.getByTestId('card-app')).toHaveCount(2);
+
+				// Invoices for her business contacts, Calendar for contacts in no circle
+				await invoices.getByLabel('Business', { exact: true }).check();
+				await expect(invoices.getByLabel('Business', { exact: true })).toBeChecked();
+				await calendar.getByLabel('Contacts without a circle').check();
+				await expect(calendar.getByLabel('Contacts without a circle')).toBeChecked();
+				await checkEveryWidth(alice.page, 'the apps on our card, two listed', {
+					include: '[data-testid="card-apps"]'
+				});
+			});
+
+			await test.step('Bob is in no circle: he sees Calendar on her page, not Invoices', async () => {
+				await openContact(bob.page, 'Example');
+				await expect(theirs).toHaveText(['Calendar'], { timeout: 120000 });
+				const shown = bob.page.getByTestId('contact-apps');
+				await expect(shown).toContainText('Apps Alice uses');
+				await expect(shown).toContainText('Offers: calendar');
+				await expect(shown).toContainText('Nothing connects by itself.');
+				await checkEveryWidth(bob.page, "a contact's apps on their page", {
+					include: '[data-testid="contact-apps"]'
+				});
+			});
+
+			await test.step('Alice puts Bob among her business contacts: he sees Invoices, no longer Calendar', async () => {
+				await openContact(alice.page, 'Sample');
+				await alice.page
+					.getByTestId('contact-circle')
+					.getByLabel('Circle')
+					.selectOption('business');
+				await expect(theirs).toHaveText(['Invoices'], { timeout: 120000 });
+			});
+
+			await test.step('an app Bob connected lists her app; search and get do not tell, and an app without the right gets nothing', async () => {
+				const paired = await pair(bob.page, app);
+				expect(paired.scopes).toContain('contacts:app:read');
+				peer = paired.peer;
+				const listed = await app.consumer.call(peer, 'contacts', 'apps', {});
+				expect(listed).toEqual({
+					apps: [
+						{
+							ref: expect.stringMatching(/^[A-Za-z0-9_-]{22}$/),
+							name: 'Alice Example',
+							link: INVOICES.link,
+							label: 'Invoices'
+						}
+					]
+				});
+				expect(await app.consumer.call(peer, 'contacts', 'apps', { ext: 'calendar' })).toEqual({
+					apps: []
+				});
+				const wrong = await settled(
+					app.consumer.call(peer, 'contacts', 'apps', { after: 'nothing' })
+				);
+				expect(wrong.error?.code).toBe('INVALID_ARGUMENTS');
+				expect(wrong.error?.data).toEqual({ field: '/after' });
+				// the card itself, as search and get give it, names no app
+				const found = await app.consumer.call(peer, 'contacts', 'search', { query: 'alice' });
+				expect(found.cards.map((it) => it.ref)).toEqual([listed.apps[0].ref]);
+				const card = await app.consumer.call(peer, 'contacts', 'get', {
+					ref: found.cards[0].ref
+				});
+				expect(JSON.stringify([found, card])).not.toContain('web+ucep');
+
+				// connected without the right: it reads cards, and learns of no app
+				const without = await pair(bob.page, reader, { untick: [SEE_APPS] });
+				expect(without.scopes).not.toContain('contacts:app:read');
+				const refused = await settled(reader.consumer.call(without.peer, 'contacts', 'apps', {}));
+				expect(refused.error?.code).toBe('SCOPE_MISSING');
+			});
+
+			await test.step('Alice removes Invoices from her card: it is gone on her page at Bob, and for his app', async () => {
+				await openSettings(alice.page, 'apps');
+				const invoices = alice.page.getByTestId('card-app').filter({ hasText: 'Invoices' });
+				await invoices.getByTestId('card-app-remove').click();
+				await expect(alice.page.getByTestId('card-app')).toHaveCount(1);
+				await openContact(bob.page, 'Example');
+				await expect(bob.page.getByTestId('contact-apps')).toHaveCount(0, { timeout: 120000 });
+				expect(await app.consumer.call(peer, 'contacts', 'apps', {})).toEqual({ apps: [] });
+			});
+		} finally {
+			await reader.stop();
+			await app.stop();
+			await bob.close();
+			await alice.close();
 		}
 	});
 });

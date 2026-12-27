@@ -1309,7 +1309,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: '你连接的应用（比如开票应用）可以搜索你的全部联系人（包括家人和朋友）、完整读取联系人的名片、添加新联系人，并用你添加的模板生成表单链接。只有 deContact 在这台设备上开着时，它们才能访问你的通讯录，而且要先经你确认是谁在使用。',
+		intro: '你连接的应用（比如开票应用）可以搜索你的全部联系人（包括家人和朋友）、完整读取联系人的名片、添加新联系人、用你添加的模板生成表单链接，并查看联系人向你展示了哪些应用。只有 deContact 在这台设备上开着时，它们才能访问你的通讯录，而且要先经你确认是谁在使用。',
 		notSecured: '请先用通行密钥保护你的通讯录，然后就能连接应用。',
 		connectWithLink: '用链接连接',
 		connectWithCode: '用验证码连接',
@@ -1342,7 +1342,8 @@ export default {
 			'contacts:card:search': '按姓名、公司或城市搜索你的全部联系人',
 			'contacts:card:read': '完整读取联系人的名片',
 			'contacts:card:create': '向你的通讯录添加新联系人，并标上应用的名称，通讯录关闭时也可以（联系人加密存放在中继上等待）；绝不更改或移除任何联系人',
-			'contacts:form-link:create': '用你添加的模板生成表单链接，别人可以通过链接把自己的名片加入你的通讯录'
+			'contacts:form-link:create': '用你添加的模板生成表单链接，别人可以通过链接把自己的名片加入你的通讯录',
+			'contacts:app:read': '查看联系人向你展示了哪些应用，以及这些联系人的姓名'
 		},
 		request: {
 			title: '{app} 想要连接',
@@ -1355,6 +1356,42 @@ export default {
 			wrongCode: '这不是应用显示的验证码。请再看一下，或者拒绝。',
 			connect: '连接',
 			decline: '拒绝'
+		}
+	},
+	// the apps we show on our card, and those a contact shows us (#341, lib/card/card-apps.js)
+	cardApps: {
+		title: '名片上的应用',
+		intro: '让联系人看到你在用哪些应用，比如开票应用。这样，他们的应用就可以提出与你的应用协作。在你勾选谁能看到之前，没有人能看到任何应用。',
+		online: '能在这里看到某个应用的人，也能查出它此刻是否开着。',
+		none: '你的名片上还没有应用。',
+		offers: '提供：{extensions}',
+		shownTo: '谁能看到 {name}',
+		noCircle: '不属于任何圈子的联系人',
+		remove: '移除',
+		removeNamed: '移除 {name}',
+		add: {
+			title: '添加应用',
+			help: '在应用里找到用于分享的链接（通常在“分享”或“连接”下），复制后粘贴到这里。链接只说明应用在哪里、提供什么，不含任何秘密。',
+			link: '应用的链接',
+			label: '联系人看到的名称',
+			labelPlaceholder: '发票',
+			button: '添加'
+		},
+		problem: {
+			invitation: '这是一条连接邀请。任何读到你名片的人都能用它来连接。请改为粘贴应用用于分享的链接。',
+			link: '这不是应用的链接。应用的链接以 web+ucep:peer 开头，或者是包含这种链接的网址。',
+			extension: '这个链接没有说明应用提供什么。请复制应用用于分享的链接。',
+			label: '请给应用起一个 1 到 60 个字符的名称。',
+			known: '这个应用已经在你的名片上了。',
+			full: '你的名片上最多放 8 个应用。请先移除一个。',
+			save: '没能保存。请再试一次。'
+		},
+		theirs: {
+			title: '{name} 在用的应用',
+			titleNameless: '这位联系人在用的应用',
+			help: '联系人向你展示这些应用，是为了让你的应用可以提出与它们协作。不会自动连接任何东西。',
+			copy: '复制链接',
+			copied: '已复制'
 		}
 	},
 	settings: {
@@ -1484,6 +1521,7 @@ export default {
 		fontProblem: '未保存：你名片上的一款字体无法使用。',
 		businessCardChanged: '已保存。从现在起，对方会收到这张名片。',
 		circlesSaved: '圈子已保存。联系人会收到各自圈子可见的内容。',
+		cardAppsSaved: '已保存。联系人会收到各自圈子可见的应用。',
 		mainBusinessCard: '已保存。从现在起，原来收到你主名片的人会收到这一张。',
 		requestSent: '请求已发送。对方答复后，名片就会送达。',
 		// the code of somebody we have, scanned or pasted again (#263)

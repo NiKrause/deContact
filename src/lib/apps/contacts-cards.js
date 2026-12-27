@@ -1,8 +1,8 @@
 /**
- * The cards another app sees through the extension `contacts` 0.3.0 (Le-Space/ucep-spec,
+ * The cards another app sees through the extension `contacts` 0.4.0 (Le-Space/ucep-spec,
  * extensions/contacts.md): which cards, in which form, how a search finds them, the `ref`
- * that names one, and the card an app adds (`add`). Pure: the cards and the key come in,
- * nothing is read or written here.
+ * that names one, the card an app adds (`add`), and the apps the cards show (`apps`). Pure:
+ * the cards and the key come in, nothing is read or written here.
  *
  * - Every contact's card is answered, also those of family and friends (the spec's "Which
  *   cards"): the protection is the pairing, which shows the person behind the app. Our own card,
@@ -16,6 +16,9 @@
  * - A card an app adds is checked as strictly as one from a form, and refused, never repaired,
  *   at the first member that breaks a rule (`addArgsOf`); deContact keeps it as its own entries
  *   (`entriesOfAdded`).
+ * - The apps a card shows (card/card-apps.js) are answered by `apps` alone, with its own
+ *   scope: a card as `search` and `get` give it has none, and `add` refuses one that has, as
+ *   it refuses every member the spec's card does not list.
  */
 import { countryCodeOf, isCountryCode } from '#lib/card/countries.js';
 import { isEmailAddress, isExtraKey } from '#lib/forms/form-template.js';
@@ -23,16 +26,18 @@ import { MAX_ENTRIES, entriesOf } from '#lib/card/entries.js';
 import { fullNameOf } from '#lib/card-template/fields.js';
 import { graphemesOf } from '#lib/card/text.js';
 import { isContactCard } from '#lib/identity/temporary.js';
+import { appsOf } from '#lib/card/card-apps.js';
 
 export const EXTENSION_ID = 'contacts';
-export const EXTENSION_VERSION = '0.3.0';
+export const EXTENSION_VERSION = '0.4.0';
 
-/** the scopes of contacts 0.3.0 */
+/** the scopes of contacts 0.4.0 */
 export const SCOPES = Object.freeze({
 	search: 'contacts:card:search',
 	read: 'contacts:card:read',
 	create: 'contacts:card:create',
-	formLink: 'contacts:form-link:create'
+	formLink: 'contacts:form-link:create',
+	apps: 'contacts:app:read'
 });
 
 /** the limits of the spec's "Limits", in code points */
@@ -56,7 +61,8 @@ export const LIMITS = Object.freeze({
 	extraLabel: 60,
 	extraValue: 200,
 	extras: 10,
-	formLinkLabel: 60
+	formLinkLabel: 60,
+	appsLimitMax: 20
 });
 
 const REF = /^[A-Za-z0-9_-]{1,64}$/;
@@ -229,6 +235,87 @@ export function getArgsOf(args) {
 	return typeof args.ref === 'string' && REF.test(args.ref)
 		? { ok: true, ref: args.ref }
 		: { ok: false, field: 'ref' };
+}
+
+/** an extension id (ucep.md §3) */
+const EXTENSION = /^[a-z0-9-]{1,64}$/;
+/** where `apps` reads on: the ref of a card (22 characters, refOf) and the place of an app on it */
+const AFTER = /^([A-Za-z0-9_-]{22})([0-7])$/;
+
+/**
+ * The arguments of `apps`. Its fields are named as JSON Pointers, as the spec names `/after`.
+ *
+ * @param {unknown} args argsJson
+ * @returns {{ ok: true, ext?: string, limit: number, after?: { ref: string, index: number } } | { ok: false, field: string }}
+ */
+export function appsArgsOf(args) {
+	if (args === undefined || args === null) return { ok: true, limit: LIMITS.appsLimitMax };
+	if (!isRecord(args)) return { ok: false, field: '' };
+	for (const key of Object.keys(args))
+		if (key !== 'ext' && key !== 'limit' && key !== 'after') return { ok: false, field: `/${key}` };
+	if (args.ext !== undefined && (typeof args.ext !== 'string' || !EXTENSION.test(args.ext)))
+		return { ok: false, field: '/ext' };
+	const limit = args.limit === undefined ? LIMITS.appsLimitMax : args.limit;
+	if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.appsLimitMax)
+		return { ok: false, field: '/limit' };
+	const at =
+		args.after === undefined
+			? undefined
+			: typeof args.after === 'string'
+				? AFTER.exec(args.after)
+				: null;
+	if (at === null) return { ok: false, field: '/after' };
+	return {
+		ok: true,
+		...(args.ext !== undefined ? { ext: args.ext } : {}),
+		limit: /** @type {number} */ (limit),
+		...(at ? { after: { ref: at[1], index: Number(at[2]) } } : {})
+	};
+}
+
+/**
+ * The apps the cards show, as `apps` answers them: one entry for each app on a card, with
+ * the card's ref and its name (its organisation, when it has no name). The order is the
+ * same from page to page: by ref, then as the card has them. `next` names the last entry
+ * given, so reading on needs nothing kept here, and a card that changed meanwhile only
+ * makes a reader see an entry twice or miss one. An `after` whose entry is gone is one we
+ * no longer know: the reader starts again.
+ *
+ * @param {{ card: any, ref: string }[]} cards the cards another app may see, with their refs
+ * @param {{ ext?: string, limit: number, after?: { ref: string, index: number } }} args from appsArgsOf
+ * @returns {{ apps: { ref: string, name: string, link: string, label: string }[], next?: string } | undefined}
+ *   undefined: `after` names no entry we have
+ */
+export function appsAnswer(cards, { ext, limit, after }) {
+	const rows = [];
+	let known = !after;
+	for (const { card, ref } of [...cards].sort((a, b) =>
+		a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0
+	)) {
+		if (after && ref < after.ref) continue;
+		const shown = appsOf(card?.apps);
+		if (shown.length === 0) continue;
+		const summary = summaryOf(card);
+		shown.forEach((app, index) => {
+			if (after && ref === after.ref && index === after.index) known = true;
+			if (after && ref === after.ref && index <= after.index) return;
+			if (ext !== undefined && !app.extensionIds.includes(ext)) return;
+			rows.push({
+				ref,
+				index,
+				name: summary.name || summary.organization,
+				link: app.link,
+				label: app.label
+			});
+		});
+	}
+	if (!known) return undefined;
+	const page = rows.slice(0, limit);
+	const last = page.at(-1);
+	return {
+		apps: page.map(({ ref, name, link, label }) => ({ ref, name, link, label })),
+		...(rows.length > limit && last ? { next: `${last.ref}${last.index}` } : {})
+	};
 }
 
 /** a CID as `form-link` takes it: CIDv1 in base32, lower case */

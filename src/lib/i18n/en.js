@@ -1310,7 +1310,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, read a contact's card in full, add new contacts, and make form links from templates you added. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
+		intro: "Apps you connect, such as an invoicing app, can search all your contacts, also family and friends, read a contact's card in full, add new contacts, make form links from templates you added, and see which apps your contacts show you. They reach your address book only while deContact is open on this device, and only once you confirmed who uses them.",
 		notSecured: 'Secure your address book with a passkey first. Then you can connect apps.',
 		connectWithLink: 'Connect with a link',
 		connectWithCode: 'Connect with a code',
@@ -1343,7 +1343,8 @@ export default {
 			'contacts:card:search': 'Search all your contacts by name, organization or city',
 			'contacts:card:read': "Read a contact's card in full",
 			'contacts:card:create': 'Add new contacts to your address book, marked with its name, also while it is closed (they wait sealed on a relay); never change or remove one',
-			'contacts:form-link:create': 'Make form links from templates you added, through which someone adds their card to your address book'
+			'contacts:form-link:create': 'Make form links from templates you added, through which someone adds their card to your address book',
+			'contacts:app:read': "See which apps your contacts show you, with your contacts' names"
 		},
 		request: {
 			title: '{app} wants to connect',
@@ -1356,6 +1357,42 @@ export default {
 			wrongCode: 'That is not the code the app shows. Look again, or decline.',
 			connect: 'Connect',
 			decline: 'Decline'
+		}
+	},
+	// the apps we show on our card, and those a contact shows us (#341, lib/card/card-apps.js)
+	cardApps: {
+		title: 'Apps on your business card',
+		intro: 'Show your contacts which apps you use, such as an invoicing app. Their apps can then offer to work with yours. Nobody sees an app until you tick who does.',
+		online: 'Whoever sees an app here can also find out whether it is open at the moment.',
+		none: 'No app is on your business card yet.',
+		offers: 'Offers: {extensions}',
+		shownTo: 'Who sees {name}',
+		noCircle: 'Contacts without a circle',
+		remove: 'Remove',
+		removeNamed: 'Remove {name}',
+		add: {
+			title: 'Add an app',
+			help: 'In the app, look for the link to share it (often under “Share” or “Connect”), copy it and paste it here. The link says where the app is and what it offers. It holds no secret.',
+			link: 'Link of the app',
+			label: 'Name your contacts see',
+			labelPlaceholder: 'Invoices',
+			button: 'Add'
+		},
+		problem: {
+			invitation: 'This is an invitation to connect. Whoever reads your card could connect with it. Paste the link the app shows for sharing instead.',
+			link: 'This is not the link of an app. Such a link starts with web+ucep:peer, or is a web address that holds one.',
+			extension: 'This link does not say what the app offers. Copy the link the app shows for sharing.',
+			label: 'Give the app a name of 1 to 60 characters.',
+			known: 'This app is already on your business card.',
+			full: 'Your business card holds 8 apps at most. Remove one first.',
+			save: 'That could not be saved. Try again.'
+		},
+		theirs: {
+			title: 'Apps {name} uses',
+			titleNameless: 'Apps this contact uses',
+			help: 'Your contact shows you these apps so that your apps can offer to work with them. Nothing connects by itself.',
+			copy: 'Copy link',
+			copied: 'Copied'
 		}
 	},
 	settings: {
@@ -1485,6 +1522,7 @@ export default {
 		fontProblem: 'Not saved: a font of your card could not be used.',
 		businessCardChanged: 'Saved. They get this business card from now on.',
 		circlesSaved: 'Circles saved. Your contacts get what their circle shows.',
+		cardAppsSaved: 'Saved. Your contacts get the apps their circle sees.',
 		mainBusinessCard: 'Saved. Whoever got your main business card gets this one from now on.',
 		requestSent: 'Request sent. Their business card arrives once they answer.',
 		// the code of somebody we have, scanned or pasted again (#263)

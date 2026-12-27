@@ -1310,7 +1310,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: "Le app che colleghi, come un'app di fatturazione, possono cercare in tutti i tuoi contatti, anche familiari e amici, leggere per intero il biglietto di un contatto, aggiungere nuovi contatti, e creare link al modulo dai modelli che hai aggiunto. Raggiungono la tua rubrica solo mentre deContact è aperto su questo dispositivo, e solo dopo che hai confermato chi le usa.",
+		intro: "Le app che colleghi, come un'app di fatturazione, possono cercare in tutti i tuoi contatti, anche familiari e amici, leggere per intero il biglietto di un contatto, aggiungere nuovi contatti, creare link al modulo dai modelli che hai aggiunto, e vedere quali app ti mostrano i tuoi contatti. Raggiungono la tua rubrica solo mentre deContact è aperto su questo dispositivo, e solo dopo che hai confermato chi le usa.",
 		notSecured: 'Prima proteggi la tua rubrica con una passkey. Poi potrai collegare le app.',
 		connectWithLink: 'Collega con un link',
 		connectWithCode: 'Collega con un codice',
@@ -1343,7 +1343,8 @@ export default {
 			'contacts:card:search': 'Cercare in tutti i tuoi contatti per nome, organizzazione o città',
 			'contacts:card:read': 'Leggere per intero il biglietto di un contatto',
 			'contacts:card:create': 'Aggiungere nuovi contatti alla tua rubrica, contrassegnati con il suo nome, anche mentre è chiusa (attendono sigillati su un relay); mai modificarne o rimuoverne uno',
-			'contacts:form-link:create': 'Creare link al modulo dai modelli che hai aggiunto, con cui qualcuno aggiunge il suo biglietto alla tua rubrica'
+			'contacts:form-link:create': 'Creare link al modulo dai modelli che hai aggiunto, con cui qualcuno aggiunge il suo biglietto alla tua rubrica',
+			'contacts:app:read': 'Vedere quali app ti mostrano i tuoi contatti, con i nomi dei tuoi contatti'
 		},
 		request: {
 			title: '{app} vuole collegarsi',
@@ -1356,6 +1357,42 @@ export default {
 			wrongCode: "Questo non è il codice che l'app mostra. Guarda di nuovo, oppure rifiuta.",
 			connect: 'Collega',
 			decline: 'Rifiuta'
+		}
+	},
+	// the apps we show on our card, and those a contact shows us (#341, lib/card/card-apps.js)
+	cardApps: {
+		title: 'App sul tuo biglietto da visita',
+		intro: "Mostra ai tuoi contatti quali app usi, come un'app di fatturazione. Le loro app possono così proporre di lavorare con le tue. Nessuno vede un'app finché non spunti chi la vede.",
+		online: "Chi vede qui un'app può anche scoprire se in quel momento è aperta.",
+		none: 'Ancora nessuna app sul tuo biglietto da visita.',
+		offers: 'Offre: {extensions}',
+		shownTo: 'Chi vede {name}',
+		noCircle: 'Contatti senza cerchia',
+		remove: 'Rimuovi',
+		removeNamed: 'Rimuovi {name}',
+		add: {
+			title: "Aggiungi un'app",
+			help: "Nell'app cerca il link per condividerla (spesso sotto “Condividi” o “Collega”), copialo e incollalo qui. Il link dice dove si trova l'app e che cosa offre. Non contiene alcun segreto.",
+			link: "Link dell'app",
+			label: 'Nome che vedono i tuoi contatti',
+			labelPlaceholder: 'Fatture',
+			button: 'Aggiungi'
+		},
+		problem: {
+			invitation: "Questo è un invito a collegarsi. Chi legge il tuo biglietto potrebbe usarlo per collegarsi. Incolla invece il link che l'app mostra per la condivisione.",
+			link: "Questo non è il link di un'app. Un link così inizia con web+ucep:peer, oppure è un indirizzo web che ne contiene uno.",
+			extension: "Questo link non dice che cosa offre l'app. Copia il link che l'app mostra per la condivisione.",
+			label: "Dai all'app un nome da 1 a 60 caratteri.",
+			known: "Quest'app è già sul tuo biglietto da visita.",
+			full: 'Il tuo biglietto da visita contiene al massimo 8 app. Rimuovine prima una.',
+			save: 'Non è stato possibile salvare. Riprova.'
+		},
+		theirs: {
+			title: 'App che {name} usa',
+			titleNameless: 'App che questo contatto usa',
+			help: 'Il tuo contatto ti mostra queste app perché le tue app possano proporre di lavorare con loro. Niente si collega da solo.',
+			copy: 'Copia il link',
+			copied: 'Copiato'
 		}
 	},
 	settings: {
@@ -1485,6 +1522,7 @@ export default {
 		fontProblem: 'Non salvato: non è stato possibile usare un font del tuo biglietto.',
 		businessCardChanged: "Salvato. D'ora in poi il contatto riceve questo biglietto da visita.",
 		circlesSaved: 'Cerchie salvate. I tuoi contatti ricevono ciò che mostra la loro cerchia.',
+		cardAppsSaved: 'Salvato. I tuoi contatti ricevono le app che la loro cerchia vede.',
 		mainBusinessCard: "Salvato. Chi riceveva il tuo biglietto da visita principale d'ora in poi riceve questo.",
 		requestSent: 'Richiesta inviata. Il suo biglietto da visita arriva appena risponde.',
 		// the code of somebody we have, scanned or pasted again (#263)

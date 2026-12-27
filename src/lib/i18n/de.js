@@ -1228,7 +1228,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, die Karte eines Kontakts vollständig lesen, neue Kontakte eintragen und Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
+		intro: 'Apps, die du verbindest, etwa ein Rechnungsprogramm, können alle deine Kontakte durchsuchen, auch Familie und Freunde, die Karte eines Kontakts vollständig lesen, neue Kontakte eintragen, Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, und sehen, welche Apps deine Kontakte dir zeigen. Sie erreichen dein Adressbuch nur, solange deContact auf diesem Gerät offen ist, und erst nachdem du bestätigt hast, wer sie benutzt.',
 		notSecured: 'Sichere dein Adressbuch zuerst mit einem Passkey. Dann kannst du Apps verbinden.',
 		connectWithLink: 'Mit einem Link verbinden',
 		connectWithCode: 'Mit einem Code verbinden',
@@ -1261,7 +1261,8 @@ export default {
 			'contacts:card:search': 'Alle deine Kontakte nach Name, Organisation oder Ort durchsuchen',
 			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen',
 			'contacts:card:create': 'Neue Kontakte in dein Adressbuch eintragen, mit ihrem Namen markiert, auch während es geschlossen ist (sie warten versiegelt auf einem Relay); nie einen ändern oder entfernen',
-			'contacts:form-link:create': 'Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, über die jemand seine Karte in dein Adressbuch einträgt'
+			'contacts:form-link:create': 'Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, über die jemand seine Karte in dein Adressbuch einträgt',
+			'contacts:app:read': 'Sehen, welche Apps deine Kontakte dir zeigen, mit den Namen deiner Kontakte'
 		},
 		request: {
 			title: '{app} möchte sich verbinden',
@@ -1274,6 +1275,42 @@ export default {
 			wrongCode: 'Das ist nicht der Code, den die App zeigt. Schau noch einmal nach oder lehne ab.',
 			connect: 'Verbinden',
 			decline: 'Ablehnen'
+		}
+	},
+	// the apps we show on our card, and those a contact shows us (#341, lib/card/card-apps.js)
+	cardApps: {
+		title: 'Apps auf deiner Visitenkarte',
+		intro: 'Zeige deinen Kontakten, welche Apps du benutzt, etwa ein Rechnungsprogramm. Ihre Apps können dann anbieten, mit deinen zusammenzuarbeiten. Niemand sieht eine App, bevor du ankreuzt, wer sie sieht.',
+		online: 'Wer hier eine App sieht, kann auch herausfinden, ob sie gerade offen ist.',
+		none: 'Noch steht keine App auf deiner Visitenkarte.',
+		offers: 'Bietet an: {extensions}',
+		shownTo: 'Wer sieht {name}',
+		noCircle: 'Kontakte ohne Kreis',
+		remove: 'Entfernen',
+		removeNamed: '{name} entfernen',
+		add: {
+			title: 'App hinzufügen',
+			help: 'Suche in der App den Link zum Teilen (oft unter „Teilen“ oder „Verbinden“), kopiere ihn und füge ihn hier ein. Der Link sagt, wo die App ist und was sie anbietet. Er enthält kein Geheimnis.',
+			link: 'Link der App',
+			label: 'Name, den deine Kontakte sehen',
+			labelPlaceholder: 'Rechnungen',
+			button: 'Hinzufügen'
+		},
+		problem: {
+			invitation: 'Das ist eine Einladung zum Verbinden. Wer deine Karte liest, könnte sich damit verbinden. Füge stattdessen den Link ein, den die App zum Teilen zeigt.',
+			link: 'Das ist kein Link einer App. So ein Link beginnt mit web+ucep:peer oder ist eine Webadresse, die einen enthält.',
+			extension: 'Dieser Link sagt nicht, was die App anbietet. Kopiere den Link, den die App zum Teilen zeigt.',
+			label: 'Gib der App einen Namen mit 1 bis 60 Zeichen.',
+			known: 'Diese App steht schon auf deiner Visitenkarte.',
+			full: 'Auf deine Visitenkarte passen höchstens 8 Apps. Entferne zuerst eine.',
+			save: 'Das ließ sich nicht speichern. Versuch es noch einmal.'
+		},
+		theirs: {
+			title: 'Apps, die {name} benutzt',
+			titleNameless: 'Apps, die dieser Kontakt benutzt',
+			help: 'Dein Kontakt zeigt dir diese Apps, damit deine Apps anbieten können, mit ihnen zusammenzuarbeiten. Nichts verbindet sich von selbst.',
+			copy: 'Link kopieren',
+			copied: 'Kopiert'
 		}
 	},
 	settings: {
@@ -1396,6 +1433,7 @@ export default {
 		fontProblem: 'Nicht gespeichert: Eine Schrift deiner Karte ließ sich nicht verwenden.',
 		businessCardChanged: 'Gespeichert. Ab jetzt bekommen sie diese Visitenkarte.',
 		circlesSaved: 'Kreise gespeichert. Deine Kontakte bekommen, was ihr Kreis zeigt.',
+		cardAppsSaved: 'Gespeichert. Deine Kontakte bekommen die Apps, die ihr Kreis sieht.',
 		mainBusinessCard: 'Gespeichert. Wer deine Haupt-Visitenkarte bekam, bekommt ab jetzt diese.',
 		requestSent: 'Anfrage gesendet. Die Visitenkarte kommt, sobald die Person antwortet.',
 		// der Code von jemandem, den wir haben, noch einmal gescannt oder eingefügt (#263)
