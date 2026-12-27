@@ -30,6 +30,9 @@ import { pubsubLimits } from '../../src/lib/network/pubsub-limits.js';
 import { relayHolding } from '../../src/lib/network/relay-heads.js';
 import { relayAddress } from './ucep-app.js';
 
+/** how often the relay is asked to hold the entry (p2p-operations.js RELAY_ROUNDS) */
+const RELAY_ROUNDS = 4;
+
 /**
  * Leaves `args` (the arguments of `add`) in the mailbox `answer` names, through the suite's
  * relay. Returns whether the relay holds the entry.
@@ -73,9 +76,17 @@ export async function leaveInMailbox(answer, args, { relay = relayAddress() } = 
 		}
 		await mailbox.add(await sealMail(answer, args));
 		const relayId = relay.slice(relay.lastIndexOf('/p2p/') + 5);
-		return Boolean(
-			await relayHolding(mailbox, { libp2p: helia.libp2p, relays: async () => new Set([relayId]) })
-		);
+		// the relay opens a mailbox only once it saw it subscribed to, in a queue of its own, and
+		// then fetches the entry itself: we stay, as the app hands a mailbox over
+		// (p2p-operations.js handToRelays), for up to four rounds of asking
+		for (let round = 1; round <= RELAY_ROUNDS; round++) {
+			const held = await relayHolding(mailbox, {
+				libp2p: helia.libp2p,
+				relays: async () => new Set([relayId])
+			});
+			if (held) return true;
+		}
+		return false;
 	} finally {
 		await orbitdb?.stop().catch(() => {});
 		await helia.stop().catch(() => {});
