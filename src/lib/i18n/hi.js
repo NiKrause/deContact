@@ -1109,6 +1109,14 @@ export default {
 		// the checkbox before an address book starts; the privacy policy is linked, not agreed to
 		accept: { before: 'मुझे स्वीकार हैं: ', after: '।', privacyBefore: 'deContact डेटा के साथ क्या करता है: ', privacyAfter: '।' }
 	},
+	// how anybody checks that this is the published app (VerifyNote.svelte)
+	verify: {
+		title: 'क्या यह असली ऐप है? ख़ुद जाँचें।',
+		text: 'इस ऐप का कोड सार्वजनिक है। आप ख़ुद जाँच सकते हैं कि यह साइट ठीक वही देती है जो इस कोड से प्रकाशित हुआ था, कुछ ही चरणों में, जिन्हें कोई भी दोहरा सकता है।',
+		link: 'जाँचने का तरीका',
+		forged:
+			'बेहतर है कि GitHub पर गाइड ख़ुद खोलें ({repository}): नकली ऐप यहाँ से कहीं भी लिंक कर सकता है।'
+	},
 	gate: {
 		title: 'आपकी deContact पता पुस्तिका',
 		// the start screen says what deContact is, what it is good for, and why it asks for a
