@@ -1117,15 +1117,17 @@ export default {
 		forged: '最好自己到 GitHub 上打开指南（{repository}）：伪造的应用可以从这里链接到任何地方。'
 	},
 	gate: {
-		title: '你的 deContact 通讯录',
+		title: '你的通讯录，自动保持最新',
 		// the start screen says what deContact is, what it is good for, and why it asks for a
 		// passkey (#110); the examples are behind "Why is this useful?"
 		tagline: '自动更新 · 本地 · 点对点',
-		lead: '一个会自动保持最新的通讯录：用二维码交换名片，从手机直接到手机，你的每次更改，联系人都会自动收到。',
+		lead: '用二维码交换名片，你的每次更改，联系人都会自动收到。',
 		useful: '这样，你搬家或换工作之后，他们还能联系到你。',
+		// the four whose address books people know; what the sentence does not say about them is in
+		// docs/threat-model.md ("Not stored with Google, Apple, Microsoft or Meta")
 		private:
-			'没有任何云服务或服务器能读取或拿走你的联系方式：它们经过端到端加密，从手机到手机点对点传输。中继只负责连接手机，并保管只有你和你的联系人才能打开的加密副本。',
-		why: '通行密钥在这台设备上打开你的通讯录：无需账号，无需密码。',
+			'你的联系方式不存放在 Google、Apple、Microsoft 或 Meta 那里。它们经过端到端加密：只有你和你的联系人能读取。',
+		why: '通行密钥打开你的通讯录：无需账号，无需密码。',
 		usefulTitle: '这有什么用？',
 		usefulText:
 			'在会议、培训、大学或工作中认识的人，很容易就断了联系：之后你搬了家，换了工作、电话号码或邮箱，或者离开了某个社交网络。有了 deContact，他们会自动收到你的新信息，你也会收到他们的。',

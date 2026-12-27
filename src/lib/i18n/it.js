@@ -1118,15 +1118,17 @@ export default {
 			"Meglio aprire la guida direttamente su GitHub ({repository}): un'app contraffatta potrebbe rimandare da qui ovunque."
 	},
 	gate: {
-		title: 'La tua rubrica deContact',
+		title: 'La tua rubrica che si tiene aggiornata da sola',
 		// the start screen says what deContact is, what it is good for, and why it asks for a
 		// passkey (#110); the examples are behind "Why is this useful?"
 		tagline: 'si aggiorna da sola · locale · peer-to-peer',
-		lead: 'Una rubrica che si tiene aggiornata da sola: scambi i biglietti da visita con un codice QR, direttamente da telefono a telefono, e i tuoi contatti ricevono in automatico ogni tua modifica.',
+		lead: 'Scambi i biglietti da visita con un codice QR, e i tuoi contatti ricevono in automatico ogni modifica.',
 		useful: 'Così possono raggiungerti anche dopo un trasloco o un cambio di lavoro.',
+		// the four whose address books people know; what the sentence does not say about them is in
+		// docs/threat-model.md ("Not stored with Google, Apple, Microsoft or Meta")
 		private:
-			'Nessun cloud e nessun server può leggere o prendersi i tuoi dati di contatto: sono crittografati end-to-end e viaggiano peer-to-peer da telefono a telefono. I relay si limitano a collegare i telefoni e conservano copie crittografate che solo tu e i tuoi contatti potete aprire.',
-		why: 'Una passkey apre la tua rubrica su questo dispositivo: nessun account, nessuna password.',
+			'I tuoi dati di contatto non sono conservati presso Google, Apple, Microsoft o Meta. Sono crittografati end-to-end: solo tu e i tuoi contatti potete leggerli.',
+		why: 'Una passkey apre la tua rubrica: nessun account, nessuna password.',
 		usefulTitle: 'Perché è utile?',
 		usefulText:
 			"È facile perdere i contatti con le persone che incontri a una conferenza, a un corso, all'università o al lavoro: poi traslochi, cambi lavoro, numero di telefono o indirizzo email, oppure lasci un social network. Con deContact ricevono i tuoi nuovi dati in automatico, e tu ricevi i loro.",

@@ -128,7 +128,7 @@ describe('the catalogues (#89)', () => {
 		expect(textIn('de', 'meta.title')).toContain(textIn('de', 'gate.tagline'));
 		expect(textIn('en', 'gate.tagline')).toBe('self-updating · local · peer-to-peer');
 		// one short sentence in the lead
-		expect(textIn('de', 'gate.useful')).toBe('So erreichen sie dich auch nach einem Umzug oder Jobwechsel.');
+		expect(textIn('de', 'gate.useful')).toBe('So erreichen sie dich auch nach Umzug oder Jobwechsel.');
 		expect(textIn('en', 'gate.useful')).toBe('So they can still reach you after you move or change jobs.');
 		// the examples, folded away under a question
 		expect(textIn('de', 'gate.usefulTitle')).toBe('Wozu ist das gut?');
@@ -142,6 +142,23 @@ describe('the catalogues (#89)', () => {
 		// the words of the parallel change: business cards, not cards
 		expect(textIn('de', 'gate.lead')).toContain('Visitenkarten');
 		expect(textIn('en', 'gate.lead')).toContain('business cards');
+		// the heading says what the app is; its name stands above it
+		expect(textIn('de', 'gate.title')).toBe('Dein Adressbuch, das sich selbst aktuell hält');
+		expect(textIn('en', 'gate.title')).toBe('Your address book that keeps itself up to date');
+	});
+
+	it('the start screen names the four the contact details are not stored with, in every language', () => {
+		expect(textIn('de', 'gate.private')).toBe(
+			'Deine Kontaktdaten liegen nicht bei Google, Apple, Microsoft oder Meta. Sie sind Ende-zu-Ende verschlüsselt: Nur du und deine Kontakte können sie lesen.'
+		);
+		expect(textIn('en', 'gate.private')).toBe(
+			'Your contact details are not stored with Google, Apple, Microsoft or Meta. They are end-to-end encrypted: only you and your contacts can read them.'
+		);
+		for (const language of LOCALES) {
+			const text = textIn(language, 'gate.private');
+			// in this order, and written as the four write themselves
+			expect(text.match(/Google|Apple|Microsoft|Meta/g), language).toEqual(['Google', 'Apple', 'Microsoft', 'Meta']);
+		}
 	});
 
 	it('switches at once and fills in the placeholders', () => {

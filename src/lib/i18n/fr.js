@@ -1118,15 +1118,17 @@ export default {
 			"Ouvre plutôt le guide toi-même sur GitHub ({repository}) : une application falsifiée pourrait renvoyer d'ici n'importe où."
 	},
 	gate: {
-		title: "Ton carnet d'adresses deContact",
+		title: "Ton carnet d'adresses qui se met à jour tout seul",
 		// the start screen says what deContact is, what it is good for, and why it asks for a
 		// passkey (#110); the examples are behind "Why is this useful?"
 		tagline: 'se met à jour tout seul · local · pair à pair',
-		lead: "Un carnet d'adresses qui se met à jour tout seul : tu échanges des cartes de visite par code QR, directement de téléphone à téléphone, et chacune de tes modifications arrive toute seule chez tes contacts.",
+		lead: 'Tu échanges des cartes de visite par code QR, et chacune de tes modifications arrive toute seule chez tes contacts.',
 		useful: 'Ainsi, ils peuvent encore te joindre après un déménagement ou un changement de travail.',
+		// the four whose address books people know; what the sentence does not say about them is in
+		// docs/threat-model.md ("Not stored with Google, Apple, Microsoft or Meta")
 		private:
-			'Aucun cloud et aucun serveur ne peut lire ni récupérer tes coordonnées : elles sont chiffrées de bout en bout et voyagent en pair à pair, de téléphone à téléphone. Les relais ne font que relier les téléphones et garder des copies chiffrées que seuls toi et tes contacts pouvez ouvrir.',
-		why: "Une clé d'accès ouvre ton carnet d'adresses sur cet appareil : sans compte, sans mot de passe.",
+			'Tes coordonnées ne sont pas stockées chez Google, Apple, Microsoft ou Meta. Elles sont chiffrées de bout en bout : seuls toi et tes contacts pouvez les lire.',
+		why: "Une clé d'accès ouvre ton carnet d'adresses : sans compte, sans mot de passe.",
 		usefulTitle: 'À quoi ça sert ?',
 		usefulText:
 			"On perd facilement de vue les personnes rencontrées lors d'une conférence, en formation, à l'université ou au travail : ensuite on déménage, on change de travail, de numéro de téléphone ou d'adresse e-mail, ou on quitte un réseau social. Avec deContact, tes nouvelles coordonnées leur arrivent toutes seules, et les leurs t'arrivent aussi.",

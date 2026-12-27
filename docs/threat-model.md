@@ -28,6 +28,16 @@ deContact is a prototype. Weaknesses in deContact itself are reported privately 
 | An app you connected                        | every contact's card in your book, while deContact is open; it never sees your own    |
 | Your device, browser and its extensions     | everything the page holds while the book is open                                      |
 
+### Not stored with Google, Apple, Microsoft or Meta
+
+The start screen says that your contact details are not stored with Google, Apple, Microsoft or Meta. It names the four because their address books are the ones people know. The sentence is about the contact details: no account and no service of theirs is given them, and what a relay keeps is sealed. It does not say that the four have no part:
+
+- **Google** runs one of the STUN servers; it sees your IP address while WebRTC is on (the table above).
+- **Microsoft** owns GitHub, which serves the app today: it sees that you loaded it, and it hands out the code your browser runs ([Check a build](verify-a-build.md)).
+- **Your passkeys** are kept by the passkey manager of your device or browser: iCloud Keychain, Google Password Manager, Windows Hello, or one you chose. A passkey opens the vault, so it is as safe as that manager keeps it.
+- **The phone's own address book.** *Save to my contacts* and *Export as vCard* make a copy of a card for it, yours on a contact's phone or theirs on yours. From there the copy goes wherever that address book syncs.
+- **A link sent through a messenger or put into a post.** Whoever has a link can read the card it gives while it holds (below). A messenger that does not encrypt the chat end to end has it, and so has everybody who sees a post.
+
 ## What deContact protects against
 
 - **Relays and anybody else who stores a book reading it.** Every document is sealed to the book's owner; a relay keeps ciphertext ([Encryption](how-it-works.md#encryption-sealed-to-the-reader)).
