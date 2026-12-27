@@ -8,4 +8,10 @@ How to check it, also without believing the domain: [docs/verify.md](https://git
 
 | Instance | Domain | CID | Built from | Published (UTC) | What the domain points at |
 |---|---|---|---|---|---|
+| `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeihkz7z6wy5lyzi2y5t4kxlegtfrci3q5rnyxehi4iaozyoxrz7kze` | [242ba6e](https://github.com/NiKrause/deContact/commit/242ba6e3eb1234714cca5c1f89a9c96be653600b) | [2026-12-27 15:31](https://github.com/NiKrause/deContact/actions/runs/52129758230) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
+
+## Before
+
+| Instance | Domain | CID | Built from | Published (UTC) | What the domain points at |
+|---|---|---|---|---|---|
 | `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeib3tyknqkoyw6jxo26643aegorlhgk6v64pv247cx4rgwr56djhxm` | [3887182](https://github.com/NiKrause/deContact/commit/3887182a1c9ee62d0fc4a20df96f78f6efdfd430) | [2026-12-27 12:01](https://github.com/NiKrause/deContact/actions/runs/52104645746) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
