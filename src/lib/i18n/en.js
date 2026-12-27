@@ -1342,7 +1342,7 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Search all your contacts by name, organization or city',
 			'contacts:card:read': "Read a contact's card in full",
-			'contacts:card:create': 'Add new contacts to your address book, marked with its name; never change or remove one',
+			'contacts:card:create': 'Add new contacts to your address book, marked with its name, also while it is closed (they wait sealed on a relay); never change or remove one',
 			'contacts:form-link:create': 'Make form links from templates you added, through which someone adds their card to your address book',
 			'contacts:app:read': "See which apps your contacts show you, with your contacts' names"
 		},

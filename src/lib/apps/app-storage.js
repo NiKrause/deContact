@@ -53,10 +53,14 @@ export function keyValueIn(storage, key) {
 	};
 }
 
-/** the keys of an identity's grants and invitations, and of the cards apps added (`add`) */
+/**
+ * The keys of an identity's grants and invitations, of the cards apps added (`add`), and of
+ * the mailboxes of its grants (contacts-mailbox.js), each with its mailbox key.
+ */
 export const grantsKey = (did) => `decontact.apps.grants.${did}`;
 export const invitationsKey = (did) => `decontact.apps.invitations.${did}`;
 export const addedKey = (did) => `decontact.apps.added.${did}`;
+export const mailboxesKey = (did) => `decontact.apps.mailboxes.${did}`;
 
 /** how long the ids of the cards an app added are kept: the spec asks for at least 30 days */
 export const ADDED_KEPT_MS = 90 * 24 * 60 * 60_000;

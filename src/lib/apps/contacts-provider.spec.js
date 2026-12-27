@@ -434,16 +434,6 @@ describe('add', () => {
 		expect(all.help.handler().commands.map((it) => it.name)).toContain('add');
 	});
 
-	it('mailbox answers that no mailbox is kept at the moment: the app adds while the book is open', async () => {
-		expect(commands().all).not.toHaveProperty('mailbox');
-		const { all } = adding();
-		expect(all.mailbox).toMatchObject({ scope: 'contacts:card:create' });
-		expect(all.help.handler().commands.map((it) => it.name)).toContain('mailbox');
-		const error = await errorOf(all.mailbox.handler({ argsJson: {}, grant }));
-		expect(error.code).toBe('UNAVAILABLE');
-		expect(error.data).toEqual({ reason: 'no-mailbox' });
-	});
-
 	it('forgets the ids of cards added long ago', async () => {
 		const added = keyValueIn(memory(), 'added');
 		const now = 10 * ADDED_KEPT_MS;

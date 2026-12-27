@@ -60,6 +60,8 @@
 		"@chainsafe/libp2p-yamux": "8.0.1",
 		"@helia/bitswap": "4.0.20",
 		"@helia/libp2p": "2.1.5",
+		"@hpke/core": "1.10.1",
+		"@hpke/hybridkem-x-wing": "0.7.1",
 		"@ipld/dag-cbor": "9.2.5",
 		"@ipld/dag-pb": "4.2.0",
 		"@le-space/aleph-bootstrap": "0.13.4",

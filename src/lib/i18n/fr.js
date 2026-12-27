@@ -1342,7 +1342,7 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Chercher dans tous tes contacts par nom, organisation ou ville',
 			'contacts:card:read': "Lire en entier la carte d'un contact",
-			'contacts:card:create': "Ajouter de nouveaux contacts à ton carnet d'adresses, marqués de son nom ; ne jamais en modifier ni en retirer",
+			'contacts:card:create': "Ajouter de nouveaux contacts à ton carnet d'adresses, marqués de son nom, même quand il est fermé (ils attendent scellés sur un relais) ; ne jamais en modifier ni en retirer",
 			'contacts:form-link:create': "Créer des liens vers un formulaire à partir des modèles que tu as ajoutés, par lesquels quelqu'un ajoute sa carte à ton carnet d'adresses",
 			'contacts:app:read': 'Voir quelles applications tes contacts te montrent, avec les noms de tes contacts'
 		},

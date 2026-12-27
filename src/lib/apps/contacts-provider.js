@@ -1,21 +1,20 @@
 /**
  * deContact as the provider of the UCEP extension `contacts` 0.4.0 (Le-Space/ucep-spec,
  * extensions/contacts.md; docs/connected-apps.md): an app the person paired with this address
- * book searches its cards, reads the one its user picks, adds a card its user typed in, and
+ * book searches its cards, reads the one its user picks, adds a card its user typed in, also
+ * while the address book is closed, through a mailbox on a relay (contacts-mailbox.js), and
  * sees which apps the contacts show (#341).
  *
  * - Pairing (ucep-auth.md) with an invitation (a link or QR code this app shows) or in-band (a
  *   window of two minutes, a six-digit code). Either way the person sees the app's name, the
  *   person behind it (a DID the app must bind, DID_REQUIRED otherwise) and what it asks for,
  *   and types the code the app shows: an invitation is confirmed too, never granted at once.
- * - Commands: `help` for anyone; `search`, `get`, `add`, `form-link` and `apps` for a paired app
- *   with their scope. `form-link` makes a one-time link to a form (lib/forms;
- *   form-link-requests.js).
+ * - Commands: `help` for anyone; `search`, `get`, `add`, `mailbox`, `form-link` and `apps` for
+ *   a paired app with their scope. `form-link` makes a one-time link to a form (lib/forms;
+ *   form-link-requests.js). `mailbox` gives the app the mailbox of its grant, where it leaves
+ *   cards while the address book is closed; each is added, when it opens, as `add` adds one.
  * - `apps` lists the apps the contacts' cards show, under a scope of its own: `search` and
  *   `get` never tell who uses which app. Our own card is not among them.
- * - `mailbox` (0.3.0) is answered, but no mailbox is kept yet (#317): it says so with
- *   `no-mailbox`, as the spec has it for a provider that cannot keep one at the moment, and
- *   an app adds cards while the address book is open.
  * - `add` always makes a new card, marked with the app: it never merges one into a card the
  *   book holds and never says that a similar one exists, so an app that may add but not search
  *   learns nothing of the book. An id the app already sent answers the card it made then.
@@ -50,8 +49,10 @@ import {
 	forgetOldAdded,
 	grantsKey,
 	invitationsKey,
-	keyValueIn
+	keyValueIn,
+	mailboxesKey
 } from './app-storage.js';
+import { createMailboxes, recipientOf } from './contacts-mailbox.js';
 
 /** how many searches, cards read, cards added and lists of apps one grant may ask for in an hour */
 export const PER_HOUR = Object.freeze({ search: 600, get: 100, add: 100, apps: 100 });
@@ -66,7 +67,7 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
 	[SCOPES.read]:
 		'Read any card in your address book in full: name, organization, title, addresses, e-mail addresses, phone numbers and extra fields.',
 	[SCOPES.create]:
-		'Add new cards to your address book. It cannot change or remove a card, and every card it adds is marked with its name.',
+		'Add new cards to your address book, also while it is closed: they wait sealed on a relay until it opens. It cannot change or remove a card, and every card it adds is marked with its name.',
 	[SCOPES.formLink]:
 		'Create one-time links to a form, made from a form template you added, through which someone can add their card to your address book.',
 	[SCOPES.apps]:
@@ -113,6 +114,60 @@ function hourlyLimits(now, perHour) {
 }
 
 /**
+ * `add`, as the command runs it and as a mail from a mailbox runs it (contacts-mailbox.js):
+ * the card checked, an id the app sent before answered with the card it made then, the hourly
+ * limit, and the card put into the book, marked with the grant's label.
+ *
+ * @param {{
+ *   added: import('./app-storage.js').KeyValue<any>,
+ *   addCard: (entries: ReturnType<typeof entriesOfAdded>, app: { label: string, at: number }) => Promise<string>,
+ *   refKey: () => Promise<CryptoKey>,
+ *   now?: () => number,
+ *   perHour?: number
+ * }} init perHour: cards per grant an hour, PER_HOUR.add if absent
+ */
+export function cardAdder({ added, addCard, refKey, now = Date.now, perHour = PER_HOUR.add }) {
+	const limits = hourlyLimits(now, { add: perHour });
+	/** `${peerId} ${id}` -> the `add` still running for it: a card sent twice at once is one card */
+	const adding = new Map();
+	return {
+		/**
+		 * @param {unknown} argsJson
+		 * @param {any} grant
+		 * @param {string} peerId the app's PeerId: the ids it sent are kept per app, not per grant
+		 * @returns {Promise<{ ref: string }>}
+		 */
+		async add(argsJson, grant, peerId) {
+			const args = addArgsOf(argsJson);
+			if (!args.ok) throw invalid(args.field, args.reason);
+			// kept per app (its PeerId), not per grant: pairing again keeps them
+			const key = `${peerId} ${args.id}`;
+			const running = adding.get(key);
+			if (running) return running;
+			const answer = (async () => {
+				const known = await added.get(key);
+				if (known?.ref) return { ref: known.ref };
+				limits.take(grant.grantId, 'add');
+				const at = now();
+				const id = await addCard(entriesOfAdded(args.card), {
+					label: String(grant.label ?? ''),
+					at
+				});
+				const ref = await refOf(await refKey(), id);
+				await added.set(key, { key, ref, at });
+				return { ref };
+			})();
+			adding.set(key, answer);
+			try {
+				return await answer;
+			} finally {
+				adding.delete(key);
+			}
+		}
+	};
+}
+
+/**
  * The commands of `contacts` over the cards of an address book.
  *
  * @param {{
@@ -122,11 +177,15 @@ function hourlyLimits(now, perHour) {
  *   formLinks?: { request: ReturnType<typeof import('./form-link-requests.js').createFormLinkRequests>['request'] },
  *   added?: import('./app-storage.js').KeyValue<any>,
  *   addCard?: (entries: ReturnType<typeof entriesOfAdded>, app: { label: string, at: number }) => Promise<string>,
+ *   adder?: ReturnType<typeof cardAdder>,
+ *   mailbox?: { answer: (grant: any) => Promise<Record<string, unknown>> },
  *   now?: () => number,
  *   perHour?: Partial<Record<keyof typeof PER_HOUR, number>>
  * }} init cards: the rows of the address book now; me: our DID; formLinks: `form-link`;
- *   added: the ids apps sent with `add`; addCard: puts a card into the book, returns its id.
- *   Without `added` and `addCard`, `add` is not offered. perHour: other limits, for tests
+ *   added: the ids apps sent with `add`; addCard: puts a card into the book, returns its id;
+ *   adder: `add` as the mailboxes share it, made from `added` and `addCard` if absent. Without
+ *   either, `add` is not offered. mailbox: `mailbox` (contacts-mailbox.js), offered with `add`
+ *   only. perHour: other limits, for tests
  */
 export function contactsCommands({
 	cards,
@@ -135,12 +194,18 @@ export function contactsCommands({
 	formLinks,
 	added,
 	addCard,
+	adder: given,
+	mailbox,
 	now = Date.now,
 	perHour = {}
 }) {
 	const limits = hourlyLimits(now, { ...PER_HOUR, ...perHour });
-	/** `${peerId} ${id}` -> the `add` still running for it: a card sent twice at once is one card */
-	const adding = new Map();
+	const adder =
+		given ??
+		(added && addCard
+			? cardAdder({ added, addCard, refKey, now, perHour: perHour.add ?? PER_HOUR.add })
+			: undefined);
+	const offersMailbox = Boolean(adder && mailbox);
 	/** card id -> ref: the HMAC once per card @type {Map<string, string>} */
 	const refs = new Map();
 
@@ -187,19 +252,22 @@ export function contactsCommands({
 						description: 'The apps the cards show, with the name of each card',
 						scope: SCOPES.apps
 					},
-					...(added && addCard
+					...(adder
 						? [
 								{
 									name: 'add',
 									syntax: 'add { id, card }',
 									description: 'A new card, marked with the app that added it',
 									scope: SCOPES.create
-								},
+								}
+							]
+						: []),
+					...(offersMailbox
+						? [
 								{
 									name: 'mailbox',
 									syntax: 'mailbox {}',
-									description:
-										'The mailbox for cards while the address book is closed: none is kept yet',
+									description: 'Where to leave cards while the address book is closed',
 									scope: SCOPES.create
 								}
 							]
@@ -260,51 +328,32 @@ export function contactsCommands({
 				return answer;
 			}
 		},
-		...(added && addCard
+		...(adder
 			? {
-					mailbox: {
-						scope: SCOPES.create,
-						description: 'The mailbox for cards while the address book is closed: none is kept yet',
-						syntax: 'mailbox {}',
-						handler: async () => {
-							// no mailbox yet (#317): the app adds cards while we are open, as the spec says for this answer
-							throw new UcepError('UNAVAILABLE', 'no mailbox is kept at the moment', {
-								data: { reason: 'no-mailbox' }
-							});
-						}
-					},
 					add: {
 						scope: SCOPES.create,
 						idempotent: true,
 						description: 'A new card, marked with the app that added it',
 						syntax: 'add { id, card }',
 						/** @param {{ argsJson: any, grant: any, peerId: string }} ctx */
-						handler: async ({ argsJson, grant, peerId }) => {
-							const args = addArgsOf(argsJson);
-							if (!args.ok) throw invalid(args.field, args.reason);
-							// kept per app (its PeerId), not per grant: pairing again keeps them
-							const key = `${peerId} ${args.id}`;
-							const running = adding.get(key);
-							if (running) return running;
-							const answer = (async () => {
-								const known = await added.get(key);
-								if (known?.ref) return { ref: known.ref };
-								limits.take(grant.grantId, 'add');
-								const at = now();
-								const id = await addCard(entriesOfAdded(args.card), {
-									label: String(grant.label ?? ''),
-									at
-								});
-								const ref = await refOf(await refKey(), id);
-								await added.set(key, { key, ref, at });
-								return { ref };
-							})();
-							adding.set(key, answer);
-							try {
-								return await answer;
-							} finally {
-								adding.delete(key);
+						handler: ({ argsJson, grant, peerId }) => adder.add(argsJson, grant, peerId)
+					}
+				}
+			: {}),
+		...(offersMailbox
+			? {
+					mailbox: {
+						scope: SCOPES.create,
+						idempotent: true,
+						description: 'Where to leave cards while the address book is closed',
+						syntax: 'mailbox {}',
+						/** @param {{ argsJson: any, grant: any }} ctx */
+						handler: async ({ argsJson, grant }) => {
+							// no arguments: `{}`, or none at all
+							if (argsJson && Object.keys(argsJson).length > 0) {
+								throw invalid(`/${Object.keys(argsJson)[0]}`);
 							}
+							return /** @type {any} */ (mailbox).answer(grant);
 						}
 					}
 				}
@@ -344,9 +393,12 @@ export function contactsCommands({
  *   storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   formLinks?: { request: Function },
  *   addCard?: (entries: any, app: { label: string, at: number }) => Promise<string>,
- *   now?: () => number
+ *   mailboxes?: { open: (name: string) => Promise<any>, relays: () => string[], fresh?: (db: any) => Promise<unknown> },
+ *   now?: () => number,
+ *   log?: (text: string) => void
  * }} init name: the app's name, as other apps list it; formLinks: `form-link`, addCard: `add`,
- *   each command not offered without it
+ *   each command not offered without it; mailboxes: `mailbox` beside `add`, with a mailbox's
+ *   log opened by its name (link-mailbox.js) and the relays this device is reachable through
  */
 export function createContactsProvider({
 	libp2p,
@@ -356,14 +408,38 @@ export function createContactsProvider({
 	storage,
 	formLinks,
 	addCard,
-	now = Date.now
+	mailboxes: mailboxesIn,
+	now = Date.now,
+	log = (text) => console.log(text)
 }) {
 	const invitations = keyValueIn(storage, invitationsKey(signer.did));
 	const added = keyValueIn(storage, addedKey(signer.did));
 	let addedTidied = -Infinity;
 	/** @type {Promise<CryptoKey> | undefined} */
 	let key;
-	const provider = createProvider({
+	const refKey = () => (key ??= refKeyOf(signer));
+	const adder = addCard ? cardAdder({ added, addCard, refKey, now }) : undefined;
+	/** @type {Promise<{ keyPair: CryptoKeyPair, recipient: string }> | undefined} */
+	let recipient;
+	/** @type {ReturnType<typeof createMailboxes> | undefined} */
+	let mailboxes;
+	/** @type {any} */
+	let provider;
+	if (adder && mailboxesIn) {
+		mailboxes = createMailboxes({
+			kept: keyValueIn(storage, mailboxesKey(signer.did)),
+			open: mailboxesIn.open,
+			relays: mailboxesIn.relays,
+			...(mailboxesIn.fresh ? { fresh: mailboxesIn.fresh } : {}),
+			recipient: () => (recipient ??= recipientOf(signer)),
+			grants: () => provider.grants(),
+			// a mail is an `add` of its grant, from the app that holds the grant
+			add: (args, grant) => adder.add(args, grant, String(grant.consumerPeerId ?? '')),
+			now,
+			log
+		});
+	}
+	provider = createProvider({
 		libp2p,
 		manifest: {
 			id: EXTENSION_ID,
@@ -381,9 +457,10 @@ export function createContactsProvider({
 		commands: contactsCommands({
 			cards,
 			me: () => signer.did,
-			refKey: () => (key ??= refKeyOf(signer)),
+			refKey,
 			formLinks: /** @type {any} */ (formLinks),
-			...(addCard ? { added, addCard } : {}),
+			...(adder ? { adder } : {}),
+			...(mailboxes ? { mailbox: mailboxes } : {}),
 			now
 		}),
 		pairingModes: ['INVITATION', 'IN_BAND'],
@@ -394,6 +471,8 @@ export function createContactsProvider({
 	});
 	return {
 		provider,
+		/** the mailboxes of the grants: `read` adds what waits in them, `stop` closes them */
+		mailboxes,
 		/** forget the invitations that ran out, with their secrets; old ids of added cards hourly */
 		tidy: async () => {
 			await forgetExpiredInvitations(invitations, now());

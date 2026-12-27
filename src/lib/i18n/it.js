@@ -1342,7 +1342,7 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Cercare in tutti i tuoi contatti per nome, organizzazione o città',
 			'contacts:card:read': 'Leggere per intero il biglietto di un contatto',
-			'contacts:card:create': 'Aggiungere nuovi contatti alla tua rubrica, contrassegnati con il suo nome; mai modificarne o rimuoverne uno',
+			'contacts:card:create': 'Aggiungere nuovi contatti alla tua rubrica, contrassegnati con il suo nome, anche mentre è chiusa (attendono sigillati su un relay); mai modificarne o rimuoverne uno',
 			'contacts:form-link:create': 'Creare link al modulo dai modelli che hai aggiunto, con cui qualcuno aggiunge il suo biglietto alla tua rubrica',
 			'contacts:app:read': 'Vedere quali app ti mostrano i tuoi contatti, con i nomi dei tuoi contatti'
 		},

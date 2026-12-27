@@ -16,6 +16,7 @@ import { encodeProviderLink } from '@le-space/ucep';
 import { createContactsProvider } from './contacts-provider.js';
 import { createFormLinkRequests } from './form-link-requests.js';
 import { EXTENSION_ID, SCOPES } from './contacts-cards.js';
+import { relaysOf } from './contacts-mailbox.js';
 
 /** how long an invitation link works, and how long the window for a code stays open */
 export const INVITATION_SECONDS = 10 * 60;
@@ -31,7 +32,7 @@ export const pairingWindow = writable(0);
 /** @type {import('svelte/store').Writable<import('./form-link-requests.js').TemplateQuestion[]>} */
 export const templateQuestions = writable([]);
 
-/** @type {{ provider: any, tidy: () => Promise<void>, libp2p: any, timer: any, expiries: Map<string, number>, formLinks?: ReturnType<typeof createFormLinkRequests> } | undefined} */
+/** @type {{ provider: any, tidy: () => Promise<void>, libp2p: any, timer: any, expiries: Map<string, number>, formLinks?: ReturnType<typeof createFormLinkRequests>, mailboxes?: { read: () => Promise<void>, stop: () => Promise<void> } } | undefined} */
 let running;
 
 const label = (text) => (typeof text === 'string' ? text.slice(0, 64) : '');
@@ -56,11 +57,22 @@ function tick() {
  *
  * @param {{ libp2p: any, name: string, signer: any, cards: () => any[], storage: Pick<Storage, 'getItem' | 'setItem'>,
  *   forms?: Omit<Parameters<typeof createFormLinkRequests>[0], 'ask' | 'lapse'>,
- *   addCard?: (entries: any, app: { label: string, at: number }) => Promise<string> }} init
+ *   addCard?: (entries: any, app: { label: string, at: number }) => Promise<string>,
+ *   mailboxes?: { open: (name: string) => Promise<any>, fresh?: (db: any) => Promise<unknown> } }} init
  *   forms: the form templates and links of this identity, for `form-link`; addCard: puts a card
- *   an app added into the book, for `add` (p2p-operations.js)
+ *   an app added into the book, for `add`; mailboxes: opens the mailbox of an app's grant, for
+ *   `mailbox` and the cards that wait in it (p2p-operations.js)
  */
-export async function startConnectedApps({ libp2p, name, signer, cards, storage, forms, addCard }) {
+export async function startConnectedApps({
+	libp2p,
+	name,
+	signer,
+	cards,
+	storage,
+	forms,
+	addCard,
+	mailboxes
+}) {
 	await stopConnectedApps();
 	const formLinks = forms
 		? createFormLinkRequests({
@@ -74,7 +86,24 @@ export async function startConnectedApps({ libp2p, name, signer, cards, storage,
 					templateQuestions.update((questions) => questions.filter((it) => it.id !== id))
 			})
 		: undefined;
-	const made = createContactsProvider({ libp2p, name, signer, cards, storage, formLinks, addCard });
+	const made = createContactsProvider({
+		libp2p,
+		name,
+		signer,
+		cards,
+		storage,
+		formLinks,
+		addCard,
+		...(mailboxes
+			? {
+					mailboxes: {
+						...mailboxes,
+						// where an app reaches the relays this device keeps a place on now
+						relays: () => relaysOf(libp2p.getMultiaddrs().map(String))
+					}
+				}
+			: {})
+	});
 	const expiries = new Map();
 	made.provider.events.addEventListener('pairing:pending', (/** @type {any} */ event) => {
 		// the code the app shows stays with the provider, which compares what the person types
@@ -98,16 +127,21 @@ export async function startConnectedApps({ libp2p, name, signer, cards, storage,
 				formLinks?.forget(old.grantId);
 			}
 		}
+		// the old grant's mailbox is no longer read: the new grant gets one of its own
+		void made.mailboxes?.read();
 		void showApps();
 	});
 	made.provider.events.addEventListener('grant:revoked', (/** @type {any} */ event) => {
 		if (event.detail?.grantId) formLinks?.forget(event.detail.grantId);
+		void made.mailboxes?.read();
 		void showApps();
 	});
 	await made.tidy();
 	await made.provider.start();
 	running = { ...made, libp2p, timer: setInterval(tick, 5_000), expiries, formLinks };
 	await showApps();
+	// what the apps left in their mailboxes while the address book was closed
+	void made.mailboxes?.read();
 }
 
 export async function stopConnectedApps() {
@@ -116,6 +150,7 @@ export async function stopConnectedApps() {
 	if (!was) return;
 	clearInterval(was.timer);
 	was.formLinks?.stop();
+	await was.mailboxes?.stop();
 	templateQuestions.set([]);
 	await was.provider.stop();
 	connectedApps.set([]);

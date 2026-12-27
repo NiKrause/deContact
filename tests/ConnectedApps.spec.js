@@ -1,15 +1,17 @@
 import { test, expect } from './helpers/policy.js';
-import { exchangeCards, newPerson, openContact } from './helpers/passkeys.js';
+import { exchangeCards, names, newPerson, openContact } from './helpers/passkeys.js';
 import { openSettings } from './helpers/settings.js';
 import { checkEveryWidth } from './helpers/axe.js';
-import { newApp, settled } from './helpers/ucep-app.js';
+import { newApp, relayAddress, settled } from './helpers/ucep-app.js';
+import { leaveInMailbox } from './helpers/ucep-mailbox.js';
 
 // Other apps connected to the address book (docs/connected-apps.md): an app in Node.js pairs
 // through the suite's relay, as a UCEP consumer, searches and reads the person's cards, adds
 // contacts, and asks for form links (docs/form-links.md). It gets nothing before the person
 // typed the code it shows, nothing without a user of its own (a DID it proves), nothing the
 // person unticked, no link from a template the person did not add, and nothing more once it is
-// disconnected. Connecting again replaces its grant.
+// disconnected. Connecting again replaces its grant. While the address book is closed, the app
+// leaves contacts sealed in its mailbox on the relay, and they are added when it opens (#317).
 //
 // Apps on a card (#341): a person shows each app to the circles they tick; a contact sees the
 // apps of their circle on that person's page, and an app the contact connected lists them, with
@@ -86,7 +88,7 @@ async function pair(page, app, { untick = [], axe = false } = {}) {
 }
 
 const ADD_CONTACTS =
-	'Add new contacts to your address book, marked with its name; never change or remove one';
+	'Add new contacts to your address book, marked with its name, also while it is closed (they wait sealed on a relay); never change or remove one';
 const SEE_APPS = "See which apps your contacts show you, with your contacts' names";
 
 // two apps a person shows on their card: made-up peers, as the spec's examples have them
@@ -431,6 +433,60 @@ test.describe('Connected apps', () => {
 		}
 	});
 
+	test('an app leaves a contact in its mailbox while the address book is closed; it is added, marked, when it opens', async ({
+		browser
+	}) => {
+		test.setTimeout(300000);
+		const person = await alice(browser);
+		const { page } = person;
+		const app = await newApp({ label: 'Invoices (test)' });
+		try {
+			const { peer } = await pair(page, app);
+			const answer = await app.consumer.call(peer, 'contacts', 'mailbox', {});
+			expect(answer.name).toMatch(/^ucep\/contacts\/mailbox\/[A-Za-z0-9_-]{20}$/);
+			expect(answer.address).toMatch(/^\/orbitdb\/zdpu/);
+			expect(answer.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+			expect(answer.recipient).toHaveLength(1622);
+			// the relay the address book keeps a place on, where it reads its mailboxes
+			const relayId = relayAddress().slice(relayAddress().lastIndexOf('/p2p/') + 5);
+			expect(answer.relays.some((relay) => relay.endsWith(`/p2p/${relayId}`))).toBe(true);
+			// the same mailbox on every call of the grant
+			expect(await app.consumer.call(peer, 'contacts', 'mailbox', {})).toEqual(answer);
+
+			// the address book closes; the app leaves a customer typed in meanwhile
+			await page.goto('about:blank');
+			const NORA = {
+				id: 'customer-21',
+				card: {
+					givenName: 'Nora',
+					familyName: 'Musterfrau',
+					organization: 'Beispiel KG',
+					emails: [{ label: 'work', value: 'nora.musterfrau@example.org' }]
+				}
+			};
+			expect(await leaveInMailbox(answer, NORA)).toBe(true);
+
+			// it opens again: the card that waited is added, marked with the app, once
+			await page.goto(process.env.PAGE_URL);
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await expect
+				.poll(() => names(page), { timeout: 90000, message: 'the card from the mailbox added' })
+				.toContain('Nora Musterfrau');
+			await openContact(page, 'Musterfrau');
+			await expect(page.getByTestId('contact-from-app')).toHaveText('Added by Invoices (test)');
+			await expect(page.getByTestId('contact-page')).toContainText('nora.musterfrau@example.org');
+			// read once: opened again, the mailbox adds nothing a second time
+			await page.reload();
+			await page.getByRole('button', { name: 'Unlock with passkey' }).click();
+			await expect.poll(() => names(page), { timeout: 60000 }).toContain('Nora Musterfrau');
+			await page.waitForTimeout(5000);
+			expect((await names(page)).filter((name) => name === 'Nora Musterfrau')).toHaveLength(1);
+		} finally {
+			await app.stop();
+			await person.close();
+		}
+	});
+
 	test('by code: apps may ask for two minutes, and a declined one gets nothing', async ({
 		browser
 	}) => {
@@ -605,10 +661,6 @@ test.describe('Connected apps', () => {
 					ref: found.cards[0].ref
 				});
 				expect(JSON.stringify([found, card])).not.toContain('web+ucep');
-				// no mailbox is kept yet: the app is told so, and adds cards while the book is open
-				const mailbox = await settled(app.consumer.call(peer, 'contacts', 'mailbox', {}));
-				expect(mailbox.error?.code).toBe('UNAVAILABLE');
-				expect(mailbox.error?.data).toEqual({ reason: 'no-mailbox' });
 
 				// connected without the right: it reads cards, and learns of no app
 				const without = await pair(bob.page, reader, { untick: [SEE_APPS] });

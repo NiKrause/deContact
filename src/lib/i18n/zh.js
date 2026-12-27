@@ -1341,7 +1341,7 @@ export default {
 		scopes: {
 			'contacts:card:search': '按姓名、公司或城市搜索你的全部联系人',
 			'contacts:card:read': '完整读取联系人的名片',
-			'contacts:card:create': '向你的通讯录添加新联系人，并标上应用的名称；绝不更改或移除任何联系人',
+			'contacts:card:create': '向你的通讯录添加新联系人，并标上应用的名称，通讯录关闭时也可以（联系人加密存放在中继上等待）；绝不更改或移除任何联系人',
 			'contacts:form-link:create': '用你添加的模板生成表单链接，别人可以通过链接把自己的名片加入你的通讯录',
 			'contacts:app:read': '查看联系人向你展示了哪些应用，以及这些联系人的姓名'
 		},

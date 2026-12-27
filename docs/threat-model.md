@@ -15,18 +15,18 @@ deContact is a prototype. Weaknesses in deContact itself are reported privately 
 
 ## Who is involved
 
-| Who                                         | What they hold or see                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------- |
-| A contact                                   | your card as their circle shows it, and every later version of it                     |
-| A relay (Le Space's on Aleph, or anybody's) | sealed copies of books, vault records and link mailboxes; your IP address and peer id |
-| A relay you entered as your own             | the same, and the DIDs of your contacts, signed by you                                |
-| A relay a contact's card or code names      | your IP address and peer id, because your app dials it                                |
-| Whoever serves the app (GitHub Pages today) | that you loaded it; the code your browser runs                                        |
-| Aleph (`api.aleph.im`, `api2`, `api3`)      | that your app asked for the relays                                                    |
-| STUN servers (Google, Twilio)               | your IP address, when WebRTC is on                                                    |
-| Somebody who saw your code or link          | your DID, your device's peer id, and for a link its token and mailbox key             |
-| An app you connected                        | every contact's card in your book, while deContact is open; it never sees your own    |
-| Your device, browser and its extensions     | everything the page holds while the book is open                                      |
+| Who                                         | What they hold or see                                                                                                  |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| A contact                                   | your card as their circle shows it, and every later version of it                                                      |
+| A relay (Le Space's on Aleph, or anybody's) | sealed copies of books, vault records, link mailboxes and the mailboxes of connected apps; your IP address and peer id |
+| A relay you entered as your own             | the same, and the DIDs of your contacts, signed by you                                                                 |
+| A relay a contact's card or code names      | your IP address and peer id, because your app dials it                                                                 |
+| Whoever serves the app (GitHub Pages today) | that you loaded it; the code your browser runs                                                                         |
+| Aleph (`api.aleph.im`, `api2`, `api3`)      | that your app asked for the relays                                                                                     |
+| STUN servers (Google, Twilio)               | your IP address, when WebRTC is on                                                                                     |
+| Somebody who saw your code or link          | your DID, your device's peer id, and for a link its token and mailbox key                                              |
+| An app you connected                        | every contact's card in your book, while deContact is open; it never sees your own                                     |
+| Your device, browser and its extensions     | everything the page holds while the book is open                                                                       |
 
 ### Not stored with Google, Apple, Microsoft or Meta
 
@@ -35,7 +35,7 @@ The start screen says that your contact details are not stored with Google, Appl
 - **Google** runs one of the STUN servers; it sees your IP address while WebRTC is on (the table above).
 - **Microsoft** owns GitHub, which serves the app today: it sees that you loaded it, and it hands out the code your browser runs ([Check a build](verify-a-build.md)).
 - **Your passkeys** are kept by the passkey manager of your device or browser: iCloud Keychain, Google Password Manager, Windows Hello, or one you chose. A passkey opens the vault, so it is as safe as that manager keeps it.
-- **The phone's own address book.** *Save to my contacts* and *Export as vCard* make a copy of a card for it, yours on a contact's phone or theirs on yours. From there the copy goes wherever that address book syncs.
+- **The phone's own address book.** _Save to my contacts_ and _Export as vCard_ make a copy of a card for it, yours on a contact's phone or theirs on yours. From there the copy goes wherever that address book syncs.
 - **A link sent through a messenger or put into a post.** Whoever has a link can read the card it gives while it holds (below). A messenger that does not encrypt the chat end to end has it, and so has everybody who sees a post.
 
 ## What deContact protects against
@@ -59,7 +59,7 @@ These risks are of three kinds. Some are the price of something deContact does o
 - **The root stays for good.** The identity is derived from one root, and a new root would be a new identity, with a new DID and every book sealed anew ([#83](https://github.com/NiKrause/deContact/issues/83)). So recovery words you replaced still open older copies of the vault record, which relays may hold.
 - **Sound, film and design collections.** They travel by public CID beside the seal, not inside it, so any peer that holds a file can serve it. Anybody who has the CID fetches the file, and peers that serve it see who asks.
 - **A host a code or a card names.** Opening a link, scanning a code or reading a contact's card can make your app open a connection to a relay somebody else chose, before or after an exchange. That is how you reach a contact without a relay in common ([Relays](relays.md)). That host learns your IP address and peer id. It reads nothing.
-- **A connected app reads every contact.** An app you connected may search all your contacts and read their cards, family and friends included, until you disconnect it. It gets nothing before you typed the code it shows, nothing without a DID of its user, and only while deContact is open ([Connected apps](connected-apps.md)).
+- **A connected app reads every contact.** An app you connected may search all your contacts and read their cards, family and friends included, until you disconnect it. It gets nothing before you typed the code it shows, nothing without a DID of its user, and only while deContact is open ([Connected apps](connected-apps.md)). An app that may add contacts can also leave them in its mailbox on a relay while deContact is closed; the relay cannot read them, but whoever steals the app's mailbox key can add contacts in its name until you disconnect it.
 - **An app you show can be watched.** An app on your business card is shown with where it is reached. Whoever sees it, and anybody they pass the link to, can find out whether that app is open at the moment. You choose for each app which circles see it, and nobody sees one before that. An app you connected with the right to see them learns which apps your contacts show you ([Apps on your business card](connected-apps.md#apps-on-your-business-card)).
 - **Your own relay knowing your circle.** A relay you entered as your own is told who your contacts are, so that it keeps their books. Its file with those lists is as sensitive as an address book without the details.
 - **An identity that was never secured.** One that began from an invitation link without a passkey lives in the tab only, so that an exchange at a stand takes seconds and the passkey comes after it ([Starting without a passkey](how-it-works.md#starting-without-a-passkey)). Closing the tab loses it; the app warns first.
