@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * What each instance's domain serves, and what it was built from, written down where anybody
  * can read it.
