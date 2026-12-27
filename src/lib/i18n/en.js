@@ -44,11 +44,14 @@ export default {
 		de: 'Deutsch',
 		es: 'Español',
 		fr: 'Français',
+		hi: 'हिन्दी',
 		it: 'Italiano',
+		ru: 'Русский',
+		zh: '简体中文',
 		// the list's last entry, and the dialog it opens (LanguageMissing.svelte)
 		missing: {
 			ask: 'Your language is missing?',
-			text: 'deContact speaks English, German, Spanish, French and Italian so far. One more language is one file of texts to translate, without any programming. Send it to us as a pull request or by email.',
+			text: 'deContact speaks English, German, Spanish, French, Hindi, Italian, Russian and Chinese so far. One more language is one file of texts to translate, without any programming. Send it to us as a pull request or by email.',
 			guide: 'How to add a language',
 			mail: 'Write an email',
 			subject: 'deContact in one more language'

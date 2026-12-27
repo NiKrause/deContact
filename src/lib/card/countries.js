@@ -31,7 +31,7 @@ export const COUNTRIES = Object.freeze(
 const CODES = new Set(COUNTRIES);
 
 /** the languages a country's name is recognised in: those the app speaks (i18n LOCALES) */
-export const NAME_LANGUAGES = Object.freeze(['en', 'de', 'es', 'fr', 'it']);
+export const NAME_LANGUAGES = Object.freeze(['en', 'de', 'es', 'fr', 'hi', 'it', 'ru', 'zh']);
 
 /**
  * Names people write for a country besides those the browser gives, each for one country
@@ -75,7 +75,55 @@ const ALIASES = Object.freeze([
 	['NL', 'Olanda'],
 	['CI', 'Costa de Marfil'],
 	['MM', 'Birmania'],
-	['MM', 'Birmanie']
+	['MM', 'Birmanie'],
+	// … and in Hindi, Russian and Chinese; where the browser has one name with the other in
+	// brackets ("Мьянма (Бирма)") or only the short form ("ОАЭ"), each alone and the full name
+	['US', 'संयुक्त राज्य अमेरिका'],
+	['US', 'यूएसए'],
+	['GB', 'ब्रिटेन'],
+	['GB', 'ग्रेट ब्रिटेन'],
+	['GB', 'यूके'],
+	['CZ', 'चेक गणराज्य'],
+	['NL', 'हॉलैंड'],
+	['CI', 'आइवरी कोस्ट'],
+	['MM', 'म्यांमार'],
+	['MM', 'बर्मा'],
+	['RU', 'रूसी संघ'],
+	['IN', 'इंडिया'],
+	['IN', 'हिंदुस्तान'],
+	['AE', 'यूएई'],
+	['US', 'Соединённые Штаты Америки'],
+	['GB', 'Соединённое Королевство'],
+	['CZ', 'Чешская Республика'],
+	['NL', 'Голландия'],
+	['CI', 'Берег Слоновой Кости'],
+	['MM', 'Мьянма'],
+	['MM', 'Бирма'],
+	['RU', 'Российская Федерация'],
+	['KR', 'Южная Корея'],
+	['KP', 'Северная Корея'],
+	['AE', 'Объединённые Арабские Эмираты'],
+	['BY', 'Белоруссия'],
+	['MD', 'Молдавия'],
+	['CD', 'Демократическая Республика Конго'],
+	['CG', 'Республика Конго'],
+	['US', '美利坚合众国'],
+	['GB', '联合王国'],
+	['GB', '大不列颠'],
+	['CZ', '捷克共和国'],
+	['CI', '象牙海岸'],
+	['RU', '俄罗斯联邦'],
+	['RU', '俄国'],
+	['KR', '大韩民国'],
+	['KR', '南韩'],
+	['KP', '北朝鲜'],
+	['KP', '北韩'],
+	['AE', '阿联酋'],
+	// 刚果（金） and 刚果（布） as they are written without the brackets, and in full
+	['CD', '刚果金'],
+	['CD', '刚果民主共和国'],
+	['CG', '刚果布'],
+	['CG', '刚果共和国']
 ]);
 
 /**
@@ -94,7 +142,15 @@ const AMBIGUOUS = Object.freeze([
 	['Corée', ['KR', 'KP']],
 	['Islas Vírgenes', ['VG', 'VI']],
 	['Îles Vierges', ['VG', 'VI']],
-	['Isole Vergini', ['VG', 'VI']]
+	['Isole Vergini', ['VG', 'VI']],
+	['कांगो', ['CD', 'CG']],
+	['Конго', ['CD', 'CG']],
+	['刚果', ['CD', 'CG']],
+	['कोरिया', ['KR', 'KP']],
+	['Корея', ['KR', 'KP']],
+	['वर्जिन द्वीपसमूह', ['VG', 'VI']],
+	['Виргинские острова', ['VG', 'VI']],
+	['维尔京群岛', ['VG', 'VI']]
 ]);
 
 /**
@@ -170,17 +226,21 @@ const WORDS = Object.freeze({ st: 'saint', sankt: 'saint', und: 'and', the: '' }
  * A text as it is compared: without accents, case, punctuation and spaces that say nothing
  * ("Côte d’Ivoire" and "cote divoire", "Bosnia & Herzegovina" and "Bosnia and Herzegovina").
  *
+ * Only the accents that stand on a letter go (U+0300–036F: é is e, й is и). The marks of
+ * other scripts are part of the word: in Hindi they are the vowels, and without them टोगो
+ * (Togo) and टोंगा (Tonga) would be one name.
+ *
  * @param {string} text
  */
 function keyOf(text) {
 	return String(text)
 		.normalize('NFKD')
-		.replace(/\p{M}/gu, '')
+		.replace(/[\u0300-\u036f]/g, '')
 		.toLowerCase()
 		.replace(/ß/g, 'ss')
 		.replace(/&/g, ' and ')
 		.replace(/[.'’ʼ]/g, '')
-		.split(/[^\p{L}\p{N}]+/u)
+		.split(/[^\p{L}\p{M}\p{N}]+/u)
 		.map((word) => (Object.hasOwn(WORDS, word) ? WORDS[word] : word))
 		.filter(Boolean)
 		.join(' ');
@@ -323,7 +383,8 @@ function searchKeysOf(code, locale) {
 /**
  * Whether a country is one a person may mean who typed `typed` into the picker: a word of
  * one of its names (in `locale`, in a language the app speaks, or a name it goes by)
- * starts with it, or it is the code. Nothing typed: every country.
+ * starts with it, or it is the code. Chinese writes no spaces between words: there, any
+ * part of a name fits. Nothing typed: every country.
  *
  * @param {string} code
  * @param {string} typed
@@ -334,7 +395,8 @@ export function countryMatches(code, typed, locale = 'en') {
 	const wanted = keyOf(typed);
 	if (!wanted) return true;
 	if (typed.trim().toUpperCase() === code) return true;
+	const anywhere = /\p{Script=Han}/u.test(wanted);
 	return searchKeysOf(code, locale).some(
-		(key) => key.startsWith(wanted) || key.includes(` ${wanted}`)
+		(key) => key.startsWith(wanted) || key.includes(` ${wanted}`) || (anywhere && key.includes(wanted))
 	);
 }

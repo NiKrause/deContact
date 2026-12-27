@@ -6,7 +6,10 @@ import en from './en.js';
 // not `it`: that is the test function
 import spanish from './es.js';
 import french from './fr.js';
+import hindi from './hi.js';
 import italian from './it.js';
+import russian from './ru.js';
+import chinese from './zh.js';
 import {
 	CATALOGUES,
 	LOCALES,
@@ -32,6 +35,18 @@ import {
 const at = (catalogue, key) => key.split('.').reduce((node, part) => node?.[part], catalogue);
 /** @param {unknown} text */
 const placeholders = (text) => [...String(text).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+/** every catalogue as it is written, English first */
+const WRITTEN = { en, de, es: spanish, fr: french, hi: hindi, it: italian, ru: russian, zh: chinese };
+/** the texts of en.js that depend on a number: each holds `one` and `other` */
+const NUMBER_TEXTS = keysOf(/** @type {any} */ (en))
+	.filter((key) => key.endsWith('.one') && typeof at(en, `${key.slice(0, -4)}.other`) === 'string')
+	.map((key) => key.slice(0, -4));
+/** a form of such a text that only some languages have (Russian: `few`, `many`), beside `one` and `other` */
+const OWN_FORM = /\.(zero|two|few|many)$/;
+/** @param {string} key */
+const isOwnForm = (key) => OWN_FORM.test(key) && NUMBER_TEXTS.includes(key.replace(OWN_FORM, ''));
+/** @param {string} key */
+const isForm = (key) => isOwnForm(key) || NUMBER_TEXTS.includes(key.replace(/\.(one|other)$/, ''));
 
 /** a localStorage of its own for each test (vitest runs in Node, which has none) */
 function fakeStorage() {
@@ -58,12 +73,19 @@ describe('the catalogues (#89)', () => {
 		expect(LOCALES[0]).toBe('en');
 		const english = keysOf(/** @type {any} */ (en));
 		for (const [code, catalogue] of Object.entries(CATALOGUES)) {
-			expect(keysOf(/** @type {any} */ (catalogue)), code).toEqual(english);
-			for (const key of english) {
+			// the keys of English, and beside `one` and `other` the forms the language has of its own
+			const keys = keysOf(/** @type {any} */ (catalogue));
+			const own = keys.filter(isOwnForm);
+			expect(keys.filter((key) => !own.includes(key)), code).toEqual(english);
+			for (const key of [...english, ...own]) {
 				const text = at(catalogue, key);
 				expect(typeof text, `${code}: ${key}`).toBe('string');
 				expect(text.trim(), `${code}: ${key}`).not.toBe('');
-				expect(placeholders(text), `${code}: ${key}`).toEqual(placeholders(at(en, key)));
+				// a form of its own is filled like `other`
+				const wanted = placeholders(at(en, key.replace(OWN_FORM, '.other')));
+				// a form may name the count where English writes the number out ("One design …")
+				const named = placeholders(text).filter((name) => !isForm(key) || name !== 'count' || wanted.includes('count'));
+				expect(named, `${code}: ${key}`).toEqual(wanted);
 			}
 			// the list in the header names each language in every language
 			for (const other of LOCALES) expect(typeof at(catalogue, `language.${other}`), `${code}: language.${other}`).toBe('string');
@@ -72,12 +94,13 @@ describe('the catalogues (#89)', () => {
 
 	it('the notices are sentences: no hash, DID or command name in them (#110)', () => {
 		for (const key of keysOf(/** @type {any} */ (en)).filter((key) => key.startsWith('notify.'))) {
-			for (const catalogue of [en, de, spanish, french, italian]) {
+			for (const [code, catalogue] of Object.entries(WRITTEN)) {
 				const text = at(catalogue, key);
 				// a name or a reason may be filled in; nothing technical
-				expect(placeholders(text).filter((name) => name !== 'name'), key).toEqual([]);
-				expect(text, key).not.toMatch(/did:|zdpu|orbitdb|ipfs|SEND_ADDRESS|hash|DB\b/i);
-				expect(text, key).toMatch(/^\S.*[.!?…]$/);
+				expect(placeholders(text).filter((name) => name !== 'name'), `${code}: ${key}`).toEqual([]);
+				expect(text, `${code}: ${key}`).not.toMatch(/did:|zdpu|orbitdb|ipfs|SEND_ADDRESS|hash|DB\b/i);
+				// the closing mark of the language: Hindi ends a sentence with ।, Chinese with 。
+				expect(text, `${code}: ${key}`).toMatch(/^\S.*[.!?…।。！？]$/);
 			}
 		}
 	});
@@ -164,6 +187,48 @@ describe('the catalogues (#89)', () => {
 		expect(textIn('fr', 'contacts.pageRange', { count: 2, total: 2 })).toBe(pages(french, 'other', 2));
 		expect(textIn('es', 'contacts.pageRange', { count: 0, total: 0 })).toBe(pages(spanish, 'other', 0));
 		expect(textIn('it', 'contacts.pageRange', { count: 1, total: 1 })).toBe(pages(italian, 'one', 1));
+		// Hindi counts none as one too; Chinese has one form for every number
+		expect(textIn('hi', 'contacts.pageRange', { count: 0, total: 0 })).toBe(pages(hindi, 'one', 0));
+		expect(textIn('hi', 'contacts.pageRange', { count: 2, total: 2 })).toBe(pages(hindi, 'other', 2));
+		expect(textIn('zh', 'contacts.pageRange', { count: 1, total: 1 })).toBe(pages(chinese, 'other', 1));
+	});
+
+	it('Russian has four forms: 1 and 21 take `one`, 2 `few`, 5 and none `many`', () => {
+		const peers = (/** @type {string} */ form, /** @type {number} */ count) => at(russian, `peers.total.${form}`).replace('{count}', String(count));
+		expect(new Set(['one', 'few', 'many'].map((form) => at(russian, `peers.total.${form}`))).size).toBe(3);
+		for (const [count, form] of /** @type {const} */ ([[1, 'one'], [21, 'one'], [101, 'one'], [2, 'few'], [24, 'few'], [5, 'many'], [11, 'many'], [0, 'many']]))
+			expect(textIn('ru', 'peers.total', { count }), String(count)).toBe(peers(form, count));
+		// through t() and the store, as components read it
+		setLocale('ru');
+		expect(t('peers.total', { count: 3 })).toBe(peers('few', 3));
+		expect(get(_)('peers.total', { count: 12 })).toBe(peers('many', 12));
+		// a language without these forms is not asked for them: German has `one` and `other`
+		expect(textIn('de', 'peers.total', { count: 3 })).toBe(at(de, 'peers.total.other').replace('{count}', '3'));
+	});
+
+	// what a language with other plural rules has to bring (docs/add-a-language.md)
+	it('every language has each form its plural rules pick for a count, and the count in `one` where that is more than 1', () => {
+		const counts = Array.from({ length: 201 }, (_, count) => count);
+		/** @type {Record<string, string[]>} */
+		const picked = {};
+		for (const [code, catalogue] of Object.entries(WRITTEN)) {
+			const rules = new Intl.PluralRules(code);
+			const forms = [...new Set(counts.map((count) => rules.select(count)))].sort();
+			picked[code] = forms;
+			// Russian: 21, 31, 101 … are `one`, so the text says how many
+			const oneOfMany = counts.some((count) => count > 1 && rules.select(count) === 'one');
+			for (const text of NUMBER_TEXTS) {
+				for (const form of forms) expect(typeof at(catalogue, `${text}.${form}`), `${code}: ${text}.${form}`).toBe('string');
+				if (oneOfMany && placeholders(at(en, `${text}.other`)).includes('count'))
+					expect(placeholders(at(catalogue, `${text}.one`)), `${code}: ${text}.one`).toContain('count');
+			}
+			// and no form the rules never pick, but `one` and `other`, which every catalogue has
+			const own = keysOf(/** @type {any} */ (catalogue)).filter(isOwnForm).map((key) => key.split('.').pop());
+			for (const form of own) expect(forms, `${code}: ${form}`).toContain(form);
+		}
+		expect(picked.ru).toEqual(['few', 'many', 'one']);
+		expect(picked.zh).toEqual(['other']);
+		expect(picked.hi).toEqual(['one', 'other']);
 	});
 
 	it('components get the same words through the store $_, which changes with each switch', () => {
@@ -198,10 +263,16 @@ describe('the catalogues (#89)', () => {
 		expect(initialLocale({ stored: null, languages: ['fr-CA'] })).toBe('fr');
 		expect(initialLocale({ stored: null, languages: ['it-CH', 'de-CH'] })).toBe('it');
 		expect(initialLocale({ stored: 'fr', languages: ['de-DE'] })).toBe('fr');
+		// Hindi, Russian and Chinese; Chinese in either writing starts in the one the app has
+		expect(initialLocale({ stored: null, languages: ['hi-IN', 'en-IN'] })).toBe('hi');
+		expect(initialLocale({ stored: null, languages: ['ru-KZ'] })).toBe('ru');
+		expect(initialLocale({ stored: null, languages: ['zh-CN'] })).toBe('zh');
+		expect(initialLocale({ stored: null, languages: ['zh-Hant-TW', 'en'] })).toBe('zh');
+		expect(initialLocale({ stored: 'zh', languages: ['ru-RU'] })).toBe('zh');
 	});
 
-	it('Spanish, French and Italian: each shows its own words, and names every language as the others do', () => {
-		for (const [code, catalogue] of /** @type {const} */ ([['es', spanish], ['fr', french], ['it', italian]])) {
+	it('every language besides English and German: each shows its own words, and names every language as the others do', () => {
+		for (const [code, catalogue] of /** @type {const} */ ([['es', spanish], ['fr', french], ['hi', hindi], ['it', italian], ['ru', russian], ['zh', chinese]])) {
 			setLocale(code);
 			expect(currentLocale()).toBe(code);
 			for (const key of ['nav.settings', 'gate.title', 'onboarding.saveOnly', 'language.label']) {
@@ -214,7 +285,7 @@ describe('the catalogues (#89)', () => {
 			// as in English, the page's title carries the tagline of the start screen
 			expect(at(catalogue, 'meta.title').toLowerCase()).toContain(at(catalogue, 'gate.tagline').toLowerCase());
 		}
-		expect(at(en, 'language')).toMatchObject({ es: 'Español', fr: 'Français', it: 'Italiano' });
+		expect(at(en, 'language')).toMatchObject({ es: 'Español', fr: 'Français', hi: 'हिन्दी', it: 'Italiano', ru: 'Русский', zh: '简体中文' });
 	});
 
 	it('lists what a reader reads: a language chosen in the app, then the browser’s, then the one on screen', () => {

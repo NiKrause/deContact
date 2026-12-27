@@ -36,6 +36,7 @@ describe('a country by its name', () => {
 		expect(countryName('DE', 'en')).toBe('Germany');
 		expect(countryName('DE', 'de')).toBe('Deutschland');
 		expect(['es', 'fr', 'it'].map((language) => countryName('DE', language))).toEqual(['Alemania', 'Allemagne', 'Germania']);
+		expect(['hi', 'ru', 'zh'].map((language) => countryName('DE', language))).toEqual(['जर्मनी', 'Германия', '德国']);
 		expect(countryName('CH', 'de')).toBe('Schweiz');
 		expect(countryName('XK', 'en')).toBe('Kosovo');
 		expect(countryName('SA', 'ar')).toBe('المملكة العربية السعودية');
@@ -107,8 +108,36 @@ describe('the code of a country as it is kept or was written', () => {
 		expect(countryCodeOf('Corée du Nord')).toBe('KP');
 	});
 
+	it('a name in Hindi, Russian or Chinese, and the names people write besides in them', () => {
+		for (const name of ['जर्मनी', 'Германия', 'германия', '德国']) expect(countryCodeOf(name), name).toBe('DE');
+		for (const name of ['भारत', 'इंडिया', 'Индия', '印度']) expect(countryCodeOf(name), name).toBe('IN');
+		for (const name of ['अमेरिका', 'संयुक्त राज्य अमेरिका', 'США', 'сша', 'Соединённые Штаты Америки', 'Соединенные Штаты Америки', '美国', '美利坚合众国'])
+			expect(countryCodeOf(name), name).toBe('US');
+		for (const name of ['ब्रिटेन', 'यूके', 'Великобритания', 'Соединённое Королевство', '英国', '联合王国']) expect(countryCodeOf(name), name).toBe('GB');
+		for (const name of ['Россия', 'Российская Федерация', 'रूस', '俄罗斯', '俄国']) expect(countryCodeOf(name), name).toBe('RU');
+		// the browser has one name with the other in brackets, or only the short form: each alone too
+		for (const name of ['Мьянма', 'Бирма', 'Мьянма (Бирма)', 'म्यांमार', 'बर्मा']) expect(countryCodeOf(name), name).toBe('MM');
+		for (const name of ['ОАЭ', 'Объединённые Арабские Эмираты', '阿联酋']) expect(countryCodeOf(name), name).toBe('AE');
+		for (const name of ['刚果（金）', '刚果(金)', '刚果金', '刚果民主共和国']) expect(countryCodeOf(name), name).toBe('CD');
+		expect(countryCodeOf('Южная Корея')).toBe('KR');
+		expect(countryCodeOf('韩国')).toBe('KR');
+		expect(countryCodeOf('उत्तर कोरिया')).toBe('KP');
+	});
+
+	it('the marks of a script that writes its vowels with them stay: two countries are not one', () => {
+		// without their vowel signs both would read टग
+		expect(countryCodeOf('टोगो')).toBe('TG');
+		expect(countryCodeOf('टोंगा')).toBe('TO');
+		// an accent on a letter still says nothing, in Cyrillic as in Latin
+		expect(countryCodeOf('Кот-д’Ивуар')).toBe('CI');
+		expect(countryCodeOf('Кот-дИвуар')).toBe('CI');
+		expect(countryCodeOf('Cote dIvoire')).toBe('CI');
+	});
+
 	it('never a guess: a name more than one country goes by, or none, is no code', () => {
 		for (const name of ['Congo', 'Kongo', 'Korea', 'Corea', 'Corée', 'Virgin Islands', 'Jungferninseln', 'Islas Vírgenes', 'Îles Vierges', 'Isole Vergini'])
+			expect(countryCodeOf(name), name).toBeUndefined();
+		for (const name of ['कांगो', 'Конго', '刚果', 'कोरिया', 'Корея', 'वर्जिन द्वीपसमूह', 'Виргинские острова', '维尔京群岛'])
 			expect(countryCodeOf(name), name).toBeUndefined();
 		// the one meant, said in full
 		expect(countryCodeOf('South Korea')).toBe('KR');
@@ -164,6 +193,13 @@ describe('the list for the picker', () => {
 		expect(fitting('ch', 'de')).toContain('CH');
 		expect(fitting('österr', 'en')).toEqual(['AT']);
 		expect(fitting('oster', 'en')).toEqual(['AT']);
+		// in Hindi and Russian a word of the name, in Chinese any part of it: it writes no spaces
+		expect(fitting('भार', 'hi')).toEqual(['IN']);
+		expect(fitting('герм', 'ru')).toEqual(['DE']);
+		expect(fitting('德国', 'zh')).toEqual(['DE']);
+		expect(fitting('德', 'zh')).toContain('GP');
+		expect(fitting('大利亚', 'zh')).toEqual(['AU']);
+		expect(fitting('ermany', 'en')).toEqual([]);
 		// more than one fits: the picker lists them
 		expect(fitting('congo', 'en')).toEqual(['CG', 'CD']);
 		expect(fitting('', 'de')).toHaveLength(COUNTRIES.length);

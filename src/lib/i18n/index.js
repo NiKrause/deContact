@@ -1,7 +1,8 @@
 // The app's words, from one place (#89), the way Le-Space/belege does it.
 //
 // Every text the interface shows comes from a catalogue: `en.js`, and one file of the same
-// shape for each other language (`de.js`, `es.js`, `fr.js`, `it.js`; docs/add-a-language.md).
+// shape for each other language (`de.js`, `es.js`, `fr.js`, `hi.js`, `it.js`, `ru.js`, `zh.js`;
+// docs/add-a-language.md).
 // The language is state (locale.svelte.js), so a switch re-renders what is on screen; every
 // catalogue is in the bundle, so the app works offline in each language. English is the
 // base: a key another language does not have shows in English, never as a blank.
@@ -17,7 +18,7 @@ import { locale } from './locale.svelte.js';
 /** @typedef {string | { [key: string]: Catalogue }} Catalogue */
 /** @typedef {import('./locale.svelte.js').Locale} Locale */
 
-export const LOCALES = /** @type {const} */ (['en', 'de', 'es', 'fr', 'it']);
+export const LOCALES = /** @type {const} */ (['en', 'de', 'es', 'fr', 'hi', 'it', 'ru', 'zh']);
 /** where this browser keeps the choice; it is not secret */
 export const LOCALE_KEY = 'decontact.locale';
 /** @type {Record<Locale, Catalogue>} */
@@ -26,7 +27,10 @@ const catalogues = {
 	de: /** @type {Catalogue} */ (CATALOGUES_BRANDED.de),
 	es: /** @type {Catalogue} */ (CATALOGUES_BRANDED.es),
 	fr: /** @type {Catalogue} */ (CATALOGUES_BRANDED.fr),
-	it: /** @type {Catalogue} */ (CATALOGUES_BRANDED.it)
+	hi: /** @type {Catalogue} */ (CATALOGUES_BRANDED.hi),
+	it: /** @type {Catalogue} */ (CATALOGUES_BRANDED.it),
+	ru: /** @type {Catalogue} */ (CATALOGUES_BRANDED.ru),
+	zh: /** @type {Catalogue} */ (CATALOGUES_BRANDED.zh)
 };
 /** every catalogue by its language; for tests, which compare each with English (i18n.spec.js) */
 export const CATALOGUES = catalogues;
@@ -81,7 +85,8 @@ export function t(key, values) {
  * wording for every language at once).
  *
  * A key that holds `one` and `other` is a text that depends on a number: `values.count`
- * picks the form by the plural rules of the language.
+ * picks the form by the plural rules of the language. A language with more forms than the
+ * two has them beside (Russian: `few`, `many`); a form it does not have is `other`.
  *
  * @param {Locale} language
  * @param {string} key
@@ -90,8 +95,10 @@ export function t(key, values) {
 export function textIn(language, key, values) {
 	let text = lookup(language, key);
 	if (text !== undefined && typeof text === 'object' && typeof values?.count === 'number') {
-		const form = new Intl.PluralRules(language).select(values.count) === 'one' ? 'one' : 'other';
-		text = lookup(language, `${key}.${form}`);
+		const form = new Intl.PluralRules(language).select(values.count);
+		// a form only some languages have (Russian: `few` for 2, `many` for 5), where the catalogue has it
+		const own = form === 'one' || form === 'other' ? undefined : lookupIn(catalogues[language], `${key}.${form}`);
+		text = typeof own === 'string' && own !== '' ? own : lookup(language, `${key}.${form === 'one' ? 'one' : 'other'}`);
 	}
 	return typeof text === 'string' ? fill(text, values) : key;
 }

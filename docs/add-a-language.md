@@ -1,6 +1,6 @@
 # Add a language
 
-deContact speaks English, German, Spanish, French and Italian. Every text it shows comes from one file per language, so one more language is one more file. This page has two parts: translating that file, which needs no programming, and wiring it into the app.
+deContact speaks English, German, Spanish, French, Hindi, Italian, Russian and Chinese. Every text it shows comes from one file per language, so one more language is one more file. This page has two parts: translating that file, which needs no programming, and wiring it into the app.
 
 If you translate and send us the file, we do the wiring.
 
@@ -37,7 +37,16 @@ If you translate and send us the file, we do the wiring.
    relays: { one: '{count} relay', other: '{count} relays' },
    ```
 
-   `one` is the singular as your language counts it (the browser knows the rule), `other` is every other number. A language with more forms than these two (Polish, Russian, Arabic) gets `other` where it would need a third: choose a wording that reads well with any number, such as "relays: {count}".
+   `one` is the singular as your language counts it (the browser knows the rule), `other` is every other number. Where English writes the number out ("One design …"), your form may use `{count}` instead.
+
+   - **A language with more forms** has them beside these two, named as the plural rules name them (`few`, `many`; `zero` and `two` where a language has them). Russian:
+
+     ```js
+     relays: { one: '{count} релей', few: '{count} релея', many: '{count} релеев', other: '{count} релеев' },
+     ```
+
+     There `one` is 21, 31 and 101 too, so it carries `{count}`; `other` is left for fractions and gets the text of `many`. A form that is missing shows as `other`.
+   - **A language with one form** (Chinese) gives `one` the text of `other`.
 
 4. **Keep the voice.** The app speaks to one person, informally and directly (German uses *du*), in short sentences, and says what happens instead of naming technology. Use one word for one thing throughout: decide early what a *business card*, an *address book*, a *relay*, a *passkey*, a *circle* and the *recovery words* are called in your language. *deContact* stays as it is.
 
@@ -68,19 +77,19 @@ For whoever adds the file to the code, with Portuguese (`pt`) as the example. Se
    export const CATALOGUES_BRANDED = { en: …, de: …, pt: branded(pt, APP_NAME) };
 
    // index.js
-   export const LOCALES = /** @type {const} */ (['en', 'de', 'es', 'fr', 'it', 'pt']);
+   export const LOCALES = /** @type {const} */ (['en', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'zh']);
    const catalogues = { en: …, de: …, pt: /** @type {Catalogue} */ (CATALOGUES_BRANDED.pt) };
    ```
 
-3. **The type**, in [`src/lib/i18n/locale.svelte.js`](../src/lib/i18n/locale.svelte.js): `@typedef {'en' | 'de' | 'es' | 'fr' | 'it' | 'pt'} Locale`.
+3. **The type**, in [`src/lib/i18n/locale.svelte.js`](../src/lib/i18n/locale.svelte.js): `@typedef {'en' | 'de' | … | 'pt'} Locale`, the code added.
 
 4. **Its name**, in every catalogue: `language.pt: 'Português'`, the language's own name, the same in each file. The list in the header shows it.
 
 5. **The countries**, in [`src/lib/card/countries.js`](../src/lib/card/countries.js): the code in `NAME_LANGUAGES`, so that a country written by its name in the language is recognised (the names come from the browser). Names people write besides go into `ALIASES`, and a name two countries share into `AMBIGUOUS`.
 
-6. **The tests**: a line for the file in [`tests/areas.js`](../tests/areas.js), as `es.js` has one (without it a change to the file runs every end-to-end test), and the language in the list of `tests/Language.spec.js` that starts the app in each of them. Then `pnpm exec vitest --run src/lib/i18n src/lib/card/countries.spec.js`. *Every language is in the list, has the keys and placeholders of English, and its name in each catalogue* fails until the steps above are done, and names the key that is missing or whose placeholders differ.
+6. **The tests**: a line for the file in [`tests/areas.js`](../tests/areas.js), as `es.js` has one (without it a change to the file runs every end-to-end test), and the language in the list of `tests/Language.spec.js` that starts the app in each of them. Then `pnpm exec vitest --run src/lib/i18n src/lib/card/countries.spec.js`. *Every language is in the list, has the keys and placeholders of English, and its name in each catalogue* fails until the steps above are done, and names the key that is missing or whose placeholders differ; *every language has each form its plural rules pick for a count* names a form that is missing.
 
-That is all the app needs to speak the language. The list in the header reads `LOCALES`; a browser set to the language starts in it (`initialLocale`); dates, times and the choice between `one` and `other` come from the browser's `Intl`; the passkey step dialog gets the app's wording for its purposes (`passkeyStepStrings`).
+That is all the app needs to speak the language. The list in the header reads `LOCALES`; a browser set to the language starts in it (`initialLocale`); dates, times and the choice of a plural form come from the browser's `Intl`; the passkey step dialog gets the app's wording for its purposes (`passkeyStepStrings`).
 
 Then start the app (`pnpm dev`), choose the language in the header and go through it at a phone's width first: a text that is much longer than the English one may wrap or push a button out of its row. The automated tests read the app in English and German; `tests/Language.spec.js` starts it once in each other language and switches to it.
 
@@ -93,4 +102,5 @@ Then start the app (`pnpm dev`), choose the language in the header and go throug
 ### What the app cannot do yet
 
 - **Right to left.** The app is laid out left to right only; a language such as Arabic or Hebrew needs the layout mirrored first. (A business card can carry Arabic or Hebrew beside another language already; that is the card, not the app.)
-- **More than two plural forms**, as said above.
+- **A font of its own for every script.** The app brings IBM Plex Sans, which has Latin, Cyrillic and Greek letters. Hindi and Chinese show in the device's own font for the script, as any text does that Plex has no letters for; the app loads no font from elsewhere.
+- **Traditional Chinese.** `zh` is written in simplified characters; a browser set to Chinese in either writing starts in it.
