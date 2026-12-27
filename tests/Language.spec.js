@@ -75,6 +75,9 @@ test('a browser in German starts in German: the text of the start screen and the
 			'Keine Cloud und kein Server kann deine Kontaktdaten lesen oder abgreifen: Sie sind Ende-zu-Ende verschlüsselt und gehen Peer-to-Peer von Handy zu Handy. Relays vermitteln nur die Verbindung und bewahren verschlüsselte Kopien auf, die nur du und deine Kontakte öffnen können.'
 		);
 		await expect(page.getByRole('button', { name: 'Neues Adressbuch anlegen' })).toBeVisible();
+		// how anybody checks that this is the published app, with the guide in German
+		await expect(page.getByTestId('verify-note')).toContainText('Ist das die echte App?');
+		await expect(page.getByTestId('verify-link')).toHaveAttribute('href', /^https:\/\/github\.com\/[\w-]+\/[\w-]+\/blob\/main\/docs\/verify\.de\.md$/);
 		expect(await htmlLang(page)).toBe('de');
 		// nothing was chosen: the browser's language, not a stored one
 		expect(await page.evaluate(() => localStorage.getItem('decontact.locale'))).toBe(null);
