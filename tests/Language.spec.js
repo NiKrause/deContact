@@ -65,10 +65,10 @@ test('a browser in German starts in German: the text of the start screen and the
 	try {
 		const page = await context.newPage();
 		await page.goto(process.env.PAGE_URL);
-		await expect(page.getByRole('heading', { name: 'Dein deContact-Adressbuch' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Dein Adressbuch, das sich selbst aktuell hält' })).toBeVisible();
 		// German capitalises each word of the tagline (#119)
 		await expect(page.getByTestId('passkey-gate')).toContainText('Selbstaktualisierend · Lokal · Peer-to-Peer');
-		await expect(page.getByTestId('gate-lead')).toContainText('So erreichen sie dich auch nach einem Umzug oder Jobwechsel.');
+		await expect(page.getByTestId('gate-lead')).toContainText('So erreichen sie dich auch nach Umzug oder Jobwechsel.');
 		// the examples are folded away until asked for (#110)
 		const useful = page.getByRole('button', { name: 'Wozu ist das gut?' });
 		await expect(useful).toHaveAttribute('aria-expanded', 'false');
@@ -79,7 +79,7 @@ test('a browser in German starts in German: the text of the start screen and the
 		await expect(page.getByTestId('gate-useful')).toContainText('du verlässt ein soziales Netzwerk');
 		// what happens with the contact details, right on the first screen
 		await expect(page.getByTestId('gate-lead')).toContainText(
-			'Keine Cloud und kein Server kann deine Kontaktdaten lesen oder abgreifen: Sie sind Ende-zu-Ende verschlüsselt und gehen Peer-to-Peer von Handy zu Handy. Relays vermitteln nur die Verbindung und bewahren verschlüsselte Kopien auf, die nur du und deine Kontakte öffnen können.'
+			'Deine Kontaktdaten liegen nicht bei Google, Apple, Microsoft oder Meta. Sie sind Ende-zu-Ende verschlüsselt: Nur du und deine Kontakte können sie lesen.'
 		);
 		await expect(page.getByRole('button', { name: 'Neues Adressbuch anlegen' })).toBeVisible();
 		// how anybody checks that this is the published app, with the guide in German
@@ -118,7 +118,7 @@ for (const [code, locale, catalogue] of OTHERS) {
 
 		// from English, with the list in the header: at once, and kept after a reload
 		await page.goto(process.env.PAGE_URL);
-		await expect(page.getByRole('heading', { name: 'Your deContact address book' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Your address book that keeps itself up to date' })).toBeVisible();
 		const list = page.getByTestId('header-language');
 		await list.selectOption({ label: catalogue.language[code] });
 		await expect(page.getByRole('heading', { name: catalogue.gate.title })).toBeVisible();
@@ -255,7 +255,7 @@ test('German after switching in the header: kept after a reload, and in the requ
 
 		await test.step('the choice is kept after a reload', async () => {
 			await alice.page.reload();
-			await expect(alice.page.getByRole('heading', { name: 'Dein deContact-Adressbuch' })).toBeVisible();
+			await expect(alice.page.getByRole('heading', { name: 'Dein Adressbuch, das sich selbst aktuell hält' })).toBeVisible();
 			expect(await htmlLang(alice.page)).toBe('de');
 			await alice.page.getByRole('button', { name: 'Mit Passkey entsperren' }).click();
 			expect(await didOf(alice.page)).toBe(alice.did);

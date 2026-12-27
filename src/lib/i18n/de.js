@@ -1049,13 +1049,13 @@ export default {
 			'Öffne die Anleitung am besten selbst auf GitHub ({repository}): Eine gefälschte App könnte hier auch falsch verlinken.'
 	},
 	gate: {
-		title: 'Dein deContact-Adressbuch',
+		title: 'Dein Adressbuch, das sich selbst aktuell hält',
 		tagline: 'Selbstaktualisierend · Lokal · Peer-to-Peer',
-		lead: 'Ein Adressbuch, das sich selbst aktuell hält: Du tauschst Visitenkarten per QR-Code direkt von Handy zu Handy, und deine Kontakte bekommen jede Änderung von dir von selbst.',
-		useful: 'So erreichen sie dich auch nach einem Umzug oder Jobwechsel.',
+		lead: 'Du tauschst Visitenkarten per QR-Code, und deine Kontakte bekommen jede Änderung von selbst.',
+		useful: 'So erreichen sie dich auch nach Umzug oder Jobwechsel.',
 		private:
-			'Keine Cloud und kein Server kann deine Kontaktdaten lesen oder abgreifen: Sie sind Ende-zu-Ende verschlüsselt und gehen Peer-to-Peer von Handy zu Handy. Relays vermitteln nur die Verbindung und bewahren verschlüsselte Kopien auf, die nur du und deine Kontakte öffnen können.',
-		why: 'Ein Passkey öffnet dein Adressbuch auf diesem Gerät: kein Konto, kein Passwort.',
+			'Deine Kontaktdaten liegen nicht bei Google, Apple, Microsoft oder Meta. Sie sind Ende-zu-Ende verschlüsselt: Nur du und deine Kontakte können sie lesen.',
+		why: 'Ein Passkey öffnet dein Adressbuch: kein Konto, kein Passwort.',
 		usefulTitle: 'Wozu ist das gut?',
 		usefulText:
 			'Mit Menschen, die du auf einer Konferenz, in der Ausbildung, im Studium oder im Beruf kennenlernst, reißt der Kontakt leicht ab: Du ziehst danach um, wechselst die Stelle, die Telefonnummer oder die E-Mail-Adresse, oder du verlässt ein soziales Netzwerk. Mit deContact bekommen sie deine neuen Daten von selbst, und du bekommst ihre.',

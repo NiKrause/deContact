@@ -1118,15 +1118,17 @@ export default {
 			'Better open the guide on GitHub yourself ({repository}): a forged app could link anywhere from here.'
 	},
 	gate: {
-		title: 'Your deContact address book',
+		title: 'Your address book that keeps itself up to date',
 		// the start screen says what deContact is, what it is good for, and why it asks for a
 		// passkey (#110); the examples are behind "Why is this useful?"
 		tagline: 'self-updating · local · peer-to-peer',
-		lead: 'An address book that keeps itself up to date: you exchange business cards by QR code, straight from phone to phone, and your contacts get every change of yours by themselves.',
+		lead: 'You exchange business cards by QR code, and your contacts get every change by themselves.',
 		useful: 'So they can still reach you after you move or change jobs.',
+		// the four whose address books people know; what the sentence does not say about them is in
+		// docs/threat-model.md ("Not stored with Google, Apple, Microsoft or Meta")
 		private:
-			'No cloud and no server can read or grab your contact details: they are end-to-end encrypted and travel peer to peer from phone to phone. Relays only connect phones and keep encrypted copies that only you and your contacts can open.',
-		why: 'A passkey opens your address book on this device: no account, no password.',
+			'Your contact details are not stored with Google, Apple, Microsoft or Meta. They are end-to-end encrypted: only you and your contacts can read them.',
+		why: 'A passkey opens your address book: no account, no password.',
 		usefulTitle: 'Why is this useful?',
 		usefulText:
 			'It is easy to lose touch with people you meet at a conference, in training, at university or at work: you move afterwards, change jobs, phone numbers or email addresses, or leave a social network. With deContact they get your new details by themselves, and you get theirs.',

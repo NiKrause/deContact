@@ -1118,15 +1118,17 @@ export default {
 			'Mejor abre la guía tú mismo en GitHub ({repository}): una app falsificada podría enlazar desde aquí a cualquier sitio.'
 	},
 	gate: {
-		title: 'Tu libreta de direcciones de deContact',
+		title: 'Tu libreta de direcciones que se mantiene al día sola',
 		// the start screen says what deContact is, what it is good for, and why it asks for a
 		// passkey (#110); the examples are behind "Why is this useful?"
 		tagline: 'se actualiza sola · local · peer-to-peer',
-		lead: 'Una libreta de direcciones que se mantiene al día sola: intercambias tarjetas de visita por código QR, directamente de teléfono a teléfono, y tus contactos reciben cada cambio tuyo automáticamente.',
+		lead: 'Intercambias tarjetas de visita por código QR, y tus contactos reciben cada cambio automáticamente.',
 		useful: 'Así pueden seguir localizándote aunque te mudes o cambies de trabajo.',
+		// the four whose address books people know; what the sentence does not say about them is in
+		// docs/threat-model.md ("Not stored with Google, Apple, Microsoft or Meta")
 		private:
-			'Ninguna nube ni ningún servidor puede leer ni quedarse con tus datos de contacto: están cifrados de extremo a extremo y viajan peer-to-peer, de teléfono a teléfono. Los relays solo conectan teléfonos y guardan copias cifradas que nadie más que tú y tus contactos puede abrir.',
-		why: 'Una llave de acceso abre tu libreta de direcciones en este dispositivo: sin cuenta ni contraseña.',
+			'Tus datos de contacto no se guardan en Google, Apple, Microsoft ni Meta. Están cifrados de extremo a extremo: nadie más que tú y tus contactos puede leerlos.',
+		why: 'Una llave de acceso abre tu libreta de direcciones: sin cuenta ni contraseña.',
 		usefulTitle: '¿Por qué es útil?',
 		usefulText:
 			'Es fácil perder el contacto con la gente que conoces en un congreso, en un curso, en la universidad o en el trabajo: después te mudas, cambias de trabajo, de número de teléfono o de correo electrónico, o dejas una red social. Con deContact, reciben tus nuevos datos automáticamente, y tú los suyos.',

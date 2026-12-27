@@ -220,7 +220,8 @@ test('the start screen says which build runs: version, publication, commit, sour
 	// the header names the app, no more (#110); the start screen says what it is
 	await expect(page.getByRole('link', { name: /deContact/ }).first()).toHaveText('deContact');
 	await expect(page.getByTestId('passkey-gate')).toContainText('self-updating · local · peer-to-peer');
-	await expect(page.getByTestId('gate-lead')).toContainText('An address book that keeps itself up to date');
+	await expect(page.getByRole('heading', { name: 'Your address book that keeps itself up to date' })).toBeVisible();
+	await expect(page.getByTestId('gate-lead')).toContainText('You exchange business cards by QR code');
 	await expect(page.getByTestId('gate-lead')).toContainText('So they can still reach you after you move or change jobs.');
 	await expect(page.getByRole('button', { name: 'Why is this useful?' })).toHaveAttribute('aria-expanded', 'false');
 });
@@ -232,7 +233,7 @@ test('the German page runs the app', async ({ browser }) => {
 	try {
 		await page.goto(new URL('de/', process.env.PAGE_URL).href);
 		// straight to the passkey screen, its text in German (#110)
-		await expect(page.getByTestId('gate-lead')).toContainText('Keine Cloud und kein Server kann deine Kontaktdaten lesen oder abgreifen');
+		await expect(page.getByTestId('gate-lead')).toContainText('Deine Kontaktdaten liegen nicht bei Google, Apple, Microsoft oder Meta.');
 		await expect(page.getByRole('button', { name: 'Neues Adressbuch anlegen' })).toBeVisible();
 		expect(await page.evaluate(() => document.documentElement.lang)).toBe('de');
 	} finally {
