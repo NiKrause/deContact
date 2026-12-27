@@ -1109,6 +1109,14 @@ export default {
 		// the checkbox before an address book starts; the privacy policy is linked, not agreed to
 		accept: { before: 'Accetto i ', after: '.', privacyBefore: 'Come deContact tratta i dati: ', privacyAfter: '.' }
 	},
+	// how anybody checks that this is the published app (VerifyNote.svelte)
+	verify: {
+		title: "È l'app autentica? Verificalo.",
+		text: 'Il codice di questa app è pubblico. Puoi verificare di persona se questo sito fornisce esattamente ciò che ne è stato pubblicato, con pochi passaggi alla portata di tutti.',
+		link: 'Come verificarlo',
+		forged:
+			"Meglio aprire la guida direttamente su GitHub ({repository}): un'app contraffatta potrebbe rimandare da qui ovunque."
+	},
 	gate: {
 		title: 'La tua rubrica deContact',
 		// the start screen says what deContact is, what it is good for, and why it asks for a

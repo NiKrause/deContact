@@ -1040,6 +1040,14 @@ export default {
 		// the checkbox before an address book starts; the privacy policy is linked, not agreed to
 		accept: { before: 'Ich akzeptiere die ', after: '.', privacyBefore: 'Wie deContact mit Daten umgeht: ', privacyAfter: '.' }
 	},
+	// how anybody checks that this is the published app (VerifyNote.svelte)
+	verify: {
+		title: 'Ist das die echte App? Prüf es nach.',
+		text: 'Der Code dieser App ist öffentlich. Du kannst selbst prüfen, ob diese Seite genau das ausliefert, was daraus veröffentlicht wurde – mit wenigen Schritten, die jeder nachmachen kann.',
+		link: 'So prüfst du es',
+		forged:
+			'Öffne die Anleitung am besten selbst auf GitHub ({repository}): Eine gefälschte App könnte hier auch falsch verlinken.'
+	},
 	gate: {
 		title: 'Dein deContact-Adressbuch',
 		tagline: 'Selbstaktualisierend · Lokal · Peer-to-Peer',

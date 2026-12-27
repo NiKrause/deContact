@@ -109,11 +109,15 @@ The app finds Le Space's relays on Aleph by itself. To try it with two people:
 4. Choose **Share and ask for theirs** in the browser that is asked, then **Share mine** in the other.
 5. Each contact list now shows the other person's business card; your own is under **My business card**.
 
+## Is this really the published app?
+You need not believe us. GitHub writes down the fingerprint (CID) of every version it publishes to [kontakt.nicokrause.com](https://github.com/NiKrause/deContact/tree/published) and [kontakte.le-space.de](https://github.com/Le-Space/kontakte/tree/published), and the domain says which one it serves; [nikrause.github.io/deContact](https://nikrause.github.io/deContact/) is [compared with a fresh build every day](https://github.com/NiKrause/deContact/actions/workflows/check-site.yml). **[How to check it yourself, and what it shows](docs/verify.md)** ([Deutsch](docs/verify.de.md)).
+
 ## Documentation
 | Page | Contents |
 |---|---|
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
 | [Connected apps](docs/connected-apps.md) | other apps looking up addresses in your address book: connecting one, what it may do, the rules behind it |
+| [Is this the published app?](docs/verify.md) ([Deutsch](docs/verify.de.md)) | how anybody checks that the address they opened serves the app GitHub built from this code, in one minute or in depth, and what that does not show |
 | [Threat model](docs/threat-model.md) | what deContact protects against, what it cannot, who is involved and what each of them sees, and what you can do |
 | [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |
 | [Run a relay of your own](docs/run-a-relay.md) | from a rented virtual machine, your own hardware or a Raspberry Pi, with Docker, to a relay node your app uses, step by step |

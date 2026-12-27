@@ -31,6 +31,7 @@
     import { notify } from '../../utils/utils.js'
     import { _, t } from '#lib/i18n/index.js'
     import AcceptTerms from './AcceptTerms.svelte'
+    import VerifyNote from './VerifyNote.svelte'
     import { termsAccepted } from '#lib/legal/accepted.js'
     import { newPasskeyLabel } from './passkey-name.js'
     import { installed, isIos } from '#lib/pwa/install.js'
@@ -224,6 +225,8 @@
                 on:change={importFile} />
         </div>
     {/if}
+
+    <VerifyNote />
 
     {#if busy}<p role="status">{$_('gate.opening')}</p>{/if}
     {#if problem}<p class="problem" role="alert" data-testid="passkey-problem">{problem()}</p>{/if}

@@ -1,5 +1,8 @@
 # Check that the app you are served is the published code
 
+The technical page. For everybody, and for the instances on IPFS with their CIDs:
+[verify.md](verify.md) ([Deutsch](verify.de.md)).
+
 deContact runs in your browser, and your browser gets it from a web server: today
 https://nikrause.github.io/deContact/. Whoever controls that server, or anything between it
 and you, could serve something else than the code in this repository. This page says how to

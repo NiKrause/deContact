@@ -1,3 +1,5 @@
+import { INSTANCE } from './instance.js'
+
 /**
  * The guides the app links to. They are pages of the repository (docs/), read on GitHub: a
  * link opens in a new tab, and nothing of them is in the app.
@@ -9,3 +11,12 @@ export const RELAY_GUIDE = `${DOCS}/run-a-relay.md`
 
 /** the app in one more language (LanguageMissing.svelte) */
 export const LANGUAGE_GUIDE = `${DOCS}/add-a-language.md`
+
+/**
+ * whether the site serves the published app (VerifyNote.svelte); in the repository this instance
+ * is served from, as that one says what it published
+ */
+export const VERIFY_GUIDES = {
+	en: `${INSTANCE.source}/blob/main/docs/verify.md`,
+	de: `${INSTANCE.source}/blob/main/docs/verify.de.md`
+}
