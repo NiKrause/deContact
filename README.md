@@ -59,7 +59,7 @@ deContact gives every person a self-owned address book. It lives in the browser 
 - 📱 **Multiple devices.** Every passkey you add opens the same vault and writes as the same DID. A synced passkey restores everything on a new device; one that does not sync joins with a device link or your recovery words.
 - 🧾 **Recovery words.** Optionally 24 words on paper open the vault when no passkey is at hand.
 - 🔍 **Contact list with search.** A Progressive Web App built with SvelteKit and Carbon.
-- 🔌 **Connected apps.** Another app, such as an invoicing app, can look up your contacts' addresses, peer to peer. It connects only once you typed the six digits it shows, must name the person who uses it, and reaches your book only while deContact is open; **Settings → Connected apps** disconnects it ([how](docs/connected-apps.md)).
+- 🔌 **Connected apps.** Another app, such as an invoicing app, can look up your contacts' addresses, peer to peer. It connects only once you typed the six digits it shows, must name the person who uses it, and reaches your book only while deContact is open; **Settings → Connected apps** disconnects it ([how](docs/connected-apps.md)). You can also show your contacts which apps you use, circle by circle, so that their apps can offer to work with yours ([how](docs/connected-apps.md#apps-on-your-business-card)).
 - 🗣️ **English, German, Spanish, French, Hindi, Italian, Russian and Chinese.** The app follows your browser's language and can be switched in the header, on every screen; each works offline. A business card in more than one language reaches a contact in theirs.
 - 🌗 **Light and dark, and your colour.** The app follows your system's setting; **Settings → Appearance** picks *Light* or *Dark* instead, and an accent colour: *Blue*, *Teal* or *Purple*.
 - 🏷️ **Under a name of your own.** Serve the app as your own, at your own address, with your name, colours and imprint: one JSON file and `INSTANCE=<name> pnpm run build`. Instances understand each other, so people exchange cards across them, and an invitation opened in the wrong one offers to open it in their own ([how](docs/run-your-own-instance.md)).
@@ -116,7 +116,7 @@ You need not believe us. GitHub writes down the fingerprint (CID) of every versi
 | Page | Contents |
 |---|---|
 | [How it works](docs/how-it-works.md) | architecture, the exchange of contact data step by step, who may write into an address book |
-| [Connected apps](docs/connected-apps.md) | other apps looking up addresses in your address book: connecting one, what it may do, the rules behind it |
+| [Connected apps](docs/connected-apps.md) | other apps looking up addresses in your address book: connecting one, what it may do, the rules behind it; the apps you show on your business card |
 | [Is this the published app?](docs/verify.md) ([Deutsch](docs/verify.de.md)) | how anybody checks that the address they opened serves the app GitHub built from this code, in one minute or in depth, and what that does not show |
 | [Threat model](docs/threat-model.md) | what deContact protects against, what it cannot, who is involved and what each of them sees, and what you can do |
 | [Relays](docs/relays.md) | Le Space's relays on Aleph, when a relay keeps replicas, a relay of your own in the app and on your card, whom a relay keeps address books for |

@@ -1310,7 +1310,7 @@ export default {
 	},
 	// other apps paired with this address book (lib/apps, docs/connected-apps.md)
 	apps: {
-		intro: "Les applications que tu connectes, comme une application de facturation, peuvent chercher dans tous tes contacts, y compris la famille et les amis, lire en entier la carte d'un contact, ajouter de nouveaux contacts, et créer des liens vers un formulaire à partir des modèles que tu as ajoutés. Elles n'accèdent à ton carnet d'adresses que lorsque deContact est ouvert sur cet appareil, et seulement après que tu as confirmé qui les utilise.",
+		intro: "Les applications que tu connectes, comme une application de facturation, peuvent chercher dans tous tes contacts, y compris la famille et les amis, lire en entier la carte d'un contact, ajouter de nouveaux contacts, créer des liens vers un formulaire à partir des modèles que tu as ajoutés, et voir quelles applications tes contacts te montrent. Elles n'accèdent à ton carnet d'adresses que lorsque deContact est ouvert sur cet appareil, et seulement après que tu as confirmé qui les utilise.",
 		notSecured: "Protège d'abord ton carnet d'adresses avec une clé d'accès. Tu pourras ensuite connecter des applications.",
 		connectWithLink: 'Connecter avec un lien',
 		connectWithCode: 'Connecter avec un code',
@@ -1343,7 +1343,8 @@ export default {
 			'contacts:card:search': 'Chercher dans tous tes contacts par nom, organisation ou ville',
 			'contacts:card:read': "Lire en entier la carte d'un contact",
 			'contacts:card:create': "Ajouter de nouveaux contacts à ton carnet d'adresses, marqués de son nom ; ne jamais en modifier ni en retirer",
-			'contacts:form-link:create': "Créer des liens vers un formulaire à partir des modèles que tu as ajoutés, par lesquels quelqu'un ajoute sa carte à ton carnet d'adresses"
+			'contacts:form-link:create': "Créer des liens vers un formulaire à partir des modèles que tu as ajoutés, par lesquels quelqu'un ajoute sa carte à ton carnet d'adresses",
+			'contacts:app:read': 'Voir quelles applications tes contacts te montrent, avec les noms de tes contacts'
 		},
 		request: {
 			title: '{app} veut se connecter',
@@ -1356,6 +1357,42 @@ export default {
 			wrongCode: "Ce n'est pas le code que l'application affiche. Regarde à nouveau, ou refuse.",
 			connect: 'Connecter',
 			decline: 'Refuser'
+		}
+	},
+	// the apps we show on our card, and those a contact shows us (#341, lib/card/card-apps.js)
+	cardApps: {
+		title: 'Applications sur ta carte de visite',
+		intro: "Montre à tes contacts quelles applications tu utilises, comme une application de facturation. Leurs applications peuvent alors proposer de travailler avec les tiennes. Personne ne voit une application tant que tu n'as pas coché qui la voit.",
+		online: 'Qui voit une application ici peut aussi savoir si elle est ouverte en ce moment.',
+		none: "Aucune application n'est encore sur ta carte de visite.",
+		offers: 'Propose : {extensions}',
+		shownTo: 'Qui voit {name}',
+		noCircle: 'Contacts sans cercle',
+		remove: 'Retirer',
+		removeNamed: 'Retirer {name}',
+		add: {
+			title: 'Ajouter une application',
+			help: "Dans l'application, cherche le lien pour la partager (souvent sous « Partager » ou « Connecter »), copie-le et colle-le ici. Le lien dit où se trouve l'application et ce qu'elle propose. Il ne contient aucun secret.",
+			link: "Lien de l'application",
+			label: 'Nom que voient tes contacts',
+			labelPlaceholder: 'Factures',
+			button: 'Ajouter'
+		},
+		problem: {
+			invitation: "C'est une invitation à se connecter. Quiconque lit ta carte pourrait s'en servir pour se connecter. Colle plutôt le lien que l'application affiche pour le partage.",
+			link: "Ce n'est pas le lien d'une application. Un tel lien commence par web+ucep:peer, ou c'est une adresse web qui en contient un.",
+			extension: "Ce lien ne dit pas ce que l'application propose. Copie le lien que l'application affiche pour le partage.",
+			label: "Donne à l'application un nom de 1 à 60 caractères.",
+			known: 'Cette application est déjà sur ta carte de visite.',
+			full: "Ta carte de visite contient 8 applications au plus. Retires-en une d'abord.",
+			save: "L'enregistrement a échoué. Réessaie."
+		},
+		theirs: {
+			title: 'Applications que {name} utilise',
+			titleNameless: 'Applications que ce contact utilise',
+			help: 'Ton contact te montre ces applications pour que tes applications puissent proposer de travailler avec elles. Rien ne se connecte tout seul.',
+			copy: 'Copier le lien',
+			copied: 'Copié'
 		}
 	},
 	settings: {
@@ -1485,6 +1522,7 @@ export default {
 		fontProblem: "Pas enregistré : une police de ta carte n'a pas pu être utilisée.",
 		businessCardChanged: 'Enregistré. Ce contact reçoit désormais cette carte de visite.',
 		circlesSaved: 'Cercles enregistrés. Tes contacts reçoivent ce que leur cercle montre.',
+		cardAppsSaved: 'Enregistré. Tes contacts reçoivent les applications que leur cercle voit.',
 		mainBusinessCard: 'Enregistré. Ceux qui recevaient ta carte de visite principale reçoivent désormais celle-ci.',
 		requestSent: 'Demande envoyée. Sa carte de visite arrive dès que la personne répond.',
 		// the code of somebody we have, scanned or pasted again (#263)

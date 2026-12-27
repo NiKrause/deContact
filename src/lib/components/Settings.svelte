@@ -21,6 +21,7 @@
     import CircleSettings from "./CircleSettings.svelte";
     import NetworkSettings from "./NetworkSettings.svelte";
     import ConnectedAppsSettings from "./ConnectedAppsSettings.svelte";
+    import CardAppsSettings from "./CardAppsSettings.svelte";
     import FormsSettings from "./FormsSettings.svelte";
     import DeveloperSettings from "./DeveloperSettings.svelte";
     import InstallApp from "./InstallApp.svelte";
@@ -93,6 +94,7 @@
                 {:else if id === "apps"}
                     <!-- other apps paired with this address book (lib/apps) -->
                     <ConnectedAppsSettings />
+                    <CardAppsSettings />
                 {:else if id === "forms"}
                     <!-- form templates and the form links made from them (lib/forms) -->
                     <FormsSettings />
