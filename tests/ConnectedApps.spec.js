@@ -84,7 +84,7 @@ async function pair(page, app, { untick = [], axe = false } = {}) {
 }
 
 const ADD_CONTACTS =
-	'Add new contacts to your address book, marked with its name; never change or remove one';
+	'Add new contacts to your address book, marked with its name, also while it is closed (they wait sealed on a relay); never change or remove one';
 
 /** a template of a shop: the form asks for a name, an e-mail address and a branch code */
 const SHOP_TEMPLATE = {

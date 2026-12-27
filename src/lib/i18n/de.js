@@ -1260,7 +1260,7 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Alle deine Kontakte nach Name, Organisation oder Ort durchsuchen',
 			'contacts:card:read': 'Die Karte eines Kontakts vollständig lesen',
-			'contacts:card:create': 'Neue Kontakte in dein Adressbuch eintragen, mit ihrem Namen markiert; nie einen ändern oder entfernen',
+			'contacts:card:create': 'Neue Kontakte in dein Adressbuch eintragen, mit ihrem Namen markiert, auch während es geschlossen ist (sie warten versiegelt auf einem Relay); nie einen ändern oder entfernen',
 			'contacts:form-link:create': 'Formular-Links aus Vorlagen erstellen, die du hinzugefügt hast, über die jemand seine Karte in dein Adressbuch einträgt'
 		},
 		request: {

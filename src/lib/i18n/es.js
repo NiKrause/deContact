@@ -1342,7 +1342,7 @@ export default {
 		scopes: {
 			'contacts:card:search': 'Buscar en todos tus contactos por nombre, organización o ciudad',
 			'contacts:card:read': 'Leer la tarjeta completa de un contacto',
-			'contacts:card:create': 'Añadir contactos nuevos a tu libreta de direcciones, marcados con el nombre de la app; nunca cambiar ni quitar ninguno',
+			'contacts:card:create': 'Añadir contactos nuevos a tu libreta de direcciones, marcados con el nombre de la app, también mientras está cerrada (esperan sellados en un relay); nunca cambiar ni quitar ninguno',
 			'contacts:form-link:create': 'Crear enlaces a formularios con las plantillas que hayas añadido, con los que alguien añade su tarjeta a tu libreta de direcciones'
 		},
 		request: {
