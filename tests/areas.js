@@ -319,10 +319,14 @@ export const SOURCE_AREAS = [
 	// the country of an address: on every card, and on the invitee's form
 	['src/lib/card/countries.js', ['card', 'exchange']],
 	['src/lib/card/own.js', ['card', 'exchange']],
+	// the apps on a card (#341): what a contact's copy of our card gets, and what a connected app lists
+	['src/lib/card/card-apps.js', ['card', 'exchange', 'apps']],
 	['src/lib/card/**', ['card']],
 	// other apps connected to the address book (docs/connected-apps.md)
 	['src/lib/apps/**', ['apps']],
 	...components(['apps'], ['ConnectedAppsSettings.svelte', 'PairingRequest.svelte', 'TemplateQuestion.svelte']),
+	// the apps we show on our card, in Settings, and those a contact shows, on their page
+	...components(['apps', 'card'], ['CardAppsSettings.svelte', 'ContactApps.svelte']),
 	['src/lib/photo/**', ['card']],
 	// the inviter's card on the whole screen, on the invitee's form too
 	...components(['card', 'exchange'], ['BusinessCard.svelte', 'CardViewer.svelte']),

@@ -1,20 +1,28 @@
 /**
- * deContact as the provider of the UCEP extension `contacts` 0.2.0 (Le-Space/ucep-spec,
+ * deContact as the provider of the UCEP extension `contacts` 0.4.0 (Le-Space/ucep-spec,
  * extensions/contacts.md; docs/connected-apps.md): an app the person paired with this address
- * book searches its cards, reads the one its user picks, and adds a card its user typed in.
+ * book searches its cards, reads the one its user picks, adds a card its user typed in, and
+ * sees which apps the contacts show (#341).
  *
  * - Pairing (ucep-auth.md) with an invitation (a link or QR code this app shows) or in-band (a
  *   window of two minutes, a six-digit code). Either way the person sees the app's name, the
  *   person behind it (a DID the app must bind, DID_REQUIRED otherwise) and what it asks for,
  *   and types the code the app shows: an invitation is confirmed too, never granted at once.
- * - Commands: `help` for anyone; `search`, `get`, `add` and `form-link` for a paired app with
- *   their scope. `form-link` makes a one-time link to a form (lib/forms; form-link-requests.js).
+ * - Commands: `help` for anyone; `search`, `get`, `add`, `form-link` and `apps` for a paired app
+ *   with their scope. `form-link` makes a one-time link to a form (lib/forms;
+ *   form-link-requests.js).
+ * - `apps` lists the apps the contacts' cards show, under a scope of its own: `search` and
+ *   `get` never tell who uses which app. Our own card is not among them.
+ * - `mailbox` (0.3.0) is answered, but no mailbox is kept yet (#317): it says so with
+ *   `no-mailbox`, as the spec has it for a provider that cannot keep one at the moment, and
+ *   an app adds cards while the address book is open.
  * - `add` always makes a new card, marked with the app: it never merges one into a card the
  *   book holds and never says that a similar one exists, so an app that may add but not search
  *   learns nothing of the book. An id the app already sent answers the card it made then.
  * - The person may grant fewer scopes than an app asks for; pairing the same app again replaces
  *   its grant (@le-space/ucep does), and the ids it sent stay, kept per app, not per grant.
- * - Limits per grant (the spec's SHOULD): 600 searches, 100 cards read and 100 added an hour.
+ * - Limits per grant (the spec's SHOULD): 600 searches, 100 cards read, 100 added and 100
+ *   calls of `apps` an hour.
  *
  * The provider runs while the address book is open; another app reaches it only then.
  */
@@ -24,6 +32,8 @@ import {
 	EXTENSION_VERSION,
 	SCOPES,
 	addArgsOf,
+	appsAnswer,
+	appsArgsOf,
 	contactsCardOf,
 	entriesOfAdded,
 	formLinkArgsOf,
@@ -43,8 +53,10 @@ import {
 	keyValueIn
 } from './app-storage.js';
 
-/** how many searches, cards read and cards added one grant may ask for in an hour */
-export const PER_HOUR = Object.freeze({ search: 600, get: 100, add: 100 });
+/** how many searches, cards read, cards added and lists of apps one grant may ask for in an hour */
+export const PER_HOUR = Object.freeze({ search: 600, get: 100, add: 100, apps: 100 });
+/** what a limit that is reached says besides its code, where the spec names a reason */
+const LIMIT_REASONS = Object.freeze({ add: 'too-many-cards', apps: 'too-many-requests' });
 const HOUR = 60 * 60_000;
 
 /** what the manifest says of the scopes, in the spec's words */
@@ -56,14 +68,16 @@ const SCOPE_DESCRIPTIONS = Object.freeze({
 	[SCOPES.create]:
 		'Add new cards to your address book. It cannot change or remove a card, and every card it adds is marked with its name.',
 	[SCOPES.formLink]:
-		'Create one-time links to a form, made from a form template you added, through which someone can add their card to your address book.'
+		'Create one-time links to a form, made from a form template you added, through which someone can add their card to your address book.',
+	[SCOPES.apps]:
+		"See which apps your contacts show you, with your contacts' names, so that your apps can offer to work with theirs."
 });
 
 /** @param {string} field @param {string} [reason] */
 const invalid = (field, reason) =>
 	new UcepError(
 		'INVALID_ARGUMENTS',
-		reason ? `${field}: ${reason}` : `${field}: not as contacts 0.2.0 has it`,
+		reason ? `${field}: ${reason}` : `${field}: not as contacts 0.4.0 has it`,
 		{
 			data: reason ? { field, reason } : { field }
 		}
@@ -78,7 +92,7 @@ function hourlyLimits(now, perHour) {
 	/** `${grantId} ${command}` -> times @type {Map<string, number[]>} */
 	const seen = new Map();
 	return {
-		/** @param {string} grantId @param {'search' | 'get' | 'add'} command */
+		/** @param {string} grantId @param {'search' | 'get' | 'add' | 'apps'} command */
 		take(grantId, command) {
 			const at = now();
 			const key = `${grantId} ${command}`;
@@ -87,7 +101,7 @@ function hourlyLimits(now, perHour) {
 				seen.set(key, times);
 				throw new UcepError('RATE_LIMITED', `at most ${perHour[command]} an hour`, {
 					data: {
-						...(command === 'add' ? { reason: 'too-many-cards' } : {}),
+						...(LIMIT_REASONS[command] ? { reason: LIMIT_REASONS[command] } : {}),
 						retryAfterMs: times[0] + HOUR - at
 					}
 				});
@@ -167,12 +181,25 @@ export function contactsCommands({
 						description: 'One card in full',
 						scope: SCOPES.read
 					},
+					{
+						name: 'apps',
+						syntax: 'apps { ext?, limit?, after? }',
+						description: 'The apps the cards show, with the name of each card',
+						scope: SCOPES.apps
+					},
 					...(added && addCard
 						? [
 								{
 									name: 'add',
 									syntax: 'add { id, card }',
 									description: 'A new card, marked with the app that added it',
+									scope: SCOPES.create
+								},
+								{
+									name: 'mailbox',
+									syntax: 'mailbox {}',
+									description:
+										'The mailbox for cards while the address book is closed: none is kept yet',
 									scope: SCOPES.create
 								}
 							]
@@ -217,8 +244,35 @@ export function contactsCommands({
 				return contactsCardOf(found.card, found.ref);
 			}
 		},
+		apps: {
+			scope: SCOPES.apps,
+			description: 'The apps the cards show, with the name of each card',
+			syntax: 'apps { ext?, limit?, after? }',
+			/** @param {{ argsJson: any, grant: any }} ctx */
+			handler: async ({ argsJson, grant }) => {
+				const args = appsArgsOf(argsJson);
+				if (!args.ok) throw invalid(args.field);
+				limits.take(grant.grantId, 'apps');
+				// the cards `search` and `get` answer, so never our own: its apps are ours
+				const answer = appsAnswer(await visible(), args);
+				// the entry it read on from is gone: the app starts again without `after`
+				if (!answer) throw invalid('/after');
+				return answer;
+			}
+		},
 		...(added && addCard
 			? {
+					mailbox: {
+						scope: SCOPES.create,
+						description: 'The mailbox for cards while the address book is closed: none is kept yet',
+						syntax: 'mailbox {}',
+						handler: async () => {
+							// no mailbox yet (#317): the app adds cards while we are open, as the spec says for this answer
+							throw new UcepError('UNAVAILABLE', 'no mailbox is kept at the moment', {
+								data: { reason: 'no-mailbox' }
+							});
+						}
+					},
 					add: {
 						scope: SCOPES.create,
 						idempotent: true,

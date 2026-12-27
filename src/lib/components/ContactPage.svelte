@@ -23,6 +23,7 @@
     import TrashCan from "carbon-icons-svelte/lib/TrashCan.svelte";
     import CardEntries from "./CardEntries.svelte";
     import ContactCircle from "./ContactCircle.svelte";
+    import ContactApps from "./ContactApps.svelte";
     import ContactBusinessCard from "./ContactBusinessCard.svelte";
     import BusinessCard from "./BusinessCard.svelte";
     import CardViewer from "./CardViewer.svelte";
@@ -201,6 +202,9 @@
     {@render twice()}
 
     <CardEntries {card} reach testid="contact-details" />
+
+    <!-- the apps they show us (#341): an offer in words, nothing connects by itself -->
+    <ContactApps {card} name={text(card.firstName) || name} />
 
     {#if theirDesigns}
         <!-- designs they made for us (#215): their card carries where they lie -->

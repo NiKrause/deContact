@@ -8,6 +8,7 @@ import {
 	keyValueIn
 } from './app-storage.js';
 import { refKeyOf } from './contacts-cards.js';
+import { encodeProviderLink } from '@le-space/ucep';
 // the sequences of the spec's vectors for `add` (contacts-add.spec.js has its cards)
 import addVectorsText from './contacts-add-v1.json?raw';
 
@@ -120,8 +121,156 @@ describe('search and get', () => {
 		expect(all.help.handler().commands.map((it) => [it.name, it.scope])).toEqual([
 			['help', ''],
 			['search', 'contacts:card:search'],
-			['get', 'contacts:card:read']
+			['get', 'contacts:card:read'],
+			['apps', 'contacts:app:read']
 		]);
+	});
+});
+
+// made-up peers, as the spec's examples have them
+const PEER = '12D3KooWNwxuvbxdgRfVHKgGBXjfEc6VMVT2pKZoKzsqAvNT5jie';
+const appLink = (ext) => encodeProviderLink({ peerId: PEER, extensionIds: [ext] });
+const INVOICES = { link: appLink('invoice'), label: 'Invoices' };
+const CALENDAR = { link: appLink('calendar'), label: 'Calendar' };
+/** CARDS, where Erika shows two apps, Max one, and our own card and the placeholder one each */
+const WITH_APPS = CARDS.map((card) => ({
+	...card,
+	apps:
+		card.firstName === 'Erika'
+			? [INVOICES, { link: 'https://example.org/', label: 'No app' }, CALENDAR]
+			: [INVOICES]
+}));
+
+describe('apps', () => {
+	it('lists the apps the contacts show, with the name of each card; never those of our own card', async () => {
+		const { all } = commands(WITH_APPS);
+		const answer = await all.apps.handler({ argsJson: {}, grant });
+		expect(answer.next).toBe(undefined);
+		const byName = (name) =>
+			answer.apps.filter((it) => it.name === name).map(({ link, label }) => ({ link, label }));
+		// what is no app on Erika's card is left out, without an error
+		expect(byName('Erika Mustermann')).toEqual([INVOICES, CALENDAR]);
+		expect(byName('Max Mustermann')).toEqual([INVOICES]);
+		expect(answer.apps.length).toBe(3);
+		// each entry names its card by the ref `search` gives
+		const found = (await all.search.handler({ argsJson: { query: 'mu' }, grant })).cards;
+		for (const app of answer.apps)
+			expect(app.ref).toBe(found.find((it) => it.name === app.name).ref);
+		expect(Object.keys(answer.apps[0]).sort()).toEqual(['label', 'link', 'name', 'ref']);
+	});
+	it('a card without a name is named by its organisation', async () => {
+		const { all } = commands([
+			{
+				_id: 'contact:did:key:z6MkFirm',
+				owner: 'did:key:z6MkFirm',
+				organization: 'Beispiel GmbH',
+				apps: [INVOICES]
+			}
+		]);
+		expect((await all.apps.handler({ argsJson: {}, grant })).apps).toMatchObject([
+			{ name: 'Beispiel GmbH', ...INVOICES }
+		]);
+	});
+	it('no card shows an app: an empty list, not an error', async () => {
+		const { all } = commands();
+		expect(await all.apps.handler({ argsJson: {}, grant })).toEqual({ apps: [] });
+		expect(await all.apps.handler({ argsJson: undefined, grant })).toEqual({ apps: [] });
+	});
+	it('only the apps of one extension, with ext', async () => {
+		const { all } = commands(WITH_APPS);
+		const answer = await all.apps.handler({ argsJson: { ext: 'calendar' }, grant });
+		expect(answer.apps).toMatchObject([{ name: 'Erika Mustermann', ...CALENDAR }]);
+		expect((await all.apps.handler({ argsJson: { ext: 'sheet' }, grant })).apps).toEqual([]);
+	});
+	it('reads on with next, in the same order, each entry once', async () => {
+		const { all } = commands(WITH_APPS);
+		const whole = (await all.apps.handler({ argsJson: {}, grant })).apps;
+		const first = await all.apps.handler({ argsJson: { limit: 2 }, grant });
+		expect(first.apps).toEqual(whole.slice(0, 2));
+		expect(first.next).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+		const second = await all.apps.handler({ argsJson: { limit: 2, after: first.next }, grant });
+		expect(second).toEqual({ apps: whole.slice(2) });
+		// a page that ends where the list ends has no next
+		expect((await all.apps.handler({ argsJson: { limit: 3 }, grant })).next).toBe(undefined);
+	});
+	it('search and get do not tell who shows which app', async () => {
+		const { all } = commands(WITH_APPS);
+		const found = await all.search.handler({ argsJson: { query: 'erika' }, grant });
+		expect(JSON.stringify(found)).not.toContain('web+ucep');
+		const card = await all.get.handler({ argsJson: { ref: found.cards[0].ref }, grant });
+		expect(card).not.toHaveProperty('apps');
+		expect(JSON.stringify(card)).not.toContain('web+ucep');
+	});
+	it('arguments outside the rules name their field, an after that is none /after', async () => {
+		const { all } = commands(WITH_APPS);
+		for (const [argsJson, field] of [
+			[{ limit: 0 }, '/limit'],
+			[{ limit: 21 }, '/limit'],
+			[{ limit: '2' }, '/limit'],
+			[{ ext: 'Invoice' }, '/ext'],
+			[{ ext: 7 }, '/ext'],
+			[{ after: 'nothing' }, '/after'],
+			[{ after: 7 }, '/after'],
+			[{ after: `${'a'.repeat(22)}8` }, '/after'],
+			[{ query: 'mu' }, '/query']
+		]) {
+			const error = await errorOf(all.apps.handler({ argsJson, grant }));
+			expect(error.code, JSON.stringify(argsJson)).toBe('INVALID_ARGUMENTS');
+			expect(error.data, JSON.stringify(argsJson)).toEqual({ field });
+		}
+		// one that names a card we do not have, or an app its card no longer shows
+		const [first] = (await all.apps.handler({ argsJson: {}, grant })).apps;
+		for (const after of [`${'_'.repeat(22)}0`, `${first.ref}7`]) {
+			const error = await errorOf(all.apps.handler({ argsJson: { after }, grant }));
+			expect(error.code, after).toBe('INVALID_ARGUMENTS');
+			expect(error.data, after).toEqual({ field: '/after' });
+		}
+	});
+	it('a full page stays below 44 KiB, also when every character takes four bytes', async () => {
+		// as long as a link may be: a relay's address, as often as fits in 1000 characters
+		const addr =
+			'/dns4/relay.example.org/tcp/443/wss/p2p/12D3KooWRRTABGpNfhK6AsTtgKunE3UDqZD4wTt7S7kheKr3kXtL/p2p-circuit';
+		const longLink = (ext) => {
+			let link = appLink(ext);
+			for (let n = 1; ; n++) {
+				const next = encodeProviderLink({
+					peerId: PEER,
+					addrs: Array.from({ length: n }, () => addr),
+					extensionIds: [ext]
+				});
+				if (next.length > 1000) return link;
+				link = next;
+			}
+		};
+		const wide = (count) => '𝒜'.repeat(count);
+		const cards = Array.from({ length: 3 }, (_, i) => ({
+			_id: `contact:did:key:z6MkWide${i}`,
+			owner: `did:key:z6MkWide${i}`,
+			firstName: wide(100),
+			lastName: wide(100),
+			apps: Array.from({ length: 8 }, (_, n) => ({ link: longLink(`ext-${n}`), label: wide(60) }))
+		}));
+		const { all } = commands(cards);
+		const answer = await all.apps.handler({ argsJson: {}, grant });
+		expect(answer.apps.length).toBe(20);
+		expect(answer.apps[0].link.length).toBeGreaterThan(900);
+		expect([...answer.apps[0].name].length).toBeLessThanOrEqual(200);
+		expect(answer.next).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+		expect(new TextEncoder().encode(JSON.stringify(answer)).length).toBeLessThan(44 * 1024);
+		// and the rest follows
+		const rest = await all.apps.handler({ argsJson: { after: answer.next }, grant });
+		expect(rest.apps.length).toBe(4);
+		expect(rest.next).toBe(undefined);
+	});
+	it(`at most ${PER_HOUR.apps} calls an hour, then RATE_LIMITED with too-many-requests and when to try again`, async () => {
+		const { all, clock } = commands(WITH_APPS);
+		for (let i = 0; i < PER_HOUR.apps; i++) await all.apps.handler({ argsJson: {}, grant });
+		const error = await errorOf(all.apps.handler({ argsJson: {}, grant }));
+		expect(error.code).toBe('RATE_LIMITED');
+		expect(error.data).toEqual({ reason: 'too-many-requests', retryAfterMs: 60 * 60_000 });
+		await all.apps.handler({ argsJson: {}, grant: { grantId: 'g2' } });
+		clock.now += 60 * 60_000 + 1;
+		await all.apps.handler({ argsJson: {}, grant });
 	});
 });
 
@@ -283,6 +432,16 @@ describe('add', () => {
 		const { all } = adding();
 		expect(all.add).toMatchObject({ scope: 'contacts:card:create', idempotent: true });
 		expect(all.help.handler().commands.map((it) => it.name)).toContain('add');
+	});
+
+	it('mailbox answers that no mailbox is kept at the moment: the app adds while the book is open', async () => {
+		expect(commands().all).not.toHaveProperty('mailbox');
+		const { all } = adding();
+		expect(all.mailbox).toMatchObject({ scope: 'contacts:card:create' });
+		expect(all.help.handler().commands.map((it) => it.name)).toContain('mailbox');
+		const error = await errorOf(all.mailbox.handler({ argsJson: {}, grant }));
+		expect(error.code).toBe('UNAVAILABLE');
+		expect(error.data).toEqual({ reason: 'no-mailbox' });
 	});
 
 	it('forgets the ids of cards added long ago', async () => {
