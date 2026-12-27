@@ -85,7 +85,7 @@ describe('the tests a change needs', () => {
 		expect(german.specs).toContain('tests/Language.spec.js');
 
 		// another language: the spec that starts the app in it, not the tours
-		for (const code of ['es', 'fr', 'it']) {
+		for (const code of ['es', 'fr', 'hi', 'it', 'ru', 'zh']) {
 			const other = testsFor([`src/lib/i18n/${code}.js`]);
 			expect(other, code).toMatchObject({ everything: false, unit: true, specs: specsOf('shell') });
 			expect(other.specs).toContain('tests/Language.spec.js');

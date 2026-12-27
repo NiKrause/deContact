@@ -6,7 +6,10 @@ import { DEVICES, size } from './helpers/devices.js';
 import { OPERATOR } from '../src/lib/legal/legal.js';
 import es from '../src/lib/i18n/es.js';
 import fr from '../src/lib/i18n/fr.js';
+import hi from '../src/lib/i18n/hi.js';
 import it from '../src/lib/i18n/it.js';
+import ru from '../src/lib/i18n/ru.js';
+import zh from '../src/lib/i18n/zh.js';
 
 // The app in its languages (#89). The suite runs its browsers in en-US
 // (playwright.config.js); here the language comes from the browser and from the list in the
@@ -20,10 +23,11 @@ import it from '../src/lib/i18n/it.js';
 //    steps of securing it afterwards.
 // 4. The list's last entry is not a language: "Your language is missing?" opens a dialog
 //    with the guide to adding one and a link that starts an email; the language stays.
-// 5. Spanish, French and Italian: a browser in the language starts in it, and the list in the
-//    header switches to it and keeps it. The words are read from the catalogue, so a better
-//    wording there needs no change here; the other specs read the app in English and German.
-// 6. A new address book made in each of the three: the passkey step says what it is for in the
+// 5. Every other language (Spanish, French, Hindi, Italian, Russian, Chinese): a browser in the
+//    language starts in it, and the list in the header switches to it and keeps it. The words
+//    are read from the catalogue, so a better wording there needs no change here; the other
+//    specs read the app in English and German.
+// 6. A new address book made in each of them: the passkey step says what it is for in the
 //    language, in the frame of the passkey library, which speaks English and German; behind
 //    it, every label of the navigation fits and no screen scrolls sideways, at every width.
 
@@ -38,7 +42,10 @@ const fullName = (person) => `${person.first} ${person.last}`;
 const OTHERS = /** @type {const} */ ([
 	['es', 'es-MX', es],
 	['fr', 'fr-FR', fr],
-	['it', 'it-IT', it]
+	['hi', 'hi-IN', hi],
+	['it', 'it-IT', it],
+	['ru', 'ru-RU', ru],
+	['zh', 'zh-CN', zh]
 ]);
 
 /** the language on <html lang> */
@@ -180,7 +187,7 @@ test('the last entry of the list is not a language: it says how to add one, by p
 	await page.goto(process.env.PAGE_URL);
 	await expect(page.getByTestId('passkey-gate')).toBeVisible();
 	const list = page.getByTestId('header-language');
-	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Español', 'Français', 'Italiano', 'Your language is missing?']);
+	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Español', 'Français', 'हिन्दी', 'Italiano', 'Русский', '简体中文', 'Your language is missing?']);
 
 	await list.selectOption({ label: 'Your language is missing?' });
 	const dialog = page.getByRole('dialog', { name: 'Your language is missing?' });
@@ -204,7 +211,7 @@ test('the last entry of the list is not a language: it says how to add one, by p
 
 	// in German, from German: the language stays German
 	await list.selectOption('de');
-	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Español', 'Français', 'Italiano', 'Deine Sprache fehlt?']);
+	await expect(list.locator('option')).toHaveText(['English', 'Deutsch', 'Español', 'Français', 'हिन्दी', 'Italiano', 'Русский', '简体中文', 'Deine Sprache fehlt?']);
 	await list.selectOption({ label: 'Deine Sprache fehlt?' });
 	const german = page.getByRole('dialog', { name: 'Deine Sprache fehlt?' });
 	await expect(german).toBeVisible();

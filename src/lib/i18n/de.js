@@ -44,10 +44,13 @@ export default {
 		de: 'Deutsch',
 		es: 'Español',
 		fr: 'Français',
+		hi: 'हिन्दी',
 		it: 'Italiano',
+		ru: 'Русский',
+		zh: '简体中文',
 		missing: {
 			ask: 'Deine Sprache fehlt?',
-			text: 'deContact gibt es bisher auf Englisch, Deutsch, Spanisch, Französisch und Italienisch. Eine weitere Sprache ist eine Datei mit Texten, die übersetzt wird, ganz ohne Programmieren. Schick sie uns als Pull Request oder per E-Mail.',
+			text: 'deContact gibt es bisher auf Englisch, Deutsch, Spanisch, Französisch, Hindi, Italienisch, Russisch und Chinesisch. Eine weitere Sprache ist eine Datei mit Texten, die übersetzt wird, ganz ohne Programmieren. Schick sie uns als Pull Request oder per E-Mail.',
 			guide: 'So fügst du eine Sprache hinzu (Anleitung auf Englisch)',
 			mail: 'E-Mail schreiben',
 			subject: 'deContact in einer weiteren Sprache'
