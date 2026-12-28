@@ -223,7 +223,9 @@ test('the start screen on a phone: a finger swipes through the business cards, a
 		await test.step('the finger moves to the side: the card goes with it, and it is still the first one', async () => {
 			await hand.down({ x: 300, y: middle });
 			await hand.move({ x: 180, y: middle + 15 });
-			expect(await aside()).toBe(-120);
+			// the browser hands the page a move of the finger with its next frame: read at once,
+			// the card may still stand where the move before left it
+			await expect.poll(aside).toBe(-120);
 			await expect(which).toHaveText('Wolkenfabrik GmbH · 1 of 2');
 		});
 
@@ -240,10 +242,11 @@ test('the start screen on a phone: a finger swipes through the business cards, a
 			// a phone, then the open Fold: the same screen
 			for (const viewport of [{ width: 390, height: 844 }, { width: 884, height: 905 }]) {
 				await page.setViewportSize(viewport);
-				// a touch on them, here on the card's name, keeps them in
-				const name = await which.boundingBox();
-				await hand.down({ x: name.x + name.width / 2, y: name.y + name.height / 2 });
-				await hand.up();
+				// a touch on them, here on the card's name, keeps them in. `tap` waits until the name
+				// stands still: right after the size changed it is on its way to its new place, and a
+				// touch aimed at where it was hits the dot under it, which keeps the focus and with
+				// it the controls
+				await which.tap();
 				await expect(controls).toHaveAttribute('data-shown', 'true');
 				const navigation = await page.getByTestId('main-nav').boundingBox();
 				await expect
@@ -279,7 +282,7 @@ test('the start screen on a phone: a finger swipes through the business cards, a
 			await expect(controls).toHaveAttribute('data-shown', 'false', { timeout: 30000 });
 			await hand.down({ x: 300, y: middle });
 			await hand.move({ x: 270, y: middle });
-			expect(await aside()).toBe(-30);
+			await expect.poll(aside).toBe(-30);
 			await hand.up();
 			await expect.poll(aside).toBe(0);
 			await hand.swipe({ x: 200, y: middle }, { x: 190, y: middle + 150 });
