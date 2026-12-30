@@ -5,8 +5,9 @@
      * (PeerList.svelte), then what the search for relays did and where it stopped
      * (RelaySearch.svelte), and last a relay of one's own (OwnRelayOffer.svelte): how it does,
      * or how to start one, enter its address in Settings → Network, or run one by the guide. A click, a tap, Enter or Space opens and closes it, and so does a
-     * mouse resting on it; a click keeps it open after the mouse leaves. Escape, a click
-     * elsewhere or Tab out of it close it.
+     * mouse that comes to rest on it; a click keeps it open after the mouse leaves. Escape, a
+     * click elsewhere or Tab out of it close it. A mouse at rest under which the page changes
+     * opens nothing (`came`).
      *
      * Built on Carbon's Popover rather than its Toggletip: the toggletip's high-contrast
      * surface would hide the copy buttons' icons, and it opens by click only.
@@ -40,6 +41,9 @@
     let content = $state()
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let closing
+    /** where the mouse was last seen to move or press, anywhere on the page */
+    let mouseX = NaN
+    let mouseY = NaN
 
     function close() {
         clearTimeout(closing)
@@ -55,11 +59,29 @@
         else open = pinned = true
     }
 
+    /** @param {PointerEvent} event every move and press of the mouse on the page, before anything else hears of it */
+    function seeMouse(event) {
+        if (event.pointerType !== 'mouse') return
+        mouseX = event.clientX
+        mouseY = event.clientY
+    }
+
+    /**
+     * Whether the mouse came here by moving. A browser says `pointerenter` as well when the page
+     * changes under a mouse at rest: a view over the header closes, and the mouse that closed it
+     * lies on the antenna (the business card on the whole screen has its close button there).
+     * The mouse is then where it was last seen, and that opens nothing: the toggletip would lie
+     * over the page nobody asked it onto. A click opens it, and so does the mouse when it comes
+     * back. A mouse this page has not seen yet came.
+     * @param {PointerEvent} event
+     */
+    const came = (event) => !(Math.abs(event.clientX - mouseX) < 1 && Math.abs(event.clientY - mouseY) < 1)
+
     /** @param {PointerEvent} event */
     function hoverIn(event) {
         if (event.pointerType !== 'mouse') return // a tap is a click
         clearTimeout(closing)
-        if (!open) open = true
+        if (!open && came(event)) open = true
     }
 
     /** whether a node is the button's or the toggletip's (which Carbon may move to a portal) */
@@ -95,7 +117,7 @@
     }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onpointermovecapture={seeMouse} onpointerdowncapture={seeMouse} />
 
 <!-- not in HeaderNav: that is a menu bar, which holds only menu items. The colour and the
      number are for the eye; the hidden text says both. Not a live region: the number changes

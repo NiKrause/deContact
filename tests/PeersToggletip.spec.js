@@ -1,5 +1,5 @@
 import { test, expect } from './helpers/policy.js';
-import { newPerson } from './helpers/passkeys.js';
+import { newPerson, showBusinessCard } from './helpers/passkeys.js';
 import { DEVICES, size } from './helpers/devices.js';
 import { checkEveryWidth } from './helpers/axe.js';
 import { relayVersionOf, shortId } from '../src/lib/network/peer-list.js';
@@ -10,7 +10,10 @@ import { openSettings } from './helpers/settings.js';
 // local relay: with WebRTC allowed the other browser shows as direct WebRTC, with WebRTC off
 // (useWebRTC=false) as relayed. Then the keyboard, the mouse, the copy button, axe on the
 // open toggletip at every width, its last line about a relay of one's own, and the same list
-// in Settings → Network. Last, the toggletip before there is an address book.
+// in Settings → Network. Then the toggletip before there is an address book. Last, a mouse at
+// rest: when the page changes under it and it lies on the antenna then (the business card on
+// the whole screen has its close button there), the toggletip stays shut until the mouse
+// comes back or clicks.
 
 const RELAY_GUIDE = 'https://github.com/NiKrause/deContact/blob/main/docs/run-a-relay.md';
 
@@ -204,6 +207,67 @@ test('before there is an address book the toggletip names the relay guide, and n
 	await expect(own.getByRole('link', { name: 'How to run a relay of your own' })).toHaveAttribute('href', RELAY_GUIDE);
 	// Settings open with an address book only
 	await expect(own.getByRole('link')).toHaveCount(1);
+});
+
+test('a view that closes over the antenna leaves the toggletip shut under a mouse at rest: it opens when the mouse comes back, or by a click', async ({ browser }) => {
+	test.setTimeout(120000);
+	const alice = await newPerson(browser, people.alice);
+	try {
+		const { page } = alice;
+		const button = page.getByTestId('peers-button');
+		const tip = page.getByTestId('peers-toggletip');
+		const underTheMouse = () => button.evaluate((element) => element.matches(':hover'));
+
+		// her own business card on the whole screen lies over the header
+		await showBusinessCard(page);
+		await page.getByTestId('my-business-card-open').click();
+		const viewer = page.getByTestId('my-card-viewer');
+		await expect(viewer).toBeVisible();
+		// the mouse where the antenna is, on the view (its close button is there)
+		const antenna = await button.boundingBox();
+		const at = { x: Math.round(antenna.x + antenna.width / 2), y: Math.round(antenna.y + antenna.height / 2) };
+		await page.mouse.move(at.x, at.y);
+		expect(await underTheMouse(), 'the view lies over the antenna').toBe(false);
+
+		// the view closes, the mouse stays where it is: the browser now has it on the antenna
+		await page.keyboard.press('Escape');
+		await expect(viewer).toHaveCount(0);
+		await expect.poll(underTheMouse, { message: 'the antenna is under the mouse' }).toBe(true);
+		await expect(button).toHaveAttribute('aria-expanded', 'false');
+		// and nothing opens it a moment later
+		await page.waitForTimeout(500);
+		await expect(tip).toBeHidden();
+		await expect(button).toHaveAttribute('aria-expanded', 'false');
+
+		// nor does the mouse on its way off the antenna: it did not come for it
+		await page.mouse.move(at.x + 3, at.y + 2);
+		await page.mouse.move(10, 400);
+		await page.waitForTimeout(500);
+		await expect(tip).toBeHidden();
+		// when it comes back the toggletip opens, and closes when it leaves
+		await button.hover();
+		await expect(tip).toBeVisible();
+		await expect(button).toHaveAttribute('aria-expanded', 'true');
+		await page.mouse.move(10, 400);
+		await expect(tip).toBeHidden();
+
+		// at rest on the antenna again, a click opens it and keeps it open
+		await page.getByTestId('my-business-card-open').click();
+		await expect(viewer).toBeVisible();
+		await page.mouse.move(at.x, at.y);
+		await page.keyboard.press('Escape');
+		await expect(viewer).toHaveCount(0);
+		await expect.poll(underTheMouse).toBe(true);
+		await expect(tip).toBeHidden();
+		await page.mouse.down();
+		await page.mouse.up();
+		await expect(tip).toBeVisible();
+		await page.mouse.move(10, 400);
+		await page.waitForTimeout(600);
+		await expect(tip).toBeVisible();
+	} finally {
+		await alice.close();
+	}
 });
 
 /** Escape, as often as the open tooltips inside it take (at most three times) */
