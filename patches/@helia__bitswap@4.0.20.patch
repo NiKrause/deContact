@@ -1,16 +1,81 @@
 diff --git a/dist/src/want-list.js b/dist/src/want-list.js
-index 071832b59b63b15e66c9e775646e450f88e83682..c2775a096a9524c5af119ef106627d8a290ff09a 100644
+index 071832b59b63b15e66c9e775646e450f88e83682..3b099dd6dec864a6614b23412f96adaf6f2700dc 100644
 --- a/dist/src/want-list.js
 +++ b/dist/src/want-list.js
-@@ -79,24 +79,20 @@ export class WantList extends TypedEventEmitter {
+@@ -3,7 +3,6 @@ import { trackedPeerMap } from '@libp2p/peer-collections';
+ import { trackedMap } from '@libp2p/utils';
+ import { CID } from 'multiformats/cid';
+ import { sha256 } from 'multiformats/hashes/sha2';
+-import pDefer from 'p-defer';
+ import { raceEvent } from 'race-event';
+ import { equals as uint8ArrayEquals } from 'uint8arrays/equals';
+ import { toString as uint8ArrayToString } from 'uint8arrays/to-string';
+@@ -11,7 +10,17 @@ import { DEFAULT_WANTLIST_SEND_DEBOUNCE } from "./constants.js";
+ import { BlockPresenceType, WantType } from "./pb/message.js";
+ import { QueuedBitswapMessage } from "./utils/bitswap-message.js";
+ import vd from "./utils/varint-decoder.js";
++// deContact: how long a block that answered a want is kept for one that comes late, how many of
++// them and how many bytes (recentBlocks). Longer than a peer waits before it sends the same
++// block again (DEFAULT_DO_NOT_RESEND_BLOCK_WINDOW, 5 s)
++const RECENT_BLOCK_MS = 10_000;
++const RECENT_BLOCKS_MAX = 64;
++const RECENT_BLOCKS_MAX_BYTES = 8 * 1024 * 1024;
+ export class WantList extends TypedEventEmitter {
++    /**
++     * deContact: the blocks that answered a want a moment ago, by multihash
++     */
++    recentBlocks = new Map();
+     /**
+      * Tracks what CIDs we've previously sent to which peers
+      */
+@@ -22,7 +31,6 @@ export class WantList extends TypedEventEmitter {
+     sendWantlistDebounce;
+     sendMessagesTimeout;
+     getHasher;
+-    sendingMessages;
+     constructor(components, init = {}) {
+         super();
+         setMaxListeners(Infinity, this);
+@@ -56,15 +64,28 @@ export class WantList extends TypedEventEmitter {
+     }
+     async addEntry(cid, options) {
+         const cidStr = uint8ArrayToString(cid.multihash.bytes, 'base64');
++        // deContact: the block came a moment ago, for somebody else. Whoever looked for it in the
++        // blockstore before it was stored there comes here after it arrived, and the peer that
++        // sent it does not send it again for 5 s: that want waited until its timeout
++        const recent = options.signal?.aborted === true ? undefined : this.recentBlock(cidStr);
++        if (recent != null) {
++            return options.wantType === WantType.WantBlock ? recent : { sender: recent.sender, cid: recent.cid, has: true, block: recent.block };
++        }
+         let entry = this.wants.get(cidStr);
+-        if (entry == null) {
++        // deContact: a cancelled entry goes off the list with the next send. A want that took it
++        // over was never sent, and waited until its timeout: it gets an entry of its own
++        if (entry == null || entry.cancel) {
++            for (const sentWants of this.peers.values()) {
++                sentWants.delete(cidStr);
++            }
+             entry = {
+                 cid,
+                 priority: options.priority ?? 1,
+                 wantType: options.wantType ?? WantType.WantBlock,
+                 cancel: false,
+                 sendDontHave: true,
+-                onProgress: []
++                onProgress: [],
++                waiting: 0
+             };
+             this.wants.set(cidStr, entry);
+         }
+@@ -79,37 +100,92 @@ export class WantList extends TypedEventEmitter {
          if (entry.wantType === WantType.WantHave && options.wantType === WantType.WantBlock) {
              entry.wantType = WantType.WantBlock;
          }
 -        // broadcast changes
 -        await this.sendMessagesDebounced();
-+        // deContact: listen before the want is sent. Sending waits for the sends in flight, and a
-+        // peer that connects meanwhile is given the whole wantlist (peerConnected): its block came
-+        // before anybody listened, was dropped, and the want waited until its timeout
++        // deContact: listen before the want is sent. A peer that connects in between is given the
++        // whole wantlist (peerConnected): its block came before anybody listened, was dropped, and
++        // the want waited until its timeout
 +        const answered = raceEvent(this, options.wantType === WantType.WantBlock ? 'block' : 'presence', options?.signal, {
 +            filter: (event) => {
 +                return uint8ArrayEquals(cid.multihash.digest, event.detail.cid.multihash.digest);
@@ -18,6 +83,7 @@ index 071832b59b63b15e66c9e775646e450f88e83682..c2775a096a9524c5af119ef106627d8a
 +            errorMessage: 'Want was aborted'
 +        });
 +        answered.catch(() => { });
++        entry.waiting++;
          try {
 -            if (options.wantType === WantType.WantBlock) {
 -                const event = await raceEvent(this, 'block', options?.signal, {
@@ -40,3 +106,154 @@ index 071832b59b63b15e66c9e775646e450f88e83682..c2775a096a9524c5af119ef106627d8a
              return event.detail;
          }
          finally {
+-            if (options.signal?.aborted === true) {
++            entry.waiting--;
++            // deContact: not while somebody else still waits for the same block
++            if (options.signal?.aborted === true && entry.waiting === 0) {
+                 this.log('want for %c was aborted, cancelling want', cid);
++                // deContact: once, and not for a want that was answered in the same moment
++                if (!entry.cancel) {
++                    this.cancelAtPeers(cidStr, entry);
++                }
+                 entry.cancel = true;
+                 // broadcast changes
+                 await this.sendMessagesDebounced();
+             }
+         }
+     }
++    /**
++     * deContact: tells the peers a want was sent to that it is given up. sendMessages never does:
++     * the peer kept the old want, and what it had noted for it (sent, or looked up and not
++     * there) counted for the next want of the same block, which it then did not look at
++     */
++    cancelAtPeers(cidStr, entry) {
++        for (const [peerId, sentWants] of this.peers.entries()) {
++            if (!sentWants.delete(cidStr)) {
++                continue;
++            }
++            const message = new QueuedBitswapMessage();
++            message.addWantlistEntry(entry.cid, {
++                cid: entry.cid.bytes,
++                priority: entry.priority,
++                wantType: entry.wantType,
++                cancel: true,
++                sendDontHave: entry.sendDontHave
++            });
++            this.network.sendMessage(peerId, message).catch(err => {
++                this.log('could not cancel the want for %c at %p - %e', entry.cid, peerId, err);
++            });
++        }
++    }
++    /**
++     * deContact: the block that answered a want a moment ago, as its event had it
++     */
++    recentBlock(cidStr) {
++        this.pruneRecentBlocks();
++        return this.recentBlocks.get(cidStr)?.detail;
++    }
++    keepRecentBlock(cidStr, detail) {
++        this.recentBlocks.delete(cidStr);
++        this.recentBlocks.set(cidStr, { detail, at: Date.now() });
++        this.pruneRecentBlocks();
++    }
++    pruneRecentBlocks() {
++        const oldest = Date.now() - RECENT_BLOCK_MS;
++        let bytes = 0;
++        for (const { detail } of this.recentBlocks.values()) {
++            bytes += detail.block.byteLength;
++        }
++        // a Map goes through its entries in the order they came: the oldest first
++        for (const [key, { detail, at }] of this.recentBlocks) {
++            if (at >= oldest && this.recentBlocks.size <= RECENT_BLOCKS_MAX && bytes <= RECENT_BLOCKS_MAX_BYTES) {
++                break;
++            }
++            this.recentBlocks.delete(key);
++            bytes -= detail.block.byteLength;
++        }
++    }
+     async sendMessagesDebounced() {
+-        await this.sendingMessages?.promise;
++        // deContact: this waited for the sends in flight, so one peer that no longer answers held
++        // every want back from all the others, until the send to it timed out. What a peer was
++        // sent is noted before the send now (sendMessages), so nothing has to wait
+         // broadcast changes
+         clearTimeout(this.sendMessagesTimeout);
+         this.sendMessagesTimeout = setTimeout(() => {
+@@ -120,8 +196,7 @@ export class WantList extends TypedEventEmitter {
+         }, this.sendWantlistDebounce);
+     }
+     async sendMessages() {
+-        this.sendingMessages = pDefer();
+-        await Promise.all([...this.peers.entries()].map(async ([peerId, sentWants]) => {
++        const sends = [...this.peers.entries()].map(async ([peerId, sentWants]) => {
+             const sent = new Set();
+             const message = new QueuedBitswapMessage();
+             for (const [key, entry] of this.wants.entries()) {
+@@ -143,6 +218,10 @@ export class WantList extends TypedEventEmitter {
+             if (message.wantlist.size === 0) {
+                 return;
+             }
++            // update list of messages sent to remote
++            for (const key of sent) {
++                sentWants.add(key);
++            }
+             // add message to send queue
+             try {
+                 await this.network.sendMessage(peerId, message, {
+@@ -154,16 +233,14 @@ export class WantList extends TypedEventEmitter {
+                         });
+                     }
+                 });
+-                // update list of messages sent to remote
+-                for (const key of sent) {
+-                    sentWants.add(key);
+-                }
+             }
+             catch (err) {
++                // the peer does not have them: the next send tries again
++                for (const key of sent) {
++                    sentWants.delete(key);
++                }
+                 this.log.error('error sending full wantlist to new peer - %e', err);
+             }
+-        })).catch(err => {
+-            this.log.error('error sending messages - %e', err);
+         });
+         // queued all message sends, remove cancelled wants from wantlist and sent
+         // wants
+@@ -175,7 +252,7 @@ export class WantList extends TypedEventEmitter {
+                 }
+             }
+         }
+-        this.sendingMessages.resolve();
++        await Promise.all(sends);
+     }
+     has(cid) {
+         const cidStr = uint8ArrayToString(cid.multihash.bytes, 'base64');
+@@ -294,6 +371,8 @@ export class WantList extends TypedEventEmitter {
+             if (entry == null) {
+                 continue;
+             }
++            // deContact: only a block somebody wanted is kept (recentBlocks)
++            this.keepRecentBlock(cidStr, { sender: connection.remotePeer, cid, block: block.data, connection });
+             // since we received the block, flip the cancel flag to send cancels to
+             // any peers on the next message sending iteration, this will remove it
+             // from the internal want list
+@@ -352,6 +431,9 @@ export class WantList extends TypedEventEmitter {
+                 }
+             });
+             this.peers.set(peerId, sentWants);
++            // deContact: what was wanted while the list was on its way went to the other peers
++            // only: this one gets it now
++            await this.sendMessagesDebounced();
+         }
+         catch (err) {
+             this.log.error('error sending full wantlist to new peer %p - %e', peerId, err);
+@@ -368,6 +450,7 @@ export class WantList extends TypedEventEmitter {
+     }
+     stop() {
+         this.peers.clear();
++        this.recentBlocks.clear();
+         clearTimeout(this.sendMessagesTimeout);
+     }
+ }

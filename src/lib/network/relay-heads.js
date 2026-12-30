@@ -8,6 +8,7 @@
  * - `relayHolding`: a relay that holds everything of our copy. An OrbitDB log takes a head
  *   only with its history, so a relay whose heads include all of ours has every entry of
  *   ours (removed-books.js deletes a copy only then).
+ * - `leaveWith`: a relay we are about to leave takes what we wrote last, in several books.
  * - `catchUp`: our copy takes the relay's heads, with their history, before we write into
  *   it. OrbitDB gives a new entry the clock of our heads plus one: written into a copy that
  *   lacks newer entries, it is older than they are, and the newer ones win. A copy opened
@@ -124,6 +125,42 @@ export async function relayHolding(db, { libp2p, relays, tries = RELAY_TRIES, ev
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** how long a relay we leave is given to take what we wrote last, and how many books it is asked for at a time */
+export const LEAVE_WITHIN_MS = 8_000
+const LEAVE_AT_A_TIME = 8
+
+/**
+ * Waits until `relay` holds everything of our copies of `books`, `within` ms at most: what we
+ * wrote a moment ago is sent with our heads (relayHolding), and whoever reaches no other relay
+ * finds it there after we left. A relay that does not keep one of them is asked for it a few
+ * times and no more; one we are not connected to is not waited for.
+ *
+ * @param {any[]} books the OrbitDB databases
+ * @param {{ libp2p: any, relay: string, within?: number, tries?: number, every?: number, exchange?: typeof headsOf }} options
+ *   relay: its peer id
+ * @returns {Promise<boolean>} whether it holds them all; never rejects
+ */
+export async function leaveWith(books, { libp2p, relay, within = LEAVE_WITHIN_MS, tries = 4, every = 500, exchange }) {
+    const relays = async () => new Set([relay])
+    const connected = () => connectedRelays(libp2p, new Set([relay])).length > 0
+    let over = false
+    const taken = async () => {
+        const waiting = [...books]
+        let all = true
+        while (waiting.length > 0) {
+            if (over || !connected()) return false
+            const held = await Promise.all(waiting.splice(0, LEAVE_AT_A_TIME).map((db) =>
+                relayHolding(db, { libp2p, relays, tries, every, ...(exchange ? { exchange } : {}) }).catch(() => undefined)
+            ))
+            all &&= held.every(Boolean)
+        }
+        return all
+    }
+    const held = await Promise.race([taken(), wait(within).then(() => false)])
+    over = true
+    return held
+}
 
 /** the hashes of the heads `peer` holds of the book at `address`: exchangeHeads */
 export async function headsOf(libp2p, peer, address, ours, options) {

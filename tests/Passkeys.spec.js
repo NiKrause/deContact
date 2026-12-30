@@ -504,13 +504,15 @@ test('"Already have a deContact passkey? Sign in" opens the link with the vault\
 		const link = await invitationLink(alice.page);
 
 		await test.step('the form shows; Bob signs in instead, before starting on it', async () => {
-			bob.lines.length = 0;
 			// every page load records its own ceremonies: none yet on this one
 			await bob.page.goto(link);
 			await expect(bob.page.getByTestId('onboarding')).toBeVisible();
 			expect(await takeCeremonies(bob.page)).toEqual([]);
 			await bob.page.getByRole('button', { name: 'Already have a deContact passkey? Sign in' }).click();
 			await expect(bob.page.getByText('Create a passkey to open your own address book')).toBeVisible();
+			// the link's page starts a temporary identity as it opens (OnBoarding.svelte engage), and on a
+			// slow machine it is there before the click: what counts is the page that opened since
+			bob.lines.length = 0;
 			await bob.page.getByRole('button', { name: 'Sign in with an existing passkey' }).click();
 			expect(await didOf(bob.page)).toBe(bob.did);
 			expect(await takeCeremonies(bob.page)).toEqual([['get', true, 0]]);

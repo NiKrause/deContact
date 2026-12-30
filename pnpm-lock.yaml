@@ -32,7 +32,7 @@ overrides:
 
 patchedDependencies:
   '@helia/bitswap@4.0.20':
-    hash: bd8610b68669bbaf75cc78bc413337e7c8faa4622e33a43560d90a88f1423056
+    hash: e4aa76534558cd6d4d282b785db6ade3b362749efaf88df43b60aa8e99434b1d
     path: patches/@helia__bitswap@4.0.20.patch
   '@helia/delegated-routing-v1-http-api-client@9.0.2':
     hash: fe916357d128c877ae5ea9473aa7ded7ebb9bf6e506c2b2d7d1b86f84f0708d1
@@ -43,6 +43,9 @@ patchedDependencies:
   '@orbitdb/core@4.0.4':
     hash: 3dda2624b6722bd73977127791f74942a7ab13b5d4a7b08811992bc256908c13
     path: patches/@orbitdb__core@4.0.4.patch
+  orbitdb-relay@0.12.3:
+    hash: a164679f1f7287cc3eabc069793e0aeb2979a6f27ccafe4adf42559bc59a533b
+    path: patches/orbitdb-relay@0.12.3.patch
 
 importers:
 
@@ -56,7 +59,7 @@ importers:
         version: 8.0.1
       '@helia/bitswap':
         specifier: 4.0.20
-        version: 4.0.20(patch_hash=bd8610b68669bbaf75cc78bc413337e7c8faa4622e33a43560d90a88f1423056)
+        version: 4.0.20(patch_hash=e4aa76534558cd6d4d282b785db6ade3b362749efaf88df43b60aa8e99434b1d)
       '@helia/libp2p':
         specifier: 2.1.5
         version: 2.1.5
@@ -176,7 +179,7 @@ importers:
         version: 14.0.7
       orbitdb-relay:
         specifier: 0.12.3
-        version: 0.12.3(typescript@6.0.3)
+        version: 0.12.3(patch_hash=a164679f1f7287cc3eabc069793e0aeb2979a6f27ccafe4adf42559bc59a533b)(typescript@6.0.3)
       qrcode-generator:
         specifier: ^1.4.4
         version: 1.4.4
@@ -3670,7 +3673,7 @@ snapshots:
 
   '@eslint/js@8.57.1': {}
 
-  '@helia/bitswap@4.0.20(patch_hash=bd8610b68669bbaf75cc78bc413337e7c8faa4622e33a43560d90a88f1423056)':
+  '@helia/bitswap@4.0.20(patch_hash=e4aa76534558cd6d4d282b785db6ade3b362749efaf88df43b60aa8e99434b1d)':
     dependencies:
       '@helia/interface': 7.1.2
       '@helia/libp2p': 2.1.5
@@ -6180,7 +6183,7 @@ snapshots:
 
   helia@7.1.16:
     dependencies:
-      '@helia/bitswap': 4.0.20(patch_hash=bd8610b68669bbaf75cc78bc413337e7c8faa4622e33a43560d90a88f1423056)
+      '@helia/bitswap': 4.0.20(patch_hash=e4aa76534558cd6d4d282b785db6ade3b362749efaf88df43b60aa8e99434b1d)
       '@helia/http': 4.0.8
       '@helia/interface': 7.1.2
       '@helia/libp2p': 2.1.5
@@ -6918,12 +6921,12 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  orbitdb-relay@0.12.3(typescript@6.0.3):
+  orbitdb-relay@0.12.3(patch_hash=a164679f1f7287cc3eabc069793e0aeb2979a6f27ccafe4adf42559bc59a533b)(typescript@6.0.3):
     dependencies:
       '@chainsafe/libp2p-noise': 17.0.0
       '@chainsafe/libp2p-quic': 2.1.6
       '@chainsafe/libp2p-yamux': 8.0.1
-      '@helia/bitswap': 4.0.20(patch_hash=bd8610b68669bbaf75cc78bc413337e7c8faa4622e33a43560d90a88f1423056)
+      '@helia/bitswap': 4.0.20(patch_hash=e4aa76534558cd6d4d282b785db6ade3b362749efaf88df43b60aa8e99434b1d)
       '@helia/http': 4.0.8
       '@helia/libp2p': 1.0.8
       '@helia/unixfs': 8.0.9

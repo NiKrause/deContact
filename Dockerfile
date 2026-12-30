@@ -3,8 +3,9 @@ WORKDIR /usr/src/app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY packages ./packages
-# pnpm.patchedDependencies: the install needs the patches, and the relay runs two of them
-# (OrbitDB's sync, the delegated routing client's aborted requests)
+# pnpm.patchedDependencies: the install needs the patches, and the relay runs four of them
+# (OrbitDB's sync, the delegated routing client's aborted requests, bitswap's wants, the
+# relay's own queue of databases to sync)
 COPY patches ./patches
 RUN pnpm install --prod --frozen-lockfile
 COPY src ./src

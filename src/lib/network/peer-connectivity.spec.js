@@ -249,6 +249,63 @@ describe('startPeerConnectivity: the app is back', () => {
 	});
 });
 
+describe('startPeerConnectivity: a relay we let go of', () => {
+	afterEach(() => vi.useRealTimers());
+
+	const address = multiaddr(`/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`);
+
+	/** a browser whose only connection, to a relay without a tag, just ended */
+	function afterLettingGo(options) {
+		const dial = vi.fn(async () => {
+			throw new Error('not in this test');
+		});
+		const libp2p = Object.assign(new EventTarget(), {
+			peerId: { toString: () => '12D3KooWOurselves' },
+			getConnections: () => [],
+			getMultiaddrs: () => [],
+			peerStore: {
+				get: async () => {
+					throw new Error('Not Found');
+				},
+				all: async () => []
+			},
+			dial
+		});
+		const stop = startPeerConnectivity(libp2p, options);
+		const announce = () =>
+			libp2p.dispatchEvent(
+				Object.assign(new Event('peer:discovery'), { detail: { id: { toString: () => relay }, multiaddrs: [address] } })
+			);
+		return { announce, dial, stop };
+	}
+
+	it('is not dialled again, neither for what it announced before nor for what it announces now', async () => {
+		vi.useFakeTimers();
+		const gone = new Set();
+		const { announce, dial, stop } = afterLettingGo({ letGo: () => gone });
+		announce();
+		await vi.advanceTimersByTimeAsync(100);
+		// heard of, and dialled as any browser is
+		expect(dial).toHaveBeenCalledTimes(1);
+		gone.add(relay);
+		await vi.advanceTimersByTimeAsync(20_000);
+		announce();
+		await vi.advanceTimersByTimeAsync(20_000);
+		await stop.reconnect();
+		expect(dial).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it('any other peer is dialled again while it is announced', async () => {
+		vi.useFakeTimers();
+		const { announce, dial, stop } = afterLettingGo({ letGo: () => new Set([peer]) });
+		announce();
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(dial.mock.calls.length).toBeGreaterThan(1);
+		stop();
+	});
+});
+
 describe('relayDialTimeoutMs', () => {
 	const ma = (text) => ({ toString: () => text });
 

@@ -221,7 +221,8 @@ test('her card names her relay: his app goes there by itself, and when it is the
 			await expect(her.page.getByTestId('own-relay')).toHaveCount(0);
 			await expect.poll(() => relaysOnCardOf(her.page, her.did), { timeout: 30000 }).toEqual([]);
 			await expect.poll(() => connectedTo(him.page), { timeout: 120000, message: "Bob's app lets go of the relay her card no longer names" }).not.toContain(b.id);
-			expect(him.saw(`relay ${b.id} is named by none of our contacts any more`)).toBe(true);
+			// said once the connection is closed, a moment after it is gone
+			await expect.poll(() => him.saw(`relay ${b.id} is named by none of our contacts any more`)).toBe(true);
 		});
 	} finally {
 		await Promise.all([her.close(), him.close()]);
