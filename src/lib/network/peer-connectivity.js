@@ -152,7 +152,8 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
  *   onRelay?: (event: { kind: 'relay', peer: string, state: 'unreachable' | 'refused' | 'no-hop', at: number, error?: string }) => void,
  *   relayBook?: { keepDialable(id: string): Promise<boolean> },
  *   ownRelays?: () => Set<string>,
- *   contactRelays?: () => Set<string>
+ *   contactRelays?: () => Set<string>,
+ *   letGo?: () => Set<string>
  * }} options relayTags: peer store tags of relays that bootstrap or Aleph discovery dial
  *   themselves; such peers are not dialled here. onRelay: what became of a relay, and why
  *   ('no-hop', connected without the relay service, only of a peer we were told is a relay).
@@ -161,11 +162,13 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
  *   the peer ids of the relays the person entered (own-relays.js), read each time: a
  *   reservation is kept on each beside the MAX_RELAY_RESERVATIONS others. contactRelays: the
  *   peer ids of the relays our contacts' cards name (card-relays.js), read each time: kept
- *   connected, not asked for a reservation here
+ *   connected, not asked for a reservation here. letGo: the peer ids of the relays we gave up
+ *   (p2p-operations.js letGoOf), read each time: a relay announces itself as browsers do, and
+ *   without its tag it would be taken for one and dialled again
  * @returns {(() => void) & { reconnect: () => Promise<void> }} stop, and `reconnect`: try now
  *   (above); settles once every open connection was asked whether it still answers
  */
-export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {}, relayBook, ownRelays = () => new Set(), contactRelays = () => new Set() } = {}) {
+export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {}, relayBook, ownRelays = () => new Set(), contactRelays = () => new Set(), letGo = () => new Set() } = {}) {
     const note = (peer, state, error) =>
         onRelay({ kind: 'relay', peer, state, at: Date.now(), ...(error ? { error: messageOf(error) } : {}) })
     const ownId = libp2p.peerId.toString()
@@ -175,7 +178,7 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
     const reservations = new Map()
 
     async function dialDiscovered(info) {
-        if (info.dialing) return
+        if (info.dialing || letGo().has(info.peer.toString())) return
         const connections = libp2p.getConnections(info.peer)
         if (connections.some((c) => !isLimited(c))) return
         const upgrading = connections.length > 0

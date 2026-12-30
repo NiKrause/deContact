@@ -1,0 +1,82 @@
+diff --git a/dist/services/orbitdb-replication-service.js b/dist/services/orbitdb-replication-service.js
+index 09e6a1d064ca686d63d055a2ace7817f00f346fc..e6f8e77b78c8297ea4d0ad86907222887b89242d 100644
+--- a/dist/services/orbitdb-replication-service.js
++++ b/dist/services/orbitdb-replication-service.js
+@@ -420,7 +420,8 @@ export function setupOrbitdbReplicationHandlers(libp2p, databaseService, options
+      * handler calls the database service directly and never touches this queue,
+      * so from the outside the node looked healthy.
+      *
+-     * @returns true when the sync finished inside the timeout.
++     * @returns true when the sync finished inside the timeout, or nobody connected
++     * has the database any more: neither is a setback.
+      */
+     const runTopicSyncWithTimeout = async (topic) => {
+         const work = (async () => {
+@@ -437,13 +438,27 @@ export function setupOrbitdbReplicationHandlers(libp2p, databaseService, options
+             timer = setTimeout(() => resolve("timed-out"), syncTimeoutMs);
+             timer.unref?.();
+         });
++        // Whoever announced it may leave while it is synced, before its manifest is here.
++        let watch;
++        const abandoned = new Promise((resolve) => {
++            watch = setInterval(() => {
++                void nobodyHasIt(topic).then((gone) => gone && resolve("abandoned"), () => { });
++            }, 1000);
++            watch.unref?.();
++        });
+         try {
+             const outcome = await Promise.race([
+                 work.then(() => "completed"),
+                 expiry,
++                abandoned,
+             ]);
+             if (outcome === "completed")
+                 return true;
++            if (outcome === "abandoned") {
++                // No cooldown, as for one that is skipped (queueTopicSync).
++                syncLog("Nobody connected has the database any more, releasing its slot:", topic);
++                return true;
++            }
+             timedOutSyncs++;
+             syncLog("Queued OrbitDB topic sync timed out, releasing its slot:", inspect({ topic, timeoutMs: syncTimeoutMs }, { depth: null, colors: false, compact: false }));
+             return false;
+@@ -451,6 +466,7 @@ export function setupOrbitdbReplicationHandlers(libp2p, databaseService, options
+         finally {
+             if (timer !== undefined)
+                 clearTimeout(timer);
++            clearInterval(watch);
+         }
+     };
+     const noteSyncSetback = (topic) => {
+@@ -521,6 +537,18 @@ export function setupOrbitdbReplicationHandlers(libp2p, databaseService, options
+         }
+         queueTopicSync(topic, announceHeads);
+     };
++    /**
++     * Whether nobody can give this relay the database any more: its manifest is not
++     * here, and no connected peer is subscribed to its topic. gossipsub drops a peer
++     * from a topic's subscribers when it disconnects. OrbitDB would ask for the
++     * manifest for 30 s all the same, and the sync hold one of two slots meanwhile.
++     */
++    const nobodyHasIt = async (topic) => {
++        if (typeof pubsub?.getSubscribers !== "function")
++            return false;
++        const subscribed = () => (pubsub.getSubscribers(topic) ?? []).length > 0;
++        return !subscribed() && !(await databaseService.holdsOnDisk(topic)) && !subscribed();
++    };
+     const queueTopicSync = (topic, announceHeads = false) => {
+         // Noted before the check below: a sync an app's subscription queued for
+         // the same topic then publishes the heads for the peer relay as well.
+@@ -544,6 +572,12 @@ export function setupOrbitdbReplicationHandlers(libp2p, databaseService, options
+             .add(async () => {
+             activeSyncStartedAt.set(topic, Date.now());
+             try {
++                // Whoever announced it left while the sync waited its turn. No
++                // cooldown: the next message or subscription syncs it at once.
++                if (await nobodyHasIt(topic)) {
++                    syncLog("Skipping sync of a database nobody connected has any more:", topic);
++                    return;
++                }
+                 if (await runTopicSyncWithTimeout(topic)) {
+                     syncRetryBackoff.delete(topic);
+                 }

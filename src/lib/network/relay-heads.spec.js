@@ -3,7 +3,7 @@ import { Entry, Identities, KeyStore, MemoryStorage } from '@orbitdb/core';
 import { CID } from 'multiformats/cid';
 import { base58btc } from 'multiformats/bases/base58';
 import { Uint8ArrayList } from 'uint8arraylist';
-import { catchUp, entryHash, exchangeHeads, fetchHistory, headsOf, headsProtocol, holdsAll, relayHolding } from './relay-heads.js';
+import { catchUp, entryHash, exchangeHeads, fetchHistory, headsOf, headsProtocol, holdsAll, leaveWith, relayHolding } from './relay-heads.js';
 
 // What a relay holds of a book, through OrbitDB's head exchange. Made-up books, relays and
 // peers; the entries are OrbitDB's own.
@@ -139,6 +139,51 @@ describe('relayHolding', () => {
 		const [ours] = await entries(1);
 		const none = { getConnections: () => [{ remotePeer: peer('browser-b') }] };
 		expect(await relayHolding(book([ours]), { libp2p: none, relays, exchange: async () => [ours.hash], tries: 1 })).toBeUndefined();
+	});
+});
+
+describe('leaveWith', () => {
+	const book = (address, heads) => ({
+		address,
+		log: { heads: async () => heads, storage: { get: async (hash) => heads.find((head) => head.hash === hash)?.bytes } }
+	});
+	const libp2p = { getConnections: () => [{ remotePeer: peer('relay-a') }, { remotePeer: peer('relay-b') }] };
+	const relay = 'relay-a';
+
+	it('waits until the relay we leave holds what we wrote last, in each of the books', async () => {
+		const [ours, theirs] = await entries(2);
+		const asked = [];
+		// the second book is not there yet when the relay is asked first
+		const exchange = async (_, to, address) => {
+			asked.push(`${to} ${address}`);
+			if (address === 'ours') return [ours.hash];
+			return asked.filter((one) => one.endsWith('theirs')).length > 1 ? [theirs.hash] : [];
+		};
+		expect(await leaveWith([book('ours', [ours]), book('theirs', [theirs])], { libp2p, relay, exchange, every: 1 })).toBe(true);
+		expect(asked).toEqual(['relay-a ours', 'relay-a theirs', 'relay-a theirs']);
+	});
+
+	it('asks for all books, also when the relay does not keep the first ones', async () => {
+		const [entry] = await entries(1);
+		const books = Array.from({ length: 20 }, (_, i) => book(`book-${i}`, [entry]));
+		const held = [];
+		const exchange = async (_, to, address) => {
+			if (address === 'book-0') throw new Error('protocol selection failed');
+			held.push(address);
+			return [entry.hash];
+		};
+		expect(await leaveWith(books, { libp2p, relay, exchange, tries: 2, every: 1 })).toBe(false);
+		expect(held).toHaveLength(19);
+	});
+
+	it('does not wait for a relay that no longer answers, nor for one that is gone', async () => {
+		const [entry] = await entries(1);
+		const silent = () => new Promise(() => {});
+		expect(await leaveWith([book('ours', [entry])], { libp2p, relay, exchange: silent, within: 20 })).toBe(false);
+		let asked = 0;
+		const exchange = async () => (asked++, []);
+		expect(await leaveWith([book('ours', [entry])], { libp2p, relay: 'relay-c', exchange })).toBe(false);
+		expect(asked).toBe(0);
 	});
 });
 

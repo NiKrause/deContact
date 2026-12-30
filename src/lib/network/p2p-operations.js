@@ -98,7 +98,7 @@ import { createCardTimes } from "#lib/contacts/card-times.js";
 import { stamped } from "#lib/card/updated.js";
 import { liftRevocation, removedUs, revoke, revokedDids, withoutRevoked } from "./revocations.js";
 import { copiesToForget, deleteCopy, localBooks } from "./removed-books.js";
-import { catchUp, relayHolding } from "./relay-heads.js";
+import { LEAVE_WITHIN_MS, catchUp, leaveWith, relayHolding } from "./relay-heads.js";
 import { createOwedCards, owedStep } from "./card-owed.js";
 import { vaultLogs } from "#lib/identity/session.js";
 import { answeredBefore } from "./answered.js";
@@ -363,7 +363,8 @@ export async function startNetwork({ memory = false } = {}) {
         // answer comes through their own relay, so this device takes a place there
         ownRelays: () => new Set([...get(myRelays).map((relay) => relay.id), ..._awaitedRelays]),
         // the relays our contacts' cards name: kept connected, no reservation (card-relays.js)
-        contactRelays: () => new Set([..._contactRelays.keys()].filter((id) => !_awaitedRelays.has(id)))
+        contactRelays: () => new Set([..._contactRelays.keys()].filter((id) => !_awaitedRelays.has(id))),
+        letGo: () => _letGo
     })
     _libp2p.services.alephRelays?.addEventListener('peer', (event) => {
         const id = event.detail.id.toString()
@@ -462,6 +463,10 @@ export async function startAddressBook(signer, keys) {
     decidingPost.clear()
     showPostAnswers()
     await sealWhatWasPlain(_dbMyAddressBook)
+    // the links opened before the book was: what their inviters' apps can do (#273). Before anybody
+    // hears that the book is open: the link's page then writes the place for the inviter's card
+    // (writePlaceholder), which has to lie where the invitation we send says it does
+    for (const exchange of exchanges().all()) if (exchange.pairwise === true) noteCapable(exchange.inviter)
     dbMyAddressBook.set(_dbMyAddressBook)
     window.mydb = _dbMyAddressBook
     // the end-to-end tests' hook (#81): only in a build for them, never in production
@@ -488,9 +493,8 @@ export async function startAddressBook(signer, keys) {
             }
         })
     }
-    // the links opened before the book was: what their inviters' apps can do (#273), and whether
-    // we had them already (#263), before anything of theirs is asked for or read from a mailbox
-    for (const exchange of exchanges().all()) if (exchange.pairwise === true) noteCapable(exchange.inviter)
+    // the links opened before the book was: whether we had their inviters already (#263), before
+    // anything of theirs is asked for or read from a mailbox
     await lookForInviters()
     await getAddressRecords()
     // what waits for us in the mailboxes of our links, and of the links we opened (#163)
@@ -690,16 +694,26 @@ export async function addOwnRelay(text, { onStep = () => {} } = {}) {
  * devices and our contacts learn them (card-relays.js), then on this device, tagged and told
  * to the relay book. The card first: wherever the card and the device differ, the card counts
  * as the newer (followRelaysOfCards), and a look in between must not undo the change. A relay
- * no longer among them is let go unless it is also a relay every app knows, or a contact's.
+ * no longer among them is let go unless it is also a relay every app knows, or a contact's,
+ * once it has our card that no longer names it (lastWordsTo).
  *
  * @param {import('./own-relays.js').OwnRelay[]} relays
  * @param {{ card?: boolean }} [options] card false: the card says so already (it told us)
  */
 async function keepOwnRelays(relays, { card = true } = {}) {
-    if (card) await nameRelaysOnCard(relays)
-    const before = get(myRelays)
-    saveOwnRelays(relays)
-    myRelays.set(relays)
+    let named
+    let before
+    if (card) changingRelays++
+    try {
+        if (card) named = await nameRelaysOnCard(relays)
+        before = get(myRelays)
+        saveOwnRelays(relays)
+        myRelays.set(relays)
+    } finally {
+        if (card) changingRelays--
+    }
+    // what a look at the cards would have done meanwhile
+    if (card) void followRelaysOfCards()
     if (!_libp2p) return
     for (const relay of relays) {
         tellRelay(relay.id, relay.addresses)
@@ -710,12 +724,34 @@ async function keepOwnRelays(relays, { card = true } = {}) {
     }
     for (const { id } of before) {
         if (relays.some((relay) => relay.id === id)) continue
+        if (named) await lastWordsTo(id, named.passedOn)
+        // entered again meanwhile
+        if (get(myRelays).some((relay) => relay.id === id)) continue
         // it keeps nobody's book for us any more (#273): said before its connection may go
         await tellRelayOfContacts(id, []).catch(() => {})
         _toldRelays.delete(id)
         await untagRelay(id, OWN_RELAY_TAG)
     }
     void tellOwnRelays()
+}
+
+/**
+ * A relay of our own that we give up takes our card that no longer names it, in our book and
+ * in those we keep it in (relay-heads.js leaveWith), before its connection goes. A contact's
+ * app that reaches no other relay learns it there or not at all, and would hold on to the
+ * relay for good.
+ *
+ * @param {string} id the relay's peer id
+ * @param {Promise<void>} passedOn our card on its way into the books of others (nameRelaysOnCard)
+ */
+async function lastWordsTo(id, passedOn) {
+    if (_libp2p.getConnections(peerIdFromString(id)).length === 0) return
+    const started = Date.now()
+    // a book that takes long to open keeps us from leaving no longer than the relay may
+    await Promise.race([passedOn, new Promise((resolve) => setTimeout(resolve, LEAVE_WITHIN_MS))])
+    const books = [_dbMyAddressBook, ...(_followList ?? []).map((followed) => followed.db)].filter(Boolean)
+    const held = await leaveWith(books, { libp2p: _libp2p, relay: id })
+    console.log(`relay ${id} ${held ? 'has' : 'may not have'} our card without it: leaving it after ${Date.now() - started} ms`)
 }
 
 /** our contacts' DIDs as our book has them, each once and in one order (circle-list.js contactsFor) */
@@ -790,20 +826,21 @@ async function tellOwnRelaysNow() {
  * our own nothing is written; the first one takes them along (saveOwnCard, followRelaysOfCards).
  *
  * @param {import('./own-relays.js').OwnRelay[]} relays
- * @returns {Promise<boolean>} whether the card was written
+ * @returns {Promise<{ passedOn: Promise<void> } | undefined>} nothing when the card was not
+ *   written; passedOn settles, and never rejects, once it is in the books of others
  */
 async function nameRelaysOnCard(relays) {
     const me = _orbitdb?.identity?.id
-    if (!me || typeof _dbMyAddressBook?.put !== 'function') return false
+    if (!me || typeof _dbMyAddressBook?.put !== 'function') return
     // the card as our book holds it (ensureOwnDevice)
     const own = ownCardOf((await countingRecords()).map((record) => record.value), me)
     const next = own && withRelays(own, relays)
-    if (!next) return false
+    if (!next) return
     await _dbMyAddressBook.put(next)
     await getAddressRecords()
-    void writeMyCardIntoFollowedBooks(next).catch((error) => console.log('could not write our card into the books we follow:', error?.message))
+    const passedOn = writeMyCardIntoFollowedBooks(next).catch((error) => console.log('could not write our card into the books we follow:', error?.message))
     console.log(`our card names our relays now: ${relays.map((relay) => relay.id).join(', ') || 'none'}`)
-    return true
+    return { passedOn }
 }
 
 /** a relay loses `tag`; with none of the relays' tags left it is let go */
@@ -824,6 +861,8 @@ const _contactRelays = new Map()
 const _awaitedRelays = new Set()
 let followingRelays = false
 let followRelaysAgain = false
+/** changes of our own relays under way (keepOwnRelays): on our card already, not yet on this device */
+let changingRelays = 0
 
 /**
  * What the cards of our book say about relays (card-relays.js), each time the book was read:
@@ -853,6 +892,8 @@ async function followRelaysOfCards() {
     try {
         do {
             followRelaysAgain = false
+            // our own change would pass for one of another device: keepOwnRelays looks again once it is done
+            if (changingRelays > 0) break
             const own = ownCard()
             const named = relaysToAdopt(own, get(myRelays))
             if (named) {
@@ -907,12 +948,18 @@ export async function removeOwnRelay(id) {
     await keepOwnRelays(withoutRelay(get(myRelays), id))
 }
 
+/** the relays let go of since this page opened: what they still announce is not dialled (peer-connectivity.js) @type {Set<string>} */
+const _letGo = new Set()
+
 /**
  * Closes our connections to a relay and forgets it. Its record has to go too: libp2p looks in
  * the peer store for peers that offer the hop protocol while it wants more relays
- * (@libp2p/circuit-relay-v2 discovery), dials them and takes a reservation by itself.
+ * (@libp2p/circuit-relay-v2 discovery), dials them and takes a reservation by itself. And what
+ * it announced while we were connected is left alone from now on: it would be dialled as a
+ * browser is. A relay entered or named again is tagged, and dialled as the relays are.
  */
 async function letGoOf(peerId) {
+    _letGo.add(peerId.toString())
     await _libp2p.hangUp(peerId).catch(() => {})
     await _libp2p.peerStore.delete(peerId).catch(() => {})
 }
@@ -3423,6 +3470,8 @@ export async function openInvitationLink(inviter, onBoardingToken, peer, key, re
         return { twoWay: false, problem: verified.reason === 'has expired' ? 'expired' : 'invalid' }
     }
     const exchange = exchanges().opened({ inviter, token: onBoardingToken, expiresAt: verified.token.expiresAt, twoWay: verified.token.twoWay, peer, ...(isLinkKey(key) ? { key } : {}), ...(named ? { relay: named.addresses[0] } : {}), ...(pairwise === true ? { pairwise: true } : {}) })
+    // said again: an address book that opened while the token was checked forgot it (startAddressBook)
+    if (exchange.pairwise === true) noteCapable(inviter)
     // a link opened in the running app: whether we have them is known at once (#263)
     await lookForInviters()
     return { twoWay: exchange.twoWay }
@@ -4481,9 +4530,15 @@ async function invite(did) {
     const pairwise = await invitedPairwise(did)
     const invitation = await createInvitation(await signer(), _orbitdb.identity.id, pairwise ? await _pairwise.didInOurBook(did) : did)
     if (pairwise) {
-        // the place we made for their card under their own DID, by an earlier version: their card comes elsewhere
+        // the place we made for their card under their own DID, before we knew what their app can
+        // or by an earlier version: it goes where their card will. Their app waits for it before
+        // it writes (waitForOurEntries), and would wait in vain if it were only taken away
         const before = await _dbMyAddressBook.get(contactKey(did))
-        if (before && isOurPlaceFor(before.value, did)) await _dbMyAddressBook.del(before.key)
+        if (before && isOurPlaceFor(before.value, did)) {
+            const key = contactKey(invitation.invitee)
+            await _dbMyAddressBook.del(before.key)
+            if (!(await _dbMyAddressBook.get(key))) await _dbMyAddressBook.put({ ...before.value, _id: key })
+        }
     }
     // a card they write from now on is no card written back
     _deletedAgain.delete(did)
