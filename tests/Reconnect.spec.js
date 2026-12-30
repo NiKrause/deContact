@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { newPerson } from './helpers/passkeys.js';
 import { shortId } from '../src/lib/network/peer-list.js';
+import { openSettings } from './helpers/settings.js';
 
 // An app that stays open while its device sleeps, or is without a network, for a night: when it
 // is back, it is connected again by itself (lib/network/wake.js, relay-book.js PEER_STORE).
@@ -10,7 +11,8 @@ import { shortId } from '../src/lib/network/peer-list.js';
 // 2. The network goes, the connections with it, and seven hours pass by the browser's clock:
 //    the toggletip says that this device has no network, and that the relay is gone.
 // 3. The network is back: a slot again, without a reload and without a click.
-// And Reconnect in the toggletip tries at once, for whoever does not want to wait.
+// And Reconnect in the toggletip tries at once, for whoever does not want to wait. It stands
+// in the title's line and adds none; Settings → Network has it too.
 
 const alice = { first: 'Alice', last: 'Wolkenfabrik', city: 'Musterstadt' };
 const SEVEN_HOURS = 7 * 60 * 60 * 1000;
@@ -94,6 +96,20 @@ test('Reconnect in the toggletip: the app tries at once, and says so while it do
 		// the relay answered the ping: its connection and the slot on it are as they were
 		expect(await holdsSlot(page, relay)).toBe(true);
 		await expect(page.getByTestId('peers-toggletip').getByTestId('relay-search-relay').filter({ hasText: shortId(relay) })).toHaveAttribute('data-state', 'reserved');
+
+		// in the title's line: the toggletip is no higher for it
+		const lines = await page.getByTestId('peers-toggletip').evaluate((tip) => {
+			const title = tip.querySelector('.title').getBoundingClientRect();
+			const head = tip.querySelector('.head').getBoundingClientRect();
+			const button = tip.querySelector('[data-testid="peers-reconnect"]').getBoundingClientRect();
+			return { head: head.height, title: title.height, besideTheTitle: button.top < title.bottom && button.bottom > title.top };
+		});
+		expect(lines.besideTheTitle).toBe(true);
+		expect(lines.head).toBeCloseTo(lines.title, 0);
+
+		await page.keyboard.press('Escape');
+		await openSettings(page, 'network');
+		await expect(page.getByTestId('network-peers').getByTestId('peers-reconnect')).toHaveText('Reconnect');
 	} finally {
 		await person.close();
 	}

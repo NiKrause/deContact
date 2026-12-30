@@ -109,7 +109,7 @@ The package reports none of this itself. deContact hands it a `fetch` and a `cac
 
 Signs come in clusters, so the app tries at most once in 5 s, and a sign inside that time is kept for its end. No page stays connected in the background on a phone: this is about being back quickly. What is not covered is a network that changes while the browser stays "online" and the page stays in view (a VPN that reconnects); libp2p's own check of each connection, every 10 s, ends those, and the loop dials again.
 
-**Reconnect.** Under the sum line, the toggletip and Settings → Network have a button, *Reconnect*, that does the same at once, for whoever does not want to wait or whose browser gave no sign. While the browser says it has no network and no peer is connected, the sum line says so (*This device has no network: deContact connects again when it is back.*) instead of *keeps looking for a relay*.
+**Reconnect.** A button, *Reconnect*, does the same at once, for whoever does not want to wait or whose browser gave no sign ([`ReconnectButton.svelte`](../src/lib/components/ReconnectButton.svelte)): in the title's line of the toggletip, where it adds no line (the toggletip lies over the page, and a mouse that rests on the antenna opens it), and under the peers in Settings → Network. While the browser says it has no network and no peer is connected, the sum line says so (*This device has no network: deContact connects again when it is back.*) instead of *keeps looking for a relay*.
 
 ## PWA and link previews
 

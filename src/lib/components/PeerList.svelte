@@ -8,33 +8,15 @@
      * relay's DNS name may show, on a line of its own, shortened in the middle like the peer id
      * (the whole name in its title).
      *
-     * Without a peer and without a network, as the browser says it, the sum line says that.
-     * Under it, Reconnect: the app connects again by itself when its network, its page or its
-     * device is back (lib/network/wake.js), and this tries at once for whoever does not want to
-     * wait, or whose browser gave no sign.
+     * Without a peer and without a network, as the browser says it (lib/network/wake.js), the
+     * sum line says that.
      */
-    import { Button, CopyButton } from 'carbon-components-svelte'
-    import Renew from 'carbon-icons-svelte/lib/Renew.svelte'
+    import { CopyButton } from 'carbon-components-svelte'
     import { _ } from '#lib/i18n/index.js'
     import { connectionText, shortHost, summaryOf, summaryText } from '#lib/network/peer-list.js'
-    import { reconnectNetwork } from '#lib/network/p2p-operations.js'
-    import { browserOnline, networkState, peerList } from '../../stores.js'
-
-    /** how long the button says that it is trying, at least: a try may be over at once */
-    const TRYING_MS = 1_500
+    import { browserOnline, peerList } from '../../stores.js'
 
     const summary = $derived($peerList.length === 0 && !$browserOnline ? $_('peers.offline') : summaryText(summaryOf($peerList), $_))
-
-    let reconnecting = $state(false)
-    async function reconnect() {
-        if (reconnecting) return
-        reconnecting = true
-        try {
-            await Promise.all([reconnectNetwork('asked'), new Promise((resolve) => setTimeout(resolve, TRYING_MS))])
-        } finally {
-            reconnecting = false
-        }
-    }
 
     /**
      * the other ways a peer is still connected, such as the relayed circuit after the upgrade to WebRTC
@@ -45,14 +27,6 @@
 
 <div class="peer-list">
     <p class="summary" data-testid="peer-summary" data-online={$browserOnline}>{summary}</p>
-    {#if $networkState.started}
-        <div class="again">
-            <!-- not disabled while it tries: a disabled button would drop the keyboard's focus -->
-            <Button kind="tertiary" size="small" icon={Renew} aria-busy={reconnecting} on:click={reconnect} data-testid="peers-reconnect">
-                {$_(reconnecting ? 'peers.reconnecting' : 'peers.reconnect')}
-            </Button>
-        </div>
-    {/if}
     {#if $peerList.length > 0}
         <ul class="peers">
             {#each $peerList as peer (peer.id)}
