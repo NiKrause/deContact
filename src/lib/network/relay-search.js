@@ -275,7 +275,11 @@ export function watchRelaySearch(libp2p, { relayTags = [], now = Date.now, recor
 	const closed = listener('closed');
 
 	// a slot on a relay shows as our address through it, `/p2p/<relay>/p2p-circuit`, whoever
-	// asked for it: noted when it appears
+	// asked for it: noted when it appears. libp2p says that our addresses changed
+	// (`self:peer:update`) only when the record it keeps of them did, and after a device slept
+	// for hours it does not say that a slot went; the circuit transport says each time
+	// (`transport:listening`, `transport:close`). Without those, a slot held again after the
+	// pause was not noted, and the relay stayed at "connected".
 	let reserved = new Set();
 	const ownAddresses = () => {
 		const current = reservedVia(libp2p.getMultiaddrs().map(String));
@@ -286,11 +290,15 @@ export function watchRelaySearch(libp2p, { relayTags = [], now = Date.now, recor
 	libp2p.addEventListener('connection:open', opened);
 	libp2p.addEventListener('connection:close', closed);
 	libp2p.addEventListener('self:peer:update', ownAddresses);
+	libp2p.addEventListener('transport:listening', ownAddresses);
+	libp2p.addEventListener('transport:close', ownAddresses);
 	ownAddresses();
 	return () => {
 		libp2p.removeEventListener('connection:open', opened);
 		libp2p.removeEventListener('connection:close', closed);
 		libp2p.removeEventListener('self:peer:update', ownAddresses);
+		libp2p.removeEventListener('transport:listening', ownAddresses);
+		libp2p.removeEventListener('transport:close', ownAddresses);
 	};
 }
 

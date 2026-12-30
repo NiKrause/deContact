@@ -4,7 +4,7 @@ import { MemoryDatastore } from 'datastore-core';
 import { generateKeyPair } from '@libp2p/crypto/keys';
 import { peerIdFromPrivateKey } from '@libp2p/peer-id';
 import { multiaddr } from '@multiformats/multiaddr';
-import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tagsToKeep, tellRelay, tellRelays } from './relay-book.js';
+import { PEER_STORE, createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tagsToKeep, tellRelay, tellRelays } from './relay-book.js';
 
 // libp2p's peer store, the real one, as deContact keeps it across starts: an address counts for
 // an hour after it was first seen, and entering it again does not make it new. Made-up relays.
@@ -17,9 +17,9 @@ async function peer() {
 	return peerIdFromPrivateKey(await generateKeyPair('Ed25519'));
 }
 
-/** a peer store on `datastore`, as libp2p makes one at each start */
-async function startOn(datastore) {
-	return persistentPeerStore({ peerId: await peer(), datastore, events, logger: { forComponent: quiet } });
+/** a peer store on `datastore`, as libp2p makes one at each start; `init`: its settings */
+async function startOn(datastore, init = {}) {
+	return persistentPeerStore({ peerId: await peer(), datastore, events, logger: { forComponent: quiet } }, init);
 }
 
 afterEach(() => vi.useRealTimers());
@@ -35,6 +35,39 @@ describe("libp2p's peer store, as deContact met it", () => {
 		const later = await startOn(datastore);
 		await later.merge(relay, { multiaddrs: [address], tags: { 'aleph-bootstrap': { value: 50 } } });
 		expect((await later.get(relay)).addresses).toEqual([]);
+	});
+
+	it('a record not changed for more than six hours is gone, and with it the tag that said it is a relay', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const relay = await peer();
+		const peerStore = await startOn(new MemoryDatastore());
+		await peerStore.merge(relay, { multiaddrs: [multiaddr(`/dns4/relay.example.com/tcp/443/wss/p2p/${relay}`)], tags: { 'aleph-bootstrap': { value: 50 } } });
+		vi.setSystemTime(Date.now() + 5 * HOUR);
+		expect((await peerStore.all()).map(({ tags }) => [...tags.keys()])).toEqual([['aleph-bootstrap']]);
+		// the app stayed open: the same peer store, seven hours after the record was written
+		vi.setSystemTime(Date.now() + 2 * HOUR);
+		expect(await peerStore.all()).toEqual([]);
+		await expect(peerStore.get(relay)).rejects.toThrow();
+	});
+
+	it('with the age deContact gives it, the record stays, tag and all, and the relay book brings its addresses back', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const relay = await peer();
+		const address = `/dns4/relay.example.com/tcp/443/wss/p2p/${relay}`;
+		const peerStore = await startOn(new MemoryDatastore(), PEER_STORE);
+		await peerStore.merge(relay, { multiaddrs: [multiaddr(address)], tags: { 'aleph-bootstrap': { value: 50 } } });
+		vi.setSystemTime(Date.now() + 7 * HOUR);
+		const [kept] = await peerStore.all();
+		expect(kept.id.toString()).toBe(relay.toString());
+		expect([...kept.tags.keys()]).toEqual(['aleph-bootstrap']);
+		// its address is older than an hour, as after any hour: the relay book enters it again
+		expect(kept.addresses).toEqual([]);
+		const book = new Map();
+		tellRelay(relay.toString(), [address], book);
+		expect(await createRelayBook({ peerStore }, { book }).keepDialable(relay.toString())).toBe(true);
+		const renewed = await peerStore.get(relay);
+		expect(renewed.addresses.map(({ multiaddr: ma }) => ma.toString())).toEqual(['/dns4/relay.example.com/tcp/443/wss']);
+		expect([...renewed.tags.keys()]).toEqual(['aleph-bootstrap']);
 	});
 });
 

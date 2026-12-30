@@ -27,7 +27,17 @@ import { filterPublicMultiaddrs } from '@le-space/aleph-bootstrap';
  *   not take a new address book in tests/Passkeys.spec.js), the relay's record is made new when the peer store does not give all its
  *   addresses: deleted and entered again, with the tags it had. An announcement from Aleph does
  *   the same at once.
+ * - PEER_STORE: the peer store's settings (config.js). After the six hours the record went, at
+ *   its next read, and with it the tags by which the app knows its relays (config.js RELAY_TAGS).
+ *   A device that slept through a night, or an app left open without a network, came back to
+ *   connections that were gone and to no relay it could dial again: it noted nothing, dialled
+ *   nothing and stayed without a peer until it was reloaded (tests/Reconnect.spec.js). The
+ *   records of earlier starts go at each start (forgetPeersOfEarlierStarts), so with a year a
+ *   record lives as long as the app runs.
  */
+
+/** for libp2p's `peerStore`: no record is dropped for its age while the app runs */
+export const PEER_STORE = Object.freeze({ maxPeerAge: 365 * 24 * 60 * 60 * 1000 });
 
 /** relay peer id → its addresses, each ending in /p2p/<id> */
 const told = new Map();
