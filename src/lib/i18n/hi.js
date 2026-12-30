@@ -168,6 +168,9 @@ export default {
 		// to Settings → Network, where the address of a relay of one's own is entered
 		addRelay: 'रिले जोड़ें',
 		none: 'अभी कोई पीयर नहीं: deContact रिले खोजता जा रहा है।',
+		offline: 'इस डिवाइस पर नेटवर्क नहीं है: नेटवर्क लौटते ही deContact फिर से कनेक्ट हो जाएगा।',
+		reconnect: 'फिर से कनेक्ट करें',
+		reconnecting: 'कनेक्ट हो रहा है…',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} पीयर', other: '{count} पीयर' },
 		relays: { one: '{count} रिले', other: '{count} रिले' },

@@ -7,13 +7,16 @@
      * direct or relayed (lib/network/peer-list.js). Never another browser's address; a
      * relay's DNS name may show, on a line of its own, shortened in the middle like the peer id
      * (the whole name in its title).
+     *
+     * Without a peer and without a network, as the browser says it (lib/network/wake.js), the
+     * sum line says that.
      */
     import { CopyButton } from 'carbon-components-svelte'
     import { _ } from '#lib/i18n/index.js'
     import { connectionText, shortHost, summaryOf, summaryText } from '#lib/network/peer-list.js'
-    import { peerList } from '../../stores.js'
+    import { browserOnline, peerList } from '../../stores.js'
 
-    const summary = $derived(summaryText(summaryOf($peerList), $_))
+    const summary = $derived($peerList.length === 0 && !$browserOnline ? $_('peers.offline') : summaryText(summaryOf($peerList), $_))
 
     /**
      * the other ways a peer is still connected, such as the relayed circuit after the upgrade to WebRTC
@@ -23,7 +26,7 @@
 </script>
 
 <div class="peer-list">
-    <p class="summary" data-testid="peer-summary">{summary}</p>
+    <p class="summary" data-testid="peer-summary" data-online={$browserOnline}>{summary}</p>
     {#if $peerList.length > 0}
         <ul class="peers">
             {#each $peerList as peer (peer.id)}

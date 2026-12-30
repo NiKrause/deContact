@@ -280,4 +280,45 @@ describe('watchRelaySearch', () => {
 			[RELAY_A, 'closed']
 		]);
 	});
+
+	it('a slot that went without a word about our addresses, and is held again: noted again', async () => {
+		const libp2p = fakeLibp2p();
+		const events = [];
+		let clock = NOW;
+		const stop = watchRelaySearch(libp2p, { relayTags: ['aleph-bootstrap'], now: () => clock++, record: (e) => events.push(e) });
+		const relay = connection(RELAY_A, '/dns4/relay.example.com/tcp/443/wss');
+		const through = `/dns4/relay.example.com/tcp/443/wss/p2p/${RELAY_A}/p2p-circuit`;
+
+		libp2p.setConnections([relay]);
+		fire(libp2p, 'connection:open', relay);
+		await settle();
+		libp2p.setAddresses([through]);
+		fire(libp2p, 'self:peer:update', {});
+		// the device slept: the slot is gone, and only the transport says so
+		libp2p.setAddresses([]);
+		fire(libp2p, 'transport:listening', {});
+		libp2p.setConnections([]);
+		fire(libp2p, 'connection:close', relay);
+		await settle();
+		// back: connected, and a slot again, which the transport says first
+		libp2p.setConnections([relay]);
+		fire(libp2p, 'connection:open', relay);
+		await settle();
+		libp2p.setAddresses([through]);
+		fire(libp2p, 'transport:listening', {});
+		fire(libp2p, 'self:peer:update', {});
+		stop();
+		libp2p.setAddresses([]);
+		fire(libp2p, 'transport:close', {});
+		libp2p.setAddresses([through]);
+		fire(libp2p, 'transport:listening', {});
+
+		expect(events.map(({ peer, state }) => [peer, state])).toEqual([
+			[RELAY_A, 'connected'],
+			[RELAY_A, 'reserved'],
+			[RELAY_A, 'closed'],
+			[RELAY_A, 'connected'],
+			[RELAY_A, 'reserved']
+		]);
+	});
 });

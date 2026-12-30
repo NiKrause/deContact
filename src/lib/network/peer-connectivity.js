@@ -19,6 +19,9 @@ import { messageOf } from './relay-search.js'
  *   again while we hold fewer reservations than we want. Nothing throws; what became of each
  *   relay, and why a dial or a reservation failed, goes to `onRelay` (relay-search.js), which
  *   the header's toggletip shows.
+ * - `reconnect`: the app is back (wake.js: its network, its page or its device), or the person
+ *   chose Reconnect. Nothing waits out an earlier failure then, a connection that no longer
+ *   answers is ended, and the relays are asked or dialled at once.
  */
 const CIRCUIT_RELAY_HOP_PROTOCOL = '/libp2p/circuit/relay/0.2.0/hop'
 const RETRY_INTERVAL_MS = 2_000
@@ -42,6 +45,8 @@ const RESERVE_BACKOFF_MS = 10_000
 const RESERVE_BACKOFF_MAX_MS = 5 * 60_000
 /** a peer without the hop protocol is no relay: looked at again after this long */
 const NOT_A_RELAY_RECHECK_MS = 60_000
+/** how long a connection has to answer a ping when the app is back, before it counts as gone */
+export const ALIVE_TIMEOUT_MS = 5_000
 
 const isWebRTCAddr = (ma) => ma.toString().includes('/webrtc')
 const isCircuitAddr = (ma) => ma.toString().includes('/p2p-circuit')
@@ -157,7 +162,8 @@ export async function isTaggedRelay(peerStore, peerId, relayTags) {
  *   reservation is kept on each beside the MAX_RELAY_RESERVATIONS others. contactRelays: the
  *   peer ids of the relays our contacts' cards name (card-relays.js), read each time: kept
  *   connected, not asked for a reservation here
- * @returns {() => void} stop
+ * @returns {(() => void) & { reconnect: () => Promise<void> }} stop, and `reconnect`: try now
+ *   (above); settles once every open connection was asked whether it still answers
  */
 export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], onRelay = () => {}, relayBook, ownRelays = () => new Set(), contactRelays = () => new Set() } = {}) {
     const note = (peer, state, error) =>
@@ -386,17 +392,63 @@ export function startPeerConnectivity(libp2p, { webRTC = true, relayTags = [], o
         if (chosen.length === 0 && reservations.size === 0) void redialKnownRelays(reserved)
     }
 
+    /**
+     * A device that slept comes back to connections that are gone, and some still look open:
+     * libp2p's own check finds them in its time (every ten seconds), a ping finds them now.
+     * Only silence ends a connection: a peer that answers stays, also one that answers that
+     * it does not ping, or with any other error.
+     */
+    async function endWhatNoLongerAnswers() {
+        const ping = libp2p.services?.ping
+        if (typeof ping?.ping !== 'function') return
+        /** @type {Map<string, any>} */
+        const peers = new Map()
+        for (const connection of libp2p.getConnections()) {
+            if (!isLimited(connection)) peers.set(connection.remotePeer.toString(), connection.remotePeer)
+        }
+        await Promise.all([...peers].map(async ([peerId, peer]) => {
+            const silence = new AbortController()
+            const timer = setTimeout(() => silence.abort(new Error('no answer')), ALIVE_TIMEOUT_MS)
+            try {
+                await ping.ping(peer, { signal: silence.signal })
+            } catch (e) {
+                if (!silence.signal.aborted) return
+                console.log(`peer ${peerId} did not answer within ${ALIVE_TIMEOUT_MS} ms: its connections are ended`)
+                for (const connection of libp2p.getConnections(peer)) {
+                    if (connection.remotePeer.toString() === peerId) connection.abort(new Error('no answer when the app was back'))
+                }
+            } finally {
+                clearTimeout(timer)
+            }
+        }))
+    }
+
+    let stopped = false
+    async function reconnect() {
+        if (stopped) return
+        retryAt.clear()
+        failures.clear()
+        redialAt.clear()
+        for (const info of discovered.values()) info.lastAttempt = 0
+        await endWhatNoLongerAnswers().catch((e) => console.log('could not check the open connections:', e?.message))
+        if (stopped) return
+        for (const info of discovered.values()) void dialDiscovered(info)
+        reserveOnRelays()
+    }
+
     libp2p.addEventListener('peer:discovery', onDiscovery)
     libp2p.addEventListener('connection:open', reserveOnRelays)
     libp2p.addEventListener('peer:identify', reserveOnRelays)
     libp2p.addEventListener('connection:close', reserveOnRelays)
     reserveOnRelays()
 
-    return () => {
+    const stop = () => {
+        stopped = true
         clearInterval(retry)
         libp2p.removeEventListener('peer:discovery', onDiscovery)
         libp2p.removeEventListener('connection:open', reserveOnRelays)
         libp2p.removeEventListener('peer:identify', reserveOnRelays)
         libp2p.removeEventListener('connection:close', reserveOnRelays)
     }
+    return Object.assign(stop, { reconnect })
 }

@@ -88,6 +88,7 @@ export const SPEC_AREAS = {
 	'QrScan.spec.js': ['exchange'],
 	'RelayStart.spec.js': ['network'],
 	'RelayAfterAnHour.spec.js': ['network'],
+	'Reconnect.spec.js': ['network'],
 	'RelayCircle.spec.js': ['network'],
 	'RelaySearch.spec.js': ['network'],
 	'RemoveOrStopSharing.spec.js': ['exchange', 'card'],

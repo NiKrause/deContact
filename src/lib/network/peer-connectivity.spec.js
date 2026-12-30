@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { multiaddr } from '@multiformats/multiaddr';
-import { MAX_RELAY_RESERVATIONS, isBrowserDialable, isTaggedRelay, relaysToReserve, relayDialTimeoutMs, reserveBackoffMs, reservedRelays, startPeerConnectivity } from './peer-connectivity.js';
+import { ALIVE_TIMEOUT_MS, MAX_RELAY_RESERVATIONS, isBrowserDialable, isTaggedRelay, relaysToReserve, relayDialTimeoutMs, reserveBackoffMs, reservedRelays, startPeerConnectivity } from './peer-connectivity.js';
 
 const relay = '12D3KooWQmMRcN42peG5wDCpEp4DyDfygxaArF3fN7CgzCra9sHf';
 const peer = '12D3KooWAekFAw4rmF3vpu6gXvdtF76JVoqba84xJAXGNXqoXi6V';
@@ -169,6 +169,83 @@ describe('startPeerConnectivity: a connected peer without the relay service', ()
 	it('says so of a relay the person entered', async () => {
 		const libp2p = fakeLibp2p(relay, `/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`);
 		expect(await notesOf(libp2p, { ownRelays: () => new Set([relay]) })).toEqual([{ peer: relay, state: 'no-hop' }]);
+	});
+});
+
+describe('startPeerConnectivity: the app is back', () => {
+	afterEach(() => vi.useRealTimers());
+
+	const id = (text) => ({ toString: () => text });
+	const relayAddress = `/dns4/relay.example.org/tcp/443/tls/ws/p2p/${relay}`;
+
+	/** a browser that knows one relay, by the tag its discovery gave it */
+	function fakeLibp2p({ connections = [], dial = async () => {}, ping } = {}) {
+		const known = { id: id(relay), tags: new Map([['aleph-bootstrap', { value: 50 }]]), addresses: [], protocols: [] };
+		return Object.assign(new EventTarget(), {
+			peerId: id('12D3KooWOurselves'),
+			getConnections: (of) => (of ? connections.filter((connection) => connection.remotePeer.toString() === of.toString()) : connections),
+			getMultiaddrs: () => [],
+			peerStore: { get: async () => known, all: async () => [known] },
+			dial,
+			...(ping ? { services: { ping: { ping } } } : {})
+		});
+	}
+
+	it('a relay that waits out a failed dial is dialled at once', async () => {
+		vi.useFakeTimers();
+		const dial = vi.fn(async () => {
+			throw new Error('no network');
+		});
+		const connectivity = startPeerConnectivity(fakeLibp2p({ dial }), { relayTags: ['aleph-bootstrap'] });
+		// the first dial failed: the next one would come after ten seconds
+		await vi.advanceTimersByTimeAsync(6_000);
+		expect(dial).toHaveBeenCalledTimes(1);
+		await connectivity.reconnect();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(dial).toHaveBeenCalledTimes(2);
+		connectivity();
+	});
+
+	it('a connection that no longer answers is ended, one that answers stays', async () => {
+		vi.useFakeTimers();
+		const other = '12D3KooWAnotherBrowser';
+		const gone = { remotePeer: id(relay), remoteAddr: id(relayAddress), abort: vi.fn() };
+		const there = { remotePeer: id(peer), remoteAddr: id('/ip4/203.0.113.7/udp/50123/webrtc'), abort: vi.fn() };
+		// a peer that answers that it does not ping has answered
+		const mute = { remotePeer: id(other), remoteAddr: id('/ip4/203.0.113.8/udp/50124/webrtc'), abort: vi.fn() };
+		// a circuit through the relay is not asked: it goes with the relay's connection
+		const relayed = { remotePeer: id(peer), remoteAddr: id(`${relayAddress}/p2p-circuit/p2p/${peer}`), limits: {}, abort: vi.fn() };
+		const ping = vi.fn((of, { signal }) => {
+			// silence, until the one who asked gives up
+			if (of.toString() === relay) return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+			if (of.toString() === other) return Promise.reject(Object.assign(new Error('protocol not supported'), { name: 'UnsupportedProtocolError' }));
+			return Promise.resolve(12);
+		});
+		const connectivity = startPeerConnectivity(fakeLibp2p({ connections: [gone, there, mute, relayed], ping }), { relayTags: ['aleph-bootstrap'] });
+		const back = connectivity.reconnect();
+		await vi.advanceTimersByTimeAsync(ALIVE_TIMEOUT_MS - 1);
+		expect(gone.abort).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		await back;
+		expect(ping.mock.calls.map(([of]) => of.toString()).sort()).toEqual([other, peer, relay].sort());
+		expect(gone.abort).toHaveBeenCalledTimes(1);
+		expect(there.abort).not.toHaveBeenCalled();
+		expect(mute.abort).not.toHaveBeenCalled();
+		expect(relayed.abort).not.toHaveBeenCalled();
+		connectivity();
+	});
+
+	it('stopped, it does nothing more', async () => {
+		vi.useFakeTimers();
+		const dial = vi.fn(async () => {
+			throw new Error('no network');
+		});
+		const connectivity = startPeerConnectivity(fakeLibp2p({ dial }), { relayTags: ['aleph-bootstrap'] });
+		await vi.advanceTimersByTimeAsync(100);
+		connectivity();
+		await connectivity.reconnect();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(dial).toHaveBeenCalledTimes(1);
 	});
 });
 

@@ -168,6 +168,11 @@ export default {
 		// to Settings → Network, where the address of a relay of one's own is entered
 		addRelay: 'Add a relay',
 		none: 'No peer yet: deContact keeps looking for a relay.',
+		// the browser says it has no network (lib/network/wake.js)
+		offline: 'This device has no network: deContact connects again when it is back.',
+		// tries now instead of waiting: the header's toggletip and Settings → Network
+		reconnect: 'Reconnect',
+		reconnecting: 'Connecting…',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} peer', other: '{count} peers' },
 		relays: { one: '{count} relay', other: '{count} relays' },

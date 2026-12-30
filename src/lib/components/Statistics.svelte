@@ -1,13 +1,14 @@
 <script>
     /**
      * @component Settings → Network: the peers, and how each is connected, as the header's
-     * toggletip lists them (PeerList.svelte), with the antenna in its colour, and what the
-     * search for relays did (RelaySearch.svelte).
+     * toggletip lists them (PeerList.svelte), with the antenna in its colour, Reconnect
+     * (ReconnectButton.svelte), and what the search for relays did (RelaySearch.svelte).
      */
     import ConnectionSignalOff from "carbon-icons-svelte/lib/ConnectionSignalOff.svelte";
     import ConnectionSignal from "carbon-icons-svelte/lib/ConnectionSignal.svelte";
     import { connectedPeers } from "../../stores.js";
     import PeerList from "./PeerList.svelte";
+    import ReconnectButton from "./ReconnectButton.svelte";
     import RelaySearch from "./RelaySearch.svelte";
 </script>
 
@@ -21,6 +22,7 @@
     </span>
     <div class="lists">
         <PeerList />
+        <div><ReconnectButton kind="tertiary" /></div>
         <RelaySearch />
     </div>
 </div>

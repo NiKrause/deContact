@@ -17,6 +17,7 @@
     import { _ } from '#lib/i18n/index.js'
     import { connectedPeers } from '../../stores.js'
     import PeerList from './PeerList.svelte'
+    import ReconnectButton from './ReconnectButton.svelte'
     import RelaySearch from './RelaySearch.svelte'
     import OwnRelayOffer from './OwnRelayOffer.svelte'
 
@@ -134,7 +135,11 @@
             onpointerenter={hoverIn}
             onpointerleave={hoverOut}
             onfocusout={onFocusout}>
-            <p class="title">{$_('peers.title')}</p>
+            <!-- Reconnect stands in the title's line and adds none: the toggletip lies over the page -->
+            <div class="head">
+                <p class="title">{$_('peers.title')}</p>
+                <span class="again"><ReconnectButton /></span>
+            </div>
             <PeerList />
             <RelaySearch />
             <!-- a relay of one's own: started from here, entered in Settings, or run by the guide -->
@@ -190,8 +195,22 @@
         overflow-y: auto;
         text-align: left;
     }
+    .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0 0.5rem;
+    }
     .title {
         font-size: 0.875rem;
         font-weight: 600;
+    }
+    /* as high as the title's line: the button is higher and reaches into the space around it */
+    .again {
+        display: flex;
+        align-items: center;
+        height: 1.125rem;
+        margin-inline-end: -0.5rem;
     }
 </style>

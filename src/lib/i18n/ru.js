@@ -173,6 +173,9 @@ export default {
 		// to Settings → Network, where the address of a relay of one's own is entered
 		addRelay: 'Добавить релей',
 		none: 'Узлов пока нет: deContact продолжает искать релей.',
+		offline: 'У этого устройства нет сети: deContact подключится снова, как только она появится.',
+		reconnect: 'Подключиться снова',
+		reconnecting: 'Подключение…',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} узел', few: '{count} узла', many: '{count} узлов', other: '{count} узлов' },
 		relays: { one: '{count} релей', few: '{count} релея', many: '{count} релеев', other: '{count} релеев' },

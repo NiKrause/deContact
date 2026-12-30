@@ -17,7 +17,7 @@ import { MAX_RELAY_RESERVATIONS } from './lib/network/peer-connectivity.js'
 import { withoutOrbitdbHeadsAnnouncements } from './lib/network/identify-announcements.js'
 import { pubsubLimits } from './lib/network/pubsub-limits.js'
 import { observeAleph } from './lib/network/relay-search.js'
-import { tellRelays } from './lib/network/relay-book.js'
+import { PEER_STORE, tellRelays } from './lib/network/relay-book.js'
 import { OWN_RELAY_TAG } from './lib/network/own-relays.js'
 import { CONTACT_RELAY_TAG } from './lib/network/card-relays.js'
 
@@ -82,6 +82,8 @@ const iceServers = [{ urls: ['stun:stun.l.google.com:19302', 'stun:global.stun.t
 export function createLibp2pConfig({ webRTC: webRTCEnabled = true, relays = seedNodes, ownRelays = [], alephRelays = alephRelayDiscovery, denyPeers = [] } = {}) {
     const denied = (ma) => denyPeers.some((peer) => ma.toString().includes(`/p2p/${peer}`))
     return {
+        // a relay's record, and the tag that says it is one, stays while the app runs (relay-book.js)
+        peerStore: PEER_STORE,
         addresses: {
             // a browser can't listen on /ws or /wss; it is reachable through a relay
             // reservation (/p2p-circuit) and, if enabled, WebRTC on top of it. One

@@ -168,6 +168,9 @@ export default {
 		// to Settings → Network, where the address of a relay of one's own is entered
 		addRelay: 'Añadir un relay',
 		none: 'Aún no hay ningún peer: deContact sigue buscando un relay.',
+		offline: 'Este dispositivo no tiene red: deContact vuelve a conectarse en cuanto la haya.',
+		reconnect: 'Volver a conectar',
+		reconnecting: 'Conectando…',
 		summary: '{peers}: {parts}',
 		total: { one: '{count} peer', other: '{count} peers' },
 		relays: { one: '{count} relay', other: '{count} relays' },

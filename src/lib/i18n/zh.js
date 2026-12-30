@@ -168,6 +168,9 @@ export default {
 		// to Settings → Network, where the address of a relay of one's own is entered
 		addRelay: '添加中继',
 		none: '还没有节点：deContact 会继续寻找中继。',
+		offline: '此设备没有网络：网络恢复后 deContact 会重新连接。',
+		reconnect: '重新连接',
+		reconnecting: '正在连接…',
 		summary: '{peers}：{parts}',
 		total: { one: '{count} 个节点', other: '{count} 个节点' },
 		relays: { one: '{count} 个中继', other: '{count} 个中继' },

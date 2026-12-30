@@ -13,6 +13,7 @@ import { createRelayBook, forgetPeersOfEarlierStarts, relaysOf, tellRelay } from
 import { browserHasWebRTC } from "./webrtc-support.js";
 import { startPeerConnectivity } from "./peer-connectivity.js";
 import { noteRelaySearch, watchRelaySearch } from "./relay-search.js";
+import { watchWake } from "./wake.js";
 import { watchPeers, CIRCUIT_RELAY_HOP_PROTOCOL } from "./peer-watch.js";
 import { OWN_RELAY_TAG, addressesOf, hasRoomFor, relayIn, saveOwnRelays, withRelay, withoutOwn, withoutRelay } from "./own-relays.js";
 import { CONTACT_RELAY_TAG, contactRelays, relaysOfCard, relaysToAdopt, withRelays } from "./card-relays.js";
@@ -33,6 +34,7 @@ import {
     dbMyAddressBook,
     subscription,
     connectedPeers,
+    browserOnline,
     networkState,
     onRelay,
     peerList,
@@ -216,6 +218,10 @@ let releaseDialogs
 let dialogsAllowed = Promise.resolve()
 
 let _libp2p; /** @type {import('libp2p').Libp2p} Value of to the libp2p store variable containing the libp2p instance*/
+/** the loop that keeps the relays and the other browsers connected (peer-connectivity.js) @type {((() => void) & { reconnect: () => Promise<void> }) | undefined} */
+let _connectivity
+/** stops watching for the app being back (wake.js) @type {(() => void) | undefined} */
+let _stopWake
 libp2p.subscribe((val) => {
     _libp2p = val
 });
@@ -346,7 +352,8 @@ export async function startNetwork({ memory = false } = {}) {
     watchRelaySearch(_libp2p, { relayTags: RELAY_TAGS })
     // a relay we lost is dialled by the addresses we were told, and its record kept dialable
     const relayBook = createRelayBook(_libp2p)
-    startPeerConnectivity(_libp2p, {
+    _connectivity?.()
+    _connectivity = startPeerConnectivity(_libp2p, {
         webRTC: webRTCEnabled,
         relayTags: RELAY_TAGS,
         onRelay: noteRelaySearch,
@@ -366,6 +373,28 @@ export async function startNetwork({ memory = false } = {}) {
         // a relay every app knows is no contact's alone: it may hold our reservation
         if (_contactRelays.has(id)) void followRelaysOfCards()
     })
+    // the network, the page or the device is back: connected again at once (wake.js)
+    _stopWake?.()
+    _stopWake = watchWake({
+        onWake: (reason) => void reconnectNetwork(reason),
+        onOnline: (online) => browserOnline.set(online)
+    })
+}
+
+/**
+ * Connects again now: the app is back (wake.js says why), or the person chose Reconnect in the
+ * header's toggletip or in Settings → Network ('asked'). Nothing waits out an earlier failure,
+ * a connection that no longer answers is ended, and the relays are dialled (peer-connectivity.js).
+ * The relays are the ones this start knows: Aleph is not asked again here.
+ *
+ * @param {string} [reason]
+ * @returns {Promise<void>} once the open connections were looked at and the dials have begun
+ */
+export async function reconnectNetwork(reason = 'asked') {
+    const connectivity = _connectivity
+    if (!connectivity) return
+    console.log(`connecting again: ${reason}`)
+    await connectivity.reconnect().catch((e) => console.log('could not connect again:', e?.message))
 }
 
 /**
@@ -511,6 +540,10 @@ function logSyncErrors(db) {
 
 export async function close() {
     clearTimeout(_tellAgain)
+    _stopWake?.()
+    _stopWake = undefined
+    _connectivity?.()
+    _connectivity = undefined
     await stopConnectedApps().catch(() => {})
     await forgetForm()
     await _orbitdb?.stop()
