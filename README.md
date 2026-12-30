@@ -8,12 +8,13 @@ How to check it, also without believing the domain: [docs/verify.md](https://git
 
 | Instance | Domain | CID | Built from | Published (UTC) | What the domain points at |
 |---|---|---|---|---|---|
-| `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeie2kolpdujo2zmmej3ukrgckpdmuyjv6u5by74fba3kgli47bnac4` | [fbcbbaf](https://github.com/NiKrause/deContact/commit/fbcbbaf82baa188918fdc5ce3bdbaa55b8ee352f) | [2026-12-30 08:42](https://github.com/NiKrause/deContact/actions/runs/52713059087) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
+| `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeien2mucslowtrs7q5kpm2vovddu2r6fmwogfw5nk7twauixqgpxui` | [fd09bf7](https://github.com/NiKrause/deContact/commit/fd09bf77863ae050310be1fcb097132aa9ce34c1) | [2026-12-30 08:49](https://github.com/NiKrause/deContact/actions/runs/52713216957) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
 
 ## Before
 
 | Instance | Domain | CID | Built from | Published (UTC) | What the domain points at |
 |---|---|---|---|---|---|
+| `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeie2kolpdujo2zmmej3ukrgckpdmuyjv6u5by74fba3kgli47bnac4` | [fbcbbaf](https://github.com/NiKrause/deContact/commit/fbcbbaf82baa188918fdc5ce3bdbaa55b8ee352f) | [2026-12-30 08:42](https://github.com/NiKrause/deContact/actions/runs/52713059087) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
 | `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeidqdhrhjlkilvv6phwvvxrty3bdqfavujkxjh46ac42qqtzuy5xiy` | [03f7298](https://github.com/NiKrause/deContact/commit/03f72983c5269b663b8d279d39f4a34a2676dc99) | [2026-12-30 07:01](https://github.com/NiKrause/deContact/actions/runs/52698439105) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
 | `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeib34z7hooi25q6grg73wxkizsrqktyj7av23vun7tqkmnnl6mfzyy` | [94e2736](https://github.com/NiKrause/deContact/commit/94e27363ab153a1586d9a65e9c22ab7588c6807f) | [2026-12-28 05:00](https://github.com/NiKrause/deContact/actions/runs/52227431876) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
 | `p2p-kontakt` | [kontakt.nicokrause.com](https://kontakt.nicokrause.com) | `bafybeiaxymp6a7axtui65adgdyhjdkwmy2h2eiru6hychdpaqryenfcxgm` | [f39a0e8](https://github.com/NiKrause/deContact/commit/f39a0e85f79e8a891d859359582163726268c368) | [2026-12-27 18:09](https://github.com/NiKrause/deContact/actions/runs/52149257229) | [ask](https://dns.google/query?name=_dnslink.kontakt.nicokrause.com&type=TXT) |
