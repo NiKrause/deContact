@@ -92,7 +92,14 @@ orbitdb-relay's Helia asks a delegated routing endpoint over HTTP who has a bloc
 
 ### Relay: databases nobody has any more
 
-orbitdb-relay syncs the databases it hears of two at a time. When its turn came for one whose announcer had left before the relay had its manifest, it asked for the manifest all the same, 5 seconds by itself and 30 more in OrbitDB, and an address book that came after it waited that much longer until the relay held it. A pnpm patch ([`patches/orbitdb-relay@0.12.3.patch`](../patches/orbitdb-relay@0.12.3.patch)) looks first: a database whose manifest the relay does not have, and to which no connected peer is subscribed, is passed over, and a sync under way gives its place back when the last of them leaves. It gets no pause for that: the next peer that subscribes to it, or the next message, has it synced at once. [`relay-sync-queue.spec.js`](../src/lib/network/relay-sync-queue.spec.js) runs the patched package's queue; it fails when the patch is lost. Like the patch above, it is part of a relay installed from this repository.
+orbitdb-relay syncs the databases it hears of two at a time. When its turn came for one whose announcer had left before the relay had what it needs to open it, the relay asked for that all the same, for 30 seconds: the manifest, or, for an address book, the block with its [access rules](#who-may-write-into-an-address-book). An address book that came after it waited that much longer until the relay held it.
+
+A pnpm patch ([`patches/orbitdb-relay@0.12.3.patch`](../patches/orbitdb-relay@0.12.3.patch)) changes two things:
+
+- **The relay looks first.** A database of which it has no copy, and to which no connected peer is subscribed, is passed over, and a sync under way gives its place back when the last of them leaves. The manifest alone is no copy: the relay fetches it ahead of the queue, within a moment of the announcement. A database that was passed over gets no pause for that: the next peer that subscribes to it, or the next message, has it synced at once.
+- **The access rules come ahead of the queue too.** Beside the manifest the relay fetched the rules of OrbitDB's own access controllers only. Now it fetches the block of deContact's as well, while the one who announced the book is there.
+
+[`relay-sync-queue.spec.js`](../src/lib/network/relay-sync-queue.spec.js) runs the patched package's queue; it fails when the patch is lost. Like the patch above, it is part of a relay installed from this repository.
 
 ### The network in the header
 

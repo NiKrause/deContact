@@ -1,5 +1,55 @@
+diff --git a/dist/services/database.js b/dist/services/database.js
+index 9be7ed0bff21c3892579ecc1908507066532be49..9ca02e7b3cf47985d61d6815ec1e76fd2ae96c82 100644
+--- a/dist/services/database.js
++++ b/dist/services/database.js
+@@ -521,7 +521,8 @@ export class DatabaseService {
+      *
+      * The chain, as OrbitDB 4 writes it:
+      *   1. the database manifest (its hash is the address);
+-     *   2. its `accessController`: for `/ipfs/<cid>` that block; for an OrbitDB
++     *   2. its `accessController`: for `/ipfs/<cid>` that block, and for
++     *      `/<type>/<cid>` of an app's own controller as well; for an OrbitDB
+      *      controller (`/orbitdb/…`, `/orbitdb-deferred/…`) the controller
+      *      database's manifest, and then *its* `/ipfs/` block.
+      *
+@@ -568,11 +569,13 @@ export class DatabaseService {
+                 accessController = controllerManifest?.accessController;
+             }
+             step = "access-controller block";
+-            if (typeof accessController !== "string" ||
+-                !accessController.startsWith(IPFS_PREFIX)) {
+-                throw new Error(`no /ipfs/ access controller to fetch: ${String(accessController)}`);
++            // `/ipfs/<cid>`, or `/<type>/<cid>` of an app's own controller that keeps
++            // its rules in a block, as deContact's does. One that names no block has none.
++            const [, blockOfRules] = /^\/[^/]+\/([^/]+)$/.exec(typeof accessController === "string" ? accessController : "") ?? [];
++            if (blockOfRules === undefined) {
++                throw new Error(`no access controller block to fetch: ${String(accessController)}`);
+             }
+-            await fetchBlock(accessController.slice(IPFS_PREFIX.length));
++            await fetchBlock(blockOfRules);
+             return { held: true, blocks, dbName };
+         }
+         catch (error) {
+@@ -592,6 +595,17 @@ export class DatabaseService {
+     isHeldOpen(dbAddress) {
+         return this.pinnedOpenDatabases.has(dbAddress);
+     }
++    /**
++     * Whether the relay has a copy of this database: it is open here, or was synced
++     * before. Unlike {@link DatabaseService.holdsOnDisk}, a manifest alone does not
++     * count: the fast lane fetches it within a moment of the announcement, and what
++     * the database needs besides may be with nobody any more.
++     */
++    hasCopy(dbAddress) {
++        return (this.pinnedOpenDatabases.has(dbAddress) ||
++            this.pinnedDatabasesByAddress.has(dbAddress) ||
++            this.inventory?.getDatabase(dbAddress) != null);
++    }
+     /**
+      * Whether the relay holds this database on its disk, decided without asking
+      * the network: the inventory has a record of it (the relay has worked for
 diff --git a/dist/services/orbitdb-replication-service.js b/dist/services/orbitdb-replication-service.js
-index 09e6a1d064ca686d63d055a2ace7817f00f346fc..e6f8e77b78c8297ea4d0ad86907222887b89242d 100644
+index 09e6a1d064ca686d63d055a2ace7817f00f346fc..17fc73b9fd075db14bca43acbaaec0217edf7852 100644
 --- a/dist/services/orbitdb-replication-service.js
 +++ b/dist/services/orbitdb-replication-service.js
 @@ -420,7 +420,8 @@ export function setupOrbitdbReplicationHandlers(libp2p, databaseService, options
@@ -16,7 +66,7 @@ index 09e6a1d064ca686d63d055a2ace7817f00f346fc..e6f8e77b78c8297ea4d0ad8690722288
              timer = setTimeout(() => resolve("timed-out"), syncTimeoutMs);
              timer.unref?.();
          });
-+        // Whoever announced it may leave while it is synced, before its manifest is here.
++        // Whoever announced it may leave while it is synced, before the relay has a copy.
 +        let watch;
 +        const abandoned = new Promise((resolve) => {
 +            watch = setInterval(() => {
@@ -53,16 +103,16 @@ index 09e6a1d064ca686d63d055a2ace7817f00f346fc..e6f8e77b78c8297ea4d0ad8690722288
          queueTopicSync(topic, announceHeads);
      };
 +    /**
-+     * Whether nobody can give this relay the database any more: its manifest is not
-+     * here, and no connected peer is subscribed to its topic. gossipsub drops a peer
-+     * from a topic's subscribers when it disconnects. OrbitDB would ask for the
-+     * manifest for 30 s all the same, and the sync hold one of two slots meanwhile.
++     * Whether nobody can give this relay the database any more: it has no copy of it,
++     * and no connected peer is subscribed to its topic. gossipsub drops a peer from a
++     * topic's subscribers when it disconnects. OrbitDB would ask for the manifest or
++     * the access controller's block for 30 s all the same, and the sync hold one of two
++     * slots meanwhile. A manifest alone is no copy ({@link DatabaseService.hasCopy}).
 +     */
 +    const nobodyHasIt = async (topic) => {
 +        if (typeof pubsub?.getSubscribers !== "function")
 +            return false;
-+        const subscribed = () => (pubsub.getSubscribers(topic) ?? []).length > 0;
-+        return !subscribed() && !(await databaseService.holdsOnDisk(topic)) && !subscribed();
++        return (pubsub.getSubscribers(topic) ?? []).length === 0 && !databaseService.hasCopy(topic);
 +    };
      const queueTopicSync = (topic, announceHeads = false) => {
          // Noted before the check below: a sync an app's subscription queued for
